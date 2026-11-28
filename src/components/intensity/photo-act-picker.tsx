@@ -80,6 +80,22 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, onArm }
     else intensity.apply(items, chosen, row.id);
   }
 
+  // Giving and receiving (2026-11-28): an act of a pair and its counterpart in the same column
+  const pairOf = (row: Row): { giving: string; receiving: string } | null => {
+    const m = row.name.match(/^(.*) \((giving|receiving)\)$/);
+    if (!m) return null;
+    const acts = intensity.catalog.scenarios.find((sc) => sc.id === row.scenarioId)?.acts ?? [];
+    const giving = acts.find((a) => a.name === `${m[1]} (giving)`);
+    const receiving = acts.find((a) => a.name === `${m[1]} (receiving)`);
+    return giving && receiving ? { giving: giving.id, receiving: receiving.id } : null;
+  };
+  /** One does it to the other: giving for the one, receiving for the other — in one step */
+  function direct(pair: { giving: string; receiving: string }, giver: PhotoLead, receiver: PhotoLead) {
+    if (intensity.stateAt(items, [giver.personId], pair.giving).linked !== "all") intensity.apply(items, [giver.personId], pair.giving);
+    if (intensity.stateAt(items, [receiver.personId], pair.receiving).linked !== "all") intensity.apply(items, [receiver.personId], pair.receiving);
+  }
+  const short = (l: PhotoLead) => l.label.replace(/ \(.*\)$/, "");
+
   // Refining extras is for one person at a time
   const single = chosen.length === 1 ? leads.find((l) => l.personId === chosen[0]) : undefined;
 
@@ -244,6 +260,33 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, onArm }
                 <Mark state={st.ticked} label="ticked" icon="check" dark={dark} />
                 <Mark state={st.linked} label="photo linked" icon="camera" dark={dark} />
               </button>
+              {!onArm && i === at && leads.length === 2 && (() => {
+                const pair = pairOf(row);
+                if (!pair) return null;
+                const [x, y] = leads as [PhotoLead, PhotoLead];
+                const btn = cn("rounded px-1.5 py-0.5 text-[10px] font-medium", dark ? "bg-white/10 hover:bg-white/20" : "bg-muted hover:bg-muted/70");
+                return (
+                  <div className="ml-9 mt-0.5 flex flex-wrap gap-1" role="group" aria-label={`Who does it to whom — ${row.name.replace(/ \((giving|receiving)\)$/, "")}`}>
+                    <button type="button" tabIndex={-1} className={btn} onClick={() => direct(pair, x, y)}>
+                      {short(x)} → {short(y)}
+                    </button>
+                    <button type="button" tabIndex={-1} className={btn} onClick={() => direct(pair, y, x)}>
+                      {short(y)} → {short(x)}
+                    </button>
+                    <button
+                      type="button"
+                      tabIndex={-1}
+                      className={btn}
+                      onClick={() => {
+                        direct(pair, x, y);
+                        direct(pair, y, x);
+                      }}
+                    >
+                      both ways
+                    </button>
+                  </div>
+                );
+              })()}
               {single && !onArm && st.ticked === "all" && (
                 <button
                   type="button"

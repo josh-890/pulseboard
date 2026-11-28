@@ -16,6 +16,8 @@ const A = { id: `e2e-person-pina-${RUN}`, icg: `E2E-PINA-${RUN}`.toUpperCase(), 
 const B = { id: `e2e-person-pinb-${RUN}`, icg: `E2E-PINB-${RUN}`.toUpperCase(), name: `Test Bel ${RUN}`, c: `${SESSION}-cb` };
 const SOLO_ACT = { id: `e2e-act-pins-${RUN}`, name: `Test solo act ${RUN}` };
 const GG_ACT = { id: `e2e-act-ping-${RUN}`, name: `Test gg act ${RUN}` };
+const GIVE = { id: `e2e-act-ping-give-${RUN}`, name: `Test rim ${RUN} (giving)` };
+const GET = { id: `e2e-act-ping-get-${RUN}`, name: `Test rim ${RUN} (receiving)` };
 const EXTRA = { id: `e2e-extra-pin-${RUN}`, name: `Test extra pin ${RUN}` };
 const PHOTOS = [1, 2, 3].map((n) => ({ id: `${SESSION}-m${n}`, caption: `Test pin photo ${n} ${RUN}` }));
 
@@ -39,6 +41,7 @@ test.beforeAll(async () => {
     GG_ACT.id,
     GG_ACT.name,
   ]);
+  await db.query(`INSERT INTO "IntensityAct" (id, "scenarioId", name, level) VALUES ($1, 'dsit-gg', $2, 6), ($3, 'dsit-gg', $4, 5.5)`, [GIVE.id, GIVE.name, GET.id, GET.name]);
   await db.query(`INSERT INTO "IntensityExtra" (id, name, points, "sortOrder") VALUES ($1, $2, 1, 999)`, [EXTRA.id, EXTRA.name]);
   for (const [i, m] of PHOTOS.entries()) {
     await db.query(
@@ -61,7 +64,7 @@ test.afterAll(async () => {
   await db.query(`DELETE FROM "Set" WHERE id = $1`, [SET]);
   await db.query(`DELETE FROM "MediaItem" WHERE "sessionId" = $1`, [SESSION]);
   await db.query(`DELETE FROM "SessionContribution" WHERE "sessionId" = $1`, [SESSION]);
-  await db.query(`DELETE FROM "IntensityAct" WHERE id IN ($1, $2)`, [SOLO_ACT.id, GG_ACT.id]);
+  await db.query(`DELETE FROM "IntensityAct" WHERE id IN ($1, $2, $3, $4)`, [SOLO_ACT.id, GG_ACT.id, GIVE.id, GET.id]);
   await db.query(`DELETE FROM "IntensityExtra" WHERE id = $1`, [EXTRA.id]);
   await db.query(`DELETE FROM "Session" WHERE id = $1`, [SESSION]);
   for (const p of [A, B]) {
@@ -199,4 +202,15 @@ test("⇧⏎ rates the act and unfolds its extras to refine for the one person c
       ).rows,
     )
     .toEqual([{ mode: "ADD" }]);
+});
+
+test("a giving/receiving pair: Ada → Bel gives Ada the giving act and Bel the receiving one, in one step", async ({ page }) => {
+  const picker = await openViewer(page, 0);
+  await picker.getByLabel("Find an act").fill(`Test rim ${RUN} (giving)`);
+  const who = picker.getByRole("group", { name: `Who does it to whom — Test rim ${RUN}` });
+  await who.getByRole("button", { name: `Test Ada ${RUN} → Test Bel ${RUN}` }).click();
+  await expect.poll(() => state(A.c, GIVE.id)).toEqual([PHOTOS[0]!.id]);
+  await expect.poll(() => state(B.c, GET.id)).toEqual([PHOTOS[0]!.id]);
+  expect(await state(A.c, GET.id)).toBeNull();
+  expect(await state(B.c, GIVE.id)).toBeNull();
 });
