@@ -387,6 +387,10 @@ _Avoid_: "activity" (the dashboard's `Activity` feed), "action" (server actions)
 A circumstance that adds fixed points to an act's level — e.g. Public +2, First time +1 (ticked by hand, not computed). Set once per person in a session (`ContributionExtra`); every act there inherits them and may **add** or **drop** some (`ContributionActExtra`).
 _Avoid_: "modifier" (date modifiers), "mod" (body mods), "special" (a scenario), "factor" (it is added, not multiplied).
 
+**Actlet** (code model & DB table: `IntensityActlet`, 2026-11-29):
+A refinement (0 points) or a bonus that belongs to **one act** alone — e.g. Vaginal Sex · Unusual position +0.5, Flaunting Pussy · Close-up ±0. Chosen only on its act; act + actlet counts as an act of its own. Ticked under the act's tick (`ContributionActActlet`) and marked per evidence photo (`ContributionActMediaActlet`); an optional **actlet group** allows one per photo. It implies tags for search, never writes them. Not an extra: extras are global and inherited per session.
+_Avoid_: variant, detail, sub-act
+
 **Extra group** (code model & DB table: `IntensityExtraGroup`):
 Extras that exclude each other — at most one per act (e.g. Location: Private / Secluded outdoors / Semi-public / Public). An act choosing a grouped extra replaces the inherited choice in that group.
 

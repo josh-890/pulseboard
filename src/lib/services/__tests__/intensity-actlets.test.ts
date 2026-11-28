@@ -1,0 +1,103 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { prisma } from "@/lib/db";
+import {
+  createIntensityActlet,
+  createIntensityActletGroup,
+  deleteIntensityActlet,
+  getIntensityActletUsage,
+  getIntensityCatalog,
+  setIntensityActletTags,
+  updateIntensityActlet,
+} from "@/lib/services/intensity-catalog-service";
+
+// Actlets (2026-11-29): one fact, one store — ticks and per-photo marks hang on
+// the act's tick and evidence with cascade, so nothing is left behind.
+// Everything here is the test's own (prefixed RUN) and removed by id afterwards.
+const RUN = `acl${Date.now().toString(36)}`;
+const ids: Record<string, string> = {};
+const media: string[] = [];
+
+beforeAll(async () => {
+  ids.person = (await prisma.person.create({ data: { icgId: `${RUN}-p`.toUpperCase(), sexAtBirth: "female" } })).id;
+  ids.session = (await prisma.session.create({ data: { name: `${RUN} session` } })).id;
+  ids.c = (await prisma.sessionContribution.create({ data: { sessionId: ids.session, personId: ids.person, roleDefinitionId: "crd_model" } })).id;
+  ids.scenario = (await prisma.intensityScenario.create({ data: { name: `${RUN} Scene`, sortOrder: 99 } })).id;
+  ids.act = (await prisma.intensityAct.create({ data: { scenarioId: ids.scenario, name: `${RUN} Sex`, level: 5 } })).id;
+  ids.other = (await prisma.intensityAct.create({ data: { scenarioId: ids.scenario, name: `${RUN} Other`, level: 2 } })).id;
+  for (let i = 0; i < 2; i++) {
+    const m = await prisma.mediaItem.create({
+      data: { sessionId: ids.session, mediaType: "PHOTO", filename: `${RUN}.jpg`, mimeType: "image/jpeg", size: 1, originalWidth: 1, originalHeight: 1, fileRef: "x" },
+    });
+    media.push(m.id);
+  }
+  ids.tagGroup = (await prisma.tagGroup.create({ data: { name: `${RUN} group`, slug: `${RUN}-group` } })).id;
+  ids.tag = (await prisma.tagDefinition.create({ data: { groupId: ids.tagGroup, name: `${RUN} close`, slug: `${RUN}-close` } })).id;
+});
+
+afterAll(async () => {
+  await prisma.sessionContribution.deleteMany({ where: { id: ids.c } });
+  await prisma.mediaItem.deleteMany({ where: { id: { in: media } } });
+  await prisma.session.deleteMany({ where: { id: ids.session } });
+  await prisma.person.deleteMany({ where: { id: ids.person } });
+  await prisma.intensityScenario.deleteMany({ where: { id: ids.scenario } });
+  await prisma.tagDefinition.deleteMany({ where: { id: ids.tag } });
+  await prisma.tagGroup.deleteMany({ where: { id: ids.tagGroup } });
+});
+
+/** Ticks the act, links both photos, ticks the actlet and marks the first photo */
+async function rate(actletId: string) {
+  const ca = await prisma.contributionAct.create({ data: { contributionId: ids.c!, actId: ids.act! } });
+  await prisma.contributionActMedia.createMany({ data: media.map((mediaItemId) => ({ contributionActId: ca.id, mediaItemId })) });
+  await prisma.contributionActActlet.create({ data: { contributionActId: ca.id, actletId } });
+  await prisma.contributionActMediaActlet.create({ data: { contributionActId: ca.id, mediaItemId: media[0]!, actletId } });
+  return ca.id;
+}
+
+describe("actlets", () => {
+  it("belong to their act: listed in the catalog with points, group and implied tags", async () => {
+    const group = await createIntensityActletGroup(ids.act!, "View");
+    const a = await createIntensityActlet(ids.act!, "Unusual position", 0.5);
+    await updateIntensityActlet(a.id, { groupId: group.id });
+    await setIntensityActletTags(a.id, [ids.tag!, ids.tag!]);
+    const act = (await getIntensityCatalog()).scenarios.find((s) => s.id === ids.scenario)!.acts.find((x) => x.id === ids.act)!;
+    expect(act.actlets.map((x) => [x.name, x.points, x.groupId, x.tags.length])).toEqual([["Unusual position", 0.5, group.id, 1]]);
+    expect(act.actletGroups.map((g) => g.name)).toEqual(["View"]);
+    ids.actlet = a.id;
+  });
+
+  it("refuse a group of another act and points off the 0.5 grid", async () => {
+    const foreign = await createIntensityActletGroup(ids.other!, "Elsewhere");
+    await expect(updateIntensityActlet(ids.actlet!, { groupId: foreign.id })).rejects.toThrow("another act");
+    await expect(createIntensityActlet(ids.act!, "Odd", 0.3)).rejects.toThrow("steps of 0.5");
+  });
+
+  it("refuse a group that would leave a photo with two of it", async () => {
+    const ca = await rate(ids.actlet!);
+    const second = await createIntensityActlet(ids.act!, "Close-up", 0);
+    await prisma.contributionActMediaActlet.create({ data: { contributionActId: ca, mediaItemId: media[0]!, actletId: second.id } });
+    const group = (await prisma.intensityActlet.findUniqueOrThrow({ where: { id: ids.actlet! } })).groupId!;
+    await expect(updateIntensityActlet(second.id, { groupId: group })).rejects.toThrow("A photo shows it together");
+    await deleteIntensityActlet(second.id);
+    await prisma.contributionAct.delete({ where: { id: ca } });
+  });
+
+  it("leave nothing behind: unlinking the photo takes its mark, unticking the act takes ticks and marks", async () => {
+    const ca = await rate(ids.actlet!);
+    expect(await getIntensityActletUsage(ids.actlet!)).toEqual({ ticks: 1, photos: 1, sessions: 1 });
+    await prisma.contributionActMedia.delete({ where: { contributionActId_mediaItemId: { contributionActId: ca, mediaItemId: media[0]! } } });
+    expect(await prisma.contributionActMediaActlet.count({ where: { contributionActId: ca } })).toBe(0);
+    expect(await prisma.contributionActActlet.count({ where: { contributionActId: ca } })).toBe(1); // the tick stays
+    await prisma.contributionAct.delete({ where: { id: ca } });
+    expect(await getIntensityActletUsage(ids.actlet!)).toEqual({ ticks: 0, photos: 0, sessions: 0 });
+  });
+
+  it("deleting an actlet takes its ticks, marks and tag links — the act's tick and evidence stay", async () => {
+    const ca = await rate(ids.actlet!);
+    await deleteIntensityActlet(ids.actlet!);
+    expect(await prisma.contributionActActlet.count({ where: { contributionActId: ca } })).toBe(0);
+    expect(await prisma.contributionActMediaActlet.count({ where: { contributionActId: ca } })).toBe(0);
+    expect(await prisma.intensityActletTag.count({ where: { actletId: ids.actlet! } })).toBe(0);
+    expect(await prisma.contributionActMedia.count({ where: { contributionActId: ca } })).toBe(2);
+    await prisma.contributionAct.delete({ where: { id: ca } });
+  });
+});

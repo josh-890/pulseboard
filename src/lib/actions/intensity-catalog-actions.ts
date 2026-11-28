@@ -31,6 +31,15 @@ import {
   setIntensityPresetExtras,
   moveIntensityPreset,
   deleteIntensityPreset,
+  createIntensityActlet,
+  updateIntensityActlet,
+  moveIntensityActlet,
+  setIntensityActletTags,
+  getIntensityActletUsage,
+  deleteIntensityActlet,
+  createIntensityActletGroup,
+  renameIntensityActletGroup,
+  deleteIntensityActletGroup,
 } from "@/lib/services/intensity-catalog-service";
 import type { IntensityActPlace } from "@/lib/services/intensity-catalog-service";
 import {
@@ -209,4 +218,38 @@ export async function applyIntensityCatalogImportAction(form: FormData) {
     if (typeof fingerprint !== "string") throw new Error("Open the preview first.");
     await applyCatalogImport(await fileBuffer(form), fingerprint);
   });
+}
+
+// ─── Actlets (2026-11-29) ────────────────────────────────────────────────────
+
+export async function createIntensityActletAction(actId: string, name: string, points: number, groupId: string | null = null) {
+  return run(() => createIntensityActlet(actId, name, points, groupId));
+}
+export async function updateIntensityActletAction(
+  id: string,
+  data: { name?: string; description?: string | null; points?: number; groupId?: string | null },
+) {
+  return run(() => updateIntensityActlet(id, data));
+}
+export async function moveIntensityActletAction(id: string, direction: -1 | 1) {
+  return run(() => moveIntensityActlet(id, direction));
+}
+export async function setIntensityActletTagsAction(id: string, tagDefinitionIds: string[]) {
+  return run(() => setIntensityActletTags(id, tagDefinitionIds));
+}
+/** What deleting an actlet would take with it — read before asking */
+export async function getIntensityActletUsageAction(id: string) {
+  return withTenantFromHeaders(() => getIntensityActletUsage(id));
+}
+export async function deleteIntensityActletAction(id: string) {
+  return run(() => deleteIntensityActlet(id));
+}
+export async function createIntensityActletGroupAction(actId: string, name: string) {
+  return run(() => createIntensityActletGroup(actId, name));
+}
+export async function renameIntensityActletGroupAction(id: string, name: string) {
+  return run(() => renameIntensityActletGroup(id, name));
+}
+export async function deleteIntensityActletGroupAction(id: string) {
+  return run(() => deleteIntensityActletGroup(id));
 }

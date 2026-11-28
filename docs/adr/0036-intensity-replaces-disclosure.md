@@ -252,3 +252,34 @@ and a grid selection:
   hidden until refined (⇧⏎ / Extras ▸) for one person.
 - The session panel stays tick-only. `SessionContribution.intensityReviewedAt` is dropped
   (`20261128120000_drop_intensity_reviewed`).
+
+## Amendment 2026-11-29 — actlets
+
+Some acts cover several things (Flaunting Pussy: a very wide spread, or a close-up), and some acts have a hurdle of
+their own on top of the act (Vaginal Sex in an unusual position). Extras do not fit: they are global, for every act of
+the scenarios they count in, and inherited per session. Modelled on qualifiers that are allowed per base element and
+never stand alone (MeSH allowable qualifiers, ICD-11 extension codes, ISU features, the diving DD components, a POS
+variation vs modifier):
+
+1. **An actlet belongs to one act** (`IntensityActlet`, cascade with its act): a name, a description and **points**
+   in 0.5 steps — 0 is a pure refinement, negative ones too, like extras. It is chosen only on its act; act + actlet
+   counts as an act of its own. Word: *actlet* (rejected: "variant" — sounds exclusive; "detail" — the Composer's
+   shot tier).
+2. **Where it is recorded:** a tick under the act's tick (`ContributionActActlet`, also without a photo) and a mark
+   per evidence photo (`ContributionActMediaActlet`, a foreign key onto `ContributionActMedia`). Marking a photo ticks
+   the actlet (and the act) where missing. The base is implied — never ticked in addition.
+3. **Combinable;** an optional **actlet group** of the act (`IntensityActletGroup`) allows one of it per photo.
+4. **Value:** the occurrences of a ticked act are each evidence photo (level + Σ its actlets' points), each actlet
+   ticked without a photo (level + its points), and with neither the level alone; the act's value is the highest
+   occurrence, then extras, the cap and Max as before. A photo's value counts only its own actlets.
+5. **One fact, one store.** Ticks and marks hang on the act's tick and evidence with cascade: unlinking a photo,
+   unticking an act, merging or deleting an actlet leaves nothing behind. An actlet **implies tags**
+   (`IntensityActletTag`, references only): a marked photo is found by them and their ancestors when querying — they
+   are never written to the photo (two stores would drift, as §9 says of acts as tags). A photo already carrying all
+   of an actlet's tags only *suggests* it.
+6. **Display:** the person's ladder shows a card per combination present (Flaunting Pussy · Close-up + Wide spread)
+   with exactly its photos.
+7. **Rating rule §1 revised:** a detail that specifies the hurdle (or carries points) is an actlet; a detail that
+   describes the photo (framing, pose, object) stays a Composer tag.
+8. An existing act can be **made an actlet** of another act, losslessly (ticks, evidence and extras move; the old
+   act goes).

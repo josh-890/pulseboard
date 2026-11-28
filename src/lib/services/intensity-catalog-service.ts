@@ -87,7 +87,22 @@ export async function getIntensityCatalog() {
       include: {
         acts: {
           orderBy: [{ level: "asc" }, { sortOrder: "asc" }, { name: "asc" }],
-          include: { _count: { select: { contributions: true } } },
+          include: {
+            _count: { select: { contributions: true } },
+            actlets: {
+              orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+              select: {
+                id: true,
+                name: true,
+                description: true,
+                points: true,
+                groupId: true,
+                tags: { select: { tagDefinition: { select: { id: true, name: true, group: { select: { name: true, color: true } } } } } },
+                _count: { select: { ticks: true, marks: true } },
+              },
+            },
+            actletGroups: { orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true } },
+          },
         },
       },
     }),
@@ -426,6 +441,122 @@ export async function deleteIntensityAct(id: string) {
   const used = await prisma.contributionAct.count({ where: { actId: id } });
   if (used > 0) throw new Error(`Ticked in ${used} ${used === 1 ? "session" : "sessions"}.`);
   await prisma.intensityAct.delete({ where: { id } });
+}
+
+// ─── Actlets (2026-11-29) ────────────────────────────────────────────────────
+// A refinement (0 points) or a bonus that belongs to one act alone. Ticks and
+// per-photo marks hang on the act's ticks and evidence with cascade, so nothing
+// is left behind when a photo is unlinked, an act unticked or an actlet deleted.
+// Its tags are only referenced: the search finds a marked photo by them.
+
+/** The actlet's own act: a group or a sibling must belong to it */
+async function checkActletGroup(tx: Prisma.TransactionClient, actId: string, groupId: string | null | undefined) {
+  if (!groupId) return;
+  const g = await tx.intensityActletGroup.findUnique({ where: { id: groupId }, select: { actId: true } });
+  if (!g || g.actId !== actId) throw new Error("That group belongs to another act.");
+}
+
+/**
+ * Putting an actlet into a group must not leave a photo marked with two of the
+ * group — at most one of a group counts per photo.
+ */
+async function checkActletGroupStaysSingle(tx: Prisma.TransactionClient, actletId: string, groupId: string) {
+  const [row] = await tx.$queryRaw<{ n: bigint }[]>`
+    SELECT count(*)::bigint AS n FROM "ContributionActMediaActlet" a
+    JOIN "ContributionActMediaActlet" b ON b."contributionActId" = a."contributionActId" AND b."mediaItemId" = a."mediaItemId" AND b."actletId" <> a."actletId"
+    JOIN "IntensityActlet" bl ON bl.id = b."actletId"
+    WHERE a."actletId" = ${actletId} AND bl."groupId" = ${groupId}`;
+  const n = Number(row?.n ?? 0);
+  if (n > 0) throw new Error(`${n === 1 ? "A photo shows" : `${n} photos show`} it together with another actlet of that group — take one off first.`);
+}
+
+export async function createIntensityActlet(actId: string, name: string, points: number, groupId: string | null = null) {
+  checkPoints(points);
+  return prisma.$transaction(async (tx) => {
+    await checkActletGroup(tx, actId, groupId);
+    const sortOrder = await nextSortOrder(tx.intensityActlet.aggregate({ where: { actId }, _max: { sortOrder: true } }));
+    return tx.intensityActlet.create({ data: { actId, name: cleanName(name), points, groupId, sortOrder } });
+  });
+}
+
+export async function updateIntensityActlet(
+  id: string,
+  data: { name?: string; description?: string | null; points?: number; groupId?: string | null },
+) {
+  if (data.points !== undefined) checkPoints(data.points);
+  return prisma.$transaction(async (tx) => {
+    const before = await tx.intensityActlet.findUniqueOrThrow({ where: { id }, select: { actId: true } });
+    if (data.groupId !== undefined) {
+      await checkActletGroup(tx, before.actId, data.groupId);
+      if (data.groupId) await checkActletGroupStaysSingle(tx, id, data.groupId);
+    }
+    return tx.intensityActlet.update({
+      where: { id },
+      data: {
+        ...(data.name !== undefined && { name: cleanName(data.name) }),
+        ...(data.description !== undefined && { description: data.description?.trim() || null }),
+        ...(data.points !== undefined && { points: data.points }),
+        ...(data.groupId !== undefined && { groupId: data.groupId }),
+      },
+    });
+  });
+}
+
+/** Up or down among its act's actlets */
+export async function moveIntensityActlet(id: string, direction: -1 | 1) {
+  await prisma.$transaction(async (tx) => {
+    const { actId } = await tx.intensityActlet.findUniqueOrThrow({ where: { id }, select: { actId: true } });
+    const all = await tx.intensityActlet.findMany({ where: { actId }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true } });
+    const order = all.map((a) => a.id);
+    const at = order.indexOf(id);
+    const to = at + direction;
+    if (at < 0 || to < 0 || to >= order.length) return;
+    [order[at], order[to]] = [order[to]!, order[at]!];
+    for (const [sortOrder, aid] of order.entries()) await tx.intensityActlet.update({ where: { id: aid }, data: { sortOrder } });
+  });
+}
+
+/** The tags an actlet implies — replaced as a whole */
+export async function setIntensityActletTags(id: string, tagDefinitionIds: string[]) {
+  const ids = [...new Set(tagDefinitionIds)];
+  await prisma.$transaction(async (tx) => {
+    await tx.intensityActletTag.deleteMany({ where: { actletId: id } });
+    if (ids.length) await tx.intensityActletTag.createMany({ data: ids.map((tagDefinitionId) => ({ actletId: id, tagDefinitionId })) });
+  });
+}
+
+/** What deleting an actlet takes with it: its ticks and the photos marked with it */
+export async function getIntensityActletUsage(id: string) {
+  const [ticks, photos, sessions] = await Promise.all([
+    prisma.contributionActActlet.count({ where: { actletId: id } }),
+    prisma.contributionActMediaActlet.count({ where: { actletId: id } }),
+    prisma.$queryRaw<{ n: bigint }[]>`
+      SELECT count(DISTINCT sc."sessionId")::bigint AS n FROM "ContributionActActlet" t
+      JOIN "ContributionAct" ca ON ca.id = t."contributionActId" JOIN "SessionContribution" sc ON sc.id = ca."contributionId"
+      WHERE t."actletId" = ${id}`,
+  ]);
+  return { ticks, photos, sessions: Number(sessions[0]?.n ?? 0) };
+}
+
+export type IntensityActletUsage = Awaited<ReturnType<typeof getIntensityActletUsage>>;
+
+/** Deletes an actlet with its ticks and marks (cascade) — the panel asks first, naming the usage */
+export async function deleteIntensityActlet(id: string) {
+  await prisma.intensityActlet.delete({ where: { id } });
+}
+
+export async function createIntensityActletGroup(actId: string, name: string) {
+  const sortOrder = await nextSortOrder(prisma.intensityActletGroup.aggregate({ where: { actId }, _max: { sortOrder: true } }));
+  return prisma.intensityActletGroup.create({ data: { actId, name: cleanName(name), sortOrder } });
+}
+
+export async function renameIntensityActletGroup(id: string, name: string) {
+  return prisma.intensityActletGroup.update({ where: { id }, data: { name: cleanName(name) } });
+}
+
+/** Deletes a group; its actlets stay, ungrouped */
+export async function deleteIntensityActletGroup(id: string) {
+  await prisma.intensityActletGroup.delete({ where: { id } });
 }
 
 // ─── Extra groups ────────────────────────────────────────────────────────────

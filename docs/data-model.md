@@ -312,6 +312,8 @@ TagGroup (domain · typicalLevel? · kind · isExclusive · color)
   copy clears it (unrated / to review / done are derived).
   **ContributionActExtra** — an act's departure from the inherited extras (`mode` ADD | DROP). Values are computed.
   **ContributionActMedia** (slice 3b) — a photo as evidence for a ticked act: PK (contributionActId, mediaItemId), both FKs cascade; only photos of the act's session (checked in the service).
+- **IntensityActlet** (2026-11-29) — a refinement (0) or bonus of one act: actId (cascade), name (unique per act), description, `points` (0.5 steps, negative too), groupId → **IntensityActletGroup** (actId, name; at most one of a group per photo; SetNull), sortOrder. **IntensityActletTag** (actletId, tagDefinitionId; both cascade) — tags it implies for search, never written to photos.
+  **ContributionActActlet** (contributionActId, actletId) — an actlet ticked on a person's act in a session (cascade both). **ContributionActMediaActlet** (contributionActId, mediaItemId, actletId) — an evidence photo shows the act with the actlet; composite FK onto ContributionActMedia (cascade), so unlinking the photo takes the mark.
 
 ---
 

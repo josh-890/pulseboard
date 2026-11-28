@@ -343,10 +343,10 @@ model Person {
 
   aliases                  PersonAlias[]
   eras                     Era[]
-  relationships            PersonRelationship[]       @relation("RelationshipFrom")
-  relatedTo                PersonRelationship[]       @relation("RelationshipTo")
-  claimsAsSubject          ClaimedCollaboration[]     @relation("ClaimSubject")
-  claimsAsCounterpart      ClaimedCollaboration[]     @relation("ClaimCounterpart")
+  relationships            PersonRelationship[]        @relation("RelationshipFrom")
+  relatedTo                PersonRelationship[]        @relation("RelationshipTo")
+  claimsAsSubject          ClaimedCollaboration[]      @relation("ClaimSubject")
+  claimsAsCounterpart      ClaimedCollaboration[]      @relation("ClaimCounterpart")
   bodyMarks                BodyMark[]
   digitalIdentities        PersonDigitalIdentity[]
   bodyModifications        BodyModification[]
@@ -359,12 +359,12 @@ model Person {
   resolvedCredits          SetCreditRaw[]
   archiveAttributions      ArchiveFolderAttribution[]
   personMediaLinks         PersonMediaLink[]
-  referenceSession         Session?                   @relation("ReferenceSession")
+  referenceSession         Session?                    @relation("ReferenceSession")
   mediaCollections         MediaCollection[]
   personTags               PersonTag[]
-  stagingSetsAsSubject     StagingSet[]               @relation("StagingSetSubject")
+  stagingSetsAsSubject     StagingSet[]                @relation("StagingSetSubject")
   research                 PersonResearch[]
-  coverBaskets             CoverBasket[]              @relation("PersonCoverBaskets")
+  coverBaskets             CoverBasket[]               @relation("PersonCoverBaskets")
   currentState             PersonCurrentState?
   importDeclines           ImportDeclineLog[]
   deletionTombstones       ItemDeletionTombstone[]
@@ -373,13 +373,13 @@ model Person {
   backgroundInMedia        MediaItemBackgroundPerson[]
   aliasPromotionDismissals AliasPromotionDismissal[]
 
-  createdAt DateTime @default(now())
+  createdAt            DateTime             @default(now())
+  /// Photo tags that describe this person (ADR-0043)
+  mediaTagAttributions MediaItemTagPerson[]
 
   @@index([status])
   @@index([watching])
   @@index([isFavorite])
-  /// Photo tags that describe this person (ADR-0043)
-  mediaTagAttributions MediaItemTagPerson[]
 }
 
 model PersonAlias {
@@ -689,21 +689,21 @@ model ContactChannelAlias {
 /// the newest file; disagreements between files are kept, not hidden. Read only
 /// by the archive matcher and the catalogue-sets view.
 model CatalogueSet {
-  coverId     String     @id
+  coverId       String     @id
   /// Release date from the newest file; null when the source says 0000-00-00
-  date        DateTime?  @db.Date
+  date          DateTime?  @db.Date
   /// Other dates other files gave — the matcher tries every one
-  altDates    DateTime[] @db.Date
-  channelName String
-  title       String
-  isVideo     Boolean    @default(false)
-  castIcgIds  String[]
+  altDates      DateTime[] @db.Date
+  channelName   String
+  title         String
+  isVideo       Boolean    @default(false)
+  castIcgIds    String[]
   /// What the files disagree on, e.g. { "title": ["A", "B"] }
   disagreements Json?
   /// Date of the newest file that gave title, date and channel — newest wins
-  sourceDate  DateTime?  @db.Date
+  sourceDate    DateTime?  @db.Date
   /// The run that first brought it — Undo of that run removes it
-  createdRunId String?
+  createdRunId  String?
 
   @@index([date])
   @@index([createdRunId])
@@ -741,27 +741,27 @@ model CatalogueRun {
 /// the problem list hang off. Never a Person, never a Contact by itself.
 model CatalogueFolder {
   /// `<Initial>\<Name_(ICG-ID)>` relative to the catalogue root
-  path       String    @id
+  path        String    @id
   /// Valid identity, or null when quarantined
-  icgId      String?
-  name       String
+  icgId       String?
+  name        String
   /// "contact", "person" (a developed Person — hint only) or "quarantined"
-  kind       String
+  kind        String
   /// Import file names, sizes and times plus image names — what changed means re-sent
-  signature  String
-  newestFile String?
-  newestDate DateTime? @db.Date
+  signature   String
+  newestFile  String?
+  newestDate  DateTime? @db.Date
   /// The newest import file in MinIO (gzip) — Develop and the Person hint read it
-  fileKey    String?
+  fileKey     String?
   /// A Person's folder only: what the newer file would bring ({fileDate, newSets,
   /// changedValues}), null when it is not newer or brings nothing (ADR-0038 S6)
   hint        Json?
   /// The file the hint was worked out for — differs from fileKey → work it out again
   hintFileKey String?
-  firstRunId String
-  lastRunId  String
-  goneAt     DateTime?
-  updatedAt  DateTime  @updatedAt
+  firstRunId  String
+  lastRunId   String
+  goneAt      DateTime?
+  updatedAt   DateTime  @updatedAt
 
   problems CatalogueProblem[]
 
@@ -1394,17 +1394,21 @@ model MediaItem {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  setMediaItems    SetMediaItem[]
-  personMediaLinks PersonMediaLink[]
-  coverForSets     Set[]                   @relation("SetCoverMedia")
-  coverForSessions Session[]               @relation("SessionCoverMedia")
-  collectionItems  MediaCollectionItem[]
-  comparisonItems  ComparisonItem[]
-  mediaItemTags    MediaItemTag[]
-  hiddenPersons    MediaItemHiddenPerson[]
-  shownPersons     MediaItemShownPerson[]
+  setMediaItems     SetMediaItem[]
+  personMediaLinks  PersonMediaLink[]
+  coverForSets      Set[]                       @relation("SetCoverMedia")
+  coverForSessions  Session[]                   @relation("SessionCoverMedia")
+  collectionItems   MediaCollectionItem[]
+  comparisonItems   ComparisonItem[]
+  mediaItemTags     MediaItemTag[]
+  hiddenPersons     MediaItemHiddenPerson[]
+  shownPersons      MediaItemShownPerson[]
   backgroundPersons MediaItemBackgroundPerson[]
-  actEvidence      ContributionActMedia[]
+  actEvidence       ContributionActMedia[]
+  /// Used as a tag's example (ADR-0042)
+  tagExamples       TagExample[]
+  /// Whom its tags describe (ADR-0043)
+  tagPersons        MediaItemTagPerson[]
 
   @@index([sessionId])
   @@index([hash])
@@ -1417,10 +1421,6 @@ model MediaItem {
   @@index([archiveRetry])
   @@index([sessionId, role])
   @@index([tone])
-  /// Used as a tag's example (ADR-0042)
-  tagExamples TagExample[]
-  /// Whom its tags describe (ADR-0043)
-  tagPersons MediaItemTagPerson[]
 }
 
 // A "standardized motif" definition for a profile slot: the output geometry +
@@ -1483,8 +1483,8 @@ model SessionContribution {
   eraId              String?
   era                Era?                       @relation(fields: [eraId], references: [id], onDelete: SetNull)
 
-  intensityExtras     ContributionExtra[]
-  intensityActs       ContributionAct[]
+  intensityExtras ContributionExtra[]
+  intensityActs   ContributionAct[]
 
   @@unique([sessionId, personId, roleDefinitionId])
   @@index([resolvedAliasId])
@@ -2018,18 +2018,21 @@ model IntensityScenario {
 }
 
 model IntensityAct {
-  id            String               @id @default(cuid())
+  id            String                 @id @default(cuid())
   scenarioId    String
-  scenario      IntensityScenario    @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+  scenario      IntensityScenario      @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
   name          String
   description   String?
   /// In 0.5 steps
   level         Float
   /// Manual order within its cell (scenario × level), from 0
-  sortOrder     Int                  @default(0)
+  sortOrder     Int                    @default(0)
   contributions ContributionAct[]
   presets       IntensityPresetAct[]
-  createdAt     DateTime             @default(now())
+  /// Its actlets (2026-11-29): refinements and bonuses that belong to this act alone
+  actlets       IntensityActlet[]
+  actletGroups  IntensityActletGroup[]
+  createdAt     DateTime               @default(now())
 
   @@unique([scenarioId, name])
   @@index([scenarioId])
@@ -2094,21 +2097,98 @@ model ContributionExtra {
   @@index([extraId])
 }
 
+/// An actlet (2026-11-29, ADR-0036 amendment): a refinement (0 points) or a
+/// bonus that belongs to one act alone — chosen only on that act; act + actlet
+/// counts as an act of its own. It implies tags (for search), never writes them.
+model IntensityActlet {
+  id          String                       @id @default(cuid())
+  actId       String
+  act         IntensityAct                 @relation(fields: [actId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  /// Added to the act's level, in 0.5 steps — negative ones too, like extras
+  points      Float                        @default(0)
+  /// At most one actlet of a group per photo
+  groupId     String?
+  group       IntensityActletGroup?        @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  sortOrder   Int                          @default(0)
+  tags        IntensityActletTag[]
+  ticks       ContributionActActlet[]
+  marks       ContributionActMediaActlet[]
+  createdAt   DateTime                     @default(now())
+
+  @@unique([actId, name])
+  @@index([groupId])
+}
+
+/// Actlets of one act of which a photo shows at most one (2026-11-29)
+model IntensityActletGroup {
+  id        String            @id @default(cuid())
+  actId     String
+  act       IntensityAct      @relation(fields: [actId], references: [id], onDelete: Cascade)
+  name      String
+  sortOrder Int               @default(0)
+  actlets   IntensityActlet[]
+  createdAt DateTime          @default(now())
+
+  @@unique([actId, name])
+}
+
+/// A tag an actlet implies (2026-11-29): a photo marked with the actlet is found
+/// by the tag (and its ancestors) — derived when querying, never stored on the photo
+model IntensityActletTag {
+  actletId        String
+  actlet          IntensityActlet @relation(fields: [actletId], references: [id], onDelete: Cascade)
+  tagDefinitionId String
+  tagDefinition   TagDefinition   @relation(fields: [tagDefinitionId], references: [id], onDelete: Cascade)
+
+  @@id([actletId, tagDefinitionId])
+  @@index([tagDefinitionId])
+}
+
+/// An actlet ticked on a person's act in a session (2026-11-29) — also without a photo
+model ContributionActActlet {
+  contributionActId String
+  contributionAct   ContributionAct @relation(fields: [contributionActId], references: [id], onDelete: Cascade)
+  actletId          String
+  actlet            IntensityActlet @relation(fields: [actletId], references: [id], onDelete: Cascade)
+  createdAt         DateTime        @default(now())
+
+  @@id([contributionActId, actletId])
+  @@index([actletId])
+}
+
+/// An evidence photo shows the act with this actlet (2026-11-29) — hangs on the
+/// evidence itself: unlinking the photo takes the mark with it
+model ContributionActMediaActlet {
+  contributionActId String
+  mediaItemId       String
+  evidence          ContributionActMedia @relation(fields: [contributionActId, mediaItemId], references: [contributionActId, mediaItemId], onDelete: Cascade)
+  actletId          String
+  actlet            IntensityActlet      @relation(fields: [actletId], references: [id], onDelete: Cascade)
+  createdAt         DateTime             @default(now())
+
+  @@id([contributionActId, mediaItemId, actletId])
+  @@index([actletId])
+  @@index([mediaItemId])
+}
+
 /// An act a person did in a session
 model ContributionAct {
-  id             String                 @id @default(cuid())
+  id             String                  @id @default(cuid())
   contributionId String
-  contribution   SessionContribution    @relation(fields: [contributionId], references: [id], onDelete: Cascade)
+  contribution   SessionContribution     @relation(fields: [contributionId], references: [id], onDelete: Cascade)
   actId          String
-  act            IntensityAct           @relation(fields: [actId], references: [id])
+  act            IntensityAct            @relation(fields: [actId], references: [id])
   notes          String?
   extras         ContributionActExtra[]
   media          ContributionActMedia[]
+  actlets        ContributionActActlet[]
   setExclusions  SetActExclusion[]
   /// Ticked by this preset (provenance, 2026-10-24) — null: by hand
   presetId       String?
-  preset         IntensityPreset?       @relation(fields: [presetId], references: [id], onDelete: SetNull)
-  createdAt      DateTime               @default(now())
+  preset         IntensityPreset?        @relation(fields: [presetId], references: [id], onDelete: SetNull)
+  createdAt      DateTime                @default(now())
 
   @@unique([contributionId, actId])
   @@index([actId])
@@ -2148,10 +2228,12 @@ model SetActExclusion {
 /// A photo of the session as evidence for a ticked act of one person (slice 3b)
 model ContributionActMedia {
   contributionActId String
-  contributionAct   ContributionAct @relation(fields: [contributionActId], references: [id], onDelete: Cascade)
+  contributionAct   ContributionAct              @relation(fields: [contributionActId], references: [id], onDelete: Cascade)
   mediaItemId       String
-  mediaItem         MediaItem       @relation(fields: [mediaItemId], references: [id], onDelete: Cascade)
-  createdAt         DateTime        @default(now())
+  mediaItem         MediaItem                    @relation(fields: [mediaItemId], references: [id], onDelete: Cascade)
+  /// The actlets this photo shows the act with (2026-11-29)
+  actlets           ContributionActMediaActlet[]
+  createdAt         DateTime                     @default(now())
 
   @@id([contributionActId, mediaItemId])
   @@index([mediaItemId])
@@ -2183,27 +2265,27 @@ enum TagGroupKind {
 }
 
 model TagGroup {
-  id           String          @id @default(cuid())
-  name         String          @unique
-  slug         String          @unique
-  color        String          @default("#6b7280")
-  description  String?
-  isExclusive  Boolean         @default(false)
+  id               String                 @id @default(cuid())
+  name             String                 @unique
+  slug             String                 @unique
+  color            String                 @default("#6b7280")
+  description      String?
+  isExclusive      Boolean                @default(false)
   /// Composer facet choice (ADR-0043): ONE value per person (a pick replaces), or MANY.
   /// Separate from isExclusive, which is per photo — a duo may hold two values of a ONE facet.
-  composerChoice FacetChoice   @default(MANY)
+  composerChoice   FacetChoice            @default(MANY)
   /// ADR-0043: the level where no context has a say (IMPOSSIBLE = asked only when a context asks)
-  composerDefault RelevanceLevel @default(POSSIBLE)
+  composerDefault  RelevanceLevel         @default(POSSIBLE)
   /// Example framing per facet (ADR-0043), overriding the path's rule; null = inherit
-  framingFill  Float?
-  framingTop   Float?
-  tileAspect   String?
-  domain       TagDomain       @default(ANY)
-  typicalLevel TagLevel?
-  kind         TagGroupKind    @default(DESCRIPTIVE)
-  sortOrder    Int             @default(0)
-  createdAt    DateTime        @default(now())
-  tags         TagDefinition[]
+  framingFill      Float?
+  framingTop       Float?
+  tileAspect       String?
+  domain           TagDomain              @default(ANY)
+  typicalLevel     TagLevel?
+  kind             TagGroupKind           @default(DESCRIPTIVE)
+  sortOrder        Int                    @default(0)
+  createdAt        DateTime               @default(now())
+  tags             TagDefinition[]
   /// Composer sections showing this group (ADR-0042)
   composerSections ComposerSectionGroup[]
   /// The state matrix rule when this is a state group (Damage, Wet, Lift …)
@@ -2218,44 +2300,46 @@ model TagGroup {
 // `parentId` is implication: a tag counts as its parent when filtering
 // (swimwear finds bikini). One parent, acyclic — enforced in tag-service.
 model TagDefinition {
-  id                String             @id @default(cuid())
-  groupId           String
-  group             TagGroup           @relation(fields: [groupId], references: [id])
-  parentId          String?
-  parent            TagDefinition?     @relation("TagHierarchy", fields: [parentId], references: [id])
-  children          TagDefinition[]    @relation("TagHierarchy")
-  name              String
-  slug              String
-  nameNorm          String?
-  description       String?
-  typicalLevel      TagLevel?
-  sortOrder         Int                @default(0)
-  createdAt         DateTime           @default(now())
-  personTags        PersonTag[]
-  sessionTags       SessionTag[]
-  mediaItemTags     MediaItemTag[]
-  setTags           SetTag[]
-  projectTags       ProjectTag[]
-  aliases           TagAlias[]
-  slots             TagSlot[]
-  archiveFolderTags ArchiveFolderTag[]
-  channelTags       ChannelTag[]
-  labelTags         LabelTag[]
-  artistTags        ArtistTag[]
+  id                 String               @id @default(cuid())
+  groupId            String
+  group              TagGroup             @relation(fields: [groupId], references: [id])
+  parentId           String?
+  parent             TagDefinition?       @relation("TagHierarchy", fields: [parentId], references: [id])
+  children           TagDefinition[]      @relation("TagHierarchy")
+  name               String
+  slug               String
+  nameNorm           String?
+  description        String?
+  typicalLevel       TagLevel?
+  sortOrder          Int                  @default(0)
+  createdAt          DateTime             @default(now())
+  personTags         PersonTag[]
+  sessionTags        SessionTag[]
+  mediaItemTags      MediaItemTag[]
+  setTags            SetTag[]
+  projectTags        ProjectTag[]
+  aliases            TagAlias[]
+  slots              TagSlot[]
+  archiveFolderTags  ArchiveFolderTag[]
+  channelTags        ChannelTag[]
+  labelTags          LabelTag[]
+  artistTags         ArtistTag[]
   /// Further parents beyond `parentId` — a tag may imply several (ADR-0042).
   /// `parentId` stays the first parent: the tree shows the tag under it.
-  extraParents      TagExtraParent[]   @relation("TagExtraParentChild")
-  extraChildren     TagExtraParent[]   @relation("TagExtraParentParent")
-  confusables       TagConfusable[]    @relation("TagConfusableA")
-  confusedBy        TagConfusable[]    @relation("TagConfusableB")
-  stateRuleTargets  TagStateRuleTarget[]
-  stateRuleGeneric  TagStateRule[]     @relation("TagStateRuleGeneric")
-  examples          TagExample[]
+  extraParents       TagExtraParent[]     @relation("TagExtraParentChild")
+  /// Actlets that imply this tag (2026-11-29)
+  actletTags         IntensityActletTag[]
+  extraChildren      TagExtraParent[]     @relation("TagExtraParentParent")
+  confusables        TagConfusable[]      @relation("TagConfusableA")
+  confusedBy         TagConfusable[]      @relation("TagConfusableB")
+  stateRuleTargets   TagStateRuleTarget[]
+  stateRuleGeneric   TagStateRule[]       @relation("TagStateRuleGeneric")
+  examples           TagExample[]
   /// A user-uploaded line drawing shown on the Composer tile (ADR-0043), a MinIO key
-  drawingKey        String?
+  drawingKey         String?
   /// A Region tag's link to the body-region catalogue (src/lib/constants/body-regions.ts)
-  regionCatalogId   String?
-  relevanceAsContext TagRelevance[]  @relation("TagRelevanceContext")
+  regionCatalogId    String?
+  relevanceAsContext TagRelevance[]       @relation("TagRelevanceContext")
   personAttributions MediaItemTagPerson[]
 
   @@unique([groupId, name])
@@ -2351,15 +2435,15 @@ model ComposerPath {
 }
 
 model ComposerSection {
-  id         String                 @id @default(cuid())
-  pathId     String
-  path       ComposerPath           @relation(fields: [pathId], references: [id], onDelete: Cascade)
-  name       String
-  sortOrder  Int                    @default(0)
-  kind       ComposerSectionKind    @default(TILES)
+  id        String                 @id @default(cuid())
+  pathId    String
+  path      ComposerPath           @relation(fields: [pathId], references: [id], onDelete: Cascade)
+  name      String
+  sortOrder Int                    @default(0)
+  kind      ComposerSectionKind    @default(TILES)
   /// Offered in pass mode (one section, photo by photo, keys 1–9)
-  passable   Boolean                @default(false)
-  groups     ComposerSectionGroup[]
+  passable  Boolean                @default(false)
+  groups    ComposerSectionGroup[]
 
   @@unique([pathId, name])
   @@map("composer_section")
@@ -2381,14 +2465,14 @@ model ComposerSectionGroup {
 // combination by a pattern (`torn-{x}`); the combination implies the garment and
 // the generic state tag (torn-clothes).
 model TagStateRule {
-  id             String               @id @default(cuid())
-  stateGroupId   String               @unique
-  stateGroup     TagGroup             @relation(fields: [stateGroupId], references: [id], onDelete: Cascade)
-  genericTagId   String
-  genericTag     TagDefinition        @relation("TagStateRuleGeneric", fields: [genericTagId], references: [id], onDelete: Cascade)
+  id           String               @id @default(cuid())
+  stateGroupId String               @unique
+  stateGroup   TagGroup             @relation(fields: [stateGroupId], references: [id], onDelete: Cascade)
+  genericTagId String
+  genericTag   TagDefinition        @relation("TagStateRuleGeneric", fields: [genericTagId], references: [id], onDelete: Cascade)
   /// `{x}` stands for the garment's name: `torn-{x}`, `{x}-pull`
-  namePattern    String
-  targets        TagStateRuleTarget[]
+  namePattern  String
+  targets      TagStateRuleTarget[]
 
   @@map("tag_state_rule")
 }
@@ -2461,13 +2545,13 @@ model ComposerPreset {
 
 // One garment group, or one garment tag, a state applies to
 model TagStateRuleTarget {
-  id       String         @id @default(cuid())
-  ruleId   String
-  rule     TagStateRule   @relation(fields: [ruleId], references: [id], onDelete: Cascade)
-  groupId  String?
-  group    TagGroup?      @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  tagId    String?
-  tag      TagDefinition? @relation(fields: [tagId], references: [id], onDelete: Cascade)
+  id           String         @id @default(cuid())
+  ruleId       String
+  rule         TagStateRule   @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+  groupId      String?
+  group        TagGroup?      @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  tagId        String?
+  tag          TagDefinition? @relation(fields: [tagId], references: [id], onDelete: Cascade)
   /// A combination name that breaks the pattern: panties → panty-pull
   nameOverride String?
 
@@ -2981,12 +3065,12 @@ model StagingSet {
   sibling   StagingSet? @relation("StagingSetSibling", fields: [siblingId], references: [id])
   siblingOf StagingSet? @relation("StagingSetSibling")
 
-  createdAt         DateTime              @default(now())
-  updatedAt         DateTime              @updatedAt
+  createdAt         DateTime               @default(now())
+  updatedAt         DateTime               @updatedAt
   coherenceSnapshot SetCoherenceSnapshot?
   archiveLinks      ArchiveLink[]
   coverRequest      CatalogueCoverRequest?
-  basketItems       CoverBasketItem[]     @relation("BasketItemMatch")
+  basketItems       CoverBasketItem[]      @relation("BasketItemMatch")
 
   @@unique([importItemId, isVideo])
   @@index([externalId])

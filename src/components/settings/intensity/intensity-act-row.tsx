@@ -133,6 +133,15 @@ export function IntensityActRow({
                 {act.name}
               </span>
             </IntensityHoverText>
+            {act.actlets.length > 0 && (
+              <span
+                className="text-muted-foreground block truncate px-1 text-[10px]"
+                title={act.actlets.map((a) => `${a.name} (${a.points > 0 ? "+" : ""}${a.points})`).join(" · ")}
+                data-testid="act-actlet-count"
+              >
+                + {act.actlets.length} {act.actlets.length === 1 ? "actlet" : "actlets"}
+              </span>
+            )}
           </div>
           {used > 0 && (
             <span

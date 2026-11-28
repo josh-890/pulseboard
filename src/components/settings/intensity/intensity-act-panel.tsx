@@ -31,6 +31,7 @@ import { formatPartialDateISO } from "@/lib/utils";
 import { IntensityStepInput } from "./intensity-step-input";
 import { useCatalogCall } from "./use-catalog-call";
 import { IntensityPanelShell } from "./intensity-panel-shell";
+import { IntensityActletsSection } from "./intensity-actlets-section";
 
 export type IntensityActPanelProps = {
   act: IntensityCatalog["scenarios"][number]["acts"][number];
@@ -165,6 +166,8 @@ export function IntensityActPanel({
           )}
         </InlineEditable>
       </div>
+
+      <IntensityActletsSection act={act} />
 
       <div className="space-y-1.5">
         <span className={LABEL}>
