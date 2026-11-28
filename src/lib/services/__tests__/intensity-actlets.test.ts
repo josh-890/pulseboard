@@ -114,7 +114,7 @@ describe("actlets", () => {
       data: [bonus.id, precise.id].map((actletId) => ({ contributionActId: ca.id, mediaItemId: media[0]!, actletId })),
     });
     const match = async (entity: "SESSION" | "MEDIA_ITEM", text: string, within: string[]) => {
-      const filter = await resolveTagFilterParam(text, entity);
+      const filter = (await resolveTagFilterParam(text, entity))!;
       return (await findTagMatchIds(entity, filter.resolved, within)).sort();
     };
     expect(await match("SESSION", "intensity:6.5", [ids.session!])).toEqual([ids.session]);
@@ -122,5 +122,45 @@ describe("actlets", () => {
     expect(await match("MEDIA_ITEM", "intensity:5", media)).toEqual([media[1]]);
     expect((await getPersonIntensity(ids.person!)).peak?.value).toBe(6.5);
     await prisma.contributionAct.delete({ where: { id: ca.id } });
+  });
+
+  it("on photos: ticks and links the act, marks the photo, replaces another of its group; Undo takes back only that", async () => {
+    const { applyActletToPhotos, undoApplyActletToPhotos, unmarkActletFromPhotos } = await import("@/lib/services/intensity-service");
+    const group = await createIntensityActletGroup(ids.act!, "Shot");
+    const near = await createIntensityActlet(ids.act!, "Near", 0, group.id);
+    const far = await createIntensityActlet(ids.act!, "Far", 0, group.id);
+    const first = await applyActletToPhotos([ids.person!], near.id, [media[0]!]);
+    const ca = first.undo.act.createdActIds[0]!;
+    expect(await prisma.contributionActMediaActlet.findMany({ where: { contributionActId: ca }, select: { actletId: true } })).toEqual([{ actletId: near.id }]);
+    const second = await applyActletToPhotos([ids.person!], far.id, [media[0]!]);
+    expect(second.undo.replaced).toEqual([{ contributionActId: ca, mediaItemId: media[0], actletId: near.id }]);
+    expect(await prisma.contributionActMediaActlet.findMany({ where: { contributionActId: ca }, select: { actletId: true } })).toEqual([{ actletId: far.id }]);
+    await undoApplyActletToPhotos(second.undo);
+    expect(await prisma.contributionActMediaActlet.findMany({ where: { contributionActId: ca }, select: { actletId: true } })).toEqual([{ actletId: near.id }]);
+    expect(await prisma.contributionActActlet.count({ where: { contributionActId: ca, actletId: far.id } })).toBe(0);
+    await unmarkActletFromPhotos([ids.person!], near.id, [media[0]!]);
+    expect(await prisma.contributionActMediaActlet.count({ where: { contributionActId: ca } })).toBe(0);
+    expect(await prisma.contributionActActlet.count({ where: { contributionActId: ca, actletId: near.id } })).toBe(1);
+    await undoApplyActletToPhotos(first.undo);
+    expect(await prisma.contributionAct.count({ where: { id: ca } })).toBe(0);
+  });
+
+  it("merging two contributions carries actlet ticks and marks into the act that stays", async () => {
+    const { mergeContributionIntensityInTx } = await import("@/lib/services/intensity-service");
+    const a = await createIntensityActlet(ids.act!, "Merged", 0.5);
+    // The absorbed side: another session's contribution (a merged session's), its photo moved along
+    const s2 = (await prisma.session.create({ data: { name: `${RUN} absorbed` } })).id;
+    const c2 = (await prisma.sessionContribution.create({ data: { sessionId: s2, personId: ids.person!, roleDefinitionId: "crd_model" } })).id;
+    const keep = await prisma.contributionAct.create({ data: { contributionId: ids.c!, actId: ids.act! } });
+    const gone = await prisma.contributionAct.create({ data: { contributionId: c2, actId: ids.act! } });
+    await prisma.contributionActMedia.create({ data: { contributionActId: gone.id, mediaItemId: media[1]! } });
+    await prisma.contributionActActlet.create({ data: { contributionActId: gone.id, actletId: a.id } });
+    await prisma.contributionActMediaActlet.create({ data: { contributionActId: gone.id, mediaItemId: media[1]!, actletId: a.id } });
+    await prisma.$transaction((tx) => mergeContributionIntensityInTx(tx, c2, ids.c!));
+    expect(await prisma.contributionActActlet.count({ where: { contributionActId: keep.id, actletId: a.id } })).toBe(1);
+    expect(await prisma.contributionActMediaActlet.count({ where: { contributionActId: keep.id, mediaItemId: media[1]!, actletId: a.id } })).toBe(1);
+    await prisma.sessionContribution.delete({ where: { id: c2 } });
+    await prisma.session.delete({ where: { id: s2 } });
+    await prisma.contributionAct.delete({ where: { id: keep.id } });
   });
 });

@@ -21,6 +21,7 @@ import {
   restoreContributionActsAction,
   undoIntensityPresetAction,
   setContributionActExtrasAction,
+  setContributionActActletAction,
   setActEvidenceAction,
   setContributionActNoteAction,
   setContributionsActAction,
@@ -429,6 +430,19 @@ export function SessionIntensityPanel({ sessionId, contributions, catalog, hints
         groups={catalog.groups}
         preset={fromPreset}
         onTick={(on) => tick(a.id, on)}
+        actlets={
+          single && mine?.id
+            ? (a.actlets ?? []).map((x) => ({
+                ...x,
+                ticked: (mine.actletIds ?? []).includes(x.id),
+                marked: Object.values(mine.marks ?? {}).filter((xs) => xs.includes(x.id)).length,
+              }))
+            : undefined
+        }
+        onActlet={(actletId, on) => {
+          if (!single || !mine?.id) return;
+          send({ kind: "actlet", contributionId: single.id, actId: a.id, actletId, ticked: on }, () => setContributionActActletAction(mine.id!, actletId, on));
+        }}
         onExtras={(extraIds) => {
           if (!single || !mine?.id) return;
           const overrides = overridesFor(state[single.id]!.extraIds, extraIds);

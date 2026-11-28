@@ -742,7 +742,11 @@ function SimpleLightbox({
               const parts = armedAct.parts.map((p) => ({ ...p, personIds: p.personIds.filter((id) => here.includes(id)) })).filter((p) => p.personIds.length);
               if (parts.length === 0) toast.message(`Nobody the act is armed for is on this photo`);
               for (const p of parts) {
-                if (e.shiftKey) photoIntensity.unlink([item], p.personIds, p.actId);
+                // An armed actlet (2026-11-29): P marks it (ticking and linking its act), ⇧P takes the mark off
+                if (p.actletId) {
+                  if (e.shiftKey) photoIntensity.unmarkActlet([item], p.personIds, p.actletId);
+                  else if (photoIntensity.actletStateAt([item], p.personIds, p.actletId).marked !== "all") photoIntensity.applyActlet([item], p.personIds, p.actletId);
+                } else if (e.shiftKey) photoIntensity.unlink([item], p.personIds, p.actId);
                 else if (photoIntensity.stateAt([item], p.personIds, p.actId).linked !== "all") photoIntensity.apply([item], p.personIds, p.actId);
               }
             } else if (!armedTag) toast.message("Nothing armed — Shift+T arms a tag, Shift+A an act");

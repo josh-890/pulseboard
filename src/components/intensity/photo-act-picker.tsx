@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeftRight, Camera, Check, ChevronDown, ChevronRight, History, Minus, Search, Users } from "lucide-react";
 import { IntensityValue } from "./intensity-value";
-import { formatIntensity } from "@/lib/intensity";
+import { formatIntensity, formatPoints } from "@/lib/intensity";
 import type { GalleryItem } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import type { ActRole, ActState, PhotoIntensity } from "./use-photo-intensity";
@@ -24,7 +24,7 @@ export type PhotoActPickerProps = {
 };
 
 /** What P paints: each act with whom it goes to (a giving/receiving act splits by role) */
-export type ArmedAct = { label: string; parts: { actId: string; personIds: string[] }[] };
+export type ArmedAct = { label: string; parts: { actId: string; personIds: string[]; actletId?: string }[] };
 
 type ActRef = { id: string; level: number };
 /** One line in the list: an act — or a giving/receiving pair shown as one */
@@ -71,6 +71,11 @@ function rowsOf(s: { id: string; name: string; acts: { id: string; name: string;
 
 const ROLES: ActRole[] = ["giving", "receiving", "both"];
 
+/** A quick pick's key: its actlet's id, or its act's */
+const quickKey = (q: QuickAct) => q.actlet?.id ?? q.act.id;
+/** "Act" or "Act · Actlet" */
+const quickLabel = (q: QuickAct) => (q.actlet ? `${q.act.name} · ${q.actlet.name}` : q.act.name);
+
 // Rating an act where it is seen (2026-11-28): who (the people on the photo),
 // which column (the one the photo suggests, the others as tabs), which act
 // (type to find it anywhere). A pick ticks it for the chosen people where
@@ -101,13 +106,10 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, onArm }
   // taken up afresh when the viewer pages or the people change
   const fresh = intensity.quickActs(items, chosen);
   const handKey = `${items.map((i) => i.id).join(",")}|${chosen.join(",")}`;
-  const [held, setHeld] = useState<{ key: string; order: string[] }>({ key: handKey, order: fresh.map((q) => q.act.id) });
-  if (held.key !== handKey) setHeld({ key: handKey, order: fresh.map((q) => q.act.id) });
-  const order = held.key === handKey ? held.order : fresh.map((q) => q.act.id);
-  const quick: QuickAct[] = [
-    ...order.flatMap((id) => fresh.filter((q) => q.act.id === id)),
-    ...fresh.filter((q) => !order.includes(q.act.id)),
-  ];
+  const [held, setHeld] = useState<{ key: string; order: string[] }>({ key: handKey, order: fresh.map(quickKey) });
+  if (held.key !== handKey) setHeld({ key: handKey, order: fresh.map(quickKey) });
+  const order = held.key === handKey ? held.order : fresh.map(quickKey);
+  const quick: QuickAct[] = [...order.flatMap((id) => fresh.filter((q) => quickKey(q) === id)), ...fresh.filter((q) => !order.includes(quickKey(q)))];
   const listRef = useRef<HTMLUListElement>(null);
 
   useEffect(() => {
@@ -162,14 +164,34 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, onArm }
 
   /** A quick pick: links (or takes back) the photos for those who have the act ticked — or arms it */
   function pickQuick(q: QuickAct) {
-    const parts = [{ actId: q.act.id, personIds: q.personIds }];
     if (onArm) {
-      intensity.noteUsed([q.act.id]);
-      onArm({ label: q.act.name, parts });
+      intensity.noteUsed([quickKey(q)]);
+      onArm({ label: quickLabel(q), parts: [{ actId: q.act.id, personIds: q.personIds, actletId: q.actlet?.id }] });
+      return;
+    }
+    if (q.actlet) {
+      if (intensity.actletStateAt(items, q.personIds, q.actlet.id).marked === "all") intensity.unmarkActlet(items, q.personIds, q.actlet.id);
+      else intensity.applyActlet(items, q.personIds, q.actlet.id);
       return;
     }
     if (intensity.stateAt(items, q.personIds, q.act.id).linked === "all") intensity.unlink(items, q.personIds, q.act.id);
     else intensity.apply(items, q.personIds, q.act.id);
+  }
+
+  /** Whether a quick pick is on these photos: its act linked — or, for an act + actlet, the actlet marked */
+  const quickOn = (q: QuickAct): ActState =>
+    q.actlet ? intensity.actletStateAt(items, q.personIds, q.actlet.id).marked : intensity.stateAt(items, q.personIds, q.act.id).linked;
+
+  /** An actlet chip under its act: mark it on these photos, or take the mark off — or arm it */
+  function toggleActlet(row: Row, actletId: string, name: string) {
+    if (!row.act || chosen.length === 0) return;
+    if (onArm) {
+      intensity.noteUsed([actletId]);
+      onArm({ label: `${row.name} · ${name}`, parts: [{ actId: row.act.id, personIds: chosen, actletId }] });
+      return;
+    }
+    if (intensity.actletStateAt(items, chosen, actletId).marked === "all") intensity.unmarkActlet(items, chosen, actletId);
+    else intensity.applyActlet(items, chosen, actletId);
   }
 
   /** The act whose own extras one person refines: a pair's by her role — none for both */
@@ -207,6 +229,12 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, onArm }
         return;
       }
       pick(row);
+    } else if (e.altKey && /^Digit[1-9]$/.test(e.code)) {
+      // ⌥1–9: the highlighted act's actlet of that number (2026-11-29)
+      e.preventDefault();
+      const row = rows[at];
+      const x = row?.act ? intensity.actletsOf(row.act.id)[Number(e.code.slice(5)) - 1] : undefined;
+      if (row && x) toggleActlet(row, x.id, x.name);
     } else if (!query && /^[1-9]$/.test(e.key) && !e.metaKey && !e.ctrlKey && !e.altKey) {
       // 1–9 with the search empty: the quick pick of that number (act names never start with a digit)
       e.preventDefault();
@@ -239,11 +267,12 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, onArm }
           </h3>
           <ul className="flex flex-wrap gap-1">
             {quick.map((q, i) => {
-              const st = intensity.stateAt(items, q.personIds, q.act.id);
+              const on = quickOn(q);
+              const label = quickLabel(q);
               const n = i < 9 ? i + 1 : null;
               const who = q.personIds.length < chosen.length ? ` — ${q.personIds.map(nameOf).join(", ")}` : "";
               return (
-                <li key={q.act.id} className="min-w-0 max-w-full">
+                <li key={quickKey(q)} className="min-w-0 max-w-full">
                   <button
                     type="button"
                     tabIndex={-1}
@@ -251,12 +280,12 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, onArm }
                       pickQuick(q);
                       inputRef.current?.focus();
                     }}
-                    aria-label={`${n ? `${n}: ` : ""}${q.act.name}${who}, ${q.linkedCount} photo${q.linkedCount === 1 ? "" : "s"}${st.linked === "all" ? ", this photo linked" : ""}`}
-                    aria-pressed={st.linked === "all"}
-                    title={onArm ? `Arm ${q.act.name}` : st.linked === "all" ? `Take this photo back from ${q.act.name}` : `Link this photo to ${q.act.name}${who}`}
+                    aria-label={`${n ? `${n}: ` : ""}${label}${who}, ${q.linkedCount} photo${q.linkedCount === 1 ? "" : "s"}${on === "all" ? ", this photo linked" : ""}`}
+                    aria-pressed={on === "all"}
+                    title={onArm ? `Arm ${label}` : on === "all" ? `Take this photo back from ${label}` : `Link this photo to ${label}${who}`}
                     className={cn(
                       "flex max-w-full items-center gap-1.5 rounded-md border py-0.5 pl-1 pr-1.5 text-left text-xs transition-colors duration-150",
-                      st.linked === "all"
+                      on === "all"
                         ? "border-primary/60 bg-primary/20"
                         : dark
                           ? "border-white/15 bg-white/5 hover:border-white/35 hover:bg-white/10"
@@ -264,10 +293,13 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, onArm }
                     )}
                   >
                     {n && <kbd className={cn("w-3 shrink-0 text-center font-mono text-[10px]", muted)}>{n}</kbd>}
-                    <IntensityValue value={q.act.level} max={intensity.catalog.max} className="text-[10px] leading-4" />
-                    <span className="min-w-0 truncate">{q.act.name}</span>
+                    <IntensityValue value={q.act.level + (q.actlet?.points ?? 0)} max={intensity.catalog.max} className="text-[10px] leading-4" />
+                    <span className="min-w-0 truncate">
+                      {q.act.name}
+                      {q.actlet && <span className="opacity-70"> · {q.actlet.name}</span>}
+                    </span>
                     <span className={cn("shrink-0 text-[10px] tabular-nums", muted)}>{q.linkedCount}</span>
-                    {st.linked !== "none" && (st.linked === "all" ? <Check size={12} aria-hidden className="shrink-0 text-primary" /> : <Minus size={12} aria-hidden className={cn("shrink-0", muted)} />)}
+                    {on !== "none" && (on === "all" ? <Check size={12} aria-hidden className="shrink-0 text-primary" /> : <Minus size={12} aria-hidden className={cn("shrink-0", muted)} />)}
                   </button>
                 </li>
               );
@@ -449,6 +481,46 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, onArm }
                 <Mark state={st.ticked} label="ticked" icon="check" dark={dark} />
                 <Mark state={st.linked} label="photo linked" icon="camera" dark={dark} />
               </button>
+              {row.act && (i === at || st.linked !== "none") && (() => {
+                const actlets = intensity.actletsOf(row.act.id);
+                if (actlets.length === 0) return null;
+                return (
+                  <ul className="ml-9 mt-0.5 mb-1 flex flex-wrap gap-1" aria-label={`Actlets of ${row.name}`} data-testid="actlet-chips">
+                    {actlets.map((x, k) => {
+                      const on = intensity.actletStateAt(items, chosen, x.id).marked;
+                      return (
+                        <li key={x.id}>
+                          <button
+                            type="button"
+                            tabIndex={-1}
+                            onClick={() => {
+                              toggleActlet(row, x.id, x.name);
+                              inputRef.current?.focus();
+                            }}
+                            aria-pressed={on === "all"}
+                            aria-label={`${row.name} · ${x.name} ${formatPoints(x.points)}${on === "all" ? ", marked on this photo" : ""}`}
+                            title={x.description ?? (i === at && k < 9 ? `Alt+${k + 1}` : undefined)}
+                            className={cn(
+                              "inline-flex items-center gap-1 rounded-full border px-2 py-px text-[11px] transition-colors duration-150",
+                              on === "all"
+                                ? "border-primary/60 bg-primary/20"
+                                : dark
+                                  ? "border-white/20 text-white/70 hover:border-white/40 hover:text-white"
+                                  : "border-border text-muted-foreground hover:text-foreground",
+                            )}
+                          >
+                            {i === at && k < 9 && <kbd className={cn("font-mono text-[9px]", muted)}>⌥{k + 1}</kbd>}
+                            {x.name}
+                            <span className={cn("tabular-nums text-[10px]", muted)}>{formatPoints(x.points)}</span>
+                            {on === "all" && <Check size={11} aria-hidden className="text-primary" />}
+                            {on === "some" && <Minus size={11} aria-hidden className={muted} />}
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                );
+              })()}
               {single && target && !onArm && st.ticked === "all" && (
                 <button
                   type="button"
@@ -482,7 +554,7 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, onArm }
         })}
       </ul>
       <p className={cn("px-1 text-[10px]", muted)}>
-        {onArm ? `${quick.length ? "1–9 or " : ""}⏎ arms the act — then P links it on each photo, ⇧P takes it off` : `${quick.length ? "1–9 quick · " : ""}⏎ tick and link · again: unlink · ⇧⏎ extras · ↑↓ · ← → photo · Esc`}
+        {onArm ? `${quick.length ? "1–9 or " : ""}⏎ arms the act — then P links it on each photo, ⇧P takes it off` : `${quick.length ? "1–9 quick · " : ""}⏎ tick and link · again: unlink · ⌥1–9 actlet · ⇧⏎ extras · ↑↓ · ← → photo · Esc`}
       </p>
     </div>
   );

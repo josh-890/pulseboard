@@ -18,10 +18,12 @@ export type PhotoIntensityBadgeProps = {
 // level, act, column and whose. A photo without acts shows nothing. The same
 // pill sits on the photo in the viewer (switchable in the info panel).
 export function PhotoIntensityBadge({ intensity, item, size = "sm" }: PhotoIntensityBadgeProps) {
-  const linked = intensity.linkedOn(item).sort((x, y) => y.act.level - x.act.level || x.act.name.localeCompare(y.act.name));
+  // Each act at the value its actlets on this photo lift it to (2026-11-29)
+  const linked = intensity.linkedOn(item).sort((x, y) => y.value - x.value || x.act.name.localeCompare(y.act.name));
   if (linked.length === 0) return null;
-  const top = linked[0]!.act.level;
-  const label = `Intensity ${formatIntensity(top)} — ${linked.map((l) => `${l.act.name} (${formatIntensity(l.act.level)}), ${l.lead.label}`).join("; ")}`;
+  const top = linked[0]!.value;
+  const named = (l: (typeof linked)[number]) => [l.act.name, ...l.actlets.map((x) => x.name)].join(" · ");
+  const label = `Intensity ${formatIntensity(top)} — ${linked.map((l) => `${named(l)} (${formatIntensity(l.value)}), ${l.lead.label}`).join("; ")}`;
   return (
     <TooltipProvider delayDuration={150}>
       <Tooltip>
@@ -34,9 +36,9 @@ export function PhotoIntensityBadge({ intensity, item, size = "sm" }: PhotoInten
           <ul className="space-y-1 py-0.5">
             {linked.map((l) => (
               <li key={l.key} className="flex items-center gap-2">
-                <IntensityValue value={l.act.level} max={intensity.catalog.max} className="text-[10px] leading-4" />
+                <IntensityValue value={l.value} max={intensity.catalog.max} className="text-[10px] leading-4" />
                 <span className="min-w-0">
-                  <span className="font-semibold">{l.act.name}</span>
+                  <span className="font-semibold">{named(l)}</span>
                   <span className="opacity-70">
                     {" "}
                     · {l.act.scenarioName} · {l.lead.label}

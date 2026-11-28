@@ -267,7 +267,11 @@ export type PhotoActUndo = {
  * taken away; the undo names only what this step added.
  */
 export async function applyActToPhotos(personIds: string[], actId: string, mediaItemIds: string[]) {
-  return prisma.$transaction(async (tx) => {
+  return prisma.$transaction((tx) => applyActToPhotosInTx(tx, personIds, actId, mediaItemIds));
+}
+
+async function applyActToPhotosInTx(tx: TxClient, personIds: string[], actId: string, mediaItemIds: string[]) {
+  {
     await tx.intensityAct.findUniqueOrThrow({ where: { id: actId }, select: { id: true } });
     const media = await tx.mediaItem.findMany({ where: { id: { in: mediaItemIds } }, select: { id: true, sessionId: true } });
     const sessionIds = [...new Set(media.map((m) => m.sessionId))];
@@ -303,7 +307,105 @@ export async function applyActToPhotos(personIds: string[], actId: string, media
       }
     }
     return { undo, acts, sessionIds, skipped: sessionIds.length * people.length - chosen.size };
+  }
+}
+
+// ─── An actlet on photos (2026-11-29) ───────────────────────────────────────
+
+/** What marking an actlet on photos created or replaced — enough to take it back */
+export type PhotoActletUndo = {
+  act: PhotoActUndo;
+  /** Actlet ticks this step added */
+  ticks: { contributionActId: string; actletId: string }[];
+  /** Marks this step added */
+  marks: { contributionActId: string; mediaItemId: string; actletId: string }[];
+  /** Marks of the same group it replaced (one of a group per photo) */
+  replaced: { contributionActId: string; mediaItemId: string; actletId: string }[];
+};
+
+/**
+ * An actlet seen on photos: its act is applied as `applyActToPhotos` does
+ * (ticked and linked where missing), then the actlet is ticked on each of
+ * those acts and marked on the photos — replacing another actlet of its group
+ * on the same photo. The undo names only what this step changed.
+ */
+export async function applyActletToPhotos(personIds: string[], actletId: string, mediaItemIds: string[]) {
+  return prisma.$transaction(async (tx) => {
+    const actlet = await tx.intensityActlet.findUniqueOrThrow({ where: { id: actletId }, select: { actId: true, groupId: true } });
+    const r = await applyActToPhotosInTx(tx, personIds, actlet.actId, mediaItemIds);
+    const undo: PhotoActletUndo = { act: r.undo, ticks: [], marks: [], replaced: [] };
+    const media = await tx.mediaItem.findMany({ where: { id: { in: mediaItemIds } }, select: { id: true } });
+    const ids = media.map((m) => m.id);
+    for (const { contributionActId } of r.acts) {
+      const ticked = await tx.contributionActActlet.findUnique({ where: { contributionActId_actletId: { contributionActId, actletId } } });
+      if (!ticked) {
+        await tx.contributionActActlet.create({ data: { contributionActId, actletId } });
+        undo.ticks.push({ contributionActId, actletId });
+      }
+      // The photos of this act among those in hand (another session's are not its evidence)
+      const evidence = await tx.contributionActMedia.findMany({ where: { contributionActId, mediaItemId: { in: ids } }, select: { mediaItemId: true } });
+      for (const { mediaItemId } of evidence) {
+        if (actlet.groupId) {
+          const others = await tx.contributionActMediaActlet.findMany({
+            where: { contributionActId, mediaItemId, actletId: { not: actletId }, actlet: { groupId: actlet.groupId } },
+            select: { actletId: true },
+          });
+          for (const o of others) {
+            await tx.contributionActMediaActlet.delete({ where: { contributionActId_mediaItemId_actletId: { contributionActId, mediaItemId, actletId: o.actletId } } });
+            undo.replaced.push({ contributionActId, mediaItemId, actletId: o.actletId });
+          }
+        }
+        const had = await tx.contributionActMediaActlet.findUnique({ where: { contributionActId_mediaItemId_actletId: { contributionActId, mediaItemId, actletId } } });
+        if (!had) {
+          await tx.contributionActMediaActlet.create({ data: { contributionActId, mediaItemId, actletId } });
+          undo.marks.push({ contributionActId, mediaItemId, actletId });
+        }
+      }
+    }
+    return { undo, sessionIds: r.sessionIds, skipped: r.skipped };
   });
+}
+
+/** Takes the actlet's mark off photos of these people — the photos stay evidence, the ticks stay */
+export async function unmarkActletFromPhotos(personIds: string[], actletId: string, mediaItemIds: string[]) {
+  await prisma.contributionActMediaActlet.deleteMany({
+    where: {
+      actletId,
+      mediaItemId: { in: mediaItemIds },
+      evidence: { contributionAct: { contribution: { personId: { in: personIds }, roleDefinition: LEAD_ROLE } } },
+    },
+  });
+}
+
+/** Takes an `applyActletToPhotos` back: its marks go, replaced ones return, its ticks go, then the act's own undo */
+export async function undoApplyActletToPhotos(undo: PhotoActletUndo) {
+  await prisma.$transaction(async (tx) => {
+    for (const m of undo.marks) await tx.contributionActMediaActlet.deleteMany({ where: m });
+    if (undo.replaced.length) await tx.contributionActMediaActlet.createMany({ data: undo.replaced, skipDuplicates: true });
+    for (const t of undo.ticks) await tx.contributionActActlet.deleteMany({ where: t });
+  });
+  await undoApplyActToPhotos(undo.act);
+}
+
+/** Ticks or unticks an actlet on a ticked act (the session panel) — unticking takes its marks off the photos too */
+export async function setContributionActActlet(contributionActId: string, actletId: string, ticked: boolean) {
+  const [ca, actlet] = await Promise.all([
+    prisma.contributionAct.findUniqueOrThrow({ where: { id: contributionActId }, select: { actId: true } }),
+    prisma.intensityActlet.findUniqueOrThrow({ where: { id: actletId }, select: { actId: true } }),
+  ]);
+  if (ca.actId !== actlet.actId) throw new Error("That actlet belongs to another act.");
+  if (ticked) {
+    await prisma.contributionActActlet.upsert({
+      where: { contributionActId_actletId: { contributionActId, actletId } },
+      create: { contributionActId, actletId },
+      update: {},
+    });
+  } else {
+    await prisma.$transaction([
+      prisma.contributionActMediaActlet.deleteMany({ where: { contributionActId, actletId } }),
+      prisma.contributionActActlet.deleteMany({ where: { contributionActId, actletId } }),
+    ]);
+  }
 }
 
 /** Takes photos back as evidence for an act of these people — the tick stays */
@@ -358,7 +460,7 @@ export async function copyContributionIntensity(fromId: string, toId: string) {
         select: {
           sessionId: true,
           intensityExtras: { select: { extraId: true } },
-          intensityActs: { select: { actId: true, extras: { select: { extraId: true, mode: true } } } },
+          intensityActs: { select: { actId: true, extras: { select: { extraId: true, mode: true } }, actlets: { select: { actletId: true } } } },
         },
       }),
       tx.sessionContribution.findUniqueOrThrow({
@@ -376,6 +478,10 @@ export async function copyContributionIntensity(fromId: string, toId: string) {
       const row = await tx.contributionAct.create({ data: { contributionId: toId, actId: a.actId } });
       if (a.extras.length) {
         await tx.contributionActExtra.createMany({ data: a.extras.map((e) => ({ contributionActId: row.id, ...e })) });
+      }
+      // Its actlet ticks come along — marks belong to photos, which are not copied
+      if (a.actlets.length) {
+        await tx.contributionActActlet.createMany({ data: a.actlets.map((t) => ({ contributionActId: row.id, actletId: t.actletId })) });
       }
     }
   });
@@ -684,6 +790,16 @@ export async function mergeContributionIntensityInTx(tx: TxClient, fromId: strin
         skipDuplicates: true,
       });
     }
+    // Its actlet ticks and marks too (2026-11-29) — a mark yields where the photo already has one of its group
+    await tx.$executeRaw`INSERT INTO "ContributionActActlet" ("contributionActId", "actletId")
+      SELECT ${there.id}, t."actletId" FROM "ContributionActActlet" t WHERE t."contributionActId" = ${a.id}
+      ON CONFLICT DO NOTHING`;
+    await tx.$executeRaw`INSERT INTO "ContributionActMediaActlet" ("contributionActId", "mediaItemId", "actletId")
+      SELECT ${there.id}, m."mediaItemId", m."actletId" FROM "ContributionActMediaActlet" m JOIN "IntensityActlet" il ON il.id = m."actletId"
+      WHERE m."contributionActId" = ${a.id} AND NOT EXISTS (
+        SELECT 1 FROM "ContributionActMediaActlet" k JOIN "IntensityActlet" kl ON kl.id = k."actletId"
+        WHERE k."contributionActId" = ${there.id} AND k."mediaItemId" = m."mediaItemId" AND il."groupId" IS NOT NULL AND kl."groupId" = il."groupId")
+      ON CONFLICT DO NOTHING`;
   }
 
   const toExtras = new Set(to.intensityExtras.map((e) => e.extraId));

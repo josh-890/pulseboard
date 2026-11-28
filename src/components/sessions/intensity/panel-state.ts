@@ -37,6 +37,7 @@ export type PanelChange =
   | { kind: "actExtras"; contributionId: string; actId: string; overrides: ActExtraOverride[] }
   | { kind: "note"; contributionId: string; actId: string; notes: string | null }
   | { kind: "evidence"; contributionId: string; actId: string; mediaIds: string[] }
+  | { kind: "actlet"; contributionId: string; actId: string; actletId: string; ticked: boolean }
   | { kind: "restore"; items: RestoreItem[] }
   | { kind: "copy"; fromId: string; toId: string }
   | { kind: "preset"; presetId: string; entries: { contributionId: string; actIds: string[]; extraIds: string[] }[] }
@@ -82,6 +83,19 @@ export function reducePanel(state: PanelState, change: PanelChange): PanelState 
       return withPerson(state, change.contributionId, (p) => ({
         ...p,
         acts: p.acts.map((a) => (a.actId === change.actId ? { ...a, mediaIds: change.mediaIds } : a)),
+      }));
+    case "actlet":
+      // Unticking an actlet takes its marks off the photos too (2026-11-29)
+      return withPerson(state, change.contributionId, (p) => ({
+        ...p,
+        acts: p.acts.map((a) => {
+          if (a.actId !== change.actId) return a;
+          const ids = (a.actletIds ?? []).filter((id) => id !== change.actletId);
+          const marks = change.ticked
+            ? a.marks
+            : Object.fromEntries(Object.entries(a.marks ?? {}).map(([m, xs]) => [m, xs.filter((x) => x !== change.actletId)]));
+          return { ...a, actletIds: change.ticked ? [...ids, change.actletId] : ids, marks };
+        }),
       }));
     case "restore":
       return change.items.reduce(

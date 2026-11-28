@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Images, SlidersHorizontal, StickyNote } from "lucide-react";
 import { IntensityExtrasPicker, type PickerExtra, type PickerGroup } from "@/components/intensity/intensity-extras-picker";
 import { IntensityHoverText } from "@/components/intensity/intensity-hover-text";
-import { formatIntensity, intensityColor, intensityTextColor } from "@/lib/intensity";
+import { formatIntensity, formatPoints, intensityColor, intensityTextColor } from "@/lib/intensity";
 import { cn } from "@/lib/utils";
 
 export type IntensityActCheckProps = {
@@ -40,6 +40,13 @@ export type IntensityActCheckProps = {
   release?: { excluded: boolean; noEvidenceHere: boolean; onToggle: () => void };
   /** Ticked by this preset and not yet confirmed (2026-10-24) — marked, so it gets a look */
   preset?: string | null;
+  /**
+   * Its actlets for the single person (2026-11-29): ticked here, and on how many
+   * of their evidence photos they are marked; ticking one is the session's word
+   * for "it happened", the photos say where
+   */
+  actlets?: { id: string; name: string; description: string | null; points: number; ticked: boolean; marked: number }[];
+  onActlet?: (actletId: string, ticked: boolean) => void;
 };
 
 // One act to tick, read left to right in one glance: ☐ level · title · value ·
@@ -47,7 +54,7 @@ export type IntensityActCheckProps = {
 // whether all, some (− and who) or none have it; ticking sets it for all. Notes
 // and an act's own extras belong to one person, so they need one selected.
 export function IntensityActCheck(props: IntensityActCheckProps) {
-  const { act, state, holders, value, scaleMax, explain, single, effective, inherited, saved, note, photos, onPhotos, extras, groups, onTick, onExtras, onNote, release, preset } = props;
+  const { act, state, holders, value, scaleMax, explain, single, effective, inherited, saved, note, photos, onPhotos, extras, groups, onTick, onExtras, onNote, release, preset, actlets, onActlet } = props;
   const [open, setOpen] = useState(false);
   const [writing, setWriting] = useState(false);
   const [draft, setDraft] = useState("");
@@ -223,6 +230,24 @@ export function IntensityActCheck(props: IntensityActCheckProps) {
         >
           {note}
         </button>
+      )}
+      {editable && actlets && actlets.length > 0 && onActlet && (
+        <ul className="ml-16 mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5" aria-label={`Actlets of ${act.name}`} data-testid="panel-actlets">
+          {actlets.map((x) => (
+            <li key={x.id}>
+              <label className="inline-flex cursor-pointer items-center gap-1 text-xs" title={x.description ?? undefined}>
+                <input type="checkbox" checked={x.ticked} onChange={() => onActlet(x.id, !x.ticked)} aria-label={`${act.name} · ${x.name}`} className="h-3.5 w-3.5 accent-primary" />
+                <span className={x.ticked ? "font-medium" : "text-muted-foreground"}>{x.name}</span>
+                <span className="text-[10px] tabular-nums text-muted-foreground">{formatPoints(x.points)}</span>
+                {x.marked > 0 && (
+                  <span className="text-[10px] text-muted-foreground" title={`Marked on ${x.marked} ${x.marked === 1 ? "photo" : "photos"}`}>
+                    · {x.marked} 📷
+                  </span>
+                )}
+              </label>
+            </li>
+          ))}
+        </ul>
       )}
       {editable && open && (
         <div className="ml-16 mt-1.5 space-y-1 border-t border-white/10 pb-1 pt-1.5">

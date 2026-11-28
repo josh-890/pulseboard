@@ -4,6 +4,7 @@ import { withTenantFromHeaders } from "@/lib/tenant-context";
 import { revalidatePath } from "next/cache";
 import {
   applyActToPhotos,
+  applyActletToPhotos,
   applyIntensityPreset,
   copyContributionIntensity,
   copyIntensityLikeLastTime,
@@ -20,10 +21,14 @@ import {
   setActEvidence,
   setActsEvidence,
   setSetActExcluded,
+  setContributionActActlet,
   undoApplyActToPhotos,
+  undoApplyActletToPhotos,
   undoIntensityPreset,
   unlinkActFromPhotos,
+  unmarkActletFromPhotos,
   type PhotoActUndo,
+  type PhotoActletUndo,
   type PresetUndo,
 } from "@/lib/services/intensity-service";
 import {
@@ -274,5 +279,62 @@ export async function undoBulkIntensityPresetAction(undo: PresetUndo) {
   return runBulk(async () => {
     await undoBulkIntensityPreset(undo);
     revalidateRated();
+  });
+}
+
+// ─── Actlets (2026-11-29) ────────────────────────────────────────────────────
+
+async function guarded(fn: () => Promise<string[]>): Promise<SimpleActionResult> {
+  return withTenantFromHeaders(async () => {
+    try {
+      await revalidateSessions(await fn());
+      return { success: true };
+    } catch (err) {
+      console.error("intensity", err);
+      return { success: false, error: err instanceof Error ? err.message : "Unexpected error" };
+    }
+  });
+}
+
+/** An actlet seen on photos: its act ticked and linked where missing, the actlet ticked and marked — returns what to take back */
+export async function applyActletToPhotosAction(
+  personIds: string[],
+  actletId: string,
+  mediaItemIds: string[],
+): Promise<SimpleActionResult & { undo?: PhotoActletUndo; skipped?: number }> {
+  return withTenantFromHeaders(async () => {
+    try {
+      const r = await applyActletToPhotos(personIds, actletId, mediaItemIds);
+      await revalidateSessions(r.sessionIds);
+      return { success: true, undo: r.undo, skipped: r.skipped };
+    } catch (err) {
+      console.error("intensity", err);
+      return { success: false, error: err instanceof Error ? err.message : "Unexpected error" };
+    }
+  });
+}
+
+/** Takes an actlet's mark off photos — they stay evidence for the act */
+export async function unmarkActletFromPhotosAction(personIds: string[], actletId: string, mediaItemIds: string[]) {
+  return guarded(async () => {
+    await unmarkActletFromPhotos(personIds, actletId, mediaItemIds);
+    return getMediaSessionIds(mediaItemIds);
+  });
+}
+
+export async function undoApplyActletToPhotosAction(undo: PhotoActletUndo) {
+  return guarded(async () => {
+    const sessions = await getMediaSessionIds([...undo.marks, ...undo.act.links].map((l) => l.mediaItemId));
+    await undoApplyActletToPhotos(undo);
+    return sessions;
+  });
+}
+
+/** Ticks or unticks an actlet on a ticked act (the session panel) */
+export async function setContributionActActletAction(contributionActId: string, actletId: string, ticked: boolean) {
+  return guarded(async () => {
+    const session = await getContributionActSessionId(contributionActId);
+    await setContributionActActlet(contributionActId, actletId, ticked);
+    return [session];
   });
 }

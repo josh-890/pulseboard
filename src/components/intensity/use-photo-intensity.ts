@@ -2,12 +2,20 @@
 
 import { useCallback, useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { applyActToPhotosAction, setContributionActExtrasByActAction, undoApplyActToPhotosAction, unlinkActFromPhotosAction } from "@/lib/actions/intensity-actions";
+import {
+  applyActletToPhotosAction,
+  applyActToPhotosAction,
+  setContributionActExtrasByActAction,
+  undoApplyActletToPhotosAction,
+  undoApplyActToPhotosAction,
+  unlinkActFromPhotosAction,
+  unmarkActletFromPhotosAction,
+} from "@/lib/actions/intensity-actions";
 import { imageShownIds } from "@/lib/image-shown";
 import { overridesFor, suggestScenarioIds, type ActExtraOverride } from "@/lib/intensity";
 import type { GalleryItem } from "@/lib/types";
 import type { GalleryCastMember } from "@/lib/types/gallery";
-import { actKey, quickActsOf, type PhotoIntensityData, type PhotoLead } from "./photo-intensity";
+import { actKey, actletKey, quickActsOf, type PhotoIntensityData, type PhotoLead } from "./photo-intensity";
 
 /** Who a photo shows, as far as intensity goes */
 export type PeopleOnPhoto = {
@@ -35,6 +43,9 @@ export function usePhotoIntensity(
   const [seen, setSeen] = useState(data);
   const [ticks, setTicks] = useState<Set<string>>(() => ticksOf(data));
   const [evidence, setEvidence] = useState<Record<string, string[]>>(data?.evidence ?? {});
+  // Actlets (2026-11-29): ticked per lead (`contributionId:actletId`), marked per photo
+  const [actletTicks, setActletTicks] = useState<Set<string>>(() => actletTicksOf(data));
+  const [marks, setMarks] = useState<Record<string, string[]>>(data?.marks ?? {});
   // An act's own departures from the session extras, by `contributionId:actId`
   const [overrides, setOverrides] = useState<Record<string, ActExtraOverride[]>>(() => overridesOf(data));
   // The people last picked — kept while paging, where they are on the photo
@@ -49,11 +60,20 @@ export function usePhotoIntensity(
     setTicks(ticksOf(data));
     setEvidence(data?.evidence ?? {});
     setOverrides(overridesOf(data));
+    setActletTicks(actletTicksOf(data));
+    setMarks(data?.marks ?? {});
   }
 
   const castById = useMemo(() => new Map(cast.map((c) => [c.id, c])), [cast]);
   const actById = useMemo(
     () => new Map((data?.catalog.scenarios ?? []).flatMap((s) => s.acts.map((a) => [a.id, { ...a, scenarioId: s.id, scenarioName: s.name }] as const))),
+    [data],
+  );
+  const actletById = useMemo(
+    () =>
+      new Map(
+        (data?.catalog.scenarios ?? []).flatMap((s) => s.acts.flatMap((a) => (a.actlets ?? []).map((x) => [x.id, { ...x, actId: a.id }] as const))),
+      ),
     [data],
   );
 
@@ -140,27 +160,53 @@ export function usePhotoIntensity(
         const [contributionId, actId] = key.split(":") as [string, string];
         const lead = leads.get(contributionId);
         const act = actById.get(actId);
-        return lead && act ? [{ key, lead, act }] : [];
+        if (!lead || !act) return [];
+        // The actlets marked on this photo for this lead's act, and the value they lift it to
+        const actlets = (marks[item.id] ?? [])
+          .filter((k) => k.startsWith(`${contributionId}:`))
+          .map((k) => actletById.get(k.slice(contributionId.length + 1)))
+          .filter((x) => x !== undefined && x.actId === actId)
+          .map((x) => x!);
+        return [{ key, lead, act, actlets, value: act.level + actlets.reduce((sum, x) => sum + x.points, 0) }];
       });
     },
-    [evidence, peopleOn, actById],
+    [evidence, marks, peopleOn, actById, actletById],
   );
 
-  /** Photos linked per act of a lead (`contributionId:actId` → count) */
+  /** The actlets of an act in the catalog, in order */
+  const actletsOf = useCallback((actId: string) => [...actletById.values()].filter((x) => x.actId === actId), [actletById]);
+
+  /** Whether the chosen people have the actlet ticked, and the photos marked with it */
+  const actletStateAt = useCallback(
+    (items: GalleryItem[], personIds: string[], actletId: string): { ticked: ActState; marked: ActState } => {
+      const pairs = leadsOf(items, personIds);
+      if (pairs.length === 0) return { ticked: "none", marked: "none" };
+      const of = (n: number, all: number): ActState => (n === 0 ? "none" : n === all ? "all" : "some");
+      const tickKeys = [...new Set(pairs.map((p) => actletKey(p.lead.contributionId, actletId)))];
+      return {
+        ticked: of(tickKeys.filter((k) => actletTicks.has(k)).length, tickKeys.length),
+        marked: of(pairs.filter((p) => marks[p.item.id]?.includes(actletKey(p.lead.contributionId, actletId))).length, pairs.length),
+      };
+    },
+    [leadsOf, actletTicks, marks],
+  );
+
+  /** Photos linked per act of a lead (`contributionId:actId` → count), and marked per actlet (`contributionId:actletId`) */
   const linkedCount = useMemo(() => {
     const out = new Map<string, number>();
     for (const keys of Object.values(evidence)) for (const k of keys) out.set(k, (out.get(k) ?? 0) + 1);
+    for (const keys of Object.values(marks)) for (const k of keys) out.set(k, (out.get(k) ?? 0) + 1);
     return out;
-  }, [evidence]);
+  }, [evidence, marks]);
 
   /** The acts already ticked for these people where the photos are — offered as quick picks */
   const quickActs = useCallback(
     (items: GalleryItem[], personIds: string[]) => {
       const leads = leadsOf(items, personIds).map((p) => p.lead);
       const unique = [...new Map(leads.map((l) => [l.contributionId, l])).values()];
-      return quickActsOf(unique, ticks, linkedCount, actById, recent);
+      return quickActsOf(unique, ticks, linkedCount, actById, recent, { ticks: actletTicks, byId: actletById });
     },
-    [leadsOf, ticks, linkedCount, actById, recent],
+    [leadsOf, ticks, linkedCount, actById, recent, actletTicks, actletById],
   );
 
   /** An act was used (linked or armed): it leads the quick picks */
@@ -169,6 +215,8 @@ export function usePhotoIntensity(
   const restore = useCallback(() => {
     setTicks(ticksOf(data));
     setEvidence(data?.evidence ?? {});
+    setActletTicks(actletTicksOf(data));
+    setMarks(data?.marks ?? {});
   }, [data]);
 
   /** Ticks the act for the chosen people where missing and links the photos */
@@ -226,8 +274,100 @@ export function usePhotoIntensity(
         }
         return next;
       });
+      // The photo's actlet marks for the act go with it (cascade on the server)
+      const ofAct = [...actletById.values()].filter((x) => x.actId === actId).map((x) => x.id);
+      if (ofAct.length) {
+        setMarks((prev) => {
+          const next = { ...prev };
+          for (const p of pairs) {
+            const gone = new Set(ofAct.map((id) => actletKey(p.lead.contributionId, id)));
+            next[p.item.id] = (next[p.item.id] ?? []).filter((k) => !gone.has(k));
+          }
+          return next;
+        });
+      }
       startTransition(async () => {
         const result = await unlinkActFromPhotosAction(personIds, actId, [...new Set(items.map((i) => i.id))]);
+        if (!result.success) {
+          toast.error(result.error ?? "Could not save");
+          restore();
+        }
+      });
+    },
+    [leadsOf, restore, actletById],
+  );
+
+  /**
+   * An actlet seen on the photos (2026-11-29): its act ticked and linked where
+   * missing, the actlet ticked and marked — replacing another of its group on
+   * the same photo. Shown at once, saved behind, with Undo.
+   */
+  const applyActlet = useCallback(
+    (items: GalleryItem[], personIds: string[], actletId: string) => {
+      const actlet = actletById.get(actletId);
+      const act = actlet && actById.get(actlet.actId);
+      const pairs = leadsOf(items, personIds);
+      if (!actlet || !act || pairs.length === 0) return;
+      noteUsed([actletId]);
+      setTicks((prev) => new Set([...prev, ...pairs.map((p) => actKey(p.lead.contributionId, actlet.actId))]));
+      setEvidence((prev) => {
+        const next = { ...prev };
+        for (const p of pairs) {
+          const key = actKey(p.lead.contributionId, actlet.actId);
+          if (!(next[p.item.id] ?? []).includes(key)) next[p.item.id] = [...(next[p.item.id] ?? []), key];
+        }
+        return next;
+      });
+      setActletTicks((prev) => new Set([...prev, ...pairs.map((p) => actletKey(p.lead.contributionId, actletId))]));
+      const groupMates = actlet.groupId ? [...actletById.values()].filter((x) => x.groupId === actlet.groupId && x.id !== actletId).map((x) => x.id) : [];
+      setMarks((prev) => {
+        const next = { ...prev };
+        for (const p of pairs) {
+          const c = p.lead.contributionId;
+          const mates = new Set(groupMates.map((id) => actletKey(c, id)));
+          const kept = (next[p.item.id] ?? []).filter((k) => !mates.has(k));
+          const key = actletKey(c, actletId);
+          next[p.item.id] = kept.includes(key) ? kept : [...kept, key];
+        }
+        return next;
+      });
+      const who = [...new Set(pairs.map((p) => p.lead.label))];
+      startTransition(async () => {
+        const result = await applyActletToPhotosAction(personIds, actletId, [...new Set(items.map((i) => i.id))]);
+        if (!result.success || !result.undo) {
+          toast.error(result.error ?? "Could not save");
+          restore();
+          return;
+        }
+        const undo = result.undo;
+        const photos = items.length === 1 ? "this photo" : `${items.length} photos`;
+        toast(`${act.name} · ${actlet.name} — ${who.join(", ")}: ${photos}`, {
+          action: {
+            label: "Undo",
+            onClick: () =>
+              startTransition(async () => {
+                const r = await undoApplyActletToPhotosAction(undo);
+                if (!r.success) toast.error(r.error ?? "Could not undo");
+              }),
+          },
+        });
+      });
+    },
+    [actletById, actById, leadsOf, noteUsed, restore],
+  );
+
+  /** Takes the actlet's mark off the photos — they stay evidence for the act, the tick stays */
+  const unmarkActlet = useCallback(
+    (items: GalleryItem[], personIds: string[], actletId: string) => {
+      const pairs = leadsOf(items, personIds);
+      if (pairs.length === 0) return;
+      setMarks((prev) => {
+        const next = { ...prev };
+        for (const p of pairs) next[p.item.id] = (next[p.item.id] ?? []).filter((k) => k !== actletKey(p.lead.contributionId, actletId));
+        return next;
+      });
+      startTransition(async () => {
+        const result = await unmarkActletFromPhotosAction(personIds, actletId, [...new Set(items.map((i) => i.id))]);
         if (!result.success) {
           toast.error(result.error ?? "Could not save");
           restore();
@@ -302,6 +442,11 @@ export function usePhotoIntensity(
     setPicked,
     stateAt,
     linkedOn,
+    actletById,
+    actletsOf,
+    actletStateAt,
+    applyActlet,
+    unmarkActlet,
     quickActs,
     noteUsed,
     apply,
@@ -323,6 +468,14 @@ function ticksOf(data: PhotoIntensityData | undefined): Set<string> {
   const out = new Set<string>();
   for (const leads of Object.values(data?.sessions ?? {})) {
     for (const l of leads) for (const a of l.acts) out.add(actKey(l.contributionId, a.actId));
+  }
+  return out;
+}
+
+function actletTicksOf(data: PhotoIntensityData | undefined): Set<string> {
+  const out = new Set<string>();
+  for (const leads of Object.values(data?.sessions ?? {})) {
+    for (const l of leads) for (const a of l.acts) for (const id of a.actletIds) out.add(actletKey(l.contributionId, id));
   }
   return out;
 }
