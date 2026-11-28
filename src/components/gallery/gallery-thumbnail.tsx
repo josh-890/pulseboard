@@ -14,6 +14,7 @@ import {
 } from "@/components/media/media-badge";
 import { GalleryTileMarks } from "./gallery-tile-marks";
 import { useMarkTags } from "@/hooks/use-mark-tags";
+import { useShowSetCount } from "@/lib/hooks/use-show-set-count";
 
 /** The modifier keys a selection gesture carries (mouse or keyboard). */
 export type SelectModifiers = { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean };
@@ -58,6 +59,8 @@ export function GalleryThumbnail({
   tileBadge,
 }: GalleryThumbnailProps) {
   const markTags = useMarkTags();
+  const [showSetCount] = useShowSetCount();
+  const setCount = showSetCount && item.setCount !== undefined && item.setCount > 0 ? item.setCount : 0;
   const imgSrc = item.urls.gallery_512 ?? item.urls.original;
   if (!imgSrc) return null;
 
@@ -236,11 +239,11 @@ export function GalleryThumbnail({
         className={cn("absolute right-1.5", showOpenButton ? "top-9" : "top-1.5")}
       />
 
-      {/* Bottom-left: the tile's own badge (intensity) and the set count */}
-      {(tileBadge || (item.setCount !== undefined && item.setCount > 0)) && (
+      {/* Bottom-left: the tile's own badge (intensity) and the set count — only when switched on in the info panel */}
+      {(tileBadge || setCount > 0) && (
         <div className="absolute bottom-1.5 left-1.5 flex items-center gap-1">
           {tileBadge}
-          {item.setCount !== undefined && item.setCount > 0 && <MediaSetCountBadge count={item.setCount} />}
+          {setCount > 0 && <MediaSetCountBadge count={setCount} />}
         </div>
       )}
 

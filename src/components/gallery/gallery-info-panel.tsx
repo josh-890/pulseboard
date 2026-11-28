@@ -30,6 +30,7 @@ import { toast } from "sonner";
 import { PhotoIntensitySection } from "@/components/intensity/photo-intensity-section";
 import type { PhotoIntensity } from "@/components/intensity/use-photo-intensity";
 import { cn } from "@/lib/utils";
+import { useShowSetCount } from "@/lib/hooks/use-show-set-count";
 import type { GalleryItem, PersonMediaUsage, PersonMediaLinkSummary } from "@/lib/types";
 import type { GalleryCastMember, MediaItemOrigin } from "@/lib/types/gallery";
 import { LightboxOriginSection } from "./lightbox-origin-section";
@@ -226,6 +227,7 @@ export function GalleryInfoPanel({
   const [prodLinkCategoryId, setProdLinkCategoryId] = useState<string>("");
   const [prodLinkEntityId, setProdLinkEntityId] = useState<string>("");
 
+  const [showSetCount, setShowSetCount] = useShowSetCount();
   const toggleSection = useCallback((section: string) => {
     setExpandedSections((prev) => {
       const next = new Set(prev);
@@ -1347,6 +1349,29 @@ export function GalleryInfoPanel({
             <span className="font-medium text-white/80">Added:</span>{" "}
             {new Date(item.createdAt).toLocaleDateString()}
           </p>
+          {item.setCount !== undefined && (
+            <div className="flex items-center gap-2">
+              <p>
+                <span className="font-medium text-white/80">Sets:</span> in {item.setCount}
+              </p>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={showSetCount}
+                onClick={() => setShowSetCount(!showSetCount)}
+                className={cn(
+                  "rounded-md border px-2 py-0.5 text-[10px] font-medium transition-colors duration-150",
+                  "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+                  showSetCount
+                    ? "border-violet-400/40 bg-violet-500/20 text-violet-200"
+                    : "border-transparent bg-white/5 text-white/50 hover:bg-white/10 hover:text-white",
+                )}
+                title="Show the set count on the gallery tiles"
+              >
+                Count on tiles
+              </button>
+            </div>
+          )}
           {item.sourceVideoRef && (
             <p>
               <span className="font-medium text-white/80">Source clip:</span>{" "}

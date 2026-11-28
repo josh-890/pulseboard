@@ -4,6 +4,7 @@ import { TagDotStrip } from "@/components/tags";
 import Image from "next/image";
 import { Check, Heart } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useShowSetCount } from "@/lib/hooks/use-show-set-count";
 import type { MediaItemWithLinks } from "@/lib/services/media-service";
 import {
   MediaUsageBadge,
@@ -36,6 +37,7 @@ export function MediaThumbnail({
   onToggleSelect,
   onOpen,
 }: MediaThumbnailProps) {
+  const [showSetCount] = useShowSetCount();
   const thumbUrl = item.urls.gallery_512 || item.urls.original || null;
   if (!thumbUrl) return null;
 
@@ -112,8 +114,8 @@ export function MediaThumbnail({
         </div>
       )}
 
-      {/* Set count badge (bottom-left) */}
-      {item.setCount !== undefined && item.setCount > 0 && (
+      {/* Set count badge (bottom-left) — only when switched on in the info panel */}
+      {showSetCount && item.setCount !== undefined && item.setCount > 0 && (
         <div className="absolute bottom-1.5 left-1.5 z-10">
           <MediaSetCountBadge count={item.setCount} />
         </div>
