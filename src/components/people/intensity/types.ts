@@ -8,6 +8,8 @@ export type PersonIntensityData = {
   /** The top of the tenant's scale — for the gauge, the course and the colours */
   max: number;
   scale: { value: number; title: string | null; description: string | null }[];
+  /** Named lines on the scale — the zones the tab's ladder falls into (2026-11-28) */
+  boundaries: { value: number; title: string; description: string | null }[];
   scenarios: { id: string; name: string; acts: { id: string; name: string; description: string | null; level: number }[] }[];
   /** Act id → the photos that show it (slice 3b) */
   evidence: PersonActEvidence;

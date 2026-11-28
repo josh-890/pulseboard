@@ -4,10 +4,10 @@ import { useMemo, useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { useStoredValue } from "@/lib/hooks/use-stored-value";
 import { actEntries, viewerSequence } from "./act-sequence";
-import { IntensityActCards } from "./intensity-act-cards";
 import { IntensityActViewer } from "./intensity-act-viewer";
 import { IntensityCourse } from "./intensity-course";
 import { IntensityHero } from "./intensity-hero";
+import { IntensityLadder } from "./intensity-ladder";
 import { IntensityMatrixView } from "./intensity-matrix-view";
 import type { PersonIntensityData } from "./types";
 
@@ -16,9 +16,9 @@ export type PersonIntensityTabProps = {
 };
 
 // The person's Intensity tab (ADR-0036; image-led 2026-11-28): the high point
-// with its photo, what they have shown in pictures — by act or by level, a
-// click opens the viewer and walks on through the rest — the course session by
-// session, and the whole catalog only on request.
+// with its photo, what they have shown — a ladder of levels, as act cards or
+// every photo, a click opens the viewer and walks on through the rest — the
+// course session by session, and the whole catalog only on request.
 export function PersonIntensityTab({ data }: PersonIntensityTabProps) {
   const entries = useMemo(() => actEntries(data), [data]);
   const sequence = useMemo(() => viewerSequence(entries), [entries]);
@@ -43,9 +43,9 @@ export function PersonIntensityTab({ data }: PersonIntensityTabProps) {
 
       <section className="space-y-2" aria-labelledby="intensity-pictures-title">
         <h3 id="intensity-pictures-title" className="text-sm font-semibold">
-          Shown <span className="font-normal text-muted-foreground">— in pictures, highest first</span>
+          Shown <span className="font-normal text-muted-foreground">— by level, highest first</span>
         </h3>
-        <IntensityActCards entries={entries} max={data.max} onOpen={setOpenAt} />
+        <IntensityLadder data={data} entries={entries} onOpen={setOpenAt} />
       </section>
 
       <section className="space-y-2" aria-labelledby="intensity-course-title">

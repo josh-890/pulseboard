@@ -118,4 +118,14 @@ test("the panel counts an act's photos and opens the picker; the person tab show
   await page.keyboard.press("ArrowRight");
   await expect(page.getByText("2 / 2")).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`/people/${P.id}`));
+  await page.keyboard.press("Escape");
+
+  // The Photos zoom: every photo once, in its act's row; a photo opens the viewer at it
+  await page.getByRole("radio", { name: "Photos" }).click();
+  const wall = page.getByRole("list", { name: `Photos of ${ACT.name}` });
+  await expect(wall.getByRole("button")).toHaveCount(2);
+  await wall.getByRole("button", { name: `${ACT.name} photo 2 of 2, open in the viewer` }).click();
+  await expect(page.getByText("2 / 2")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByRole("radio", { name: "Acts" }).click();
 });

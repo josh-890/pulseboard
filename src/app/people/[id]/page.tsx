@@ -212,6 +212,7 @@ export default async function PersonDetailPage({ params, searchParams }: PersonD
         summary: personIntensity,
         max: intensityCatalog.max,
         scale: intensityCatalog.scale,
+        boundaries: intensityCatalog.boundaries.map((b) => ({ value: b.value, title: b.title, description: b.description })),
         scenarios: intensityCatalog.scenarios.map((sc) => ({
           id: sc.id,
           name: sc.name,

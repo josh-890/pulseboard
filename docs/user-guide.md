@@ -462,12 +462,20 @@ Image-led (2026-11-28): what the person has shown comes first, the whole catalog
 - **Peak** — the peak in its heat colour beside **the photo of their strongest act** (click: the viewer opens
   there), the session it came from, one line of story (*since 2019 · 12 sessions · 39 acts · ★ 7 first times*) and
   the peak per scenario as chips. A person's *Max* in a session counts for the overall peak, not for a scenario.
-- **Shown — in pictures, highest first** — a card per act with photos: the cover photo, the level badge, the
-  number of photos, *Solo · 14 photos · 3 sessions · first 2021*; the top three are larger. **By act / By level**
-  switches the grouping (by level: one card per level, naming its acts); **All · Solo · G-G …** filters by
-  scenario. Acts reached without photos follow as chips (*Also reached — no photos yet*).
+- **Shown — by level, highest first** — a ladder: a **band per level**, its header (level in heat colour, the
+  scale step's title, *N acts · M photos*) sticking while you scroll, a heat stripe down its side. The intensity
+  **boundaries** are named lines between the bands (*Integrity · 8.5*), each heading the zone of levels from it up
+  to the next boundary. Two views of the same bands (remembered per browser):
+  - **Acts** — a card per act: a mosaic of its photos (one large, two beside, *+N* for the rest), its name,
+    *Solo · 14 photos · 3 sessions · since 2021*. Acts reached without photos stay in their band as dashed ghost
+    cards (*no photos yet*).
+  - **Photos** — every photo, in justified rows under its act (*Fisting · Solo · 8 photos*); a photo showing several
+    acts appears once, under its highest. Click any photo to open the viewer there.
+  **All · Solo · G-G …** filters by scenario (empty bands disappear). To jump between levels: on a wide screen the
+  **rail** at the right (the scale 0 to Max, a dot per level — larger with more photos — the boundaries as ticks, the
+  band in view marked); on a phone a row of level chips sticking at the top.
 - **The viewer** — a click on a card (or the peak photo) opens it in place: that act's photos across all
-  sessions, then on into the next act, highest first — the same walk in both groupings; **Browse all** starts at the
+  sessions, then on into the next act, highest first — the same walk in both views; **Browse all** starts at the
   top. A badge names the photo's act(s) and *act k of n*; **O** (or the link top left) goes to the set it comes
   from. A photo showing several acts appears once, under its highest.
 - **Course** — a bar per session, oldest first, to its intensity; **★** where an act came for the first time.

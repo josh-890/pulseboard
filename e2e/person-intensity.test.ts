@@ -54,9 +54,18 @@ test("the header gauge and the Intensity tab", async ({ page }) => {
   await page.getByRole("tab", { name: /Intensity/ }).click();
   await expect(page.getByLabel("Peaks")).toContainText("Peak");
 
-  // No photos linked: the reached acts are chips; the whole catalog is collapsed until asked for (2026-11-28)
-  const chips = page.getByRole("list", { name: "Acts reached without photos" });
-  for (const n of [NAMES.swim, NAMES.ling, NAMES.nude]) await expect(chips).toContainText(n);
+  // The ladder (2026-11-28): a band per level, highest first; no photos linked, so the acts are ghost cards in
+  // their bands; the whole catalog is collapsed until asked for
+  const bands = page.locator('section[id^="intensity-level-"]');
+  await expect(bands.first()).toContainText(NAMES.nude); // 7 is the top band
+  const order = await bands.evaluateAll((els) => els.map((el) => el.id));
+  expect(order.indexOf("intensity-level-7")).toBeLessThan(order.indexOf("intensity-level-2-5"));
+  expect(order.indexOf("intensity-level-2-5")).toBeLessThan(order.indexOf("intensity-level-1-5"));
+  for (const n of [NAMES.swim, NAMES.ling, NAMES.nude]) await expect(page.getByTestId("ghost-act").filter({ hasText: n })).toBeVisible();
+  // The Photos zoom has nothing to show yet
+  await page.getByRole("radio", { name: "Photos" }).click();
+  await expect(page.getByText("No photos linked yet")).toBeVisible();
+  await page.getByRole("radio", { name: "Acts" }).click();
   await expect(page.getByRole("table", { name: "Intensity matrix" })).toHaveCount(0);
   await page.getByRole("button", { name: /acts reached — show the whole catalog/ }).click();
   await expect(page.getByLabel(`${NAMES.swim}: reached, first 2019-07-01, 2 sessions`)).toBeVisible();

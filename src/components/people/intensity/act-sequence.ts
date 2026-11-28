@@ -51,13 +51,47 @@ export function viewerSequence(entries: ActEntry[]): { ids: string[]; actsOf: Ma
   return { ids, actsOf };
 }
 
-/** Acts with photos grouped by level, highest first */
-export function levelGroups(entries: ActEntry[]): { level: number; acts: ActEntry[] }[] {
-  const out: { level: number; acts: ActEntry[] }[] = [];
-  for (const e of entries.filter((x) => x.photos.length > 0)) {
-    const g = out.find((x) => x.level === e.level);
-    if (g) g.acts.push(e);
-    else out.push({ level: e.level, acts: [e] });
+export type Boundary = PersonIntensityData["boundaries"][number];
+
+/** An act in its band — the photos it holds on the wall (each photo once, under its highest act) */
+export type BandAct = { entry: ActEntry; owned: ActEntry["photos"] };
+
+/** One level of the ladder */
+export type Band = {
+  level: number;
+  /** The scale step's title at this level, if it has one */
+  title: string | null;
+  acts: BandAct[];
+  /** Photos in the band, each once */
+  photos: number;
+  /** The boundary whose zone starts with this band — shown as the divider above it */
+  boundaryAbove: Boundary | null;
+};
+
+// The ladder (2026-11-28): the acts reached or shown, banded by level, highest
+// first — like days under their months in a photo library, the bands fall into
+// zones between the boundaries; a boundary heads the highest band of its zone
+// (levels from it up to the next boundary), a boundary with nothing in its zone
+// is left out. Acts without photos stay in their band.
+export function ladder(entries: ActEntry[], scale: PersonIntensityData["scale"], boundaries: Boundary[]): Band[] {
+  const seen = new Set<string>();
+  const bands: Band[] = [];
+  for (const e of [...entries].sort((x, y) => y.level - x.level)) {
+    const owned = e.photos.filter((p) => !seen.has(p.id));
+    for (const p of owned) seen.add(p.id);
+    let band = bands.find((b) => b.level === e.level);
+    if (!band) {
+      band = { level: e.level, title: scale.find((s) => s.value === e.level)?.title ?? null, acts: [], photos: 0, boundaryAbove: null };
+      bands.push(band);
+    }
+    band.acts.push({ entry: e, owned });
+    band.photos += owned.length;
   }
-  return out;
+  const asc = [...boundaries].sort((x, y) => x.value - y.value);
+  asc.forEach((b, i) => {
+    const ceiling = asc[i + 1]?.value ?? Infinity;
+    const top = bands.find((band) => band.level >= b.value && band.level < ceiling);
+    if (top) top.boundaryAbove = b;
+  });
+  return bands;
 }
