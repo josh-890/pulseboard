@@ -208,6 +208,13 @@ They are written down here so later acts are placed the same way; nothing in the
 6. **Naming in partner columns:** a plain name means the other person does it (the column says a partner is there);
    *Self …* marks the exception where she does it herself while someone is present (G-G below 5). Same act, same
    name in every column — no scenario prefix, no "Assisted".
+6b. **Giving and receiving (2026-11-28):** where both sides of an act are rated (G-G, and Rimming in G-B / Group)
+   and their hurdles differ, the act is a pair `… (giving)` / `… (receiving)`, each with its own level: oral acts are
+   higher for the giver (Cunnilingus giving 5.5 over receiving 5; Rimming giving 6 at the disgust boundary over
+   receiving 5.5), extreme acts higher for the receiver (Fisting receiving 6, giving 5.5); a hand on another's
+   genitals is boundary 5 for the giver, anal +0.5. Where both sides weigh the same (Stimulation, Opening,
+   Unfolding …) it stays one act, ticked for both. Acts whose name fixes the direction (Blowjob, Anal Sex …) carry
+   no marker.
 7. **The ladders kept apart:** seeing → showing → opening is one axis (Visible, Showing, Flaunting, Unfolding 3,
    Opening 4, Stretching Open 5, Gaping 7 as the result); something inside without visible lust (Insertion 3) is
    below showing lust (Masturbation 3.5).
