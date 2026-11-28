@@ -108,11 +108,14 @@ test("the panel counts an act's photos and opens the picker; the person tab show
   await picker.getByRole("button", { name: "Close" }).first().click();
   await expect(picker).toHaveCount(0);
 
+  // The person's tab (2026-11-28): a card per act; a click opens the viewer in place, naming the act
   await page.goto(`/people/${P.id}?tab=intensity`);
-  const row = page.getByRole("listitem", { name: `${ACT.name} in pictures` });
-  await expect(row).toContainText("2 photos");
-  await expect(row.getByRole("link")).toHaveCount(2);
-  await row.getByRole("link").first().click();
-  await expect(page).toHaveURL(new RegExp(`/sessions/${SESSION}\\?tags=`));
-  await expect(page.getByText("2 of 3 images")).toBeVisible();
+  const card = page.getByRole("button", { name: `${ACT.name} — 2 photos, open in the viewer` });
+  await expect(card).toBeVisible();
+  await card.click();
+  await expect(page.getByTestId("act-overlay")).toContainText(ACT.name);
+  await expect(page.getByText("1 / 2")).toBeVisible();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByText("2 / 2")).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/people/${P.id}`));
 });

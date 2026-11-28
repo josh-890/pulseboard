@@ -16,7 +16,7 @@ import { getPersonActEvidence, getPersonIntensity } from "@/lib/services/intensi
 import { getIntensityCatalog } from "@/lib/services/intensity-catalog-service";
 import type { PersonIntensityData } from "@/components/people/intensity";
 import { getPersonReferenceSession } from "@/lib/services/session-service";
-import { getPersonMediaGallery, getPersonEntityMedia, getHeadshotsForPersons } from "@/lib/services/media-service";
+import { getPersonMediaGallery, getPersonEntityMedia, getHeadshotsForPersons, getMediaGalleryItemsByIds } from "@/lib/services/media-service";
 import type { EntityMediaThumbnail } from "@/lib/services/media-service";
 import { getAllCategoryGroups, getPopulatedCategoriesForPerson, ensureEntityCategories, PROFILE_GROUP_ID } from "@/lib/services/category-service";
 import { getAllPhysicalAttributeGroups } from "@/lib/services/physical-attribute-catalog-service";
@@ -218,6 +218,8 @@ export default async function PersonDetailPage({ params, searchParams }: PersonD
           acts: sc.acts.map((a) => ({ id: a.id, name: a.name, description: a.description, level: a.level })),
         })),
         evidence: personActEvidence,
+        // The evidence photos for the tab's viewer (2026-11-28)
+        evidenceItems: await getMediaGalleryItemsByIds([...new Set(Object.values(personActEvidence).flat().map((p) => p.id))]),
       }
     : null;
 

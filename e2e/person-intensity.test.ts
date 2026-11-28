@@ -54,6 +54,11 @@ test("the header gauge and the Intensity tab", async ({ page }) => {
   await page.getByRole("tab", { name: /Intensity/ }).click();
   await expect(page.getByLabel("Peaks")).toContainText("Peak");
 
+  // No photos linked: the reached acts are chips; the whole catalog is collapsed until asked for (2026-11-28)
+  const chips = page.getByRole("list", { name: "Acts reached without photos" });
+  for (const n of [NAMES.swim, NAMES.ling, NAMES.nude]) await expect(chips).toContainText(n);
+  await expect(page.getByRole("table", { name: "Intensity matrix" })).toHaveCount(0);
+  await page.getByRole("button", { name: /acts reached — show the whole catalog/ }).click();
   await expect(page.getByLabel(`${NAMES.swim}: reached, first 2019-07-01, 2 sessions`)).toBeVisible();
   await expect(page.getByLabel(`${NAMES.ling}: reached, first 2020-03, 1 session`)).toBeVisible();
   await expect(page.getByLabel(`${NAMES.nude}: reached, first date unknown, 1 session`)).toBeVisible();

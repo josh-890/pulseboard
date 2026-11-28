@@ -1,47 +1,90 @@
 "use client";
 
+import { useMemo, useState } from "react";
+import { ChevronDown, ChevronRight } from "lucide-react";
+import { useStoredValue } from "@/lib/hooks/use-stored-value";
+import { actEntries, viewerSequence } from "./act-sequence";
+import { IntensityActCards } from "./intensity-act-cards";
+import { IntensityActViewer } from "./intensity-act-viewer";
 import { IntensityCourse } from "./intensity-course";
-import { IntensityEvidence } from "./intensity-evidence";
+import { IntensityHero } from "./intensity-hero";
 import { IntensityMatrixView } from "./intensity-matrix-view";
-import { IntensityPeakTiles } from "./intensity-peak-tiles";
 import type { PersonIntensityData } from "./types";
 
 export type PersonIntensityTabProps = {
   data: PersonIntensityData;
 };
 
-// The person's Intensity tab (ADR-0036): peaks overall and per scenario, the
-// catalog as they filled it, each act in pictures, and the course session by session.
+// The person's Intensity tab (ADR-0036; image-led 2026-11-28): the high point
+// with its photo, what they have shown in pictures — by act or by level, a
+// click opens the viewer and walks on through the rest — the course session by
+// session, and the whole catalog only on request.
 export function PersonIntensityTab({ data }: PersonIntensityTabProps) {
+  const entries = useMemo(() => actEntries(data), [data]);
+  const sequence = useMemo(() => viewerSequence(entries), [entries]);
+  const withPhotos = useMemo(() => entries.filter((e) => e.photos.length > 0), [entries]);
+  const [openAt, setOpenAt] = useState<string | null>(null);
+  const [catalogOpen, setCatalogOpen] = useStoredValue<"open" | "closed">("person.intensity.catalog", "closed");
+
   if (data.summary.sessions.length === 0) {
     return (
       <p className="rounded-2xl border border-dashed border-white/20 p-6 text-sm text-muted-foreground">
-        No intensity recorded yet — open one of their sessions and tick the acts in the Intensity panel beside the photos.
+        No intensity recorded yet — in a set&apos;s viewer press A to rate an act on the photo, or tick acts in a session&apos;s Intensity panel.
       </p>
     );
   }
   const firsts = data.summary.sessions.reduce((n, s) => n + s.firsts.length, 0);
+  const total = data.scenarios.reduce((n, sc) => n + sc.acts.length, 0);
+  const reached = Object.keys(data.summary.reached).length;
+
   return (
     <div className="space-y-6">
-      <IntensityPeakTiles data={data} />
-      <section className="space-y-2" aria-labelledby="intensity-matrix-title">
-        <h3 id="intensity-matrix-title" className="text-sm font-semibold">
-          Acts <span className="font-normal text-muted-foreground">— first time and number of sessions</span>
+      <IntensityHero data={data} entries={entries} onOpen={setOpenAt} />
+
+      <section className="space-y-2" aria-labelledby="intensity-pictures-title">
+        <h3 id="intensity-pictures-title" className="text-sm font-semibold">
+          Shown <span className="font-normal text-muted-foreground">— in pictures, highest first</span>
         </h3>
-        <IntensityMatrixView data={data} />
+        <IntensityActCards entries={entries} max={data.max} onOpen={setOpenAt} />
       </section>
-      <section className="space-y-2" aria-labelledby="intensity-evidence-title">
-        <h3 id="intensity-evidence-title" className="text-sm font-semibold">
-          In pictures <span className="font-normal text-muted-foreground">— photos as evidence, per act</span>
-        </h3>
-        <IntensityEvidence data={data} />
-      </section>
+
       <section className="space-y-2" aria-labelledby="intensity-course-title">
         <h3 id="intensity-course-title" className="text-sm font-semibold">
           Course <span className="font-normal text-muted-foreground">— {data.summary.sessions.length} sessions, {firsts} first times ★</span>
         </h3>
         <IntensityCourse data={data} />
       </section>
+
+      <section className="space-y-2">
+        <button
+          type="button"
+          aria-expanded={catalogOpen === "open"}
+          aria-controls="intensity-catalog"
+          onClick={() => setCatalogOpen(catalogOpen === "open" ? "closed" : "open")}
+          className="inline-flex items-center gap-1.5 rounded-md text-sm font-semibold hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {catalogOpen === "open" ? <ChevronDown size={15} aria-hidden="true" /> : <ChevronRight size={15} aria-hidden="true" />}
+          {reached} of {total} acts reached
+          <span className="font-normal text-muted-foreground">— {catalogOpen === "open" ? "hide" : "show"} the whole catalog</span>
+        </button>
+        {catalogOpen === "open" && (
+          <div id="intensity-catalog">
+            <IntensityMatrixView data={data} />
+          </div>
+        )}
+      </section>
+
+      {openAt && (
+        <IntensityActViewer
+          items={data.evidenceItems}
+          ids={sequence.ids}
+          actsOf={sequence.actsOf}
+          order={withPhotos}
+          startId={openAt}
+          max={data.max}
+          onClose={() => setOpenAt(null)}
+        />
+      )}
     </div>
   );
 }

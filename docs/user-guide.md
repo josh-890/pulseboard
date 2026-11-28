@@ -458,17 +458,24 @@ In the header's KPI box, **INTENSITY** (ADR-0036; it replaced CP/WCP on 2026-10-
 #### Tabs
 
 **Intensity** (once the intensity catalog has acts; the badge counts their sessions with intensity)
-- **Peaks** — tiles: the peak overall, then per scenario, each with the session it came from (click to open it).
-  A person's *Max* in a session counts for the overall peak, not for a scenario.
-- **Acts** — the catalog as they filled it: rows are the levels that hold acts (with the scale's title; hover
-  for its description), a column per scenario. An act they reached is filled and shows **the date it first came**
-  and **in how many sessions** — click it to open that first session; hover for its description. One reached only
-  in undated sessions says *date unknown*. Acts not reached are outlined.
+Image-led (2026-11-28): what the person has shown comes first, the whole catalog only on request.
+- **Peak** — the peak in its heat colour beside **the photo of their strongest act** (click: the viewer opens
+  there), the session it came from, one line of story (*since 2019 · 12 sessions · 39 acts · ★ 7 first times*) and
+  the peak per scenario as chips. A person's *Max* in a session counts for the overall peak, not for a scenario.
+- **Shown — in pictures, highest first** — a card per act with photos: the cover photo, the level badge, the
+  number of photos, *Solo · 14 photos · 3 sessions · first 2021*; the top three are larger. **By act / By level**
+  switches the grouping (by level: one card per level, naming its acts); **All · Solo · G-G …** filters by
+  scenario. Acts reached without photos follow as chips (*Also reached — no photos yet*).
+- **The viewer** — a click on a card (or the peak photo) opens it in place: that act's photos across all
+  sessions, then on into the next act, highest first — the same walk in both groupings; **Browse all** starts at the
+  top. A badge names the photo's act(s) and *act k of n*; **O** (or the link top left) goes to the set it comes
+  from. A photo showing several acts appears once, under its highest.
 - **Course** — a bar per session, oldest first, to its intensity; **★** where an act came for the first time.
   Hover a bar for its acts, click to open the session. Sessions without a date (or with an unknown one) follow at
   the end under *undated* and never count as a first time; partial dates show as recorded (2020-03, 2019).
-- **In pictures** — every act with photos linked to it as evidence, oldest session first (up to eight, then
-  *+N*). Click a photo to open its session's gallery filtered to that act (`act:`).
+- **N of M acts reached — show the whole catalog** — collapsed (remembered per browser). Opened, the catalog as
+  they filled it: rows are the levels that hold acts, a column per scenario; a reached act shows **the date it first
+  came** and **in how many sessions** (click: that first session); acts not reached are outlined.
 - Recording happens on the session, in the Intensity panel beside the photos — or on a set, where the same panel saves on its session.
 - **Filtering** (once the catalog has acts): /people has a **Peak intensity** filter, /sessions and /sets an
   **Intensity** filter — *Anything recorded*, ≥ 3, ≥ 5, ≥ 7, ≥ 9, *10 · Max*. For any value or a scenario use

@@ -1,5 +1,6 @@
 import type { PersonIntensity } from "@/lib/intensity-person";
 import type { PersonActEvidence } from "@/lib/services/intensity-service";
+import type { GalleryItem } from "@/lib/types";
 
 /** What the person page needs for the Intensity gauge and tab (ADR-0036) */
 export type PersonIntensityData = {
@@ -10,4 +11,6 @@ export type PersonIntensityData = {
   scenarios: { id: string; name: string; acts: { id: string; name: string; description: string | null; level: number }[] }[];
   /** Act id → the photos that show it (slice 3b) */
   evidence: PersonActEvidence;
+  /** The evidence photos as gallery items — the tab's viewer (2026-11-28) */
+  evidenceItems: GalleryItem[];
 };
