@@ -305,9 +305,28 @@ const countsHere = Prisma.sql`(ie."isMax" OR NOT EXISTS (
     SELECT 1 FROM "IntensityExtraScenarioOff" ex WHERE ex."extraId" = ie.id AND ie."groupId" IS NULL AND ex."scenarioId" = a."scenarioId"
   ))`;
 
-function actValues(where: Prisma.Sql, max: number): Prisma.Sql {
+/**
+ * What an act's actlets add (2026-11-29), as `actletBonus` in `src/lib/intensity.ts`:
+ * the best occurrence — each evidence photo (the sum of the actlets marked on it;
+ * only `photo` when given) or each actlet ticked but marked on no photo; 0 without any.
+ */
+function actletBonusSql(photo: Prisma.Sql | null): Prisma.Sql {
+  const onPhoto = photo ? Prisma.sql` AND cam."mediaItemId" = ${photo}` : Prisma.empty;
+  const tickOnly = photo
+    ? Prisma.empty
+    : Prisma.sql` UNION ALL SELECT il.points FROM "ContributionActActlet" t JOIN "IntensityActlet" il ON il.id = t."actletId"
+        WHERE t."contributionActId" = ca.id
+          AND NOT EXISTS (SELECT 1 FROM "ContributionActMediaActlet" mk WHERE mk."contributionActId" = ca.id AND mk."actletId" = t."actletId")`;
+  return Prisma.sql`COALESCE((SELECT max(o.b) FROM (
+      SELECT COALESCE((SELECT sum(il.points) FROM "ContributionActMediaActlet" mk JOIN "IntensityActlet" il ON il.id = mk."actletId"
+        WHERE mk."contributionActId" = cam."contributionActId" AND mk."mediaItemId" = cam."mediaItemId"), 0) AS b
+      FROM "ContributionActMedia" cam WHERE cam."contributionActId" = ca.id${onPhoto}${tickOnly}
+    ) o), 0)`;
+}
+
+function actValues(where: Prisma.Sql, max: number, photo: Prisma.Sql | null = null): Prisma.Sql {
   return Prisma.sql`SELECT CASE WHEN bool_or(ivx."isMax") THEN ${max}::float8
-      ELSE GREATEST(0::float8, LEAST(${intensityCap(max)}::float8, a.level + COALESCE(sum(ivx.points), 0))) END AS value
+      ELSE GREATEST(0::float8, LEAST(${intensityCap(max)}::float8, a.level + ${actletBonusSql(photo)} + COALESCE(sum(ivx.points), 0))) END AS value
     FROM "ContributionAct" ca
     JOIN "IntensityAct" a ON a.id = ca."actId"
     LEFT JOIN LATERAL (
@@ -380,9 +399,11 @@ function intensitySql(entity: TaggableEntity, p: Extract<ResolvedPredicate, { ki
   const op = Prisma.raw(RATING_OPS.has(p.op) ? p.op : "=");
   const inScenarios = p.scenarioIds ? Prisma.sql` AND a."scenarioId" IN (${Prisma.join(p.scenarioIds)})` : Prisma.empty;
   if (entity === "MEDIA_ITEM") {
+    // An image's value: its act with the actlets marked on this photo only
     const acts = actValues(
       Prisma.sql`ca.id IN (SELECT "contributionActId" FROM "ContributionActMedia" WHERE "mediaItemId" = ${x})${inScenarios}`,
       p.max,
+      x,
     );
     return Prisma.sql`(SELECT max(v.value) FROM (${acts}) v) ${op} ${p.value}`;
   }

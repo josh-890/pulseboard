@@ -1,8 +1,22 @@
 import type { PickerExtra, PickerGroup } from "@/components/intensity/intensity-extras-picker";
 
+/** An actlet as a session needs it (2026-11-29): at most one of a group per photo */
+export type SessionActlet = { id: string; name: string; description: string | null; points: number; groupId: string | null };
+
 /** The catalog as a session needs it: scenarios with their acts (lowest first), extras and groups */
 export type SessionIntensityCatalog = {
-  scenarios: { id: string; name: string; acts: { id: string; name: string; description: string | null; level: number }[] }[];
+  scenarios: {
+    id: string;
+    name: string;
+    acts: {
+      id: string;
+      name: string;
+      description: string | null;
+      level: number;
+      /** Its actlets (2026-11-29) — refinements and bonuses of this act alone */
+      actlets?: SessionActlet[];
+    }[];
+  }[];
   groups: PickerGroup[];
   extras: PickerExtra[];
   /** The top of the tenant's scale */

@@ -18,7 +18,8 @@ export type PersonIntensityInput = {
   date: Date | null;
   precision: string;
   extraIds: string[];
-  acts: { actId: string; overrides: ActExtraOverride[] }[];
+  /** `bonus`: what its actlets add to the level (`actletBonus`, 2026-11-29) */
+  acts: { actId: string; overrides: ActExtraOverride[]; bonus?: number }[];
 };
 
 export type IntensityCatalogRefs = {
@@ -62,7 +63,7 @@ export function summarizePersonIntensity(input: PersonIntensityInput[], catalog:
         actId: a.actId,
         // Only the extras that count in the act's scenario (2026-10-23)
         value: actValue(
-          catalog.acts.get(a.actId)!.level,
+          catalog.acts.get(a.actId)!.level + (a.bonus ?? 0),
           extrasForScenario(effectiveExtras(inherited, a.overrides, catalog.extras), catalog.acts.get(a.actId)!.scenarioId)
             .counted,
           catalog.max,

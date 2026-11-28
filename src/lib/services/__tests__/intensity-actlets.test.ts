@@ -100,4 +100,27 @@ describe("actlets", () => {
     expect(await prisma.contributionActMedia.count({ where: { contributionActId: ca } })).toBe(2);
     await prisma.contributionAct.delete({ where: { id: ca } });
   });
+
+  it("lift the value the same way in SQL and in TS — a session at its best occurrence, a photo by its own marks", async () => {
+    const { resolveTagFilterParam, findTagMatchIds } = await import("@/lib/services/tag-filter-service");
+    const { getPersonIntensity } = await import("@/lib/services/intensity-service");
+    const bonus = await createIntensityActlet(ids.act!, "Bonus", 1);
+    const precise = await createIntensityActlet(ids.act!, "Precise", 0.5);
+    const ca = await prisma.contributionAct.create({ data: { contributionId: ids.c!, actId: ids.act! } });
+    await prisma.contributionActMedia.createMany({ data: media.map((mediaItemId) => ({ contributionActId: ca.id, mediaItemId })) });
+    // Photo 1 shows both (5 + 1.5), photo 2 the act alone (5)
+    await prisma.contributionActActlet.createMany({ data: [bonus.id, precise.id].map((actletId) => ({ contributionActId: ca.id, actletId })) });
+    await prisma.contributionActMediaActlet.createMany({
+      data: [bonus.id, precise.id].map((actletId) => ({ contributionActId: ca.id, mediaItemId: media[0]!, actletId })),
+    });
+    const match = async (entity: "SESSION" | "MEDIA_ITEM", text: string, within: string[]) => {
+      const filter = await resolveTagFilterParam(text, entity);
+      return (await findTagMatchIds(entity, filter.resolved, within)).sort();
+    };
+    expect(await match("SESSION", "intensity:6.5", [ids.session!])).toEqual([ids.session]);
+    expect(await match("MEDIA_ITEM", "intensity:6.5", media)).toEqual([media[0]]);
+    expect(await match("MEDIA_ITEM", "intensity:5", media)).toEqual([media[1]]);
+    expect((await getPersonIntensity(ids.person!)).peak?.value).toBe(6.5);
+    await prisma.contributionAct.delete({ where: { id: ca.id } });
+  });
 });

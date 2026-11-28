@@ -1,4 +1,5 @@
 import {
+  actletBonus,
   actValue,
   effectiveExtras,
   explainActValue,
@@ -21,6 +22,9 @@ export type PanelAct = {
   notes: string | null;
   overrides: ActExtraOverride[];
   mediaIds: string[];
+  /** Actlets ticked on it, and those marked per evidence photo (2026-11-29) */
+  actletIds?: string[];
+  marks?: Record<string, string[]>;
 };
 export type PersonState = { extraIds: string[]; acts: PanelAct[] };
 export type PanelState = Record<string, PersonState>;
@@ -143,6 +147,7 @@ export type ActInfo = { level: number; name: string; scenarioId: string; scenari
 /** One person's computed view: each ticked act with its extras, value and explanation; the session's value */
 export function personView(p: PersonState, catalog: SessionIntensityCatalog, acts: Map<string, ActInfo>) {
   const byId = new Map(catalog.extras.map((e) => [e.id, e]));
+  const actletPoints = new Map(catalog.scenarios.flatMap((s) => s.acts.flatMap((a) => (a.actlets ?? []).map((x) => [x.id, x.points] as const))));
   const inherited = p.extraIds.map((id) => byId.get(id)).filter((e) => e !== undefined);
   const ticked = new Map(
     p.acts.map((a) => {
@@ -150,13 +155,15 @@ export function personView(p: PersonState, catalog: SessionIntensityCatalog, act
       const effective = effectiveExtras(inherited, a.overrides, byId);
       // Only the extras that count in the act's scenario (2026-10-23); the others are named in the explanation
       const { counted, skipped } = extrasForScenario(effective, info.scenarioId);
+      // Its actlets lift the level at its best occurrence (2026-11-29)
+      const bonus = actletBonus(a.actletIds ?? [], a.mediaIds.map((m) => a.marks?.[m] ?? []), actletPoints);
       return [
         a.actId,
         {
           ...a,
           effective: effective.map((e) => e.id),
-          value: actValue(info.level, counted, catalog.max),
-          explain: explainActValue(info.name, info.level, counted, catalog.max, {
+          value: actValue(info.level + bonus, counted, catalog.max),
+          explain: explainActValue(info.name, info.level + bonus, counted, catalog.max, {
             names: skipped.map((e) => e.name),
             scenario: info.scenario,
           }),

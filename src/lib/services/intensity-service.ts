@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
-import { overridesFor, pickLastTime, presetAdditions, suggestScenarioIds, usualPreset } from "@/lib/intensity";
+import { actletBonus, overridesFor, pickLastTime, presetAdditions, suggestScenarioIds, usualPreset } from "@/lib/intensity";
 import { summarizePersonIntensity } from "@/lib/intensity-person";
 import { LEAD_ROLE } from "@/lib/services/session-contributors";
 import { getIntensityMax } from "@/lib/services/intensity-catalog-service";
@@ -38,7 +38,8 @@ export async function getSessionIntensity(sessionId: string) {
           presetId: true,
           notes: true,
           extras: { select: { extraId: true, mode: true } },
-          media: { orderBy: { createdAt: "asc" }, select: { mediaItemId: true } },
+          media: { orderBy: { createdAt: "asc" }, select: { mediaItemId: true, actlets: { select: { actletId: true } } } },
+          actlets: { select: { actletId: true } },
         },
       },
     },
@@ -66,6 +67,9 @@ export async function getSessionIntensity(sessionId: string) {
         notes: a.notes,
         overrides: a.extras,
         mediaIds: a.media.map((m) => m.mediaItemId),
+        // Actlets (2026-11-29): ticked on the act, and marked per evidence photo
+        actletIds: a.actlets.map((t) => t.actletId),
+        marks: Object.fromEntries(a.media.filter((m) => m.actlets.length).map((m) => [m.mediaItemId, m.actlets.map((x) => x.actletId)])),
       })),
     };
   });
@@ -708,10 +712,17 @@ export async function getPersonIntensity(personId: string) {
       select: {
         session: { select: { id: true, name: true, date: true, datePrecision: true } },
         intensityExtras: { select: { extraId: true } },
-        intensityActs: { select: { actId: true, extras: { select: { extraId: true, mode: true } } } },
+        intensityActs: {
+          select: {
+            actId: true,
+            extras: { select: { extraId: true, mode: true } },
+            actlets: { select: { actletId: true } },
+            media: { select: { actlets: { select: { actletId: true } } } },
+          },
+        },
       },
     }),
-    prisma.intensityAct.findMany({ select: { id: true, level: true, scenarioId: true } }),
+    prisma.intensityAct.findMany({ select: { id: true, level: true, scenarioId: true, actlets: { select: { id: true, points: true } } } }),
     prisma.intensityExtra.findMany({
       select: {
         id: true,
@@ -724,6 +735,7 @@ export async function getPersonIntensity(personId: string) {
     }),
     getIntensityMax(),
   ]);
+  const actletPoints = new Map(acts.flatMap((a) => a.actlets.map((x) => [x.id, x.points] as const)));
   return summarizePersonIntensity(
     contributions
       .filter((c) => c.intensityActs.length > 0 || c.intensityExtras.length > 0)
@@ -733,7 +745,15 @@ export async function getPersonIntensity(personId: string) {
         date: c.session.date,
         precision: c.session.datePrecision,
         extraIds: c.intensityExtras.map((e) => e.extraId),
-        acts: c.intensityActs.map((a) => ({ actId: a.actId, overrides: a.extras })),
+        acts: c.intensityActs.map((a) => ({
+          actId: a.actId,
+          overrides: a.extras,
+          bonus: actletBonus(
+            a.actlets.map((t) => t.actletId),
+            a.media.map((m) => m.actlets.map((x) => x.actletId)),
+            actletPoints,
+          ),
+        })),
       })),
     {
       acts: new Map(acts.map((a) => [a.id, { level: a.level, scenarioId: a.scenarioId }])),

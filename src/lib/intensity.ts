@@ -93,6 +93,21 @@ export function actValue(level: number, extras: IntensityExtraRef[], max: number
 }
 
 /**
+ * What an act's actlets add to its level (2026-11-29, ADR-0036 amendment): the
+ * occurrences of a ticked act are each evidence photo (the sum of the actlets
+ * marked on it) and each actlet ticked but marked on no photo (its points);
+ * with neither, the level alone (0). The act counts at its best occurrence.
+ */
+export function actletBonus(ticked: string[], photos: string[][], pointsOf: Map<string, number>): number {
+  const marked = new Set(photos.flat());
+  const occurrences = [
+    ...photos.map((ids) => ids.reduce((sum, id) => sum + (pointsOf.get(id) ?? 0), 0)),
+    ...ticked.filter((id) => !marked.has(id) && pointsOf.has(id)).map((id) => pointsOf.get(id)!),
+  ];
+  return occurrences.length ? Math.max(...occurrences) : 0;
+}
+
+/**
  * A session's intensity for a person: their highest act, or null without acts.
  * Max among their session extras makes the whole session Max — acts or not.
  */

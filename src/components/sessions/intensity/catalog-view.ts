@@ -11,7 +11,13 @@ export function sessionIntensityCatalog(full: IntensityCatalog | null): SessionI
     scenarios: full.scenarios.map((s) => ({
       id: s.id,
       name: s.name,
-      acts: s.acts.map((a) => ({ id: a.id, name: a.name, description: a.description, level: a.level })),
+      acts: s.acts.map((a) => ({
+        id: a.id,
+        name: a.name,
+        description: a.description,
+        level: a.level,
+        actlets: a.actlets.map((x) => ({ id: x.id, name: x.name, description: x.description, points: x.points, groupId: x.groupId })),
+      })),
     })),
     max: full.max,
     presets: full.presets.map((p) => ({ id: p.id, scenarioId: p.scenarioId, name: p.name, description: p.description, actIds: p.actIds, extraIds: p.extraIds })),
