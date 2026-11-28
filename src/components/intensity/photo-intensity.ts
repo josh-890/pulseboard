@@ -52,3 +52,45 @@ export function buildPhotoIntensity(
   }
   return { catalog, sessions: bySession, evidence };
 }
+
+/** An act already ticked in the session, offered as a quick pick (2026-11-28) */
+export type QuickAct = {
+  act: { id: string; name: string; level: number; scenarioName: string };
+  /** Of the people in hand, who has it ticked — a quick pick links them, it never ticks anew */
+  personIds: string[];
+  /** Photos linked to it for them, across the gallery */
+  linkedCount: number;
+};
+
+/**
+ * The quick picks for the people in hand: the acts ticked for their leads,
+ * the recently used first (most recent first), the rest highest level first.
+ */
+export function quickActsOf(
+  leads: { contributionId: string; personId: string }[],
+  ticks: Set<string>,
+  linkedCount: Map<string, number>,
+  actById: Map<string, QuickAct["act"]>,
+  recent: string[],
+): QuickAct[] {
+  const byAct = new Map<string, QuickAct>();
+  for (const lead of leads) {
+    const prefix = `${lead.contributionId}:`;
+    for (const key of ticks) {
+      if (!key.startsWith(prefix)) continue;
+      const act = actById.get(key.slice(prefix.length));
+      if (!act) continue;
+      const q = byAct.get(act.id) ?? { act, personIds: [], linkedCount: 0 };
+      if (!q.personIds.includes(lead.personId)) q.personIds.push(lead.personId);
+      q.linkedCount += linkedCount.get(key) ?? 0;
+      byAct.set(act.id, q);
+    }
+  }
+  const rank = (id: string) => {
+    const i = recent.indexOf(id);
+    return i === -1 ? Number.POSITIVE_INFINITY : i;
+  };
+  return [...byAct.values()].sort(
+    (a, b) => rank(a.act.id) - rank(b.act.id) || b.act.level - a.act.level || a.act.name.localeCompare(b.act.name),
+  );
+}

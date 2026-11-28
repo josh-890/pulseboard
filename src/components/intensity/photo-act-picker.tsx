@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeftRight, Camera, Check, ChevronDown, ChevronRight, Minus, Search, Users } from "lucide-react";
+import { ArrowLeftRight, Camera, Check, ChevronDown, ChevronRight, History, Minus, Search, Users } from "lucide-react";
+import { IntensityValue } from "./intensity-value";
 import { formatIntensity } from "@/lib/intensity";
 import type { GalleryItem } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import type { ActRole, ActState, PhotoIntensity } from "./use-photo-intensity";
-import type { PhotoLead } from "./photo-intensity";
+import type { PhotoLead, QuickAct } from "./photo-intensity";
 import { IntensityExtrasPicker } from "./intensity-extras-picker";
 
 export type PhotoActPickerProps = {
@@ -95,6 +96,18 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, onArm }
   // The act whose own extras are unfolded (one person chosen, the act ticked)
   const [expanded, setExpanded] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  // The quick picks: the acts already ticked here, recent first — the order is
+  // held while these photos are in hand (no chip moves under the cursor) and
+  // taken up afresh when the viewer pages or the people change
+  const fresh = intensity.quickActs(items, chosen);
+  const handKey = `${items.map((i) => i.id).join(",")}|${chosen.join(",")}`;
+  const [held, setHeld] = useState<{ key: string; order: string[] }>({ key: handKey, order: fresh.map((q) => q.act.id) });
+  if (held.key !== handKey) setHeld({ key: handKey, order: fresh.map((q) => q.act.id) });
+  const order = held.key === handKey ? held.order : fresh.map((q) => q.act.id);
+  const quick: QuickAct[] = [
+    ...order.flatMap((id) => fresh.filter((q) => q.act.id === id)),
+    ...fresh.filter((q) => !order.includes(q.act.id)),
+  ];
   const listRef = useRef<HTMLUListElement>(null);
 
   useEffect(() => {
@@ -139,11 +152,24 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, onArm }
     const parts = partsOf(row);
     if (onArm) {
       const label = row.pair ? `${row.name} · ${chosen.map((id) => `${nameOf(id)} ${intensity.roleOf(id)}`).join(", ")}` : row.name;
+      intensity.noteUsed(parts.map((p) => p.actId));
       onArm({ label, parts });
       return;
     }
     if (stateOf(row).linked === "all") for (const part of parts) intensity.unlink(items, part.personIds, part.actId);
     else for (const part of parts) if (intensity.stateAt(items, part.personIds, part.actId).linked !== "all") intensity.apply(items, part.personIds, part.actId);
+  }
+
+  /** A quick pick: links (or takes back) the photos for those who have the act ticked — or arms it */
+  function pickQuick(q: QuickAct) {
+    const parts = [{ actId: q.act.id, personIds: q.personIds }];
+    if (onArm) {
+      intensity.noteUsed([q.act.id]);
+      onArm({ label: q.act.name, parts });
+      return;
+    }
+    if (intensity.stateAt(items, q.personIds, q.act.id).linked === "all") intensity.unlink(items, q.personIds, q.act.id);
+    else intensity.apply(items, q.personIds, q.act.id);
   }
 
   /** The act whose own extras one person refines: a pair's by her role — none for both */
@@ -181,6 +207,11 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, onArm }
         return;
       }
       pick(row);
+    } else if (!query && /^[1-9]$/.test(e.key) && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      // 1–9 with the search empty: the quick pick of that number (act names never start with a digit)
+      e.preventDefault();
+      const q = quick[Number(e.key) - 1];
+      if (q) pickQuick(q);
     } else if (!query && e.key === "ArrowLeft" && onPrev) {
       e.preventDefault();
       onPrev();
@@ -201,6 +232,49 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, onArm }
 
   return (
     <div className="space-y-2" data-testid="photo-act-picker">
+      {quick.length > 0 && (
+        <section aria-labelledby="quick-acts-title" data-testid="quick-acts">
+          <h3 id="quick-acts-title" className={cn("mb-1 flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide", muted)}>
+            <History size={11} aria-hidden /> In this session
+          </h3>
+          <ul className="flex flex-wrap gap-1">
+            {quick.map((q, i) => {
+              const st = intensity.stateAt(items, q.personIds, q.act.id);
+              const n = i < 9 ? i + 1 : null;
+              const who = q.personIds.length < chosen.length ? ` — ${q.personIds.map(nameOf).join(", ")}` : "";
+              return (
+                <li key={q.act.id} className="min-w-0 max-w-full">
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    onClick={() => {
+                      pickQuick(q);
+                      inputRef.current?.focus();
+                    }}
+                    aria-label={`${n ? `${n}: ` : ""}${q.act.name}${who}, ${q.linkedCount} photo${q.linkedCount === 1 ? "" : "s"}${st.linked === "all" ? ", this photo linked" : ""}`}
+                    aria-pressed={st.linked === "all"}
+                    title={onArm ? `Arm ${q.act.name}` : st.linked === "all" ? `Take this photo back from ${q.act.name}` : `Link this photo to ${q.act.name}${who}`}
+                    className={cn(
+                      "flex max-w-full items-center gap-1.5 rounded-md border py-0.5 pl-1 pr-1.5 text-left text-xs transition-colors duration-150",
+                      st.linked === "all"
+                        ? "border-primary/60 bg-primary/20"
+                        : dark
+                          ? "border-white/15 bg-white/5 hover:border-white/35 hover:bg-white/10"
+                          : "border-border bg-background hover:bg-muted",
+                    )}
+                  >
+                    {n && <kbd className={cn("w-3 shrink-0 text-center font-mono text-[10px]", muted)}>{n}</kbd>}
+                    <IntensityValue value={q.act.level} max={intensity.catalog.max} className="text-[10px] leading-4" />
+                    <span className="min-w-0 truncate">{q.act.name}</span>
+                    <span className={cn("shrink-0 text-[10px] tabular-nums", muted)}>{q.linkedCount}</span>
+                    {st.linked !== "none" && (st.linked === "all" ? <Check size={12} aria-hidden className="shrink-0 text-primary" /> : <Minus size={12} aria-hidden className={cn("shrink-0", muted)} />)}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
       {/* Who: the leads on the photo; one alone is chosen, several can be */}
       <div role="group" aria-label="For" className="flex flex-wrap items-center gap-1">
         <Users size={13} aria-hidden className={cn("mr-0.5 shrink-0", muted)} />
@@ -408,7 +482,7 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, onArm }
         })}
       </ul>
       <p className={cn("px-1 text-[10px]", muted)}>
-        {onArm ? "⏎ arms the act — then P links it on each photo, ⇧P takes it off" : "⏎ tick and link · again: unlink · ⇧⏎ extras · ↑↓ · ← → photo · Esc"}
+        {onArm ? `${quick.length ? "1–9 or " : ""}⏎ arms the act — then P links it on each photo, ⇧P takes it off` : `${quick.length ? "1–9 quick · " : ""}⏎ tick and link · again: unlink · ⇧⏎ extras · ↑↓ · ← → photo · Esc`}
       </p>
     </div>
   );

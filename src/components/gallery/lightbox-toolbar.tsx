@@ -45,13 +45,10 @@ export type LightboxToolbarProps = {
   acts?: {
     intensity: PhotoIntensity;
     item: GalleryItem;
-    onPrev: () => void;
-    onNext: () => void;
-    /** Pick to rate (A), or to arm for painting with P (⇧A) */
-    mode: "apply" | "arm";
-    onModeChange: (mode: "apply" | "arm") => void;
+    /** The rating panel docked beside the photo (A) */
+    open: boolean;
+    onToggle: () => void;
     armed: ArmedAct | null;
-    onArm: (armed: ArmedAct) => void;
     onDisarm: () => void;
     onSwapArmed: () => void;
   };
@@ -69,8 +66,8 @@ export type LightboxToolbarProps = {
   onDelete: (() => void) | null;
   onClose: () => void;
   /** Which of the bar's own menus is open — the viewer leaves the keyboard to it */
-  openMenu: "more" | "slots" | "acts" | null;
-  onOpenMenuChange: (menu: "more" | "slots" | "acts" | null) => void;
+  openMenu: "more" | "slots" | null;
+  onOpenMenuChange: (menu: "more" | "slots" | null) => void;
 };
 
 function Divider({ className }: { className?: string }) {
@@ -132,11 +129,7 @@ export function LightboxToolbar(props: LightboxToolbarProps) {
               </LightboxToolbarButton>
             )}
             {props.acts && (
-              <LightboxActPill
-                {...props.acts}
-                open={openMenu === "acts"}
-                onOpenChange={(open) => onOpenMenuChange(open ? "acts" : null)}
-              />
+              <LightboxActPill {...props.acts} />
             )}
             <LightboxToolbarButton
               label="Compare tray"

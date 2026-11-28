@@ -7,7 +7,7 @@ import { imageShownIds } from "@/lib/image-shown";
 import { overridesFor, suggestScenarioIds, type ActExtraOverride } from "@/lib/intensity";
 import type { GalleryItem } from "@/lib/types";
 import type { GalleryCastMember } from "@/lib/types/gallery";
-import { actKey, type PhotoIntensityData, type PhotoLead } from "./photo-intensity";
+import { actKey, quickActsOf, type PhotoIntensityData, type PhotoLead } from "./photo-intensity";
 
 /** Who a photo shows, as far as intensity goes */
 export type PeopleOnPhoto = {
@@ -41,6 +41,8 @@ export function usePhotoIntensity(
   const [picked, setPicked] = useState<string[]>([]);
   // Each person's side for giving/receiving acts — kept while paging, like the people
   const [roles, setRoles] = useState<Record<string, ActRole>>({});
+  // The acts linked or armed here, most recent first — the quick picks lead with them
+  const [recent, setRecent] = useState<string[]>([]);
   const [, startTransition] = useTransition();
   if (seen !== data) {
     setSeen(data);
@@ -144,6 +146,26 @@ export function usePhotoIntensity(
     [evidence, peopleOn, actById],
   );
 
+  /** Photos linked per act of a lead (`contributionId:actId` → count) */
+  const linkedCount = useMemo(() => {
+    const out = new Map<string, number>();
+    for (const keys of Object.values(evidence)) for (const k of keys) out.set(k, (out.get(k) ?? 0) + 1);
+    return out;
+  }, [evidence]);
+
+  /** The acts already ticked for these people where the photos are — offered as quick picks */
+  const quickActs = useCallback(
+    (items: GalleryItem[], personIds: string[]) => {
+      const leads = leadsOf(items, personIds).map((p) => p.lead);
+      const unique = [...new Map(leads.map((l) => [l.contributionId, l])).values()];
+      return quickActsOf(unique, ticks, linkedCount, actById, recent);
+    },
+    [leadsOf, ticks, linkedCount, actById, recent],
+  );
+
+  /** An act was used (linked or armed): it leads the quick picks */
+  const noteUsed = useCallback((actIds: string[]) => setRecent((prev) => [...actIds, ...prev.filter((id) => !actIds.includes(id))].slice(0, 20)), []);
+
   const restore = useCallback(() => {
     setTicks(ticksOf(data));
     setEvidence(data?.evidence ?? {});
@@ -155,6 +177,7 @@ export function usePhotoIntensity(
       const pairs = leadsOf(items, personIds);
       const act = actById.get(actId);
       if (pairs.length === 0 || !act) return;
+      noteUsed([actId]);
       setTicks((prev) => new Set([...prev, ...pairs.map((p) => actKey(p.lead.contributionId, actId))]));
       setEvidence((prev) => {
         const next = { ...prev };
@@ -187,7 +210,7 @@ export function usePhotoIntensity(
         });
       });
     },
-    [leadsOf, actById, restore],
+    [leadsOf, actById, restore, noteUsed],
   );
 
   /** Takes the photos back as evidence for the act — the tick stays */
@@ -279,6 +302,8 @@ export function usePhotoIntensity(
     setPicked,
     stateAt,
     linkedOn,
+    quickActs,
+    noteUsed,
     apply,
     unlink,
   };

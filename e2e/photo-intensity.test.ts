@@ -141,9 +141,37 @@ test("the picker stays open: → pages on, the same act links the next photo; bo
   await expect(page.getByText(`2 / ${PHOTOS.length}`)).toBeVisible();
 });
 
+test("the panel docks beside the photo; acts already ticked here are quick picks — 1–9 link them", async ({ page }) => {
+  const picker = await openViewer(page, 0);
+  // Docked: the photo re-fits beside the panel, never under it
+  const panel = (await page.getByTestId("lightbox-rate-panel").boundingBox())!;
+  // The viewer's photo: the largest image of it on screen (its grid tile sits behind)
+  const left = await page.getByRole("img", { name: PHOTOS[0]!.caption }).evaluateAll((els) => {
+    const boxes = els.map((e) => e.getBoundingClientRect()).sort((a, b) => b.width * b.height - a.width * a.height);
+    return boxes[0]!.left;
+  });
+  expect(left).toBeGreaterThanOrEqual(panel.x + panel.width);
+
+  await picker.getByLabel("Find an act").fill(SOLO_ACT.name);
+  await page.keyboard.press("Enter");
+  await expect.poll(() => state(A.c, SOLO_ACT.id)).toEqual([PHOTOS[0]!.id]);
+  // Ticked now: on the next photo it is quick pick 1 — the digit links it
+  await picker.getByLabel("Find an act").fill("");
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByText(`2 / ${PHOTOS.length}`)).toBeVisible();
+  const quick = picker.getByTestId("quick-acts");
+  await expect(quick.getByRole("button", { name: `1: ${SOLO_ACT.name}, 1 photo` })).toBeVisible();
+  await page.keyboard.press("1");
+  await expect.poll(() => state(A.c, SOLO_ACT.id)).toEqual([PHOTOS[0]!.id, PHOTOS[1]!.id].sort());
+  await expect(quick.getByRole("button", { name: `1: ${SOLO_ACT.name}, 2 photos, this photo linked` })).toBeVisible();
+  // Again: takes this photo back
+  await page.keyboard.press("1");
+  await expect.poll(() => state(A.c, SOLO_ACT.id)).toEqual([PHOTOS[0]!.id]);
+});
+
 test("⇧A arms an act, P links it on each photo while paging, ⇧P takes it off; the info panel lists it", async ({ page }) => {
   const picker = await openViewer(page, 0);
-  await page.getByRole("radio", { name: /Arm to paint/ }).click();
+  await page.getByRole("radio", { name: /Arm for P/ }).click();
   await picker.getByLabel("Find an act").fill(SOLO_ACT.name);
   await page.keyboard.press("Enter");
   await expect(picker).toHaveCount(0);
@@ -236,7 +264,7 @@ test("a giving/receiving pair is one row; each person's side decides which act s
 
 test("arming a pair keeps the sides: P paints giving on the one and receiving on the other", async ({ page }) => {
   const picker = await openViewer(page, 0);
-  await page.getByRole("radio", { name: /Arm to paint/ }).click();
+  await page.getByRole("radio", { name: /Arm for P/ }).click();
   await picker.getByRole("button", { name: `${B.name} (${B.icg})` }).click();
   await picker.getByLabel("Find an act").fill(`Test rim ${RUN}`);
   await picker.getByRole("radiogroup", { name: `Test Bel ${RUN}'s side` }).getByRole("radio", { name: "giving" }).click();

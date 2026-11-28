@@ -45,6 +45,8 @@ import { LightboxShortcutsSheet } from "./lightbox-shortcuts-sheet";
 import type { PhotoIntensity } from "@/components/intensity/use-photo-intensity";
 import type { ArmedAct } from "@/components/intensity/photo-act-picker";
 import { GalleryInfoPanel } from "./gallery-info-panel";
+import { LightboxRatePanel } from "./lightbox-rate-panel";
+import { useMediaQuery } from "@/lib/hooks/use-media-query";
 import { useMediaOrigin } from "./use-media-origin";
 import { mediaOriginTarget } from "@/lib/media-origin-href";
 import type { ReferenceContext, ProductionContext, CollectionContext } from "./gallery-info-panel";
@@ -186,7 +188,18 @@ function SimpleLightbox({
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   // The `?` cheat sheet and the toolbar's own menus take the keyboard while open
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
-  const [toolbarMenu, setToolbarMenu] = useState<"more" | "slots" | "acts" | null>(null);
+  const [toolbarMenu, setToolbarMenu] = useState<"more" | "slots" | null>(null);
+  // ADR-0036 (2026-11-28): the rating panel, docked left of the photo (A); bumped to refocus its search
+  const [ratePanel, setRatePanel] = useState(false);
+  const [actPickMode, setActPickMode] = useState<"apply" | "arm">("apply");
+  const [rateFocus, setRateFocus] = useState(0);
+  // One panel at a time: beside the photo on a wide screen, a bottom sheet on a phone
+  const wide = useMediaQuery("(min-width: 1024px)");
+  const openRatePanel = useCallback((mode: "apply" | "arm") => {
+    setActPickMode(mode);
+    setRatePanel(true);
+    setRateFocus((n) => n + 1);
+  }, []);
   // Del opens the confirmation with "Delete permanently" focused, so Enter confirms
   const deleteActionRef = useRef<HTMLButtonElement>(null);
   // Optimistically hide just-deleted items so the lightbox can advance to the next one
@@ -327,7 +340,6 @@ function SimpleLightbox({
   // ADR-0036 (2026-11-28): an act held ready — P links it on each photo while paging.
   // One thing is armed at a time: arming an act lets go of the tag, and back.
   const [armedAct, setArmedAct] = useState<ArmedAct | null>(null);
-  const [actPickMode, setActPickMode] = useState<"apply" | "arm">("apply");
   const armTag = useCallback(
     (tag: PaletteTag) => {
       setArmedAct(null);
@@ -691,7 +703,9 @@ function SimpleLightbox({
         case "Escape":
           e.preventDefault();
           e.stopImmediatePropagation();
-          onClose();
+          // The rating panel closes first, then the viewer
+          if (ratePanel) setRatePanel(false);
+          else onClose();
           break;
         case "ArrowLeft":
           e.stopImmediatePropagation();
@@ -817,8 +831,7 @@ function SimpleLightbox({
           if (photoIntensity && item && !e.metaKey && !e.ctrlKey && !e.altKey) {
             e.preventDefault();
             // Shift+A: pick an act to arm for painting with P
-            setActPickMode(e.shiftKey ? "arm" : "apply");
-            setToolbarMenu("acts");
+            openRatePanel(e.shiftKey ? "arm" : "apply");
           }
           break;
         case "x":
@@ -870,7 +883,7 @@ function SimpleLightbox({
     }
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [onClose, goNext, goPrev, handleToggleInfoPanel, hasFocalPointSupport, canCopyToReference, handleCopyTrigger, setMark, addToTarget, item, armedTag, applyTagToCurrent, tagSlots, toggleTagMark, deleteConfirmOpen, shortcutsOpen, toolbarMenu, toggleTray, photoIntensity, armedAct, onDelete, onSetCover, coverMediaItemId, showOrigin, origin, router, cast, toggleFocusHotkey]);
+  }, [onClose, goNext, goPrev, handleToggleInfoPanel, hasFocalPointSupport, canCopyToReference, handleCopyTrigger, setMark, addToTarget, item, armedTag, applyTagToCurrent, tagSlots, toggleTagMark, deleteConfirmOpen, shortcutsOpen, toolbarMenu, toggleTray, photoIntensity, armedAct, ratePanel, openRatePanel, onDelete, onSetCover, coverMediaItemId, showOrigin, origin, router, cast, toggleFocusHotkey]);
 
   useEffect(() => {
     const original = document.body.style.overflow;
@@ -930,11 +943,26 @@ function SimpleLightbox({
     showOrigin,
     origin,
     photoIntensity,
-    onRateAct: () => {
-      setActPickMode("apply");
-      setToolbarMenu("acts");
-    },
+    onRateAct: () => openRatePanel("apply"),
   };
+
+  const ratePanelProps =
+    photoIntensity && item
+      ? {
+          intensity: photoIntensity,
+          item,
+          onPrev: goPrev,
+          onNext: goNext,
+          mode: actPickMode,
+          onModeChange: setActPickMode,
+          onArm: (armed: ArmedAct) => {
+            armAct(armed);
+            setRatePanel(false);
+          },
+          onClose: () => setRatePanel(false),
+          focusSignal: rateFocus,
+        }
+      : null;
 
   return createPortal(
     <div
@@ -990,15 +1018,9 @@ function SimpleLightbox({
             ? {
                 intensity: photoIntensity,
                 item,
-                onPrev: goPrev,
-                onNext: goNext,
-                mode: actPickMode,
-                onModeChange: setActPickMode,
+                open: ratePanel,
+                onToggle: () => (ratePanel ? setRatePanel(false) : openRatePanel("apply")),
                 armed: armedAct,
-                onArm: (armed) => {
-                  armAct(armed);
-                  setToolbarMenu(null);
-                },
                 onDisarm: () => setArmedAct(null),
                 onSwapArmed: () =>
                   setArmedAct((prev) => {
@@ -1080,6 +1102,8 @@ function SimpleLightbox({
 
       {/* Main content */}
       <div className="flex flex-1 min-h-0">
+        {/* Left: the rating panel (desktop) — the photo re-fits beside it, never under it */}
+        {ratePanel && ratePanelProps && wide && <LightboxRatePanel {...ratePanelProps} className="flex w-[320px] shrink-0 border-r border-white/10" />}
         <div className="flex flex-1 flex-col min-w-0">
           {/* Image area with nav */}
           <div className="relative flex flex-1 items-center justify-center p-4 sm:p-6 min-h-0 overflow-hidden">
@@ -1154,8 +1178,11 @@ function SimpleLightbox({
         )}
       </div>
 
+      {/* Mobile: the rating panel as a bottom sheet — in the info sheet's place while open */}
+      {ratePanel && ratePanelProps && !wide && <LightboxRatePanel {...ratePanelProps} className="flex max-h-[45vh] border-t border-white/10" />}
+
       {/* Mobile: bottom sheet info panel */}
-      {showInfoPanel && (
+      {showInfoPanel && !(ratePanel && ratePanelProps) && (
         <div className="lg:hidden border-t border-white/10 bg-black/80 backdrop-blur-sm max-h-[35vh] overflow-y-auto">
           <GalleryInfoPanel {...infoPanelProps} />
         </div>
