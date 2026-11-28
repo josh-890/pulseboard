@@ -41,6 +41,7 @@ import { GalleryFilmstrip } from "./gallery-filmstrip";
 import { LightboxToolbar } from "./lightbox-toolbar";
 import { LightboxShortcutsSheet } from "./lightbox-shortcuts-sheet";
 import type { PhotoIntensity } from "@/components/intensity/use-photo-intensity";
+import type { ArmedAct } from "@/components/intensity/photo-act-picker";
 import { GalleryInfoPanel } from "./gallery-info-panel";
 import { useMediaOrigin } from "./use-media-origin";
 import { mediaOriginTarget } from "@/lib/media-origin-href";
@@ -322,7 +323,7 @@ function SimpleLightbox({
   const { armed: armedTag, arm: armTagStore, disarm: disarmTag } = useArmedTag();
   // ADR-0036 (2026-11-28): an act held ready — P links it on each photo while paging.
   // One thing is armed at a time: arming an act lets go of the tag, and back.
-  const [armedAct, setArmedAct] = useState<{ actId: string; personIds: string[] } | null>(null);
+  const [armedAct, setArmedAct] = useState<ArmedAct | null>(null);
   const [actPickMode, setActPickMode] = useState<"apply" | "arm">("apply");
   const armTag = useCallback(
     (tag: PaletteTag) => {
@@ -331,10 +332,14 @@ function SimpleLightbox({
     },
     [armTagStore],
   );
+  // The sides set for giving/receiving acts last while the viewer is open
+  const resetRolesRef = useRef(photoIntensity?.resetRoles);
+  resetRolesRef.current = photoIntensity?.resetRoles;
+  useEffect(() => () => resetRolesRef.current?.(), []);
   const armAct = useCallback(
-    (actId: string, personIds: string[]) => {
+    (armed: ArmedAct) => {
       disarmTag();
-      setArmedAct({ actId, personIds });
+      setArmedAct(armed);
     },
     [disarmTag],
   );
@@ -716,11 +721,13 @@ function SimpleLightbox({
           if (item) {
             e.preventDefault();
             if (armedAct && photoIntensity) {
-              const on = photoIntensity.peopleOn(item).leads.map((l) => l.personId).filter((id) => armedAct.personIds.includes(id));
-              const act = photoIntensity.actById.get(armedAct.actId);
-              if (on.length === 0) toast.message(`Nobody the act is armed for is on this photo`);
-              else if (e.shiftKey) photoIntensity.unlink([item], on, armedAct.actId);
-              else if (act && photoIntensity.stateAt([item], on, armedAct.actId).linked !== "all") photoIntensity.apply([item], on, armedAct.actId);
+              const here = photoIntensity.peopleOn(item).leads.map((l) => l.personId);
+              const parts = armedAct.parts.map((p) => ({ ...p, personIds: p.personIds.filter((id) => here.includes(id)) })).filter((p) => p.personIds.length);
+              if (parts.length === 0) toast.message(`Nobody the act is armed for is on this photo`);
+              for (const p of parts) {
+                if (e.shiftKey) photoIntensity.unlink([item], p.personIds, p.actId);
+                else if (photoIntensity.stateAt([item], p.personIds, p.actId).linked !== "all") photoIntensity.apply([item], p.personIds, p.actId);
+              }
             } else if (!armedTag) toast.message("Nothing armed — Shift+T arms a tag, Shift+A an act");
             else applyTagToCurrent(armedTag, !e.shiftKey);
           }
@@ -985,11 +992,20 @@ function SimpleLightbox({
                 mode: actPickMode,
                 onModeChange: setActPickMode,
                 armed: armedAct,
-                onArm: (actId, personIds) => {
-                  armAct(actId, personIds);
+                onArm: (armed) => {
+                  armAct(armed);
                   setToolbarMenu(null);
                 },
                 onDisarm: () => setArmedAct(null),
+                onSwapArmed: () =>
+                  setArmedAct((prev) => {
+                    if (!prev || prev.parts.length !== 2) return prev;
+                    const [a, b] = prev.parts as [ArmedAct["parts"][number], ArmedAct["parts"][number]];
+                    const parts = [{ ...a, personIds: b.personIds }, { ...b, personIds: a.personIds }];
+                    // The label names the sides: swap them there too
+                    const label = prev.label.replace(/ giving\b/g, " \u0000").replace(/ receiving\b/g, " giving").replace(/ \u0000/g, " receiving");
+                    return { label, parts };
+                  }),
               }
             : undefined
         }

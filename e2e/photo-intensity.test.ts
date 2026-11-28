@@ -204,13 +204,46 @@ test("⇧⏎ rates the act and unfolds its extras to refine for the one person c
     .toEqual([{ mode: "ADD" }]);
 });
 
-test("a giving/receiving pair: Ada → Bel gives Ada the giving act and Bel the receiving one, in one step", async ({ page }) => {
+test("a giving/receiving pair is one row; each person's side decides which act she gets; ⇄ swaps; sides last while paging", async ({ page }) => {
   const picker = await openViewer(page, 0);
-  await picker.getByLabel("Find an act").fill(`Test rim ${RUN} (giving)`);
-  const who = picker.getByRole("group", { name: `Who does it to whom — Test rim ${RUN}` });
-  await who.getByRole("button", { name: `Test Ada ${RUN} → Test Bel ${RUN}` }).click();
+  await picker.getByRole("button", { name: `${B.name} (${B.icg})` }).click();
+  await picker.getByLabel("Find an act").fill(`Test rim ${RUN}`);
+  // One row for the pair
+  await expect(picker.getByRole("option")).toHaveCount(1);
+  const ada = picker.getByRole("radiogroup", { name: `Test Ada ${RUN}'s side` });
+  const bel = picker.getByRole("radiogroup", { name: `Test Bel ${RUN}'s side` });
+  // Receiving unless set: Ada gives
+  await expect(bel.getByRole("radio", { name: "receiving" })).toHaveAttribute("aria-checked", "true");
+  await ada.getByRole("radio", { name: "giving" }).click();
+  await page.keyboard.press("Enter");
   await expect.poll(() => state(A.c, GIVE.id)).toEqual([PHOTOS[0]!.id]);
   await expect.poll(() => state(B.c, GET.id)).toEqual([PHOTOS[0]!.id]);
   expect(await state(A.c, GET.id)).toBeNull();
   expect(await state(B.c, GIVE.id)).toBeNull();
+
+  // Next photo: the sides stay; ⇄ swaps them
+  await picker.getByLabel("Find an act").fill("");
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByText(`2 / ${PHOTOS.length}`)).toBeVisible();
+  await picker.getByLabel("Find an act").fill(`Test rim ${RUN}`);
+  await expect(ada.getByRole("radio", { name: "giving" })).toHaveAttribute("aria-checked", "true");
+  await picker.getByRole("button", { name: "Swap sides" }).click();
+  await expect(bel.getByRole("radio", { name: "giving" })).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("Enter");
+  await expect.poll(() => state(B.c, GIVE.id)).toEqual([PHOTOS[1]!.id]);
+  await expect.poll(() => state(A.c, GET.id)).toEqual([PHOTOS[1]!.id]);
+});
+
+test("arming a pair keeps the sides: P paints giving on the one and receiving on the other", async ({ page }) => {
+  const picker = await openViewer(page, 0);
+  await page.getByRole("radio", { name: /Arm to paint/ }).click();
+  await picker.getByRole("button", { name: `${B.name} (${B.icg})` }).click();
+  await picker.getByLabel("Find an act").fill(`Test rim ${RUN}`);
+  await picker.getByRole("radiogroup", { name: `Test Bel ${RUN}'s side` }).getByRole("radio", { name: "giving" }).click();
+  await picker.getByLabel("Find an act").press("Enter");
+  await expect(page.getByTestId("armed-act")).toContainText(`Test rim ${RUN} · Test Ada ${RUN} receiving, Test Bel ${RUN} giving`);
+  await expect(picker).toHaveCount(0);
+  await page.keyboard.press("p");
+  await expect.poll(() => state(B.c, GIVE.id)).toEqual([PHOTOS[0]!.id]);
+  await expect.poll(() => state(A.c, GET.id)).toEqual([PHOTOS[0]!.id]);
 });

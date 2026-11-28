@@ -21,6 +21,9 @@ export type PeopleOnPhoto = {
 
 export type ActState = "all" | "some" | "none";
 
+/** A person's side in a giving/receiving act (2026-11-28) — receiving unless set */
+export type ActRole = "giving" | "receiving" | "both";
+
 // The intensity of the photos in hand (2026-11-28), shared by the viewer and a
 // gallery selection: shown at once, saved behind — the server's copy wins
 // whenever it changes (a save here, the panel, another tab). Picking an act
@@ -36,6 +39,8 @@ export function usePhotoIntensity(
   const [overrides, setOverrides] = useState<Record<string, ActExtraOverride[]>>(() => overridesOf(data));
   // The people last picked — kept while paging, where they are on the photo
   const [picked, setPicked] = useState<string[]>([]);
+  // Each person's side for giving/receiving acts — kept while paging, like the people
+  const [roles, setRoles] = useState<Record<string, ActRole>>({});
   const [, startTransition] = useTransition();
   if (seen !== data) {
     setSeen(data);
@@ -247,8 +252,21 @@ export function usePhotoIntensity(
     [data],
   );
 
+  const roleOf = useCallback((personId: string): ActRole => roles[personId] ?? "receiving", [roles]);
+  const setRole = useCallback((personId: string, role: ActRole) => setRoles((prev) => ({ ...prev, [personId]: role })), []);
+  /** Two people trade sides */
+  const swapRoles = useCallback(
+    (a: string, b: string) => setRoles((prev) => ({ ...prev, [a]: prev[b] ?? "receiving", [b]: prev[a] ?? "receiving" })),
+    [],
+  );
+  const resetRoles = useCallback(() => setRoles({}), []);
+
   if (!data) return null;
   return {
+    roleOf,
+    setRole,
+    swapRoles,
+    resetRoles,
     actsOf,
     extrasOf,
     setActExtras,

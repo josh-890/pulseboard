@@ -1,9 +1,9 @@
 "use client";
 
-import { Gauge, Paintbrush, X } from "lucide-react";
+import { ArrowLeftRight, Gauge, Paintbrush, X } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { PhotoActPicker } from "@/components/intensity/photo-act-picker";
+import { PhotoActPicker, type ArmedAct } from "@/components/intensity/photo-act-picker";
 import type { PhotoIntensity } from "@/components/intensity/use-photo-intensity";
 import type { GalleryItem } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -18,17 +18,19 @@ export type LightboxActPillProps = {
   onNext: () => void;
   mode: "apply" | "arm";
   onModeChange: (mode: "apply" | "arm") => void;
-  armed: { actId: string; personIds: string[] } | null;
-  onArm: (actId: string, personIds: string[]) => void;
+  armed: ArmedAct | null;
+  onArm: (armed: ArmedAct) => void;
   onDisarm: () => void;
+  /** Two people in a giving/receiving act trade sides */
+  onSwapArmed: () => void;
 };
 
 // Acts in the viewer (ADR-0036; 2026-11-28): the count of acts this photo is
 // evidence for, and behind it (A) the picker — an act picked is ticked for the
 // chosen people and the photo linked, in one step.
-export function LightboxActPill({ intensity, item, open, onOpenChange, onPrev, onNext, mode, onModeChange, armed, onArm, onDisarm }: LightboxActPillProps) {
+export function LightboxActPill({ intensity, item, open, onOpenChange, onPrev, onNext, mode, onModeChange, armed, onArm, onDisarm, onSwapArmed }: LightboxActPillProps) {
   const linked = intensity.linkedOn(item);
-  const armedAct = armed ? intensity.actById.get(armed.actId) : undefined;
+  const swappable = !!armed && armed.parts.length === 2 && armed.parts.every((p) => p.personIds.length === 1);
   const names = linked.map((l) => `${l.act.name} — ${l.lead.label}`);
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
@@ -58,16 +60,27 @@ export function LightboxActPill({ intensity, item, open, onOpenChange, onPrev, o
           {names.length > 0 && <span className="block opacity-70">{names.join(" · ")}</span>}
         </TooltipContent>
       </Tooltip>
-      {armedAct && (
+      {armed && (
         <span className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-amber-500/20 pl-2 pr-1 text-xs text-amber-100" data-testid="armed-act">
           <Paintbrush size={13} aria-hidden="true" />
-          <span className="max-w-[8rem] truncate" title={`P links ${armedAct.name} on each photo, ⇧P takes it off`}>
-            {armedAct.name}
+          <span className="max-w-[12rem] truncate" title={`P links ${armed.label} on each photo, ⇧P takes it off`}>
+            {armed.label}
           </span>
+          {swappable && (
+            <button
+              type="button"
+              onClick={onSwapArmed}
+              aria-label="Swap sides"
+              title="Swap sides"
+              className="rounded-full p-0.5 hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+            >
+              <ArrowLeftRight size={12} aria-hidden="true" />
+            </button>
+          )}
           <button
             type="button"
             onClick={onDisarm}
-            aria-label={`Disarm ${armedAct.name}`}
+            aria-label={`Disarm ${armed.label}`}
             className="rounded-full p-0.5 hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
           >
             <X size={12} aria-hidden="true" />

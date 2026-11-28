@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Camera, Check, ChevronDown, ChevronRight, Minus, Search, Users } from "lucide-react";
+import { ArrowLeftRight, Camera, Check, ChevronDown, ChevronRight, Minus, Search, Users } from "lucide-react";
 import { formatIntensity } from "@/lib/intensity";
 import type { GalleryItem } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import type { ActState, PhotoIntensity } from "./use-photo-intensity";
+import type { ActRole, ActState, PhotoIntensity } from "./use-photo-intensity";
 import type { PhotoLead } from "./photo-intensity";
 import { IntensityExtrasPicker } from "./intensity-extras-picker";
 
@@ -19,10 +19,56 @@ export type PhotoActPickerProps = {
   onPrev?: () => void;
   onNext?: () => void;
   /** Arm mode (⇧A): a pick holds the act ready to paint with P, instead of rating this photo */
-  onArm?: (actId: string, personIds: string[]) => void;
+  onArm?: (armed: ArmedAct) => void;
 };
 
-type Row = { id: string; name: string; description: string | null; level: number; scenarioId: string; scenarioName: string };
+/** What P paints: each act with whom it goes to (a giving/receiving act splits by role) */
+export type ArmedAct = { label: string; parts: { actId: string; personIds: string[] }[] };
+
+type ActRef = { id: string; level: number };
+/** One line in the list: an act — or a giving/receiving pair shown as one */
+type Row = {
+  key: string;
+  name: string;
+  description: string | null;
+  scenarioId: string;
+  scenarioName: string;
+  act?: ActRef;
+  pair?: { giving: ActRef; receiving: ActRef };
+};
+
+const PAIR = /^(.*) \((giving|receiving)\)$/;
+
+/** A column's acts as rows — a giving/receiving pair folds into one */
+function rowsOf(s: { id: string; name: string; acts: { id: string; name: string; description: string | null; level: number }[] }, scenarioName: string): Row[] {
+  const out: Row[] = [];
+  const seen = new Set<string>();
+  for (const a of s.acts) {
+    const m = a.name.match(PAIR);
+    if (m) {
+      const base = m[1]!;
+      const giving = s.acts.find((x) => x.name === `${base} (giving)`);
+      const receiving = s.acts.find((x) => x.name === `${base} (receiving)`);
+      if (giving && receiving) {
+        if (seen.has(base)) continue;
+        seen.add(base);
+        out.push({
+          key: `${s.id}:${base}`,
+          name: base,
+          description: receiving.description,
+          scenarioId: s.id,
+          scenarioName,
+          pair: { giving: { id: giving.id, level: giving.level }, receiving: { id: receiving.id, level: receiving.level } },
+        });
+        continue;
+      }
+    }
+    out.push({ key: `${s.id}:${a.id}`, name: a.name, description: a.description, scenarioId: s.id, scenarioName, act: { id: a.id, level: a.level } });
+  }
+  return out;
+}
+
+const ROLES: ActRole[] = ["giving", "receiving", "both"];
 
 // Rating an act where it is seen (2026-11-28): who (the people on the photo),
 // which column (the one the photo suggests, the others as tabs), which act
@@ -57,44 +103,56 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, onArm }
 
   const q = query.trim().toLowerCase();
   const rows: Row[] = q
-    ? scenarios.flatMap((s) =>
-        s.acts
-          .filter((a) => a.name.toLowerCase().includes(q) || (a.description ?? "").toLowerCase().includes(q))
-          .map((a) => ({ ...a, scenarioId: s.id, scenarioName: s.name })),
-      )
-    : (scenarios.find((s) => s.id === tab)?.acts ?? []).map((a) => ({ ...a, scenarioId: tab!, scenarioName: "" }));
+    ? scenarios.flatMap((s) => rowsOf(s, s.name).filter((r) => r.name.toLowerCase().includes(q) || (r.description ?? "").toLowerCase().includes(q)))
+    : rowsOf(scenarios.find((s) => s.id === tab) ?? { id: "", name: "", acts: [] }, "");
   const at = Math.min(active, Math.max(0, rows.length - 1));
+  // The highlighted row is a giving/receiving pair: the people show their side
+  const activePair = !!rows[at]?.pair;
 
   useEffect(() => {
     listRef.current?.querySelector<HTMLElement>(`[data-row="${at}"]`)?.scrollIntoView({ block: "nearest" });
   }, [at]);
 
-  function pick(row: Row) {
-    if (chosen.length === 0) return;
-    if (onArm) {
-      onArm(row.id, chosen);
-      return;
-    }
-    const st = intensity.stateAt(items, chosen, row.id);
-    if (st.linked === "all") intensity.unlink(items, chosen, row.id);
-    else intensity.apply(items, chosen, row.id);
+  /** Who gets which act for a row: a pair splits the chosen people by their role */
+  function partsOf(row: Row): { actId: string; personIds: string[] }[] {
+    if (row.act) return [{ actId: row.act.id, personIds: chosen }];
+    const p = row.pair!;
+    const givers = chosen.filter((id) => intensity.roleOf(id) !== "receiving");
+    const receivers = chosen.filter((id) => intensity.roleOf(id) !== "giving");
+    return [
+      ...(givers.length ? [{ actId: p.giving.id, personIds: givers }] : []),
+      ...(receivers.length ? [{ actId: p.receiving.id, personIds: receivers }] : []),
+    ];
   }
 
-  // Giving and receiving (2026-11-28): an act of a pair and its counterpart in the same column
-  const pairOf = (row: Row): { giving: string; receiving: string } | null => {
-    const m = row.name.match(/^(.*) \((giving|receiving)\)$/);
-    if (!m) return null;
-    const acts = intensity.catalog.scenarios.find((sc) => sc.id === row.scenarioId)?.acts ?? [];
-    const giving = acts.find((a) => a.name === `${m[1]} (giving)`);
-    const receiving = acts.find((a) => a.name === `${m[1]} (receiving)`);
-    return giving && receiving ? { giving: giving.id, receiving: receiving.id } : null;
-  };
-  /** One does it to the other: giving for the one, receiving for the other — in one step */
-  function direct(pair: { giving: string; receiving: string }, giver: PhotoLead, receiver: PhotoLead) {
-    if (intensity.stateAt(items, [giver.personId], pair.giving).linked !== "all") intensity.apply(items, [giver.personId], pair.giving);
-    if (intensity.stateAt(items, [receiver.personId], pair.receiving).linked !== "all") intensity.apply(items, [receiver.personId], pair.receiving);
+  function stateOf(row: Row): { ticked: ActState; linked: ActState } {
+    const states = partsOf(row).map((part) => intensity.stateAt(items, part.personIds, part.actId));
+    const all = (k: "ticked" | "linked"): ActState =>
+      states.length === 0 ? "none" : states.every((x) => x[k] === "all") ? "all" : states.every((x) => x[k] === "none") ? "none" : "some";
+    return { ticked: all("ticked"), linked: all("linked") };
   }
-  const short = (l: PhotoLead) => l.label.replace(/ \(.*\)$/, "");
+
+  const nameOf = (id: string) => (leads.find((l) => l.personId === id)?.label ?? id).replace(/ \(.*\)$/, "");
+
+  function pick(row: Row) {
+    if (chosen.length === 0) return;
+    const parts = partsOf(row);
+    if (onArm) {
+      const label = row.pair ? `${row.name} · ${chosen.map((id) => `${nameOf(id)} ${intensity.roleOf(id)}`).join(", ")}` : row.name;
+      onArm({ label, parts });
+      return;
+    }
+    if (stateOf(row).linked === "all") for (const part of parts) intensity.unlink(items, part.personIds, part.actId);
+    else for (const part of parts) if (intensity.stateAt(items, part.personIds, part.actId).linked !== "all") intensity.apply(items, part.personIds, part.actId);
+  }
+
+  /** The act whose own extras one person refines: a pair's by her role — none for both */
+  function extrasActOf(row: Row): string | null {
+    if (row.act) return row.act.id;
+    if (!single) return null;
+    const role = intensity.roleOf(single.personId);
+    return role === "giving" ? row.pair!.giving.id : role === "receiving" ? row.pair!.receiving.id : null;
+  }
 
   // Refining extras is for one person at a time
   const single = chosen.length === 1 ? leads.find((l) => l.personId === chosen[0]) : undefined;
@@ -116,9 +174,10 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, onArm }
       const row = rows[at];
       if (!row) return;
       // ⇧⏎: rate it (if not yet) and unfold its extras to refine
-      if (e.shiftKey && !onArm && single) {
-        if (intensity.stateAt(items, chosen, row.id).linked !== "all") intensity.apply(items, chosen, row.id);
-        setExpanded(row.id);
+      const target = extrasActOf(row);
+      if (e.shiftKey && !onArm && single && target) {
+        if (intensity.stateAt(items, chosen, target).linked !== "all") intensity.apply(items, chosen, target);
+        setExpanded(row.key);
         return;
       }
       pick(row);
@@ -173,6 +232,7 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, onArm }
                 </span>
               )}
               <span className="truncate">{l.label}</span>
+              {on && activePair && <span className="text-[10px] font-normal opacity-70">· {intensity.roleOf(l.personId)}</span>}
             </button>
           );
         })}
@@ -188,6 +248,51 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, onArm }
         ))}
       </div>
 
+      {/* Giving / receiving: each chosen person's side — kept while paging */}
+      {activePair && (
+        <div role="group" aria-label="Who gives, who receives" className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          {chosen.map((id) => (
+            <span key={id} className="inline-flex items-center gap-1 text-[11px]">
+              <span className={muted}>{nameOf(id)}</span>
+              <span role="radiogroup" aria-label={`${nameOf(id)}'s side`} className={cn("inline-flex rounded-md p-0.5", dark ? "bg-white/10" : "bg-muted")}>
+                {ROLES.map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    role="radio"
+                    aria-checked={intensity.roleOf(id) === r}
+                    onClick={() => {
+                      intensity.setRole(id, r);
+                      inputRef.current?.focus();
+                    }}
+                    className={cn(
+                      "rounded px-1.5 py-px text-[10px] font-medium transition-colors duration-150",
+                      intensity.roleOf(id) === r ? "bg-primary text-primary-foreground" : dark ? "text-white/60 hover:text-white" : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    {r}
+                  </button>
+                ))}
+              </span>
+            </span>
+          ))}
+          {chosen.length === 2 && (
+            <button
+              type="button"
+              onClick={() => {
+                intensity.swapRoles(chosen[0]!, chosen[1]!);
+                inputRef.current?.focus();
+              }}
+              aria-label="Swap sides"
+              title="Swap sides"
+              className={cn("rounded p-0.5", dark ? "text-white/60 hover:bg-white/10 hover:text-white" : "text-muted-foreground hover:bg-muted")}
+            >
+              <ArrowLeftRight size={13} aria-hidden />
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Which act: type to search every column */}
       <label className={cn("flex items-center gap-1.5 rounded-md border px-2", dark ? "border-white/15 bg-white/5" : "border-border bg-background")}>
         <Search size={13} aria-hidden className={muted} />
@@ -202,7 +307,7 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, onArm }
           placeholder="Find an act…"
           aria-label="Find an act"
           aria-controls="photo-act-rows"
-          aria-activedescendant={rows[at] ? `photo-act-${rows[at]!.id}` : undefined}
+          aria-activedescendant={rows[at] ? `photo-act-${rows[at]!.key}` : undefined}
           className="h-8 w-full bg-transparent text-sm outline-none placeholder:text-current placeholder:opacity-50"
         />
       </label>
@@ -239,9 +344,10 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, onArm }
       <ul id="photo-act-rows" ref={listRef} role="listbox" aria-label="Acts" className="max-h-72 space-y-0.5 overflow-y-auto">
         {rows.length === 0 && <li className={cn("px-1 py-2 text-xs", muted)}>No act matches “{query}”.</li>}
         {rows.map((row, i) => {
-          const st = intensity.stateAt(items, chosen, row.id);
+          const st = stateOf(row);
+          const target = extrasActOf(row);
           return (
-            <li key={`${row.scenarioId}-${row.id}`} id={`photo-act-${row.id}`} role="option" aria-selected={i === at} data-row={i}>
+            <li key={row.key} id={`photo-act-${row.key}`} role="option" aria-selected={i === at} data-row={i}>
               <button
                 type="button"
                 tabIndex={-1}
@@ -254,53 +360,35 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, onArm }
                   i === at ? (dark ? "bg-white/15" : "bg-muted") : dark ? "hover:bg-white/10" : "hover:bg-muted/60",
                 )}
               >
-                <span className={cn("w-7 shrink-0 text-right text-xs tabular-nums", muted)}>{formatIntensity(row.level)}</span>
-                <span className="min-w-0 flex-1 truncate">{row.name}</span>
+                <span className={cn("w-7 shrink-0 text-right text-xs tabular-nums", muted)}>
+                  {formatIntensity(row.act ? row.act.level : Math.min(row.pair!.giving.level, row.pair!.receiving.level))}
+                </span>
+                <span className="min-w-0 flex-1 truncate">
+                  {row.name}
+                  {row.pair && (
+                    <span className={cn("ml-1.5 text-[10px]", muted)} title="Giving / receiving — each person's side above">
+                      ⇄ {formatIntensity(row.pair.receiving.level)} · {formatIntensity(row.pair.giving.level)}
+                    </span>
+                  )}
+                </span>
                 {row.scenarioName && <span className={cn("shrink-0 text-[10px]", muted)}>{row.scenarioName}</span>}
                 <Mark state={st.ticked} label="ticked" icon="check" dark={dark} />
                 <Mark state={st.linked} label="photo linked" icon="camera" dark={dark} />
               </button>
-              {!onArm && i === at && leads.length === 2 && (() => {
-                const pair = pairOf(row);
-                if (!pair) return null;
-                const [x, y] = leads as [PhotoLead, PhotoLead];
-                const btn = cn("rounded px-1.5 py-0.5 text-[10px] font-medium", dark ? "bg-white/10 hover:bg-white/20" : "bg-muted hover:bg-muted/70");
-                return (
-                  <div className="ml-9 mt-0.5 flex flex-wrap gap-1" role="group" aria-label={`Who does it to whom — ${row.name.replace(/ \((giving|receiving)\)$/, "")}`}>
-                    <button type="button" tabIndex={-1} className={btn} onClick={() => direct(pair, x, y)}>
-                      {short(x)} → {short(y)}
-                    </button>
-                    <button type="button" tabIndex={-1} className={btn} onClick={() => direct(pair, y, x)}>
-                      {short(y)} → {short(x)}
-                    </button>
-                    <button
-                      type="button"
-                      tabIndex={-1}
-                      className={btn}
-                      onClick={() => {
-                        direct(pair, x, y);
-                        direct(pair, y, x);
-                      }}
-                    >
-                      both ways
-                    </button>
-                  </div>
-                );
-              })()}
-              {single && !onArm && st.ticked === "all" && (
+              {single && target && !onArm && st.ticked === "all" && (
                 <button
                   type="button"
                   tabIndex={-1}
-                  onClick={() => setExpanded(expanded === row.id ? null : row.id)}
-                  aria-expanded={expanded === row.id}
+                  onClick={() => setExpanded(expanded === row.key ? null : row.key)}
+                  aria-expanded={expanded === row.key}
                   aria-label={`Refine the extras of ${row.name}`}
                   className={cn("ml-9 inline-flex items-center gap-0.5 rounded px-1 text-[10px]", muted, dark ? "hover:bg-white/10" : "hover:bg-muted")}
                 >
-                  {expanded === row.id ? <ChevronDown size={11} aria-hidden /> : <ChevronRight size={11} aria-hidden />} Extras
+                  {expanded === row.key ? <ChevronDown size={11} aria-hidden /> : <ChevronRight size={11} aria-hidden />} Extras
                 </button>
               )}
-              {single && expanded === row.id && st.ticked === "all" && (() => {
-                const ex = intensity.extrasOf(single, row.id);
+              {single && target && expanded === row.key && st.ticked === "all" && (() => {
+                const ex = intensity.extrasOf(single, target);
                 return (
                   <div className="ml-9 mt-1 mb-1.5">
                     <IntensityExtrasPicker
@@ -308,7 +396,7 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, onArm }
                       groups={intensity.catalog.groups}
                       selected={ex.selected}
                       inherited={ex.inherited}
-                      onChange={(ids) => intensity.setActExtras(single, row.id, ids)}
+                      onChange={(ids) => intensity.setActExtras(single, target, ids)}
                       context={`${row.name} — ${single.label}`}
                       max={intensity.catalog.max}
                     />
