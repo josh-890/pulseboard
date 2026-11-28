@@ -9,12 +9,15 @@ import type { PhotoIntensity } from "./use-photo-intensity";
 export type PhotoIntensityBadgeProps = {
   intensity: PhotoIntensity;
   item: GalleryItem;
+  /** "md" on the photo in the viewer, "sm" on a tile */
+  size?: "sm" | "md";
 };
 
 // A rated photo's level on its tile (2026-11-28): the highest act it is
 // evidence for, as a pill in its heat colour; hover (or focus) names the acts —
-// level, act, column and whose. A photo without acts shows nothing.
-export function PhotoIntensityBadge({ intensity, item }: PhotoIntensityBadgeProps) {
+// level, act, column and whose. A photo without acts shows nothing. The same
+// pill sits on the photo in the viewer (switchable in the info panel).
+export function PhotoIntensityBadge({ intensity, item, size = "sm" }: PhotoIntensityBadgeProps) {
   const linked = intensity.linkedOn(item).sort((x, y) => y.act.level - x.act.level || x.act.name.localeCompare(y.act.name));
   if (linked.length === 0) return null;
   const top = linked[0]!.act.level;
@@ -24,7 +27,7 @@ export function PhotoIntensityBadge({ intensity, item }: PhotoIntensityBadgeProp
       <Tooltip>
         <TooltipTrigger asChild>
           <span tabIndex={0} aria-label={label} data-testid="photo-intensity" className="inline-flex rounded-md shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70">
-            <IntensityValue value={top} max={intensity.catalog.max} className="text-[11px] leading-4" />
+            <IntensityValue value={top} max={intensity.catalog.max} className={size === "md" ? "px-0.5 py-0.5 text-sm" : "text-[11px] leading-4"} />
           </span>
         </TooltipTrigger>
         <TooltipContent side="top" className="max-w-xs text-xs">

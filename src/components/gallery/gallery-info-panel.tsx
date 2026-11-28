@@ -31,6 +31,7 @@ import { PhotoIntensitySection } from "@/components/intensity/photo-intensity-se
 import type { PhotoIntensity } from "@/components/intensity/use-photo-intensity";
 import { cn } from "@/lib/utils";
 import { useShowSetCount } from "@/lib/hooks/use-show-set-count";
+import { useShowIntensityOverlay } from "@/lib/hooks/use-show-intensity-overlay";
 import type { GalleryItem, PersonMediaUsage, PersonMediaLinkSummary } from "@/lib/types";
 import type { GalleryCastMember, MediaItemOrigin } from "@/lib/types/gallery";
 import { LightboxOriginSection } from "./lightbox-origin-section";
@@ -228,6 +229,7 @@ export function GalleryInfoPanel({
   const [prodLinkEntityId, setProdLinkEntityId] = useState<string>("");
 
   const [showSetCount, setShowSetCount] = useShowSetCount();
+  const [showIntensityOverlay, setShowIntensityOverlay] = useShowIntensityOverlay();
   const toggleSection = useCallback((section: string) => {
     setExpandedSections((prev) => {
       const next = new Set(prev);
@@ -1042,7 +1044,29 @@ export function GalleryInfoPanel({
             expanded={expandedSections.has("intensity")}
             onToggle={toggleSection}
           />
-          {expandedSections.has("intensity") && <PhotoIntensitySection intensity={photoIntensity} item={item} onRate={onRateAct} />}
+          {expandedSections.has("intensity") && (
+            <>
+              <div className="flex justify-end pb-1">
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={showIntensityOverlay}
+                  onClick={() => setShowIntensityOverlay(!showIntensityOverlay)}
+                  className={cn(
+                    "rounded-md border px-2 py-0.5 text-[10px] font-medium transition-colors duration-150",
+                    "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+                    showIntensityOverlay
+                      ? "border-amber-400/40 bg-amber-500/20 text-amber-100"
+                      : "border-transparent bg-white/5 text-white/50 hover:bg-white/10 hover:text-white",
+                  )}
+                  title="Show the photo's intensity on the photo — hover it for the acts"
+                >
+                  Level on photo
+                </button>
+              </div>
+              <PhotoIntensitySection intensity={photoIntensity} item={item} onRate={onRateAct} />
+            </>
+          )}
         </>
       )}
 

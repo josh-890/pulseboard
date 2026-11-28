@@ -36,6 +36,8 @@ export type ZoomableImageProps = {
    */
   view?: ZoomView;
   onViewChange?: (view: ZoomView) => void;
+  /** Drawn over the photo itself (its fitted bounds), only at fit — e.g. the intensity pill */
+  fitOverlay?: React.ReactNode;
 };
 
 // ─── Component ───────────────────────────────────────────────────────────────
@@ -59,6 +61,7 @@ export function ZoomableImage({
   onZoomChange,
   view: controlledView,
   onViewChange,
+  fitOverlay,
 }: ZoomableImageProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [ownView, setOwnView] = useState<ZoomView>(ZOOM_FIT);
@@ -254,6 +257,15 @@ export function ZoomableImage({
           onLoad={computeRect}
         />
       </div>
+
+      {fitOverlay && zoomState === "fit" && imageRect && (
+        <div
+          className="pointer-events-none absolute z-20 [&>*]:pointer-events-auto"
+          style={{ left: imageRect.x, top: imageRect.y, width: imageRect.w, height: imageRect.h }}
+        >
+          {fitOverlay}
+        </div>
+      )}
 
       {showFocalOverlay && zoomState === "fit" && imageRect && focalX != null && focalY != null && (
         <div className="pointer-events-none absolute inset-0 z-20" aria-hidden="true">

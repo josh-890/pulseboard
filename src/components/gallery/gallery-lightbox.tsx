@@ -1,5 +1,7 @@
 "use client";
 
+import { PhotoIntensityBadge } from "@/components/intensity/photo-intensity-badge";
+import { useShowIntensityOverlay } from "@/lib/hooks/use-show-intensity-overlay";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import {
   clearMediaDecodeIssueAction,
@@ -191,6 +193,7 @@ function SimpleLightbox({
   // regardless of how/when the parent updates its `items` prop.
   const [deletedIds, setDeletedIds] = useState<Set<string>>(new Set());
   const [focalOverlay, setFocalOverlay] = useState(false);
+  const [showIntensityOverlay] = useShowIntensityOverlay();
   const [localFocalPoints, setLocalFocalPoints] = useState<
     Map<string, { focalX: number | null; focalY: number | null }>
   >(new Map());
@@ -1121,6 +1124,14 @@ function SimpleLightbox({
               focalY={item.focalY}
               showFocalOverlay={focalOverlay}
               onZoomChange={setImgZoomed}
+              // The photo's intensity on the photo, as on its tile — switchable in the info panel (2026-11-28)
+              fitOverlay={
+                photoIntensity && showIntensityOverlay ? (
+                  <div className="absolute bottom-2 left-2">
+                    <PhotoIntensityBadge intensity={photoIntensity} item={item} size="md" />
+                  </div>
+                ) : undefined
+              }
             />
             {imageOverlay?.(item)}
           </div>
