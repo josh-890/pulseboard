@@ -85,6 +85,7 @@ import {
 } from "@/components/ui/select";
 import { useStoredValue } from "@/lib/hooks/use-stored-value";
 import { usePhotoIntensity } from "@/components/intensity/use-photo-intensity";
+import { PhotoIntensityBadge } from "@/components/intensity/photo-intensity-badge";
 import { BulkActEvidence } from "@/components/intensity/bulk-act-evidence";
 import type { PhotoIntensityData } from "@/components/intensity/photo-intensity";
 
@@ -170,6 +171,8 @@ export function SetDetailGallery({
 }: SetDetailGalleryProps) {
   const router = useRouter();
   const photoIntensity = usePhotoIntensity(photoIntensityData, { cast: cast ?? [], sessionId: primarySessionId });
+  // A rated photo shows its level on the tile, its acts on hover (2026-11-28)
+  const intensityBadge = photoIntensity ? (it: GalleryItem) => <PhotoIntensityBadge intensity={photoIntensity} item={it} /> : undefined;
   const [coverId, setCoverId] = useState(initialCoverId ?? null);
   const [localItems, setLocalItems] = useState(initialItems);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
@@ -684,6 +687,7 @@ export function SetDetailGallery({
       {filterActive ? (
         gridItems.length > 0 ? (
           <JustifiedGrid
+            tileBadge={intensityBadge}
             items={gridItems}
             selectable
             selectedIds={selectedIds}
@@ -730,6 +734,7 @@ export function SetDetailGallery({
                 <div className="flex-1 h-px bg-white/10" />
               </div>
               <JustifiedGrid
+                tileBadge={intensityBadge}
                 items={group.items}
                 selectable
                 selectedIds={selectedIds}
@@ -765,6 +770,7 @@ export function SetDetailGallery({
                 <div className="flex-1 h-px bg-white/10" />
               </div>
               <JustifiedGrid
+                tileBadge={intensityBadge}
                 items={group.items}
                 selectable
                 selectedIds={selectedIds}
@@ -780,6 +786,7 @@ export function SetDetailGallery({
           ))
         ) : (
           <JustifiedGrid
+            tileBadge={intensityBadge}
             items={items}
             selectable
             selectedIds={selectedIds}

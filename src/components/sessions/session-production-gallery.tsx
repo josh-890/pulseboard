@@ -40,6 +40,7 @@ import { tallyTones, useToneFilter } from "@/lib/hooks/use-tone-filter";
 import { useGallerySelection } from "@/lib/hooks/use-gallery-selection";
 import { BulkActEvidence } from "@/components/intensity";
 import { usePhotoIntensity } from "@/components/intensity/use-photo-intensity";
+import { PhotoIntensityBadge } from "@/components/intensity/photo-intensity-badge";
 import type { PhotoIntensityData } from "@/components/intensity/photo-intensity";
 import { usePeopleFilter } from "@/lib/hooks/use-people-filter";
 import type { PeopleFilter } from "@/lib/gallery-people-filter";
@@ -73,6 +74,8 @@ const noSubscribe = () => () => {};
 
 export function SessionProductionGallery({ items: initialItems, sessionId, coverMediaItemId: initialCoverId, productionContext, cast, tagFilter, photoIntensity: photoIntensityData, initialPhotoId, composeHref }: SessionProductionGalleryProps) {
   const photoIntensity = usePhotoIntensity(photoIntensityData, { cast: cast ?? [], sessionId });
+  // A rated photo shows its level on the tile, its acts on hover (2026-11-28)
+  const intensityBadge = photoIntensity ? (it: GalleryItem) => <PhotoIntensityBadge intensity={photoIntensity} item={it} /> : undefined;
   const [localItems, setLocalItems] = useState(initialItems);
   const [coverId, setCoverId] = useState(initialCoverId ?? null);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
@@ -502,6 +505,7 @@ export function SessionProductionGallery({ items: initialItems, sessionId, cover
       ) : filterActive ? (
         filteredItems.length > 0 ? (
           <JustifiedGrid
+            tileBadge={intensityBadge}
             items={filteredItems}
             selectable
             selectedIds={selectedIds}
@@ -538,6 +542,7 @@ export function SessionProductionGallery({ items: initialItems, sessionId, cover
                 <span className="text-xs text-muted-foreground">{group.items.length}</span>
               </div>
               <JustifiedGrid
+                tileBadge={intensityBadge}
                 items={group.items}
                 selectable
                 selectedIds={selectedIds}
@@ -564,6 +569,7 @@ export function SessionProductionGallery({ items: initialItems, sessionId, cover
                 <span className="text-xs text-muted-foreground">{grouped.sessionOnly.length}</span>
               </div>
               <JustifiedGrid
+                tileBadge={intensityBadge}
                 items={grouped.sessionOnly}
                 selectable
                 selectedIds={selectedIds}
@@ -580,6 +586,7 @@ export function SessionProductionGallery({ items: initialItems, sessionId, cover
         </div>
       ) : (
         <JustifiedGrid
+          tileBadge={intensityBadge}
           items={displayItems}
           selectable
           selectedIds={selectedIds}

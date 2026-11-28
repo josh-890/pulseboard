@@ -29,6 +29,8 @@ type JustifiedGridProps = {
   markControls?: boolean;
   /** A button of the tile's own, top-left — see GalleryThumbnail */
   tileAction?: (item: GalleryItem) => ReactNode;
+  /** A badge of the tile's own, bottom-left — see GalleryThumbnail */
+  tileBadge?: (item: GalleryItem) => ReactNode;
   /**
    * Rows out of view skip layout and paint (content-visibility), for grids of
    * hundreds of photos side by side — the compare page (2026-10-20)
@@ -48,6 +50,7 @@ export function JustifiedGrid({
   showOpenButton = false,
   markControls = true,
   tileAction,
+  tileBadge,
   deferOffscreenRows = false,
 }: JustifiedGridProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -109,6 +112,7 @@ export function JustifiedGrid({
                 showOpenButton={showOpenButton}
                 markControls={markControls}
                 tileAction={tileAction?.(item)}
+                tileBadge={tileBadge?.(item)}
               />
             );
           })}

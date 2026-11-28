@@ -1,0 +1,49 @@
+"use client";
+
+import { IntensityValue } from "@/components/intensity/intensity-value";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { formatIntensity } from "@/lib/intensity";
+import type { GalleryItem } from "@/lib/types";
+import type { PhotoIntensity } from "./use-photo-intensity";
+
+export type PhotoIntensityBadgeProps = {
+  intensity: PhotoIntensity;
+  item: GalleryItem;
+};
+
+// A rated photo's level on its tile (2026-11-28): the highest act it is
+// evidence for, as a pill in its heat colour; hover (or focus) names the acts —
+// level, act, column and whose. A photo without acts shows nothing.
+export function PhotoIntensityBadge({ intensity, item }: PhotoIntensityBadgeProps) {
+  const linked = intensity.linkedOn(item).sort((x, y) => y.act.level - x.act.level || x.act.name.localeCompare(y.act.name));
+  if (linked.length === 0) return null;
+  const top = linked[0]!.act.level;
+  const label = `Intensity ${formatIntensity(top)} — ${linked.map((l) => `${l.act.name} (${formatIntensity(l.act.level)}), ${l.lead.label}`).join("; ")}`;
+  return (
+    <TooltipProvider delayDuration={150}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span tabIndex={0} aria-label={label} data-testid="photo-intensity" className="inline-flex rounded-md shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70">
+            <IntensityValue value={top} max={intensity.catalog.max} className="text-[11px] leading-4" />
+          </span>
+        </TooltipTrigger>
+        <TooltipContent side="top" className="max-w-xs text-xs">
+          <ul className="space-y-1 py-0.5">
+            {linked.map((l) => (
+              <li key={l.key} className="flex items-center gap-2">
+                <IntensityValue value={l.act.level} max={intensity.catalog.max} className="text-[10px] leading-4" />
+                <span className="min-w-0">
+                  <span className="font-semibold">{l.act.name}</span>
+                  <span className="opacity-70">
+                    {" "}
+                    · {l.act.scenarioName} · {l.lead.label}
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  );
+}

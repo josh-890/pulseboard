@@ -36,6 +36,8 @@ type GalleryThumbnailProps = {
   markControls?: boolean;
   /** A tile's own button, top-left (e.g. "pin to compare") — the cover badge moves aside */
   tileAction?: ReactNode;
+  /** A badge of the tile's own, bottom-left — e.g. the photo's intensity */
+  tileBadge?: ReactNode;
 };
 
 export function GalleryThumbnail({
@@ -53,6 +55,7 @@ export function GalleryThumbnail({
   showOpenButton = false,
   markControls = true,
   tileAction,
+  tileBadge,
 }: GalleryThumbnailProps) {
   const markTags = useMarkTags();
   const imgSrc = item.urls.gallery_512 ?? item.urls.original;
@@ -233,10 +236,11 @@ export function GalleryThumbnail({
         className={cn("absolute right-1.5", showOpenButton ? "top-9" : "top-1.5")}
       />
 
-      {/* Set count badge (bottom-left) */}
-      {item.setCount !== undefined && item.setCount > 0 && (
-        <div className="absolute bottom-1.5 left-1.5">
-          <MediaSetCountBadge count={item.setCount} />
+      {/* Bottom-left: the tile's own badge (intensity) and the set count */}
+      {(tileBadge || (item.setCount !== undefined && item.setCount > 0)) && (
+        <div className="absolute bottom-1.5 left-1.5 flex items-center gap-1">
+          {tileBadge}
+          {item.setCount !== undefined && item.setCount > 0 && <MediaSetCountBadge count={item.setCount} />}
         </div>
       )}
 

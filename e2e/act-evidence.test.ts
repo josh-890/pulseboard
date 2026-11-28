@@ -99,6 +99,9 @@ test("a selection becomes evidence; the viewer shows and changes it; act: filter
 test("the panel counts an act's photos and opens the picker; the person tab shows the act in pictures", async ({ page }) => {
   await link([PHOTOS[0]!.id, PHOTOS[2]!.id]);
   await page.goto(`/sessions/${SESSION}`);
+  // A rated photo shows its level on the tile, naming its acts (2026-11-28)
+  await expect(page.getByTestId("photo-intensity")).toHaveCount(2);
+  await expect(page.getByTestId("photo-intensity").first()).toHaveAttribute("aria-label", new RegExp(ACT.name));
   const panel = await openPanel(page);
   const photos = panel.getByRole("button", { name: `Photos of ${ACT.name}: 2 — change` });
   await expect(photos).toBeVisible();
