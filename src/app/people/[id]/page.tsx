@@ -216,7 +216,13 @@ export default async function PersonDetailPage({ params, searchParams }: PersonD
         scenarios: intensityCatalog.scenarios.map((sc) => ({
           id: sc.id,
           name: sc.name,
-          acts: sc.acts.map((a) => ({ id: a.id, name: a.name, description: a.description, level: a.level })),
+          acts: sc.acts.map((a) => ({
+            id: a.id,
+            name: a.name,
+            description: a.description,
+            level: a.level,
+            actlets: a.actlets.map((x) => ({ id: x.id, name: x.name, points: x.points })),
+          })),
         })),
         evidence: personActEvidence,
         // The evidence photos for the tab's viewer (2026-11-28)

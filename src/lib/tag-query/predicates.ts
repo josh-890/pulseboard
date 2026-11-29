@@ -16,6 +16,7 @@ export const PREDICATE_SUPPORT: Record<ResolvedPredicate["kind"], TaggableEntity
   label: ["MEDIA_ITEM", "SET", "SESSION"],
   type: ["MEDIA_ITEM", "SET"],
   act: ["MEDIA_ITEM", "SET", "SESSION", "PERSON"],
+  actlet: ["MEDIA_ITEM", "SET", "SESSION", "PERSON"],
   intensity: ["MEDIA_ITEM", "SET", "SESSION", "PERSON"],
   rated: ["SET", "SESSION"],
   tone: ["MEDIA_ITEM", "SET", "SESSION"],
@@ -36,6 +37,7 @@ export function predicateSuggestions(entity: TaggableEntity): { insert: string; 
     { kind: "type", insert: "type:photo", hint: "photos" },
     { kind: "type", insert: "type:video", hint: "videos" },
     { kind: "act", insert: "act:", hint: entity === "MEDIA_ITEM" ? "evidence for an act — name or scenario/name" : "someone did an act — name or scenario/name" },
+    { kind: "actlet", insert: "actlet:", hint: entity === "MEDIA_ITEM" ? "marked with an actlet — act/actlet or actlet" : "an actlet ticked — act/actlet or actlet" },
     {
       kind: "intensity",
       insert: "intensity>=",
@@ -89,6 +91,8 @@ export function predicateLabel(p: QueryPredicate): string {
       return v.toLowerCase() === "video" ? "Videos" : v.toLowerCase() === "photo" ? "Photos" : `type ${v}`;
     case "act":
       return `Act ${v}`;
+    case "actlet":
+      return `Actlet ${v}`;
     case "intensity": {
       const m = p.op === ":" ? /^(.*?)(>=|<=|>|<|=)\s*(.+)$/.exec(v) : null;
       if (!m) return `Intensity ${OP_TEXT[p.op] ?? p.op} ${v}`;

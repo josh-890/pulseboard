@@ -488,6 +488,8 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, onArm }
                   <ul className="ml-9 mt-0.5 mb-1 flex flex-wrap gap-1" aria-label={`Actlets of ${row.name}`} data-testid="actlet-chips">
                     {actlets.map((x, k) => {
                       const on = intensity.actletStateAt(items, chosen, x.id).marked;
+                      // The photo already carries every tag it implies: suggested, never set by itself
+                      const suggested = on === "none" && !!x.tagIds?.length && items.every((it) => x.tagIds!.every((t) => it.tags?.some((tag) => tag.id === t)));
                       return (
                         <li key={x.id}>
                           <button
@@ -498,8 +500,8 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, onArm }
                               inputRef.current?.focus();
                             }}
                             aria-pressed={on === "all"}
-                            aria-label={`${row.name} · ${x.name} ${formatPoints(x.points)}${on === "all" ? ", marked on this photo" : ""}`}
-                            title={x.description ?? (i === at && k < 9 ? `Alt+${k + 1}` : undefined)}
+                            aria-label={`${row.name} · ${x.name} ${formatPoints(x.points)}${on === "all" ? ", marked on this photo" : suggested ? ", suggested by its tags" : ""}`}
+                            title={suggested ? "Suggested — the photo carries its tags; click to mark it" : (x.description ?? (i === at && k < 9 ? `Alt+${k + 1}` : undefined))}
                             className={cn(
                               "inline-flex items-center gap-1 rounded-full border px-2 py-px text-[11px] transition-colors duration-150",
                               on === "all"
@@ -507,7 +509,9 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, onArm }
                                 : dark
                                   ? "border-white/20 text-white/70 hover:border-white/40 hover:text-white"
                                   : "border-border text-muted-foreground hover:text-foreground",
+                              suggested && "border-dashed border-primary/60",
                             )}
+                            data-suggested={suggested || undefined}
                           >
                             {i === at && k < 9 && <kbd className={cn("font-mono text-[9px]", muted)}>⌥{k + 1}</kbd>}
                             {x.name}

@@ -1,7 +1,15 @@
 import type { PickerExtra, PickerGroup } from "@/components/intensity/intensity-extras-picker";
 
 /** An actlet as a session needs it (2026-11-29): at most one of a group per photo */
-export type SessionActlet = { id: string; name: string; description: string | null; points: number; groupId: string | null };
+export type SessionActlet = {
+  id: string;
+  name: string;
+  description: string | null;
+  points: number;
+  groupId: string | null;
+  /** The tags it implies — a photo carrying all of them gets it suggested */
+  tagIds?: string[];
+};
 
 /** The catalog as a session needs it: scenarios with their acts (lowest first), extras and groups */
 export type SessionIntensityCatalog = {

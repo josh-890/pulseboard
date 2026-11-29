@@ -17,19 +17,46 @@ export type ActEntry = {
   reached: PersonIntensityData["summary"]["reached"][string] | undefined;
 };
 
-/** Acts reached or with photos, highest first */
+/**
+ * Acts reached or with photos, highest first. An act whose photos show it with
+ * actlets splits (2026-11-29): each combination present — "Flaunting · Close-up
+ * + Wide" — is an entry of its own at the level they lift it to, with exactly
+ * its photos; the act itself keeps the photos without actlets (and is left
+ * out when every photo of it carries actlets).
+ */
 export function actEntries(data: PersonIntensityData): ActEntry[] {
   return data.scenarios
     .flatMap((sc) =>
       sc.acts
         .filter((a) => data.summary.reached[a.id] || (data.evidence[a.id]?.length ?? 0) > 0)
-        .map((a) => ({
-          ...a,
-          scenarioId: sc.id,
-          scenarioName: sc.name,
-          photos: data.evidence[a.id] ?? [],
-          reached: data.summary.reached[a.id],
-        })),
+        .flatMap((a) => {
+          const { actlets, ...act } = a;
+          const all = data.evidence[a.id] ?? [];
+          const byCombo = new Map<string, ActEntry["photos"]>();
+          for (const p of all) {
+            const key = (p.actletIds ?? []).join("+");
+            byCombo.set(key, [...(byCombo.get(key) ?? []), p]);
+          }
+          const known = new Map((actlets ?? []).map((x) => [x.id, x]));
+          const base: ActEntry = { ...act, scenarioId: sc.id, scenarioName: sc.name, photos: byCombo.get("") ?? [], reached: data.summary.reached[a.id] };
+          const combos = [...byCombo.entries()]
+            .filter(([key]) => key !== "")
+            .map(([key, photos]): ActEntry => {
+              const parts = key.split("+").map((id) => known.get(id)).filter((x) => x !== undefined);
+              return {
+                ...act,
+                id: `${a.id}+${key}`,
+                name: [a.name, parts.map((x) => x.name).join(" + ")].join(" · "),
+                level: a.level + parts.reduce((sum, x) => sum + x.points, 0),
+                scenarioId: sc.id,
+                scenarioName: sc.name,
+                photos,
+                reached: undefined,
+              };
+            });
+          // The act alone stays when it has photos of its own, or nothing else shows it
+          return base.photos.length > 0 || combos.length === 0 ? [base, ...combos] : combos;
+        }),
     )
     .sort((x, y) => y.level - x.level || y.photos.length - x.photos.length || x.name.localeCompare(y.name));
 }

@@ -135,6 +135,25 @@ export async function resolvePredicates(
         r = { kind: "act", actIds: acts.map((x) => x.id) };
         break;
       }
+      case "actlet": {
+        // An actlet's name, or act/actlet where several acts have one by that name (2026-11-29)
+        const slash = value.lastIndexOf("/");
+        const act = slash > 0 ? value.slice(0, slash).trim() : null;
+        const name = slash > 0 ? value.slice(slash + 1).trim() : value;
+        let actlets = await prisma.intensityActlet.findMany({
+          where: { name: { equals: name, mode: "insensitive" }, ...(act ? { act: { name: { equals: act, mode: "insensitive" } } } : {}) },
+          select: { id: true },
+        });
+        if (actlets.length === 0 && act) {
+          actlets = await prisma.intensityActlet.findMany({ where: { name: { equals: value, mode: "insensitive" } }, select: { id: true } });
+        }
+        if (actlets.length === 0) {
+          problems.push(`No actlet “${value}”`);
+          continue;
+        }
+        r = { kind: "actlet", actletIds: actlets.map((x) => x.id) };
+        break;
+      }
       case "intensity": {
         // intensity>=6 overall; intensity:G-G>=5 within a scenario; intensity:6 means =6
         let op: string = p.op;
@@ -262,6 +281,28 @@ function ownTagIds(entity: TaggableEntity, x: Prisma.Sql): Prisma.Sql {
   }
   const own = OWN_TAGS[entity];
   return Prisma.sql`SELECT "tagDefinitionId" AS tid FROM ${Prisma.raw(`"${own.table}"`)} WHERE ${Prisma.raw(`"${own.column}"`)} = ${x}`;
+}
+
+/** An image is marked with the actlet; a session, set or person has it ticked (2026-11-29) */
+function actletSql(entity: TaggableEntity, actlets: Prisma.Sql, x: Prisma.Sql): Prisma.Sql {
+  const ticked = Prisma.sql`SELECT 1 FROM "ContributionActActlet" t JOIN "ContributionAct" ca ON ca.id = t."contributionActId"
+    JOIN "SessionContribution" sc ON sc.id = ca."contributionId" WHERE t."actletId" IN (${actlets})`;
+  switch (entity) {
+    case "MEDIA_ITEM":
+      return Prisma.sql`EXISTS (SELECT 1 FROM "ContributionActMediaActlet" mk WHERE mk."mediaItemId" = ${x} AND mk."actletId" IN (${actlets}))`;
+    case "SESSION":
+      return Prisma.sql`EXISTS (${ticked} AND sc."sessionId" = ${x})`;
+    case "SET":
+      return Prisma.sql`EXISTS (${ticked} AND sc."sessionId" IN (SELECT "sessionId" FROM "SetSession" WHERE "setId" = ${x}))`;
+    case "PERSON":
+      return Prisma.sql`EXISTS (${ticked} AND sc."personId" = ${x})`;
+    case "PROJECT":
+    case "ARCHIVE_FOLDER":
+    case "CHANNEL":
+    case "LABEL":
+    case "ARTIST":
+      return Prisma.sql`FALSE`;
+  }
 }
 
 /** An image is evidence for the act; a session, set or person has it ticked (ADR-0036) */
@@ -490,6 +531,8 @@ export function predicateSql(entity: TaggableEntity, p: ResolvedPredicate, x: Pr
         : Prisma.sql`EXISTS (SELECT 1 FROM "MediaItem" mi WHERE mi.id = ${x} AND mi."mediaType"::text = ${p.value.toUpperCase()})`;
     case "act":
       return actSql(entity, Prisma.join(p.actIds), x);
+    case "actlet":
+      return actletSql(entity, Prisma.join(p.actletIds), x);
     case "intensity":
       return intensitySql(entity, p, x);
     case "rated":

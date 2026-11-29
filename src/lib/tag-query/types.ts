@@ -55,6 +55,8 @@ export type ResolvedPredicate =
   | { kind: "label"; labelIds: string[] }
   | { kind: "type"; value: "photo" | "video" }
   | { kind: "act"; actIds: string[] }
+  /** An actlet (2026-11-29): an image marked with it; a session, set or person has it ticked */
+  | { kind: "actlet"; actletIds: string[] }
   /** Intensity compared with a value — overall, or within scenarios (no session-wide Max there) */
   | { kind: "intensity"; op: ">=" | "<=" | ">" | "<" | "="; value: number; scenarioIds: string[] | null; max: number }
   /** Where the models' intensity stands (2026-10-25): none recorded, to review, confirmed — leads only */

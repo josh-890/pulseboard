@@ -163,4 +163,26 @@ describe("actlets", () => {
     await prisma.session.delete({ where: { id: s2 } });
     await prisma.contributionAct.delete({ where: { id: keep.id } });
   });
+
+  it("are found: actlet: matches marked photos and sessions that tick it; an implied tag finds the marked photo", async () => {
+    const { resolveTagFilterParam, findTagMatchIds } = await import("@/lib/services/tag-filter-service");
+    const a = await createIntensityActlet(ids.act!, "Searchable", 0);
+    await setIntensityActletTags(a.id, [ids.tag!]);
+    const ca = await prisma.contributionAct.create({ data: { contributionId: ids.c!, actId: ids.act! } });
+    await prisma.contributionActMedia.createMany({ data: media.map((mediaItemId) => ({ contributionActId: ca.id, mediaItemId })) });
+    await prisma.contributionActActlet.create({ data: { contributionActId: ca.id, actletId: a.id } });
+    await prisma.contributionActMediaActlet.create({ data: { contributionActId: ca.id, mediaItemId: media[1]!, actletId: a.id } });
+    const match = async (entity: "SESSION" | "MEDIA_ITEM", text: string, within: string[]) => {
+      const filter = (await resolveTagFilterParam(text, entity))!;
+      expect(filter.problems ?? []).toEqual([]);
+      return (await findTagMatchIds(entity, filter.resolved, within)).sort();
+    };
+    expect(await match("MEDIA_ITEM", `actlet:"${RUN} Sex/Searchable"`, media)).toEqual([media[1]]);
+    expect(await match("SESSION", `actlet:Searchable`, [ids.session!])).toEqual([ids.session]);
+    // The implied tag is never written to the photo — yet the photo is found by it
+    expect(await prisma.mediaItemTag.count({ where: { mediaItemId: media[1]! } })).toBe(0);
+    expect(await match("MEDIA_ITEM", `"${RUN} close"`, media)).toEqual([media[1]]);
+    await prisma.contributionAct.delete({ where: { id: ca.id } });
+    await deleteIntensityActlet(a.id);
+  });
 });

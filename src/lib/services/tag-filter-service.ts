@@ -117,7 +117,11 @@ function photosHave(entity: TaggableEntity, x: Prisma.Sql, ids: Prisma.Sql): Pri
 function levelHas(entity: TaggableEntity, level: "self" | "set" | "session", x: Prisma.Sql, ids: Prisma.Sql): Prisma.Sql {
   switch (entity) {
     case "MEDIA_ITEM":
-      if (level === "self") return Prisma.sql`EXISTS (SELECT 1 FROM media_item_tag d WHERE d."mediaItemId" = ${x} AND d."tagDefinitionId" IN (${ids}))`;
+      // A photo also carries the tags its actlets imply (2026-11-29) — derived here, never stored on it
+      if (level === "self")
+        return Prisma.sql`(EXISTS (SELECT 1 FROM media_item_tag d WHERE d."mediaItemId" = ${x} AND d."tagDefinitionId" IN (${ids}))
+          OR EXISTS (SELECT 1 FROM "ContributionActMediaActlet" mk JOIN "IntensityActletTag" it ON it."actletId" = mk."actletId"
+            WHERE mk."mediaItemId" = ${x} AND it."tagDefinitionId" IN (${ids})))`;
       if (level === "set")
         return Prisma.sql`EXISTS (SELECT 1 FROM "SetMediaItem" smi JOIN set_tag st ON st."setId" = smi."setId" WHERE smi."mediaItemId" = ${x} AND st."tagDefinitionId" IN (${ids}))`;
       return Prisma.sql`EXISTS (SELECT 1 FROM "MediaItem" mi JOIN session_tag se ON se."sessionId" = mi."sessionId" WHERE mi.id = ${x} AND se."tagDefinitionId" IN (${ids}))`;
@@ -257,6 +261,7 @@ function clauseCandidates(entity: TaggableEntity, clause: ResolvedTagQuery["all"
     case "MEDIA_ITEM":
       return Prisma.sql`
         SELECT "mediaItemId" AS id FROM media_item_tag WHERE "tagDefinitionId" IN (${ids})
+        UNION SELECT mk."mediaItemId" FROM "ContributionActMediaActlet" mk JOIN "IntensityActletTag" it ON it."actletId" = mk."actletId" WHERE it."tagDefinitionId" IN (${ids})
         UNION SELECT smi."mediaItemId" FROM set_tag st JOIN "SetMediaItem" smi ON smi."setId" = st."setId" WHERE st."tagDefinitionId" IN (${ids})
         UNION SELECT mi.id FROM session_tag se JOIN "MediaItem" mi ON mi."sessionId" = se."sessionId" WHERE se."tagDefinitionId" IN (${ids})`;
     case "SET":

@@ -10,7 +10,18 @@ export type PersonIntensityData = {
   scale: { value: number; title: string | null; description: string | null }[];
   /** Named lines on the scale — the zones the tab's ladder falls into (2026-11-28) */
   boundaries: { value: number; title: string; description: string | null }[];
-  scenarios: { id: string; name: string; acts: { id: string; name: string; description: string | null; level: number }[] }[];
+  scenarios: {
+    id: string;
+    name: string;
+    acts: {
+      id: string;
+      name: string;
+      description: string | null;
+      level: number;
+      /** Its actlets (2026-11-29) — act + actlets shown on one photo is an entry of its own */
+      actlets?: { id: string; name: string; points: number }[];
+    }[];
+  }[];
   /** Act id → the photos that show it (slice 3b) */
   evidence: PersonActEvidence;
   /** The evidence photos as gallery items — the tab's viewer (2026-11-28) */

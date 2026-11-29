@@ -891,6 +891,7 @@ export async function getPersonActEvidence(personId: string) {
     where: { contributionAct: { contribution: { personId } } },
     select: {
       contributionAct: { select: { actId: true } },
+      actlets: { select: { actletId: true } },
       mediaItem: {
         select: {
           id: true,
@@ -904,7 +905,10 @@ export async function getPersonActEvidence(personId: string) {
     },
     orderBy: [{ mediaItem: { session: { date: { sort: "asc", nulls: "last" } } } }, { createdAt: "asc" }],
   });
-  const byAct: Record<string, { id: string; thumbUrl: string; focalX: number | null; focalY: number | null; sessionId: string }[]> = {};
+  const byAct: Record<
+    string,
+    { id: string; thumbUrl: string; focalX: number | null; focalY: number | null; sessionId: string; actletIds: string[] }[]
+  > = {};
   for (const r of rows) {
     const urls = buildPhotoUrls((r.mediaItem.variants ?? {}) as PhotoVariants, r.mediaItem.fileRef);
     (byAct[r.contributionAct.actId] ??= []).push({
@@ -913,6 +917,8 @@ export async function getPersonActEvidence(personId: string) {
       focalX: r.mediaItem.focalX,
       focalY: r.mediaItem.focalY,
       sessionId: r.mediaItem.session.id,
+      // The actlets the photo shows the act with (2026-11-29), in a stable order
+      actletIds: r.actlets.map((x) => x.actletId).sort(),
     });
   }
   return byAct;
