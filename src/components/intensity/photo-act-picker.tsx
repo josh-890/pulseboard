@@ -39,12 +39,41 @@ type Row = {
   pair?: { giving: ActRef; receiving: ActRef };
   /** An act with a side group (2026-11-29): giving / receiving as its actlets, set per person like a pair's sides */
   sides?: { giving: SideRef; receiving: SideRef };
+  /** Found through an actlet's words (2026-11-30): "spagat" → Showing · Extreme — a pick marks the actlet */
+  via?: { actletId: string; actletName: string; points: number; term: string };
 };
 type SideRef = { id: string; points: number };
 type Part = { actId: string; personIds: string[]; actletId?: string };
 type CatalogAct = { id: string; name: string; description: string | null; level: number; actlets?: SessionActlet[] };
 
 const PAIR = /^(.*) \((giving|receiving)\)$/;
+
+/**
+ * The actlets a search finds by their own name or their vocabulary (2026-11-30):
+ * the tags they imply, those tags' synonyms and the named kinds under them —
+ * each as a row of its act with the actlet, naming the word that found it
+ */
+function actletRowsOf(s: { id: string; name: string; acts: CatalogAct[] }, q: string): Row[] {
+  const out: Row[] = [];
+  for (const a of s.acts) {
+    for (const x of a.actlets ?? []) {
+      if (x.isSide) continue;
+      const own = x.name.toLowerCase().includes(q);
+      const hit = own ? null : (x.terms ?? []).find((t) => t.term.toLowerCase().includes(q));
+      if (!own && !hit) continue;
+      out.push({
+        key: `${s.id}:${a.id}:${x.id}`,
+        name: `${a.name} · ${x.name}`,
+        description: x.description,
+        scenarioId: s.id,
+        scenarioName: s.name,
+        act: { id: a.id, level: a.level },
+        via: { actletId: x.id, actletName: x.name, points: x.points, term: hit ? (hit.via.toLowerCase() === hit.term.toLowerCase() ? hit.via : `${hit.term} → ${hit.via}`) : "" },
+      });
+    }
+  }
+  return out;
+}
 
 /** A column's acts as rows — a giving/receiving pair folds into one */
 function rowsOf(s: { id: string; name: string; acts: CatalogAct[] }, scenarioName: string): Row[] {
@@ -107,7 +136,9 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, onArm }
   }, [items, intensity]);
   const others = first ? intensity.peopleOn(first).others : [];
   const chosen = first ? intensity.chosenOn(first) : [];
-  const suggested = first ? intensity.suggestedScenarioId(first, chosen[0]) : null;
+  // Who is on the photo, then the partner columns ticked in its session (2026-11-30)
+  const suggestedIds = first ? intensity.suggestedScenarioIds(first, chosen[0]) : [];
+  const suggested = suggestedIds[0] ?? null;
   const scenarios = intensity.catalog.scenarios.filter((s) => s.acts.length > 0);
 
   const [query, setQuery] = useState("");
@@ -135,7 +166,10 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, onArm }
 
   const q = query.trim().toLowerCase();
   const rows: Row[] = q
-    ? scenarios.flatMap((s) => rowsOf(s, s.name).filter((r) => r.name.toLowerCase().includes(q) || (r.description ?? "").toLowerCase().includes(q)))
+    ? scenarios.flatMap((s) => [
+        ...rowsOf(s, s.name).filter((r) => r.name.toLowerCase().includes(q) || (r.description ?? "").toLowerCase().includes(q)),
+        ...actletRowsOf(s, q),
+      ])
     : rowsOf(scenarios.find((s) => s.id === tab) ?? { id: "", name: "", acts: [] }, "");
   const at = Math.min(active, Math.max(0, rows.length - 1));
   // The highlighted row is a giving/receiving pair: the people show their side
@@ -150,6 +184,7 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, onArm }
 
   /** Who gets which act for a row: a pair splits the chosen people by their role */
   function partsOf(row: Row): Part[] {
+    if (row.act && row.via) return [{ actId: row.act.id, personIds: chosen, actletId: row.via.actletId }];
     const givers = chosen.filter((id) => intensity.roleOf(id) !== "receiving");
     const receivers = chosen.filter((id) => intensity.roleOf(id) !== "giving");
     // An act with sides: the act for everyone, each with the side actlet of her role
@@ -169,6 +204,10 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, onArm }
 
   function stateOf(row: Row): { ticked: ActState; linked: ActState } {
     // For a side: linked means the photo is marked with that person's side
+    if (row.via) {
+      const act = intensity.stateAt(items, chosen, row.act!.id);
+      return { ticked: act.ticked, linked: intensity.actletStateAt(items, chosen, row.via.actletId).marked };
+    }
     const states = partsOf(row).map((part) => {
       const act = intensity.stateAt(items, part.personIds, part.actId);
       return part.actletId ? { ticked: act.ticked, linked: intensity.actletStateAt(items, part.personIds, part.actletId).marked } : act;
@@ -182,6 +221,11 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, onArm }
 
   function pick(row: Row) {
     if (chosen.length === 0) return;
+    // Found through an actlet: the act with that actlet, as its chip does
+    if (row.via) {
+      toggleActlet(row, row.via.actletId, row.via.actletName);
+      return;
+    }
     const parts = partsOf(row);
     if (onArm) {
       const label = row.pair || row.sides ? `${row.name} · ${chosen.map((id) => `${nameOf(id)} ${intensity.roleOf(id)}`).join(", ")}` : row.name;
@@ -476,14 +520,14 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, onArm }
                   setActive(0);
                   inputRef.current?.focus();
                 }}
-                title={s.id === suggested ? "Suggested by who is on the photo" : undefined}
+                title={suggestedIds.includes(s.id) ? "Suggested — by who is on the photo, or ticked in this session" : undefined}
                 className={cn(
                   "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors duration-150",
                   on ? "bg-primary text-primary-foreground" : dark ? "bg-white/10 text-white/70 hover:bg-white/15" : "bg-muted hover:bg-muted/70",
                 )}
               >
                 {s.name}
-                {s.id === suggested && <span aria-hidden className={cn("h-1.5 w-1.5 rounded-full", on ? "bg-primary-foreground" : "bg-primary")} />}
+                {suggestedIds.includes(s.id) && <span aria-hidden className={cn("h-1.5 w-1.5 rounded-full", on ? "bg-primary-foreground" : "bg-primary")} />}
               </button>
             );
           })}
@@ -512,12 +556,17 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, onArm }
                 <span className={cn("w-7 shrink-0 text-right text-xs tabular-nums", muted)}>
                   {formatIntensity(
                     row.act
-                      ? row.act.level + (row.sides ? Math.min(row.sides.giving.points, row.sides.receiving.points) : 0)
+                      ? row.act.level + (row.via ? row.via.points : row.sides ? Math.min(row.sides.giving.points, row.sides.receiving.points) : 0)
                       : Math.min(row.pair!.giving.level, row.pair!.receiving.level),
                   )}
                 </span>
                 <span className="min-w-0 flex-1 truncate">
                   {row.name}
+                  {row.via?.term && (
+                    <span className={cn("ml-1.5 text-[10px]", muted)} data-testid="actlet-via">
+                      via {row.via.term}
+                    </span>
+                  )}
                   {row.act && row.sides && (
                     <span className={cn("ml-1.5 text-[10px]", muted)} title="Receiving · giving — each person's side above">
                       ⇄ {formatIntensity(row.act.level + row.sides.receiving.points)} · {formatIntensity(row.act.level + row.sides.giving.points)}
@@ -533,7 +582,7 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, onArm }
                 <Mark state={st.ticked} label="ticked" icon="check" dark={dark} />
                 <Mark state={st.linked} label="photo linked" icon="camera" dark={dark} />
               </button>
-              {row.act && (i === at || st.linked !== "none") && (() => {
+              {row.act && !row.via && (i === at || st.linked !== "none") && (() => {
                 // The side actlets are set through the people's sides above, not as chips
                 const actlets = intensity.actletsOf(row.act.id).filter((x) => !x.isSide);
                 if (actlets.length === 0) return null;
@@ -542,7 +591,9 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, onArm }
                     {actlets.map((x, k) => {
                       const on = intensity.actletStateAt(items, chosen, x.id).marked;
                       // The photo already carries every tag it implies: suggested, never set by itself
-                      const suggested = on === "none" && !!x.tagIds?.length && items.every((it) => x.tagIds!.every((t) => it.tags?.some((tag) => tag.id === t)));
+                      // … or a tag under each of them (2026-11-30): "splits" suggests Extreme
+                      const sets = x.tagSets ?? (x.tagIds ?? []).map((t) => [t]);
+                      const suggested = on === "none" && sets.length > 0 && items.every((it) => sets.every((set) => it.tags?.some((tag) => set.includes(tag.id))));
                       return (
                         <li key={x.id}>
                           <button

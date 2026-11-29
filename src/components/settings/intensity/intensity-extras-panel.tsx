@@ -23,6 +23,8 @@ export type IntensityExtrasPanelProps = {
   scaleMax: number;
   /** The scenarios — where a group or a free extra counts */
   scenarios: { id: string; name: string }[];
+  /** The signs an extra can be retired into (2026-11-30) */
+  signs: IntensityCatalog["signs"];
 };
 
 const card =
@@ -36,6 +38,7 @@ export function IntensityExtrasPanel({
   extras,
   scaleMax,
   scenarios,
+  signs,
 }: IntensityExtrasPanelProps) {
   const { call, run } = useCatalogCall();
   const max = extras.find((e) => e.isMax);
@@ -84,6 +87,7 @@ export function IntensityExtrasPanel({
                   extra={e}
                   groups={groups}
                   scenarios={scenarios}
+                  signs={signs}
                 />
               ))}
           </ul>
@@ -166,6 +170,7 @@ export function IntensityExtrasPanel({
                     extra={e}
                     groups={groups}
                     scenarios={scenarios}
+                    signs={signs}
                   />
                 ))}
               </ul>

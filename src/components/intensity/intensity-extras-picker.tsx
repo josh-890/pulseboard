@@ -12,6 +12,8 @@ export type PickerExtra = {
   isMax: boolean;
   /** Scenarios it does not count in (2026-10-23) */
   offIn?: string[];
+  /** Retired into a sign (2026-11-30): shown only where set, to be placed on the photos */
+  retired?: boolean;
 };
 export type PickerGroup = { id: string; name: string };
 
@@ -33,10 +35,12 @@ export type IntensityExtrasPickerProps = {
 
 // The extras as controls: each group a single choice (with "none"), the rest
 // toggles, Max set apart. Used for a person's session extras and an act's own.
-export function IntensityExtrasPicker({ extras, groups, selected, onChange, inherited, mixed, disabled, context, max }: IntensityExtrasPickerProps) {
+export function IntensityExtrasPicker({ extras: all, groups, selected, onChange, inherited, mixed, disabled, context, max }: IntensityExtrasPickerProps) {
   const on = new Set(selected);
   const some = new Set(mixed ?? []);
   const from = inherited ? new Set(inherited) : null;
+  // A retired extra (2026-11-30) stays visible only where it is still set — it is placed as a sign now
+  const extras = all.filter((e) => !e.retired || on.has(e.id) || some.has(e.id) || from?.has(e.id));
   const departs = (id: string) => from !== null && from.has(id) !== on.has(id);
 
   function choose(groupId: string, extraId: string | null) {
@@ -54,7 +58,12 @@ export function IntensityExtrasPicker({ extras, groups, selected, onChange, inhe
       partly && !active && "bg-primary/10 text-foreground outline-1 outline-dashed outline-primary/60",
       differs && "ring-1 ring-amber-500/70",
     );
-  const partlyTitle = (e: PickerExtra) => (some.has(e.id) ? `${e.name}: only some of them — click to set it for all` : undefined);
+  const partlyTitle = (e: PickerExtra) =>
+    e.retired
+      ? `${e.name}: retired — mark it as a sign on the photos where it shows; it comes off here then`
+      : some.has(e.id)
+        ? `${e.name}: only some of them — click to set it for all`
+        : undefined;
   const pts = (e: PickerExtra) => <span className="tabular-nums opacity-75">{formatPoints(e.points)}</span>;
 
   return (

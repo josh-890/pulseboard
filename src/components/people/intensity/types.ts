@@ -26,4 +26,6 @@ export type PersonIntensityData = {
   evidence: PersonActEvidence;
   /** The evidence photos as gallery items — the tab's viewer (2026-11-28) */
   evidenceItems: GalleryItem[];
+  /** Extras that stand for the person in every session (2026-11-30): those that can, and those set */
+  standing?: { personId: string; extras: { id: string; name: string; points: number }[]; selected: string[] };
 };

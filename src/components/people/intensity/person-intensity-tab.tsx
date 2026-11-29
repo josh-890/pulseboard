@@ -7,6 +7,7 @@ import { actEntries, viewerSequence } from "./act-sequence";
 import { IntensityActViewer } from "./intensity-act-viewer";
 import { IntensityCourse } from "./intensity-course";
 import { IntensityHero } from "./intensity-hero";
+import { IntensityStandingExtras } from "./intensity-standing-extras";
 import { IntensityLadder } from "./intensity-ladder";
 import { IntensityMatrixView } from "./intensity-matrix-view";
 import type { PersonIntensityData } from "./types";
@@ -28,9 +29,12 @@ export function PersonIntensityTab({ data }: PersonIntensityTabProps) {
 
   if (data.summary.sessions.length === 0) {
     return (
-      <p className="rounded-2xl border border-dashed border-white/20 p-6 text-sm text-muted-foreground">
-        No intensity recorded yet — in a set&apos;s viewer press A to rate an act on the photo, or tick acts in a session&apos;s Intensity panel.
-      </p>
+      <div className="space-y-3">
+        <p className="rounded-2xl border border-dashed border-white/20 p-6 text-sm text-muted-foreground">
+          No intensity recorded yet — in a set&apos;s viewer press A to rate an act on the photo, or tick acts in a session&apos;s Intensity panel.
+        </p>
+        {data.standing && <IntensityStandingExtras standing={data.standing} />}
+      </div>
     );
   }
   const firsts = data.summary.sessions.reduce((n, s) => n + s.firsts.length, 0);
@@ -40,6 +44,7 @@ export function PersonIntensityTab({ data }: PersonIntensityTabProps) {
   return (
     <div className="space-y-6">
       <IntensityHero data={data} entries={entries} onOpen={setOpenAt} />
+      {data.standing && <IntensityStandingExtras standing={data.standing} />}
 
       <section className="space-y-2" aria-labelledby="intensity-pictures-title">
         <h3 id="intensity-pictures-title" className="text-sm font-semibold">

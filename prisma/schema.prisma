@@ -380,6 +380,8 @@ model Person {
   @@index([status])
   @@index([watching])
   @@index([isFavorite])
+  /// Extras that stand for this person in every session (2026-11-30): e.g. a cultural taboo
+  intensityStandingExtras PersonIntensityExtra[]
 }
 
 model PersonAlias {
@@ -1405,6 +1407,7 @@ model MediaItem {
   shownPersons      MediaItemShownPerson[]
   backgroundPersons MediaItemBackgroundPerson[]
   actEvidence       ContributionActMedia[]
+  intensitySigns    ContributionMediaSign[]
   /// Used as a tag's example (ADR-0042)
   tagExamples       TagExample[]
   /// Whom its tags describe (ADR-0043)
@@ -1485,6 +1488,10 @@ model SessionContribution {
 
   intensityExtras ContributionExtra[]
   intensityActs   ContributionAct[]
+  /// Signs marked on its photos (2026-11-30)
+  intensitySigns  ContributionMediaSign[]
+  /// The person's standing extras switched off for this session
+  standingExtrasOff ContributionStandingExtraOff[]
 
   @@unique([sessionId, personId, roleDefinitionId])
   @@index([resolvedAliasId])
@@ -2083,7 +2090,77 @@ model IntensityExtra {
   /// Scenarios it does not count in, while it has no group (2026-10-23)
   scenariosOff  IntensityExtraScenarioOff[]
   presets       IntensityPresetExtra[]
+  /// Retired into this sign (2026-11-30): still counts where set, but is no longer chosen — placing the sign on a photo of the session takes it off
+  placeAsSignId String?
+  placeAsSign   IntensitySign?              @relation(fields: [placeAsSignId], references: [id], onDelete: SetNull)
+  /// People it stands for in every session
+  standingFor   PersonIntensityExtra[]
+  standingOff   ContributionStandingExtraOff[]
   createdAt     DateTime                    @default(now())
+}
+
+/// A sign (2026-11-30, ADR-0036 amendment "dimensions"): something visible on a photo of one person that lifts every
+/// act of theirs on that photo by fixed points — real arousal, being tied, several partners at once. Unlike an actlet
+/// it belongs to no act; unlike an extra it sits on the photo, not the session.
+model IntensitySign {
+  id            String                  @id @default(cuid())
+  name          String                  @unique
+  description   String?
+  /// Added to every act of the person on the photo, in 0.5 steps — negative ones too
+  points        Float                   @default(0)
+  /// At most one sign of a group per person and photo
+  groupId       String?
+  group         IntensitySignGroup?     @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  sortOrder     Int                     @default(0)
+  marks         ContributionMediaSign[]
+  /// Extras retired into it
+  retiredExtras IntensityExtra[]
+  createdAt     DateTime                @default(now())
+}
+
+model IntensitySignGroup {
+  id        String          @id @default(cuid())
+  name      String          @unique
+  sortOrder Int             @default(0)
+  signs     IntensitySign[]
+  createdAt DateTime        @default(now())
+}
+
+/// A sign marked on a photo for one person (lead contribution) — counts only for acts of theirs on that photo
+model ContributionMediaSign {
+  contributionId String
+  contribution   SessionContribution @relation(fields: [contributionId], references: [id], onDelete: Cascade)
+  mediaItemId    String
+  mediaItem      MediaItem           @relation(fields: [mediaItemId], references: [id], onDelete: Cascade)
+  signId         String
+  sign           IntensitySign       @relation(fields: [signId], references: [id], onDelete: Cascade)
+  createdAt      DateTime            @default(now())
+
+  @@id([contributionId, mediaItemId, signId])
+  @@index([mediaItemId])
+  @@index([signId])
+}
+
+/// An extra that stands for a person in every session of theirs (2026-11-30) — inherited on read, never copied
+model PersonIntensityExtra {
+  personId  String
+  person    Person         @relation(fields: [personId], references: [id], onDelete: Cascade)
+  extraId   String
+  extra     IntensityExtra @relation(fields: [extraId], references: [id], onDelete: Cascade)
+  createdAt DateTime       @default(now())
+
+  @@id([personId, extraId])
+  @@index([extraId])
+}
+
+/// A standing extra of the person that does not apply in this session
+model ContributionStandingExtraOff {
+  contributionId String
+  contribution   SessionContribution @relation(fields: [contributionId], references: [id], onDelete: Cascade)
+  extraId        String
+  extra          IntensityExtra      @relation(fields: [extraId], references: [id], onDelete: Cascade)
+
+  @@id([contributionId, extraId])
 }
 
 /// An extra set for a person in a session — every act of theirs there inherits it

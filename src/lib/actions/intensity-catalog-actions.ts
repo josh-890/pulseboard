@@ -25,6 +25,12 @@ import {
   createIntensityExtra,
   updateIntensityExtra,
   deleteIntensityExtra,
+  createIntensitySign,
+  updateIntensitySign,
+  deleteIntensitySign,
+  createIntensitySignGroup,
+  renameIntensitySignGroup,
+  deleteIntensitySignGroup,
   createIntensityPreset,
   updateIntensityPreset,
   setIntensityPresetActs,
@@ -42,6 +48,8 @@ import {
   deleteIntensityActletGroup,
   previewActToActlet,
   convertActToActlet,
+  previewActMerge,
+  mergeIntensityActs,
   setIntensityActletGroupSide,
   previewFoldPair,
   foldPairIntoSides,
@@ -152,12 +160,35 @@ export async function deleteIntensityExtraGroupAction(id: string) {
   return run(() => deleteIntensityExtraGroup(id));
 }
 
+// Signs (2026-11-30)
+export async function createIntensitySignAction(name: string, points: number, groupId: string | null) {
+  return run(() => createIntensitySign(name, points, groupId));
+}
+export async function updateIntensitySignAction(
+  id: string,
+  data: { name?: string; points?: number; description?: string | null; groupId?: string | null },
+) {
+  return run(() => updateIntensitySign(id, data));
+}
+export async function deleteIntensitySignAction(id: string) {
+  return run(() => deleteIntensitySign(id));
+}
+export async function createIntensitySignGroupAction(name: string) {
+  return run(() => createIntensitySignGroup(name));
+}
+export async function renameIntensitySignGroupAction(id: string, name: string) {
+  return run(() => renameIntensitySignGroup(id, name));
+}
+export async function deleteIntensitySignGroupAction(id: string) {
+  return run(() => deleteIntensitySignGroup(id));
+}
+
 export async function createIntensityExtraAction(name: string, points: number, groupId: string | null) {
   return run(() => createIntensityExtra(name, points, groupId));
 }
 export async function updateIntensityExtraAction(
   id: string,
-  data: { name?: string; points?: number; groupId?: string | null },
+  data: { name?: string; points?: number; groupId?: string | null; placeAsSignId?: string | null },
 ) {
   return run(() => updateIntensityExtra(id, data));
 }
@@ -272,6 +303,21 @@ export async function previewActToActletAction(fromActId: string, toActId: strin
 /** Makes an act an actlet of another — its ticks and photos move along, the act goes */
 export async function convertActToActletAction(fromActId: string, toActId: string, name: string, points: number) {
   return run(() => convertActToActlet(fromActId, toActId, name, points));
+}
+
+/** What merging an act into another would move (2026-11-30) */
+export async function previewActMergeAction(fromActId: string, intoActId: string) {
+  return withTenantFromHeaders(async () => {
+    try {
+      return { success: true as const, preview: await previewActMerge(fromActId, intoActId) };
+    } catch (err) {
+      return { success: false as const, error: err instanceof Error ? err.message : "Unexpected error" };
+    }
+  });
+}
+/** Merges an act into another — ticks, photos, anchors and presets move along, the act goes */
+export async function mergeIntensityActsAction(fromActId: string, intoActId: string) {
+  return run(() => mergeIntensityActs(fromActId, intoActId));
 }
 
 export async function setIntensityActletGroupSideAction(id: string, isSide: boolean) {

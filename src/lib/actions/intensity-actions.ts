@@ -31,7 +31,12 @@ import {
   setEvidenceAnchor,
   restoreEvidenceLinks,
   getSessionIntensity,
+  setSignOnPhotos,
+  undoSetSignOnPhotos,
+  setPersonStandingExtras,
+  setStandingExtraOff,
   type EvidenceUndo,
+  type PhotoSignUndo,
   type PhotoActUndo,
   type PhotoActletUndo,
   type PresetUndo,
@@ -320,6 +325,54 @@ export async function applyActletToPhotosAction(
       return { success: false, error: err instanceof Error ? err.message : "Unexpected error" };
     }
   });
+}
+
+/** A sign seen on photos (2026-11-30) — marked for the people where they have an act there, or taken off */
+export async function setSignOnPhotosAction(
+  personIds: string[],
+  signId: string,
+  mediaItemIds: string[],
+  on: boolean,
+): Promise<SimpleActionResult & { undo?: PhotoSignUndo }> {
+  return withTenantFromHeaders(async () => {
+    try {
+      const undo = await setSignOnPhotos(personIds, signId, mediaItemIds, on);
+      await revalidateSessions(await getMediaSessionIds(mediaItemIds));
+      return { success: true, undo };
+    } catch (err) {
+      console.error("intensity", err);
+      return { success: false, error: err instanceof Error ? err.message : "Unexpected error" };
+    }
+  });
+}
+
+export async function undoSetSignOnPhotosAction(undo: PhotoSignUndo) {
+  return guarded(async () => {
+    await undoSetSignOnPhotos(undo);
+    return getMediaSessionIds([...new Set([...undo.added, ...undo.removed].map((x) => x.mediaItemId))]);
+  });
+}
+
+/** The extras that stand for a person in every session (2026-11-30) — a cultural taboo */
+export async function setPersonStandingExtrasAction(personId: string, extraIds: string[]): Promise<SimpleActionResult> {
+  return withTenantFromHeaders(async () => {
+    try {
+      await setPersonStandingExtras(personId, extraIds);
+      revalidatePath(`/people/${personId}`);
+      return { success: true };
+    } catch (err) {
+      console.error("intensity", err);
+      return { success: false, error: err instanceof Error ? err.message : "Unexpected error" };
+    }
+  });
+}
+
+/** A standing extra of the person switched off for one session, or back on */
+export async function setStandingExtraOffAction(contributionId: string, extraId: string, off: boolean) {
+  return run(
+    () => getContributionsSessionId([contributionId]),
+    () => setStandingExtraOff(contributionId, extraId, off),
+  );
 }
 
 /** Takes an actlet's mark off photos — they stay evidence for the act */

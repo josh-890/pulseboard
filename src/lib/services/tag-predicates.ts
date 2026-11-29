@@ -348,8 +348,9 @@ const countsHere = Prisma.sql`(ie."isMax" OR NOT EXISTS (
 
 /**
  * What an act's actlets add (2026-11-29), as `actletBonus` in `src/lib/intensity.ts`:
- * the best occurrence — each evidence photo (the sum of the actlets marked on it;
- * only `photo` when given) or each actlet ticked but marked on no photo; 0 without any.
+ * the best occurrence — each evidence photo (the sum of the actlets marked on it,
+ * plus the signs marked there for the person, 2026-11-30; only `photo` when given)
+ * or each actlet ticked but marked on no photo; 0 without any.
  */
 function actletBonusSql(photo: Prisma.Sql | null): Prisma.Sql {
   const onPhoto = photo ? Prisma.sql` AND cam."mediaItemId" = ${photo}` : Prisma.empty;
@@ -360,9 +361,22 @@ function actletBonusSql(photo: Prisma.Sql | null): Prisma.Sql {
           AND NOT EXISTS (SELECT 1 FROM "ContributionActMediaActlet" mk WHERE mk."contributionActId" = ca.id AND mk."actletId" = t."actletId")`;
   return Prisma.sql`COALESCE((SELECT max(o.b) FROM (
       SELECT COALESCE((SELECT sum(il.points) FROM "ContributionActMediaActlet" mk JOIN "IntensityActlet" il ON il.id = mk."actletId"
-        WHERE mk."contributionActId" = cam."contributionActId" AND mk."mediaItemId" = cam."mediaItemId"), 0) AS b
+        WHERE mk."contributionActId" = cam."contributionActId" AND mk."mediaItemId" = cam."mediaItemId"), 0)
+        + COALESCE((SELECT sum(sg.points) FROM "ContributionMediaSign" ms JOIN "IntensitySign" sg ON sg.id = ms."signId"
+        WHERE ms."contributionId" = ca."contributionId" AND ms."mediaItemId" = cam."mediaItemId"), 0) AS b
       FROM "ContributionActMedia" cam WHERE cam."contributionActId" = ca.id${onPhoto}${tickOnly}
     ) o), 0)`;
+}
+
+/**
+ * A contribution's session extras (2026-11-30), as `sessionExtraIds`: those set
+ * on it, and the person's standing extras unless switched off for it
+ */
+function sessionExtrasOf(contribution: Prisma.Sql): Prisma.Sql {
+  return Prisma.sql`SELECT ce0."extraId" FROM "ContributionExtra" ce0 WHERE ce0."contributionId" = ${contribution}
+    UNION SELECT pe."extraId" FROM "PersonIntensityExtra" pe JOIN "SessionContribution" psc ON psc."personId" = pe."personId"
+      WHERE psc.id = ${contribution}
+        AND NOT EXISTS (SELECT 1 FROM "ContributionStandingExtraOff" xo WHERE xo."contributionId" = psc.id AND xo."extraId" = pe."extraId")`;
 }
 
 function actValues(where: Prisma.Sql, max: number, photo: Prisma.Sql | null = null): Prisma.Sql {
@@ -371,8 +385,8 @@ function actValues(where: Prisma.Sql, max: number, photo: Prisma.Sql | null = nu
     FROM "ContributionAct" ca
     JOIN "IntensityAct" a ON a.id = ca."actId"
     LEFT JOIN LATERAL (
-      SELECT ie.id, ie.points, ie."isMax" FROM "ContributionExtra" ce JOIN "IntensityExtra" ie ON ie.id = ce."extraId"
-      WHERE ce."contributionId" = ca."contributionId" AND ${countsHere}
+      SELECT ie.id, ie.points, ie."isMax" FROM (${sessionExtrasOf(Prisma.sql`ca."contributionId"`)}) ce JOIN "IntensityExtra" ie ON ie.id = ce."extraId"
+      WHERE ${countsHere}
         AND NOT EXISTS (SELECT 1 FROM "ContributionActExtra" o WHERE o."contributionActId" = ca.id AND o."extraId" = ie.id AND o.mode = 'DROP')
         AND NOT EXISTS (SELECT 1 FROM "ContributionActExtra" o JOIN "IntensityExtra" oe ON oe.id = o."extraId"
           WHERE o."contributionActId" = ca.id AND o.mode = 'ADD' AND ie."groupId" IS NOT NULL AND oe."groupId" = ie."groupId" AND oe.id <> ie.id)

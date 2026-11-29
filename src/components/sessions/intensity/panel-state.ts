@@ -1,6 +1,8 @@
 import {
   actletBonus,
   actValue,
+  sessionExtraIds,
+  signPoints,
   effectiveExtras,
   explainActValue,
   sessionIntensity,
@@ -26,7 +28,15 @@ export type PanelAct = {
   actletIds?: string[];
   marks?: Record<string, string[]>;
 };
-export type PersonState = { extraIds: string[]; acts: PanelAct[] };
+export type PersonState = {
+  /** The extras set on the session */
+  extraIds: string[];
+  acts: PanelAct[];
+  /** The person's standing extras that apply here (2026-11-30) — inherited, not set on the session */
+  standingIds?: string[];
+  /** Signs marked on photos for the person (2026-11-30): photo id → sign ids */
+  signs?: Record<string, string[]>;
+};
 export type PanelState = Record<string, PersonState>;
 
 export type RestoreItem = { contributionId: string; actId: string; notes: string | null; overrides: ActExtraOverride[]; mediaIds: string[] };
@@ -46,7 +56,15 @@ export type PanelChange =
 
 export function initialPanelState(contributions: SessionIntensity): PanelState {
   return Object.fromEntries(
-    contributions.map((c) => [c.id, { extraIds: c.extraIds, acts: c.acts.map((a) => ({ ...a })) }]),
+    contributions.map((c) => [
+      c.id,
+      {
+        extraIds: c.extraIds,
+        acts: c.acts.map((a) => ({ ...a })),
+        standingIds: c.standing.filter((x) => !x.off).map((x) => x.extraId),
+        signs: c.signs,
+      },
+    ]),
   );
 }
 
@@ -117,7 +135,7 @@ export function reducePanel(state: PanelState, change: PanelChange): PanelState 
         const added = from.acts
           .filter((a) => !has.has(a.actId))
           .map((a) => ({ id: null, actId: a.actId, presetId: null, notes: null, overrides: a.overrides, mediaIds: [] }));
-        return { extraIds: from.extraIds, acts: [...p.acts, ...added] };
+        return { ...p, extraIds: from.extraIds, acts: [...p.acts, ...added] };
       });
     }
     case "preset":
@@ -128,7 +146,7 @@ export function reducePanel(state: PanelState, change: PanelChange): PanelState 
             const added = e.actIds
               .filter((id) => !has.has(id))
               .map((actId) => ({ id: null, actId, presetId: change.presetId, notes: null, overrides: [], mediaIds: [] }));
-            return { extraIds: e.extraIds, acts: [...p.acts, ...added] };
+            return { ...p, extraIds: e.extraIds, acts: [...p.acts, ...added] };
           }),
         state,
       );
@@ -140,7 +158,7 @@ export function reducePanel(state: PanelState, change: PanelChange): PanelState 
             const added = e.acts
               .filter((a) => !has.has(a.actId))
               .map((a) => ({ id: null, actId: a.actId, presetId: null, notes: null, overrides: a.overrides, mediaIds: [] }));
-            return { extraIds: e.extraIds, acts: [...p.acts, ...added] };
+            return { ...p, extraIds: e.extraIds, acts: [...p.acts, ...added] };
           }),
         state,
       );
@@ -148,6 +166,7 @@ export function reducePanel(state: PanelState, change: PanelChange): PanelState 
       return change.entries.reduce(
         (s, e) =>
           withPerson(s, e.contributionId, (p) => ({
+            ...p,
             extraIds: e.extraIds,
             acts: p.acts.filter((a) => !(a.presetId === change.presetId && e.actIds.includes(a.actId))),
           })),
@@ -162,7 +181,10 @@ export type ActInfo = { level: number; name: string; scenarioId: string; scenari
 export function personView(p: PersonState, catalog: SessionIntensityCatalog, acts: Map<string, ActInfo>) {
   const byId = new Map(catalog.extras.map((e) => [e.id, e]));
   const actletPoints = new Map(catalog.scenarios.flatMap((s) => s.acts.flatMap((a) => (a.actlets ?? []).map((x) => [x.id, x.points] as const))));
-  const inherited = p.extraIds.map((id) => byId.get(id)).filter((e) => e !== undefined);
+  const signPointsOf = new Map((catalog.signs ?? []).map((x) => [x.id, x.points] as const));
+  const inherited = sessionExtraIds(p.extraIds, p.standingIds ?? [], [])
+    .map((id) => byId.get(id))
+    .filter((e) => e !== undefined);
   const ticked = new Map(
     p.acts.map((a) => {
       const info = acts.get(a.actId) ?? { level: 0, name: "?", scenarioId: "", scenario: "?" };
@@ -170,7 +192,13 @@ export function personView(p: PersonState, catalog: SessionIntensityCatalog, act
       // Only the extras that count in the act's scenario (2026-10-23); the others are named in the explanation
       const { counted, skipped } = extrasForScenario(effective, info.scenarioId);
       // Its actlets lift the level at its best occurrence (2026-11-29)
-      const bonus = actletBonus(a.actletIds ?? [], a.mediaIds.map((m) => a.marks?.[m] ?? []), actletPoints);
+      // … and the signs marked on each photo for the person (2026-11-30)
+      const bonus = actletBonus(
+        a.actletIds ?? [],
+        a.mediaIds.map((m) => a.marks?.[m] ?? []),
+        actletPoints,
+        a.mediaIds.map((m) => signPoints(p.signs?.[m] ?? [], signPointsOf)),
+      );
       return [
         a.actId,
         {

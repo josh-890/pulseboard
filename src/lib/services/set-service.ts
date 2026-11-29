@@ -1458,6 +1458,10 @@ export async function splitMediaToSession(
     await tx.contributionActMedia.deleteMany({
       where: { mediaItemId: { in: mediaItemIds }, contributionAct: { contribution: { sessionId: { not: targetSessionId } } } },
     });
+    // … nor do the signs marked on it (2026-11-30)
+    await tx.contributionMediaSign.deleteMany({
+      where: { mediaItemId: { in: mediaItemIds }, contribution: { sessionId: { not: targetSessionId } } },
+    });
     await syncSetSessionLinks(tx, setId);
   });
 }

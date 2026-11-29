@@ -21,6 +21,7 @@ import {
   restoreContributionActsAction,
   undoIntensityPresetAction,
   setContributionActExtrasAction,
+  setStandingExtraOffAction,
   setContributionActActletAction,
   setActEvidenceAction,
   setContributionActNoteAction,
@@ -639,6 +640,32 @@ export function SessionIntensityPanel({ sessionId, contributions, catalog, hints
           max={catalog.max}
           onChange={changeExtras}
         />
+        {/* The person's standing extras (2026-11-30): inherited here, switched off per session */}
+        {single &&
+          (contributions.find((c) => c.id === single.id)?.standing ?? []).map((x) => {
+            const extra = catalog.extras.find((e) => e.id === x.extraId);
+            if (!extra) return null;
+            return (
+              <label key={x.extraId} className="flex items-center gap-1.5 text-[11px] text-muted-foreground" data-testid="standing-extra">
+                <input
+                  type="checkbox"
+                  checked={!x.off}
+                  onChange={(e) => {
+                    const off = !e.target.checked;
+                    startTransition(async () => {
+                      const r = await setStandingExtraOffAction(single.id, x.extraId, off);
+                      if (!r.success) toast.error(r.error ?? "Could not save");
+                      router.refresh();
+                    });
+                  }}
+                  className="accent-primary"
+                />
+                <span>
+                  {extra.name} <span className="tabular-nums">{extra.points >= 0 ? "+" : ""}{extra.points}</span> — stands for her in every session
+                </span>
+              </label>
+            );
+          })}
       </div>
 
       <label className="relative block">

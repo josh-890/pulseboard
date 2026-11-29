@@ -6,16 +6,18 @@ import {
   applyActletToPhotosAction,
   applyActToPhotosAction,
   setContributionActExtrasByActAction,
+  setSignOnPhotosAction,
+  undoSetSignOnPhotosAction,
   undoApplyActletToPhotosAction,
   undoApplyActToPhotosAction,
   unlinkActFromPhotosAction,
   unmarkActletFromPhotosAction,
 } from "@/lib/actions/intensity-actions";
 import { imageShownIds } from "@/lib/image-shown";
-import { overridesFor, suggestScenarioIds, type ActExtraOverride } from "@/lib/intensity";
+import { overridesFor, SCENARIO_IDS, suggestScenarioIds, type ActExtraOverride } from "@/lib/intensity";
 import type { GalleryItem } from "@/lib/types";
 import type { GalleryCastMember } from "@/lib/types/gallery";
-import { actKey, actletKey, quickActsOf, type PhotoIntensityData, type PhotoLead } from "./photo-intensity";
+import { actKey, actletKey, quickActsOf, signKey, type PhotoIntensityData, type PhotoLead } from "./photo-intensity";
 
 /** Who a photo shows, as far as intensity goes */
 export type PeopleOnPhoto = {
@@ -46,6 +48,8 @@ export function usePhotoIntensity(
   // Actlets (2026-11-29): ticked per lead (`contributionId:actletId`), marked per photo
   const [actletTicks, setActletTicks] = useState<Set<string>>(() => actletTicksOf(data));
   const [marks, setMarks] = useState<Record<string, string[]>>(data?.marks ?? {});
+  // Signs (2026-11-30): per photo, `contributionId:signId`
+  const [signs, setSigns] = useState<Record<string, string[]>>(data?.signs ?? {});
   // An act's own departures from the session extras, by `contributionId:actId`
   const [overrides, setOverrides] = useState<Record<string, ActExtraOverride[]>>(() => overridesOf(data));
   // The people last picked — kept while paging, where they are on the photo
@@ -62,6 +66,7 @@ export function usePhotoIntensity(
     setOverrides(overridesOf(data));
     setActletTicks(actletTicksOf(data));
     setMarks(data?.marks ?? {});
+    setSigns(data?.signs ?? {});
   }
 
   const castById = useMemo(() => new Map(cast.map((c) => [c.id, c])), [cast]);
@@ -76,6 +81,8 @@ export function usePhotoIntensity(
       ),
     [data],
   );
+
+  const signById = useMemo(() => new Map((data?.catalog.signs ?? []).map((x) => [x.id, x] as const)), [data]);
 
   const peopleOn = useCallback(
     (item: GalleryItem): PeopleOnPhoto => {
@@ -115,6 +122,30 @@ export function usePhotoIntensity(
       return ids.find((id) => data?.catalog.scenarios.some((s) => s.id === id)) ?? null;
     },
     [peopleOn, castById, data],
+  );
+
+  /**
+   * The columns to offer for a photo, the first to open (2026-11-30): who is on
+   * it, and the partner columns already ticked in its session. Men are not
+   * recorded, so a photo with a man looks like Solo — once an act with him is
+   * ticked in the session (G-B, Group), those columns are offered first there.
+   */
+  const suggestedScenarioIds = useCallback(
+    (item: GalleryItem, forPersonId?: string): string[] => {
+      const fromCast = suggestedScenarioId(item, forPersonId);
+      const on = peopleOn(item);
+      const prefixes = on.leads.map((l) => `${l.contributionId}:`);
+      const ticked = new Set(
+        [...ticks]
+          .filter((k) => prefixes.some((p) => k.startsWith(p)))
+          .map((k) => actById.get(k.slice(k.indexOf(":") + 1))?.scenarioId)
+          .filter((id): id is string => !!id && id !== SCENARIO_IDS.solo),
+      );
+      const partner = [SCENARIO_IDS.gb, SCENARIO_IDS.group, SCENARIO_IDS.gg].filter((id) => ticked.has(id));
+      const ordered = fromCast === SCENARIO_IDS.solo || fromCast === null ? [...partner, ...(fromCast ? [fromCast] : [])] : [fromCast, ...partner];
+      return [...new Set(ordered)].filter((id) => data?.catalog.scenarios.some((s) => s.id === id));
+    },
+    [suggestedScenarioId, peopleOn, ticks, actById, data],
   );
 
   /** Whom an act goes to on this photo: the last picked who are on it, else the only lead, else the first */
@@ -167,10 +198,14 @@ export function usePhotoIntensity(
           .map((k) => actletById.get(k.slice(contributionId.length + 1)))
           .filter((x) => x !== undefined && x.actId === actId)
           .map((x) => x!);
-        return [{ key, lead, act, actlets, value: act.level + actlets.reduce((sum, x) => sum + x.points, 0) }];
+        // The signs marked on this photo for the lead lift every act of theirs here (2026-11-30)
+        const lifted = (signs[item.id] ?? [])
+          .filter((k) => k.startsWith(`${contributionId}:`))
+          .reduce((sum, k) => sum + (signById.get(k.slice(contributionId.length + 1))?.points ?? 0), 0);
+        return [{ key, lead, act, actlets, value: act.level + actlets.reduce((sum, x) => sum + x.points, 0) + lifted }];
       });
     },
-    [evidence, marks, peopleOn, actById, actletById],
+    [evidence, marks, signs, signById, peopleOn, actById, actletById],
   );
 
   /** The actlets of an act in the catalog, in order */
@@ -217,6 +252,7 @@ export function usePhotoIntensity(
     setEvidence(data?.evidence ?? {});
     setActletTicks(actletTicksOf(data));
     setMarks(data?.marks ?? {});
+    setSigns(data?.signs ?? {});
   }, [data]);
 
   /** Ticks the act for the chosen people where missing and links the photos */
@@ -378,6 +414,64 @@ export function usePhotoIntensity(
     [leadsOf, restore],
   );
 
+  /** The signs marked on a photo for a lead (2026-11-30) */
+  const signsOn = useCallback(
+    (item: GalleryItem, contributionId: string) =>
+      (signs[item.id] ?? [])
+        .filter((k) => k.startsWith(`${contributionId}:`))
+        .map((k) => signById.get(k.slice(contributionId.length + 1)))
+        .filter((x) => x !== undefined),
+    [signs, signById],
+  );
+
+  /** Whether a lead has an act on the photo — a sign needs one to count */
+  const hasActOn = useCallback(
+    (item: GalleryItem, contributionId: string) => (evidence[item.id] ?? []).some((k) => k.startsWith(`${contributionId}:`)),
+    [evidence],
+  );
+
+  /**
+   * Marks a sign on photos for people, or takes it off — only where they have
+   * an act there; another sign of its group on the photo is replaced. Saved
+   * behind; when placing it takes a retired session extra off, Undo is offered.
+   */
+  const setSign = useCallback(
+    (items: GalleryItem[], personIds: string[], signId: string, on: boolean) => {
+      const sign = signById.get(signId);
+      if (!sign) return;
+      const kin = new Set([...signById.values()].filter((x) => (sign.groupId ? x.groupId === sign.groupId : x.id === signId)).map((x) => x.id));
+      const pairs = leadsOf(items, personIds).filter((p) => !on || hasActOn(p.item, p.lead.contributionId));
+      if (pairs.length === 0) {
+        if (on) toast.info("Rate an act on the photo first — a sign lifts the acts on it");
+        return;
+      }
+      setSigns((prev) => {
+        const next = { ...prev };
+        for (const p of pairs) {
+          const prefix = `${p.lead.contributionId}:`;
+          const others = (next[p.item.id] ?? []).filter((k) => !(k.startsWith(prefix) && kin.has(k.slice(prefix.length))));
+          next[p.item.id] = on ? [...others, signKey(p.lead.contributionId, signId)] : (next[p.item.id] ?? []).filter((k) => k !== signKey(p.lead.contributionId, signId));
+        }
+        return next;
+      });
+      startTransition(async () => {
+        const result = await setSignOnPhotosAction(personIds, signId, [...new Set(pairs.map((p) => p.item.id))], on);
+        if (!result.success) {
+          toast.error(result.error ?? "Could not save");
+          setSigns(data?.signs ?? {});
+          return;
+        }
+        const undo = result.undo;
+        if (on && undo && undo.extras.length > 0) {
+          toast.success(`${sign.name} placed — the session extra it replaces came off`, {
+            action: { label: "Undo", onClick: () => void undoSetSignOnPhotosAction(undo).then(() => setSigns(data?.signs ?? {})) },
+          });
+        }
+      });
+    },
+    [signById, leadsOf, hasActOn, data],
+  );
+
   /** The acts ticked for a lead, by id — what the viewer's panel lists */
   const actsOf = useCallback(
     (contributionId: string) =>
@@ -439,6 +533,7 @@ export function usePhotoIntensity(
     castById,
     peopleOn,
     suggestedScenarioId,
+    suggestedScenarioIds,
     chosenOn,
     setPicked,
     stateAt,
@@ -448,6 +543,9 @@ export function usePhotoIntensity(
     actletStateAt,
     applyActlet,
     unmarkActlet,
+    signsOn,
+    hasActOn,
+    setSign,
     quickActs,
     noteUsed,
     apply,

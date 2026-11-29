@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronRight, Gauge, Rows3 } from "lucide-react";
+import { ChevronRight, Gauge, Rows3, Stamp } from "lucide-react";
 import { LevelOrderToggle } from "@/components/atlas/level-order-toggle";
 import { IntensityValue } from "@/components/intensity/intensity-value";
 import { useStoredValue } from "@/lib/hooks/use-stored-value";
@@ -52,6 +52,15 @@ export function IntensityAtlasIndexSection({
           >
             <Rows3 size={13} aria-hidden="true" /> Level wall
           </Link>
+          {index.signsToPlace > 0 && (
+            <Link
+              href="/atlas/intensity/signs"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-xs text-amber-700 transition-colors hover:bg-amber-500/20 focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none dark:text-amber-300"
+              title="Sessions still holding an extra that is now a sign — mark it on the photos"
+            >
+              <Stamp size={13} aria-hidden="true" /> Signs to place <span className="tabular-nums">{index.signsToPlace}</span>
+            </Link>
+          )}
           <LevelOrderToggle order={order} onChange={setOrder} />
         </div>
       </div>

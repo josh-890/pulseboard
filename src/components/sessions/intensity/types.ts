@@ -9,8 +9,21 @@ export type SessionActlet = {
   groupId: string | null;
   /** The tags it implies — a photo carrying all of them gets it suggested */
   tagIds?: string[];
+  /** Per implied tag, it and the tags under it (2026-11-30): a photo with one of each gets it suggested */
+  tagSets?: string[][];
+  /** Words that find it in the act picker (2026-11-30): its tags, their synonyms and the kinds under them — `via` names the tag */
+  terms?: { term: string; via: string }[];
   /** In the act's side group (giving / receiving): set per person like a role, both allowed on one photo */
   isSide?: boolean;
+};
+
+/** A sign as a session needs it (2026-11-30): at most one of a group per person and photo */
+export type SessionSign = {
+  id: string;
+  name: string;
+  description: string | null;
+  points: number;
+  groupId: string | null;
 };
 
 /** The catalog as a session needs it: scenarios with their acts (lowest first), extras and groups */
@@ -31,6 +44,9 @@ export type SessionIntensityCatalog = {
   extras: PickerExtra[];
   /** The top of the tenant's scale */
   max: number;
+  /** Signs (2026-11-30): marked per photo and person, they lift every act of theirs there */
+  signs?: SessionSign[];
+  signGroups?: { id: string; name: string }[];
   /** Bundles of acts and extras, in order — the panel's digits 1–9 (2026-10-24) */
   presets: { id: string; scenarioId: string; name: string; description: string | null; actIds: string[]; extraIds: string[] }[];
 };

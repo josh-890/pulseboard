@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
-import { actletBonus, overridesFor, pickLastTime, presetAdditions, suggestScenarioIds, usualPreset } from "@/lib/intensity";
+import { actletBonus, overridesFor, pickLastTime, presetAdditions, sessionExtraIds, signPoints, suggestScenarioIds, usualPreset } from "@/lib/intensity";
 import { summarizePersonIntensity } from "@/lib/intensity-person";
 import { LEAD_ROLE } from "@/lib/services/session-contributors";
 import { getIntensityMax } from "@/lib/services/intensity-catalog-service";
@@ -27,9 +27,12 @@ export async function getSessionIntensity(sessionId: string) {
           icgId: true,
           sexAtBirth: true,
           aliases: { where: { isCommon: true }, take: 1, select: { name: true } },
+          intensityStandingExtras: { select: { extraId: true } },
         },
       },
       intensityExtras: { select: { extraId: true } },
+      standingExtrasOff: { select: { extraId: true } },
+      intensitySigns: { select: { mediaItemId: true, signId: true } },
       intensityActs: {
         orderBy: { createdAt: "asc" },
         select: {
@@ -60,6 +63,10 @@ export async function getSessionIntensity(sessionId: string) {
       },
       suggestedScenarioIds: suggestScenarioIds(c.person.sexAtBirth, [...others.values()]),
       extraIds: c.intensityExtras.map((e) => e.extraId),
+      // The person's standing extras (2026-11-30): inherited here unless switched off
+      standing: c.person.intensityStandingExtras.map((e) => ({ extraId: e.extraId, off: c.standingExtrasOff.some((o) => o.extraId === e.extraId) })),
+      // Signs marked on photos for this person (2026-11-30): photo id → sign ids
+      signs: c.intensitySigns.reduce<Record<string, string[]>>((acc, x) => ({ ...acc, [x.mediaItemId]: [...(acc[x.mediaItemId] ?? []), x.signId] }), {}),
       acts: c.intensityActs.map((a) => ({
         id: a.id,
         actId: a.actId,
@@ -406,6 +413,107 @@ export async function setContributionActActlet(contributionActId: string, actlet
       prisma.contributionActMediaActlet.deleteMany({ where: { contributionActId, actletId } }),
       prisma.contributionActActlet.deleteMany({ where: { contributionActId, actletId } }),
     ]);
+  }
+}
+
+/** What `setSignOnPhotos` did, so it can be taken back */
+export type PhotoSignUndo = {
+  added: { contributionId: string; mediaItemId: string; signId: string }[];
+  removed: { contributionId: string; mediaItemId: string; signId: string }[];
+  /** Retired extras taken off the session because the sign was placed (2026-11-30) */
+  extras: { contributionId: string; extraId: string }[];
+};
+
+/**
+ * Marks a sign on photos for these people, or takes it off (2026-11-30). A sign
+ * is placed only where the person has an act on the photo (evidence) — it lifts
+ * those acts. One sign of a group per person and photo: another of the group is
+ * replaced. Placing it takes the extras retired into it (or into its group) off
+ * the person's session: the session is now told photo by photo. A sign whose
+ * acts later leave the photo stays and counts for nothing until one comes back.
+ */
+export async function setSignOnPhotos(personIds: string[], signId: string, mediaItemIds: string[], on: boolean): Promise<PhotoSignUndo> {
+  return prisma.$transaction(async (tx) => {
+    const sign = await tx.intensitySign.findUniqueOrThrow({ where: { id: signId }, select: { id: true, groupId: true } });
+    const kin = sign.groupId
+      ? (await tx.intensitySign.findMany({ where: { groupId: sign.groupId }, select: { id: true } })).map((x) => x.id)
+      : [sign.id];
+    const where = { mediaItemId: { in: mediaItemIds }, contribution: { personId: { in: personIds }, roleDefinition: LEAD_ROLE } };
+    if (!on) {
+      const removed = await tx.contributionMediaSign.findMany({ where: { ...where, signId }, select: { contributionId: true, mediaItemId: true, signId: true } });
+      await tx.contributionMediaSign.deleteMany({ where: { ...where, signId } });
+      return { added: [], removed, extras: [] };
+    }
+    // Where each person has an act on the photo
+    const evidence = await tx.contributionActMedia.findMany({
+      where: { mediaItemId: { in: mediaItemIds }, contributionAct: { contribution: { personId: { in: personIds }, roleDefinition: LEAD_ROLE } } },
+      select: { mediaItemId: true, contributionAct: { select: { contributionId: true } } },
+    });
+    const pairs = [...new Map(evidence.map((e) => [`${e.contributionAct.contributionId}:${e.mediaItemId}`, { contributionId: e.contributionAct.contributionId, mediaItemId: e.mediaItemId }])).values()];
+    if (pairs.length === 0) return { added: [], removed: [], extras: [] };
+    const pairWhere = { OR: pairs.map((p) => ({ contributionId: p.contributionId, mediaItemId: p.mediaItemId })) };
+    const present = await tx.contributionMediaSign.findMany({
+      where: { ...pairWhere, signId: { in: kin } },
+      select: { contributionId: true, mediaItemId: true, signId: true },
+    });
+    const removed = present.filter((x) => x.signId !== signId);
+    if (removed.length) await tx.contributionMediaSign.deleteMany({ where: { OR: removed } });
+    const has = new Set(present.filter((x) => x.signId === signId).map((x) => `${x.contributionId}:${x.mediaItemId}`));
+    const added = pairs.filter((p) => !has.has(`${p.contributionId}:${p.mediaItemId}`)).map((p) => ({ ...p, signId }));
+    if (added.length) await tx.contributionMediaSign.createMany({ data: added, skipDuplicates: true });
+    // The retired extras of this sign (or its group) leave these sessions — the photos tell it now
+    const contributionIds = [...new Set(pairs.map((p) => p.contributionId))];
+    const extras = await tx.contributionExtra.findMany({
+      where: { contributionId: { in: contributionIds }, extra: { placeAsSignId: { in: kin } } },
+      select: { contributionId: true, extraId: true },
+    });
+    if (extras.length) await tx.contributionExtra.deleteMany({ where: { OR: extras } });
+    return { added, removed, extras };
+  });
+}
+
+/** Takes a `setSignOnPhotos` back */
+export async function undoSetSignOnPhotos(undo: PhotoSignUndo) {
+  await prisma.$transaction(async (tx) => {
+    if (undo.added.length) await tx.contributionMediaSign.deleteMany({ where: { OR: undo.added } });
+    if (undo.removed.length) await tx.contributionMediaSign.createMany({ data: undo.removed, skipDuplicates: true });
+    if (undo.extras.length) await tx.contributionExtra.createMany({ data: undo.extras, skipDuplicates: true });
+  });
+}
+
+/**
+ * The person's standing extras (2026-11-30): extras that apply in every session
+ * of theirs — a cultural taboo — inherited on read. Only extras without a group
+ * and not Max: a grouped choice and Max belong to a session.
+ */
+export async function setPersonStandingExtras(personId: string, extraIds: string[]) {
+  const ids = [...new Set(extraIds)];
+  await prisma.$transaction(async (tx) => {
+    if (ids.length) {
+      const bad = await tx.intensityExtra.count({ where: { id: { in: ids }, OR: [{ isMax: true }, { groupId: { not: null } }, { placeAsSignId: { not: null } }] } });
+      if (bad) throw new Error("Only an extra without a group (not Max, not retired) can stand for a person.");
+    }
+    await tx.personIntensityExtra.deleteMany({ where: { personId, extraId: { notIn: ids } } });
+    if (ids.length) await tx.personIntensityExtra.createMany({ data: ids.map((extraId) => ({ personId, extraId })), skipDuplicates: true });
+  });
+}
+
+/** The extras standing for a person in every session (2026-11-30) */
+export async function getPersonStandingExtraIds(personId: string): Promise<string[]> {
+  const rows = await prisma.personIntensityExtra.findMany({ where: { personId }, select: { extraId: true } });
+  return rows.map((r) => r.extraId);
+}
+
+/** Switches a standing extra of the person off for one session, or back on */
+export async function setStandingExtraOff(contributionId: string, extraId: string, off: boolean) {
+  if (off) {
+    await prisma.contributionStandingExtraOff.upsert({
+      where: { contributionId_extraId: { contributionId, extraId } },
+      create: { contributionId, extraId },
+      update: {},
+    });
+  } else {
+    await prisma.contributionStandingExtraOff.deleteMany({ where: { contributionId, extraId } });
   }
 }
 
@@ -827,9 +935,22 @@ export async function setContributionActExtras(contributionActId: string, extraI
     const ids = await checkExtras(tx, extraIds);
     const act = await tx.contributionAct.findUniqueOrThrow({
       where: { id: contributionActId },
-      select: { contribution: { select: { intensityExtras: { select: { extraId: true } } } } },
+      select: {
+        contribution: {
+          select: {
+            intensityExtras: { select: { extraId: true } },
+            standingExtrasOff: { select: { extraId: true } },
+            person: { select: { intensityStandingExtras: { select: { extraId: true } } } },
+          },
+        },
+      },
     });
-    const inherited = act.contribution.intensityExtras.map((e) => e.extraId);
+    // Inherited: the session's extras and the person's standing ones (2026-11-30) — an act may drop those too
+    const inherited = sessionExtraIds(
+      act.contribution.intensityExtras.map((e) => e.extraId),
+      act.contribution.person.intensityStandingExtras.map((e) => e.extraId),
+      act.contribution.standingExtrasOff.map((e) => e.extraId),
+    );
     const rows = overridesFor(inherited, ids).map((o) => ({ contributionActId, ...o }));
     await tx.contributionActExtra.deleteMany({ where: { contributionActId } });
     if (rows.length) await tx.contributionActExtra.createMany({ data: rows });
@@ -904,6 +1025,18 @@ export async function mergeContributionIntensityInTx(tx: TxClient, fromId: strin
   if (add.length) {
     await tx.contributionExtra.createMany({ data: add.map((e) => ({ contributionId: toId, extraId: e.extraId })) });
   }
+
+  // Signs on photos (2026-11-30) join the contribution that stays — one of a group per photo, its own win
+  await tx.$executeRaw`INSERT INTO "ContributionMediaSign" ("contributionId", "mediaItemId", "signId")
+    SELECT ${toId}, m."mediaItemId", m."signId" FROM "ContributionMediaSign" m JOIN "IntensitySign" sg ON sg.id = m."signId"
+    WHERE m."contributionId" = ${fromId} AND NOT EXISTS (
+      SELECT 1 FROM "ContributionMediaSign" k JOIN "IntensitySign" ks ON ks.id = k."signId"
+      WHERE k."contributionId" = ${toId} AND k."mediaItemId" = m."mediaItemId" AND sg."groupId" IS NOT NULL AND ks."groupId" = sg."groupId")
+    ON CONFLICT DO NOTHING`;
+  // A standing extra switched off for either stays off
+  await tx.$executeRaw`INSERT INTO "ContributionStandingExtraOff" ("contributionId", "extraId")
+    SELECT ${toId}, o."extraId" FROM "ContributionStandingExtraOff" o WHERE o."contributionId" = ${fromId}
+    ON CONFLICT DO NOTHING`;
 }
 
 export async function getContributionActSessionId(contributionActId: string): Promise<string> {
@@ -916,18 +1049,20 @@ export async function getContributionActSessionId(contributionActId: string): Pr
 
 /** A person's intensity across their sessions — peaks, mean, first times, the course (slice 3) */
 export async function getPersonIntensity(personId: string) {
-  const [contributions, acts, extras, max] = await Promise.all([
+  const [contributions, acts, extras, max, standing, signs] = await Promise.all([
     prisma.sessionContribution.findMany({
       where: { personId, roleDefinition: LEAD_ROLE },
       select: {
         session: { select: { id: true, name: true, date: true, datePrecision: true } },
         intensityExtras: { select: { extraId: true } },
+        standingExtrasOff: { select: { extraId: true } },
+        intensitySigns: { select: { mediaItemId: true, signId: true } },
         intensityActs: {
           select: {
             actId: true,
             extras: { select: { extraId: true, mode: true } },
             actlets: { select: { actletId: true } },
-            media: { select: { actlets: { select: { actletId: true } } } },
+            media: { select: { mediaItemId: true, actlets: { select: { actletId: true } } } },
           },
         },
       },
@@ -944,8 +1079,12 @@ export async function getPersonIntensity(personId: string) {
       },
     }),
     getIntensityMax(),
+    prisma.personIntensityExtra.findMany({ where: { personId }, select: { extraId: true } }),
+    prisma.intensitySign.findMany({ select: { id: true, points: true } }),
   ]);
   const actletPoints = new Map(acts.flatMap((a) => a.actlets.map((x) => [x.id, x.points] as const)));
+  const signPointsOf = new Map(signs.map((x) => [x.id, x.points] as const));
+  const standingIds = standing.map((x) => x.extraId);
   return summarizePersonIntensity(
     contributions
       .filter((c) => c.intensityActs.length > 0 || c.intensityExtras.length > 0)
@@ -954,7 +1093,12 @@ export async function getPersonIntensity(personId: string) {
         sessionName: c.session.name,
         date: c.session.date,
         precision: c.session.datePrecision,
-        extraIds: c.intensityExtras.map((e) => e.extraId),
+        // The session's extras and the person's standing ones not switched off here (2026-11-30)
+        extraIds: sessionExtraIds(
+          c.intensityExtras.map((e) => e.extraId),
+          standingIds,
+          c.standingExtrasOff.map((e) => e.extraId),
+        ),
         acts: c.intensityActs.map((a) => ({
           actId: a.actId,
           overrides: a.extras,
@@ -962,6 +1106,8 @@ export async function getPersonIntensity(personId: string) {
             a.actlets.map((t) => t.actletId),
             a.media.map((m) => m.actlets.map((x) => x.actletId)),
             actletPoints,
+            // The signs marked on each photo for the person (2026-11-30)
+            a.media.map((m) => signPoints(c.intensitySigns.filter((x) => x.mediaItemId === m.mediaItemId).map((x) => x.signId), signPointsOf)),
           ),
         })),
       })),

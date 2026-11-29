@@ -1,6 +1,6 @@
 "use client";
 
-import { FolderInput, Trash2, Unlink } from "lucide-react";
+import { FolderInput, Stamp, Trash2, Unlink } from "lucide-react";
 import { InlineEditable } from "@/components/shared/inline-editable";
 import {
   DropdownMenu,
@@ -24,6 +24,8 @@ export type IntensityExtraRowProps = {
   groups: IntensityCatalog["groups"];
   /** Where a free extra counts — chosen here; a grouped one follows its group */
   scenarios: { id: string; name: string }[];
+  /** The signs it can be retired into (2026-11-30) */
+  signs: IntensityCatalog["signs"];
 };
 
 const ICON =
@@ -37,6 +39,7 @@ export function IntensityExtraRow({
   extra,
   groups,
   scenarios,
+  signs,
 }: IntensityExtraRowProps) {
   const { call, run } = useCatalogCall();
   const used = extra._count.contributions + extra._count.actOverrides;
@@ -102,6 +105,11 @@ export function IntensityExtraRow({
         >
           {extra.name}
         </InlineEditable>
+        {extra.placeAsSignId && (
+          <p className="px-1 text-[11px] leading-3 text-amber-600 dark:text-amber-400">
+            Retired into the sign {signs.find((x) => x.id === extra.placeAsSignId)?.name ?? "?"} — counts where set, placed on photos from now
+          </p>
+        )}
         {!extra.groupId && scopeHint(extra.offIn, scenarios) && (
           <p className="text-primary px-1 text-[11px] leading-3">
             {scopeHint(extra.offIn, scenarios)}
@@ -118,6 +126,33 @@ export function IntensityExtraRow({
           call(() => updateIntensityExtraAction(extra.id, { points }))
         }
       />
+      {!extra.isMax && signs.length > 0 && (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              aria-label={`Retire ${extra.name} into a sign`}
+              title="Retire it into a sign — it is then placed per photo; sessions holding it keep it until the sign is placed"
+              className={`${ICON} hover:text-foreground hover:bg-muted/50 ${extra.placeAsSignId ? "text-amber-500 opacity-100" : ""}`}
+            >
+              <Stamp size={12} aria-hidden="true" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuLabel className="text-xs">Retire into the sign</DropdownMenuLabel>
+            {signs.map((x) => (
+              <DropdownMenuItem key={x.id} onSelect={() => run(() => updateIntensityExtraAction(extra.id, { placeAsSignId: x.id }))}>
+                {x.name}
+              </DropdownMenuItem>
+            ))}
+            {extra.placeAsSignId && (
+              <DropdownMenuItem onSelect={() => run(() => updateIntensityExtraAction(extra.id, { placeAsSignId: null }))}>
+                Keep it as an extra
+              </DropdownMenuItem>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
       <span
         className="text-muted-foreground w-6 shrink-0 text-right text-[10px] tabular-nums"
         title="Times used in sessions"

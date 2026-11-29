@@ -75,7 +75,7 @@ export async function setIntensityMax(next: number) {
 }
 
 export async function getIntensityCatalog() {
-  const [max, scale, boundaries, scenarios, groupRows, extraRows, presets] = await Promise.all([
+  const [max, scale, boundaries, scenarios, groupRows, extraRows, presets, signGroups, signRows] = await Promise.all([
     getIntensityMax(),
     prisma.intensityScaleStep.findMany({ orderBy: { value: "asc" }, select: { value: true, title: true, description: true } }),
     prisma.intensityBoundary.findMany({
@@ -97,7 +97,21 @@ export async function getIntensityCatalog() {
                 description: true,
                 points: true,
                 groupId: true,
-                tags: { select: { tagDefinition: { select: { id: true, name: true, group: { select: { name: true, color: true } } } } } },
+                tags: {
+                  select: {
+                    tagDefinition: {
+                      select: {
+                        id: true,
+                        name: true,
+                        group: { select: { name: true, color: true } },
+                        // Its vocabulary (2026-11-30): synonyms and the named kinds under it — "splits" under "extreme pose"
+                        aliases: { select: { name: true } },
+                        children: { select: { id: true, name: true, aliases: { select: { name: true } } } },
+                        extraChildren: { select: { tag: { select: { id: true, name: true, aliases: { select: { name: true } } } } } },
+                      },
+                    },
+                  },
+                },
                 _count: { select: { ticks: true, marks: true } },
               },
             },
@@ -119,6 +133,19 @@ export async function getIntensityCatalog() {
       },
     }),
     getIntensityPresets(),
+    // Signs (2026-11-30): per photo and person, for every act there
+    prisma.intensitySignGroup.findMany({ orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true } }),
+    prisma.intensitySign.findMany({
+      orderBy: [{ points: "asc" }, { name: "asc" }],
+      select: {
+        id: true,
+        name: true,
+        description: true,
+        points: true,
+        groupId: true,
+        _count: { select: { marks: true, retiredExtras: true } },
+      },
+    }),
   ]);
   // Where each counts not (2026-10-23): a group for all its extras, an extra without a group on its own; Max always counts
   const groups = groupRows.map(({ scenariosOff, ...g }) => ({ ...g, offIn: scenariosOff.map((o) => o.scenarioId) }));
@@ -127,7 +154,7 @@ export async function getIntensityCatalog() {
     ...e,
     offIn: e.isMax ? [] : e.groupId ? (groupOff.get(e.groupId) ?? []) : scenariosOff.map((o) => o.scenarioId),
   }));
-  return { max, scale, boundaries, scenarios, groups, extras, presets };
+  return { max, scale, boundaries, scenarios, groups, extras, presets, signGroups, signs: signRows };
 }
 
 /**
@@ -683,6 +710,98 @@ async function moveActIntoActletInTx(tx: Prisma.TransactionClient, fromActId: st
   }
 }
 
+// ─── Merging one act into another (2026-11-30) ──────────────────────────────
+// The copies the dimensions remove ("same as Solo X" in G-G, "Self …") are the
+// same act as their target: every tick, photo, anchor, extra departure, note
+// and set exclusion moves to it, the presets follow, saved filters are
+// rewritten, and the old act goes. Its level is the target's from then on.
+
+export type ActMergePreview = {
+  from: { name: string; level: number; scenario: string };
+  into: { name: string; level: number; scenario: string };
+  ticks: number;
+  photos: number;
+  /** Ticks where the target is ticked already — they join it (its own extras win) */
+  joins: number;
+  presets: number;
+};
+
+async function checkActMerge(fromActId: string, intoActId: string) {
+  if (fromActId === intoActId) throw new Error("An act cannot merge into itself.");
+  const [from, into] = await Promise.all([
+    prisma.intensityAct.findUniqueOrThrow({
+      where: { id: fromActId },
+      select: { name: true, level: true, scenario: { select: { name: true } }, _count: { select: { actlets: true } } },
+    }),
+    prisma.intensityAct.findUniqueOrThrow({ where: { id: intoActId }, select: { name: true, level: true, scenario: { select: { name: true } } } }),
+  ]);
+  if (from._count.actlets > 0) throw new Error(`${from.name} has actlets of its own — remove them first.`);
+  return { from, into };
+}
+
+export async function previewActMerge(fromActId: string, intoActId: string): Promise<ActMergePreview> {
+  const { from, into } = await checkActMerge(fromActId, intoActId);
+  const [ticks, photos, joins, presets] = await Promise.all([
+    prisma.contributionAct.count({ where: { actId: fromActId } }),
+    prisma.contributionActMedia.count({ where: { contributionAct: { actId: fromActId } } }),
+    prisma.contributionAct.count({ where: { actId: fromActId, contribution: { intensityActs: { some: { actId: intoActId } } } } }),
+    prisma.intensityPresetAct.count({ where: { actId: fromActId } }),
+  ]);
+  return {
+    from: { name: from.name, level: from.level, scenario: from.scenario.name },
+    into: { name: into.name, level: into.level, scenario: into.scenario.name },
+    ticks,
+    photos,
+    joins,
+    presets,
+  };
+}
+
+export async function mergeIntensityActs(fromActId: string, intoActId: string) {
+  const { from, into } = await checkActMerge(fromActId, intoActId);
+  return prisma.$transaction(async (tx) => {
+    const olds = await tx.contributionAct.findMany({
+      where: { actId: fromActId },
+      select: {
+        contributionId: true,
+        notes: true,
+        presetId: true,
+        extras: { select: { extraId: true, mode: true } },
+        media: { select: { mediaItemId: true, isAnchor: true } },
+        setExclusions: { select: { setId: true } },
+      },
+    });
+    for (const old of olds) {
+      let target = await tx.contributionAct.findUnique({ where: { contributionId_actId: { contributionId: old.contributionId, actId: intoActId } } });
+      if (!target) {
+        target = await tx.contributionAct.create({ data: { contributionId: old.contributionId, actId: intoActId, notes: old.notes, presetId: old.presetId } });
+        if (old.extras.length) await tx.contributionActExtra.createMany({ data: old.extras.map((e) => ({ contributionActId: target!.id, ...e })) });
+        if (old.setExclusions.length) {
+          await tx.setActExclusion.createMany({ data: old.setExclusions.map((x) => ({ setId: x.setId, contributionActId: target!.id })) });
+        }
+      } else if (!target.notes && old.notes) {
+        await tx.contributionAct.update({ where: { id: target.id }, data: { notes: old.notes } });
+      }
+      if (old.media.length) {
+        await tx.contributionActMedia.createMany({
+          data: old.media.map((m) => ({ contributionActId: target!.id, mediaItemId: m.mediaItemId, isAnchor: m.isAnchor })),
+          skipDuplicates: true,
+        });
+      }
+    }
+    // Presets that held the old act hold the target now
+    const presetIds = (await tx.intensityPresetAct.findMany({ where: { actId: fromActId }, select: { presetId: true } })).map((p) => p.presetId);
+    if (presetIds.length) await tx.intensityPresetAct.createMany({ data: presetIds.map((presetId) => ({ presetId, actId: intoActId })), skipDuplicates: true });
+    await tx.contributionAct.deleteMany({ where: { actId: fromActId } });
+    await tx.intensityAct.delete({ where: { id: fromActId } });
+    if (from.name.toLowerCase() !== into.name.toLowerCase()) {
+      const nameStaysTaken = (await tx.intensityAct.count({ where: { name: { equals: from.name, mode: "insensitive" } } })) > 0;
+      await rewriteSavedQueries(tx, { kind: "act", scenario: from.scenario.name, from: from.name, to: into.name, nameStaysTaken });
+    }
+    return { moved: olds.length, from: from.name, into: into.name };
+  });
+}
+
 // ─── A giving / receiving pair folded into one act with sides (2026-11-29) ──
 // "X (receiving)" becomes "X"; a side group holds the actlets receiving (±0)
 // and giving (the difference, so every value stays); every tick and photo gets
@@ -820,10 +939,10 @@ async function checkGroupStaysSingle(extraId: string, groupId: string) {
 
 export async function updateIntensityExtra(
   id: string,
-  data: { name?: string; points?: number; groupId?: string | null },
+  data: { name?: string; points?: number; groupId?: string | null; placeAsSignId?: string | null },
 ) {
   const extra = await prisma.intensityExtra.findUniqueOrThrow({ where: { id }, select: { isMax: true } });
-  if (extra.isMax && (data.points !== undefined || data.groupId !== undefined)) {
+  if (extra.isMax && (data.points !== undefined || data.groupId !== undefined || data.placeAsSignId !== undefined)) {
     throw new Error("Max always sets 10 — only its name can change.");
   }
   if (data.points !== undefined) checkPoints(data.points);
@@ -835,6 +954,8 @@ export async function updateIntensityExtra(
         ...(data.name !== undefined && { name: cleanName(data.name) }),
         ...(data.points !== undefined && { points: data.points }),
         ...(data.groupId !== undefined && { groupId: data.groupId }),
+        // Retired into a sign (2026-11-30): it still counts where set, is no longer chosen
+        ...(data.placeAsSignId !== undefined && { placeAsSignId: data.placeAsSignId }),
       },
     });
     if (data.groupId !== undefined) await prunePresetExtras(tx);
@@ -851,6 +972,96 @@ export async function deleteIntensityExtra(id: string) {
   const used = extra._count.contributions + extra._count.actOverrides;
   if (used > 0) throw new Error(`Used ${used} ${used === 1 ? "time" : "times"} in sessions.`);
   await prisma.intensityExtra.delete({ where: { id } });
+}
+
+// ─── Signs (2026-11-30) ──────────────────────────────────────────────────────
+// Seen on a photo of one person, a sign lifts every act of theirs there by its
+// points — real arousal, being tied, several partners at once. Groups allow one
+// per person and photo (Lightly tied / Tied / Restrained).
+
+export async function createIntensitySignGroup(name: string) {
+  const sortOrder = await nextSortOrder(prisma.intensitySignGroup.aggregate({ _max: { sortOrder: true } }));
+  return prisma.intensitySignGroup.create({ data: { name: cleanName(name), sortOrder } });
+}
+
+export async function renameIntensitySignGroup(id: string, name: string) {
+  return prisma.intensitySignGroup.update({ where: { id }, data: { name: cleanName(name) } });
+}
+
+/** Deletes a sign group; its signs stay, ungrouped */
+export async function deleteIntensitySignGroup(id: string) {
+  await prisma.intensitySignGroup.delete({ where: { id } });
+}
+
+export async function createIntensitySign(name: string, points: number, groupId: string | null) {
+  checkPoints(points);
+  const sortOrder = await nextSortOrder(prisma.intensitySign.aggregate({ _max: { sortOrder: true } }));
+  return prisma.intensitySign.create({ data: { name: cleanName(name), points, groupId, sortOrder } });
+}
+
+export async function updateIntensitySign(
+  id: string,
+  data: { name?: string; points?: number; description?: string | null; groupId?: string | null },
+) {
+  if (data.points !== undefined) checkPoints(data.points);
+  if (data.groupId) {
+    // One of a group per person and photo: a photo holding two of them after the move would count both
+    const clashes = await prisma.$queryRaw<{ n: bigint }[]>`
+      SELECT count(*) AS n FROM "ContributionMediaSign" a JOIN "ContributionMediaSign" b
+        ON b."contributionId" = a."contributionId" AND b."mediaItemId" = a."mediaItemId" AND b."signId" <> a."signId"
+      JOIN "IntensitySign" bs ON bs.id = b."signId"
+      WHERE a."signId" = ${id} AND bs."groupId" = ${data.groupId}`;
+    const n = Number(clashes[0]?.n ?? 0);
+    if (n > 0) throw new Error(`Photos hold it together with another sign of that group ${n === 1 ? "once" : `${n} times`} — take one off first.`);
+  }
+  return prisma.intensitySign.update({
+    where: { id },
+    data: {
+      ...(data.name !== undefined && { name: cleanName(data.name) }),
+      ...(data.points !== undefined && { points: data.points }),
+      ...(data.description !== undefined && { description: data.description?.trim() || null }),
+      ...(data.groupId !== undefined && { groupId: data.groupId }),
+    },
+  });
+}
+
+/** Deletes a sign — refused while photos carry it */
+export async function deleteIntensitySign(id: string) {
+  const sign = await prisma.intensitySign.findUniqueOrThrow({ where: { id }, select: { _count: { select: { marks: true } } } });
+  if (sign._count.marks > 0) throw new Error(`Marked on ${sign._count.marks} ${sign._count.marks === 1 ? "photo" : "photos"}.`);
+  await prisma.intensitySign.delete({ where: { id } });
+}
+
+/**
+ * The sessions still holding an extra retired into a sign (2026-11-30) — the
+ * work list "place on photos": each person and session, which extra, which sign
+ */
+export async function getSignsToPlace() {
+  const rows = await prisma.contributionExtra.findMany({
+    where: { extra: { placeAsSignId: { not: null } } },
+    select: {
+      extra: { select: { name: true, placeAsSign: { select: { name: true } } } },
+      contribution: {
+        select: {
+          id: true,
+          person: { select: { id: true, icgId: true, aliases: { where: { isCommon: true }, take: 1, select: { name: true } } } },
+          session: { select: { id: true, name: true, date: true, datePrecision: true } },
+        },
+      },
+    },
+    orderBy: [{ contribution: { session: { date: { sort: "desc", nulls: "last" } } } }],
+  });
+  return rows.map((r) => ({
+    contributionId: r.contribution.id,
+    person: `${r.contribution.person.aliases[0]?.name ?? r.contribution.person.icgId} (${r.contribution.person.icgId})`,
+    personId: r.contribution.person.id,
+    sessionId: r.contribution.session.id,
+    sessionName: r.contribution.session.name,
+    date: r.contribution.session.date,
+    datePrecision: r.contribution.session.datePrecision,
+    extra: r.extra.name,
+    sign: r.extra.placeAsSign?.name ?? "",
+  }));
 }
 
 // ─── Presets (2026-10-24; one scenario each, 2026-10-25) ─────────────────────

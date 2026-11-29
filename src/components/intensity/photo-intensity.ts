@@ -1,4 +1,4 @@
-import type { ActExtraOverride } from "@/lib/intensity";
+import { sessionExtraIds, type ActExtraOverride } from "@/lib/intensity";
 import type { SessionIntensity } from "@/lib/services/intensity-service";
 import type { SessionIntensityCatalog } from "@/components/sessions/intensity/types";
 
@@ -16,7 +16,7 @@ export type PhotoLead = {
   sexAtBirth: string | null;
   /** The acts ticked for them here, with their departures from the session extras and their actlets ticked */
   acts: { actId: string; overrides: ActExtraOverride[]; actletIds: string[] }[];
-  /** Their session extras — every act inherits them */
+  /** Their session extras, the person's standing ones included (2026-11-30) — every act inherits them */
   extraIds: string[];
 };
 
@@ -28,10 +28,14 @@ export type PhotoIntensityData = {
   evidence: Record<string, string[]>;
   /** Photo id → `contributionId:actletId` of the actlets marked on it (2026-11-29) */
   marks: Record<string, string[]>;
+  /** Photo id → `contributionId:signId` of the signs marked on it (2026-11-30) */
+  signs: Record<string, string[]>;
 };
 
 /** The key of one act of one lead */
 export const actKey = (contributionId: string, actId: string) => `${contributionId}:${actId}`;
+/** The key of one sign of one lead on a photo (2026-11-30) */
+export const signKey = (contributionId: string, signId: string) => `${contributionId}:${signId}`;
 /** The key of one actlet of one lead — its act follows from the actlet */
 export const actletKey = (contributionId: string, actletId: string) => `${contributionId}:${actletId}`;
 
@@ -41,6 +45,7 @@ export function buildPhotoIntensity(
 ): PhotoIntensityData {
   const evidence: Record<string, string[]> = {};
   const marks: Record<string, string[]> = {};
+  const signs: Record<string, string[]> = {};
   const bySession: Record<string, PhotoLead[]> = {};
   for (const s of sessions) {
     bySession[s.id] = s.contributions.map((c) => {
@@ -48,17 +53,22 @@ export function buildPhotoIntensity(
         for (const m of a.mediaIds) (evidence[m] ??= []).push(actKey(c.id, a.actId));
         for (const [m, ids] of Object.entries(a.marks)) for (const id of ids) (marks[m] ??= []).push(actletKey(c.id, id));
       }
+      for (const [m, ids] of Object.entries(c.signs)) for (const id of ids) (signs[m] ??= []).push(signKey(c.id, id));
       return {
         contributionId: c.id,
         personId: c.person.id,
         label: `${c.person.name} (${c.person.icgId})`,
         sexAtBirth: c.person.sexAtBirth,
         acts: c.acts.map((a) => ({ actId: a.actId, overrides: a.overrides, actletIds: a.actletIds })),
-        extraIds: c.extraIds,
+        extraIds: sessionExtraIds(
+          c.extraIds,
+          c.standing.map((x) => x.extraId),
+          c.standing.filter((x) => x.off).map((x) => x.extraId),
+        ),
       };
     });
   }
-  return { catalog, sessions: bySession, evidence, marks };
+  return { catalog, sessions: bySession, evidence, marks, signs };
 }
 
 /** An act already ticked in the session, offered as a quick pick (2026-11-28) */

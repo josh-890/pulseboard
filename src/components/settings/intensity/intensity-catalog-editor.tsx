@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import { IntensityActCell } from "./intensity-act-cell";
 import { IntensityAddInput } from "./intensity-add-input";
 import { IntensityExtrasPanel } from "./intensity-extras-panel";
+import { IntensitySignsPanel } from "./intensity-signs-panel";
 import { IntensityPresetsPanel } from "./intensity-presets-panel";
 import { IntensityScaleCell } from "./intensity-scale-cell";
 import { IntensityScenarioHeader } from "./intensity-scenario-header";
@@ -499,7 +500,18 @@ export function IntensityCatalogEditor({
           extras={extras}
           scaleMax={max}
           scenarios={scenarios.map((s) => ({ id: s.id, name: s.name }))}
+          signs={catalog.signs}
         />
+      </div>
+
+      <div id="signs" className="scroll-mt-4 space-y-2">
+        <h2 className="text-base font-semibold">Signs</h2>
+        <p className="text-muted-foreground max-w-2xl text-sm">
+          Something visible on a photo of one person — real arousal, being tied, several partners at once. Marked per
+          photo in the viewer, a sign adds its points to every act of hers on that photo; a photo without one of her
+          acts carries none. An actlet belongs to one act, an extra to the whole session; a sign to the photo.
+        </p>
+        <IntensitySignsPanel signs={catalog.signs} groups={catalog.signGroups} />
       </div>
 
       <div id="presets" className="scroll-mt-4 space-y-2">

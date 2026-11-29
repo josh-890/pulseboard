@@ -144,8 +144,8 @@ test("level, scenario and description change in the panel; an unticked act is de
   await expect(cell(page, S2, "4.5").locator("li")).toHaveText([B.name], { timeout: 15_000 });
 
   await p.getByText("Add a description").click();
-  await p.getByRole("textbox").fill("Test: what it means");
-  await p.getByRole("textbox").press("Control+Enter");
+  await p.getByRole("textbox", { name: "What it means…" }).fill("Test: what it means");
+  await p.getByRole("textbox", { name: "What it means…" }).press("Control+Enter");
   await expect.poll(async () => (await act(B.id))!.description).toBe("Test: what it means");
 
   await p.getByRole("button", { name: /Delete act/ }).click();

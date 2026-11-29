@@ -33,6 +33,7 @@ import { useCatalogCall } from "./use-catalog-call";
 import { IntensityPanelShell } from "./intensity-panel-shell";
 import { IntensityActletsSection } from "./intensity-actlets-section";
 import { IntensityActToActlet } from "./intensity-act-to-actlet";
+import { IntensityActMerge } from "./intensity-act-merge";
 import { IntensityFoldPair } from "./intensity-fold-pair";
 
 export type IntensityActPanelProps = {
@@ -223,6 +224,7 @@ export function IntensityActPanel({
           <LayoutGrid size={14} aria-hidden="true" /> Check in Atlas
         </Link>
         <IntensityActToActlet act={{ id: act.id, name: act.name, actletCount: act.actlets.length }} targets={targets} onDone={onClose} />
+        <IntensityActMerge act={{ id: act.id, name: act.name, actletCount: act.actlets.length }} targets={targets} onDone={onClose} />
         {/ \((giving|receiving)\)$/.test(act.name) && <IntensityFoldPair act={{ id: act.id, name: act.name }} onDone={onClose} />}
         <button
           type="button"

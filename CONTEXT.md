@@ -376,7 +376,7 @@ _Avoid_: "skill" (retired — it named an ability); "disclosure" (the first draf
 A **title** and a **description** for each intensity value (0–10 in 0.5 steps), in the user's words — the first column of the catalog matrix. Acts line up on the row of their level.
 
 **Scenario** (code model & DB table: `IntensityScenario`):
-A column of the catalog — the constellation an act happens in: Solo (one person alone — from classic modelling to action of one's own; Glamour merged into it 2026-10-23) · G-G · G-B · Group · Special. Ordered. Suggested from a session's on-camera cast (alone → Solo, one other woman → G-G, a man → G-B, two or more → Group; an unknown sex suggests nothing) — by the seeded scenario ids, so renaming keeps the rule; the user decides.
+A column of the catalog — the **interaction** an act is (2026-11-30, ADR-0036 "dimensions"), decided per act, not by the cast: Solo (what she does or shows herself, also with others present; Glamour merged into it 2026-10-23) · G-G (with a woman) · G-B (with a man) · Group (only what needs several partners at once) · Control & Dignity (was Special: an axis ticked in addition). Ordered. Suggested from a session's on-camera cast (alone → Solo, one other woman → G-G, a man → G-B, two or more → Group; an unknown sex suggests nothing) — by the seeded scenario ids, so renaming keeps the rule; the user decides.
 _Avoid_: "situation" (ADR-0035's word), "setup".
 
 **Act** (code model & DB table: `IntensityAct`):
@@ -386,6 +386,16 @@ _Avoid_: "activity" (the dashboard's `Activity` feed), "action" (server actions)
 **Extra** (code model & DB table: `IntensityExtra`):
 A circumstance that adds fixed points to an act's level — e.g. Public +2, First time +1 (ticked by hand, not computed). Set once per person in a session (`ContributionExtra`); every act there inherits them and may **add** or **drop** some (`ContributionActExtra`).
 _Avoid_: "modifier" (date modifiers), "mod" (body mods), "special" (a scenario), "factor" (it is added, not multiplied).
+
+**Sign** (code model & DB table: `IntensitySign`, 2026-11-30):
+Something visible on a photo of one person that lifts **every act of hers on that photo** by fixed points — real arousal (physiology, not acted lust), being tied, several partners at once. Marked per person and photo (`ContributionMediaSign`), counts only where she has an act on the photo; a **sign group** allows one per photo. An actlet belongs to one act, an extra to the session, a sign to the photo.
+_Avoid_: "photo extra", "marker"
+
+**Standing extra** (`PersonIntensityExtra`, 2026-11-30):
+An extra set on the **person** that every session of hers inherits on read (switched off per session) — the cultural taboo of her environment. Never copied onto sessions.
+
+**Exhibiting** (2026-11-30, was "Flaunting"):
+The presentation step above Showing: she is *into it* — delight in being seen, shown by behaviour and expression, never by how wide the pose is (that is the Pose actlet).
 
 **Actlet** (code model & DB table: `IntensityActlet`, 2026-11-29):
 A refinement (0 points) or a bonus that belongs to **one act** alone — e.g. Vaginal Sex · Unusual position +0.5, Flaunting Pussy · Close-up ±0. Chosen only on its act; act + actlet counts as an act of its own. Ticked under the act's tick (`ContributionActActlet`) and marked per evidence photo (`ContributionActMediaActlet`); an optional **actlet group** allows one per photo. It implies tags for search, never writes them. Not an extra: extras are global and inherited per session.

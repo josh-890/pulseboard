@@ -98,13 +98,37 @@ export function actValue(level: number, extras: IntensityExtraRef[], max: number
  * marked on it) and each actlet ticked but marked on no photo (its points);
  * with neither, the level alone (0). The act counts at its best occurrence.
  */
-export function actletBonus(ticked: string[], photos: string[][], pointsOf: Map<string, number>): number {
+export function actletBonus(
+  ticked: string[],
+  photos: string[][],
+  pointsOf: Map<string, number>,
+  /** What the signs marked on each photo for this person add (2026-11-30), by the index of `photos` */
+  photoSigns?: number[],
+): number {
   const marked = new Set(photos.flat());
   const occurrences = [
-    ...photos.map((ids) => ids.reduce((sum, id) => sum + (pointsOf.get(id) ?? 0), 0)),
+    ...photos.map((ids, i) => ids.reduce((sum, id) => sum + (pointsOf.get(id) ?? 0), 0) + (photoSigns?.[i] ?? 0)),
     ...ticked.filter((id) => !marked.has(id) && pointsOf.has(id)).map((id) => pointsOf.get(id)!),
   ];
   return occurrences.length ? Math.max(...occurrences) : 0;
+}
+
+/**
+ * What the signs marked on a photo for one person add (2026-11-30): their
+ * points summed — they lift every act of the person on that photo
+ */
+export function signPoints(signIds: string[], pointsOf: Map<string, number>): number {
+  return signIds.reduce((sum, id) => sum + (pointsOf.get(id) ?? 0), 0);
+}
+
+/**
+ * A person's session extras (2026-11-30): those set on the session, and their
+ * standing extras (a cultural taboo …) unless switched off there — inherited on
+ * read, never copied, so changing the person changes every session at once.
+ */
+export function sessionExtraIds(own: string[], standing: string[], off: string[]): string[] {
+  const no = new Set(off);
+  return [...new Set([...own, ...standing.filter((id) => !no.has(id))])];
 }
 
 /**

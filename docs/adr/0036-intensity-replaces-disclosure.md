@@ -333,3 +333,38 @@ stands out and is fixed on the spot.
 - Not kept: no "checked on" state — the Atlas is a view.
 - Still to come: anchors as a preview in the viewer's act picker, and a level wall (the act ↔ level relation across
   acts, built on the anchors).
+
+## Amendment 2026-11-30 — dimensions instead of copies (grilled, 30 questions)
+Building the Level wall showed act names mixing status, exposure, pose, action, partner and theme, so one photo fitted
+two acts (Spread Legs 1.5 / Showing Pussy 2), and dimensions resolved by **copying** acts (about 20 "same as Solo X" in
+G-G, 11 anal twins, about 12 Group "+0.5" copies) whose rule-derived levels were kept by hand and drifted.
+1. **Construct:** a level is the highest inner boundary she crosses, proven by visible signs per step — never by
+   "how far". Several things on one photo: the highest counts (unchanged).
+2. **The presentation ladder measures her participation:** Visible 1 (lets it happen) → Showing 2 (the region is
+   the target, she orients to it) → **Exhibiting** 2.5 (was Flaunting: delight in being seen — behaviour and expression)
+   → Unfolding 3 (her hands arrange the anatomy). No pose wording in these definitions.
+3. **Actlets carry what the act does not:** a **Pose** group (Open / Wide / Extreme — a pose weighs differently clothed
+   or nude, so points per act; Spread Legs becomes Visible · Open), a **Framing** group (Close-up / Macro), and
+   **Anal** (the same act + a shame/taboo surcharge: +1.5 showing/self, +1 partner sex, +0.5 from 6 — only when the
+   anus is the target, not merely in frame). Genuinely anal acts (Rimming, Ass to Mouth, Prolapse) stay acts.
+4. **Aliases through the tag vocabulary:** an actlet implies a degree tag (extreme pose); named fixed poses (splits,
+   pretzel …) are its child tags, each under exactly one degree, synonyms are tag aliases. The act picker finds the
+   actlet by them ("spagat" → Showing · Extreme, via splits); a photo tagged with a child suggests it. Intensity is
+   rated first (careers), tagging comes later (filtering) — so the coupling runs Intensity → tags.
+5. **A column is the interaction, per act** — not the cast: Solo is what she does or shows herself, also with others
+   present; G-G with a woman, G-B with a man, Group only what needs several at once. Men are not recorded: once a G-B
+   or Group act is ticked in a session, the picker offers those columns first there. **Special becomes "Control &
+   Dignity"**, an axis ticked in addition.
+6. **Sign** (new): something visible on a photo of one person, with fixed points, that lifts every act of hers on that
+   photo — Visibly Aroused (physiology only; acted lust stays in the acts), the Bondage group, With several at once.
+   It needs an act on the photo to count and always sits on a photo (`ContributionMediaSign`; one of a group per person
+   and photo). An actlet belongs to one act, an extra to the session, a sign to the photo.
+7. **Extras are circumstances only:** relation to the partner (Life partner −0.5 · Anonymous +0.5 · Family +1 ·
+   Sibling/Twin +1.5), Man present (+1, in Solo and G-G), Several partners in turn, Location, First time. **Standing
+   extras** sit on the person (`PersonIntensityExtra`) and are inherited on read by every session, switched off per
+   session (`ContributionStandingExtraOff`) — the cultural taboo of her environment (+1). Bonus and Shaved go.
+8. **Retiring an extra into a sign** (`IntensityExtra.placeAsSignId`): it keeps counting where set but is no longer
+   offered; placing the sign on a photo of the session takes it off there. *Atlas → Signs to place* lists what is left.
+9. **Merge into…** moves an act's ticks, photos, anchors, notes, extras and presets into another and removes it.
+Slices: R1 these tools (2026-11-30), R2 the catalogue migration with a dry-run report, R3 the descriptions (user
+approval), R4 calibration on the Level wall.

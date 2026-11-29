@@ -1,7 +1,7 @@
 "use client";
 
 import { Camera, X } from "lucide-react";
-import { formatIntensity } from "@/lib/intensity";
+import { formatIntensity, formatPoints } from "@/lib/intensity";
 import type { GalleryItem } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import type { PhotoIntensity } from "./use-photo-intensity";
@@ -19,6 +19,8 @@ export type PhotoIntensitySectionProps = {
 export function PhotoIntensitySection({ intensity, item, onRate }: PhotoIntensitySectionProps) {
   const { leads, others } = intensity.peopleOn(item);
   const linked = new Set(intensity.linkedOn(item).map((l) => l.key));
+  // Signs (2026-11-30): marked per lead on this photo; they lift every act of hers here
+  const signs = intensity.catalog.signs ?? [];
   if (leads.length === 0) {
     return (
       <p className="px-1 pb-2 text-xs text-white/45">
@@ -70,6 +72,34 @@ export function PhotoIntensitySection({ intensity, item, onRate }: PhotoIntensit
                   );
                 })}
               </ul>
+            )}
+            {signs.length > 0 && (
+              <div className="mt-1 flex flex-wrap items-center gap-1" role="group" aria-label={`Signs on this photo — ${l.label}`} data-testid="photo-signs">
+                {signs.map((x) => {
+                  const on = intensity.signsOn(item, l.contributionId).some((y) => y.id === x.id);
+                  const can = on || intensity.hasActOn(item, l.contributionId);
+                  return (
+                    <button
+                      key={x.id}
+                      type="button"
+                      aria-pressed={on}
+                      disabled={!can}
+                      onClick={() => intensity.setSign([item], [l.personId], x.id, !on)}
+                      title={
+                        !can
+                          ? "Rate an act on this photo first — a sign lifts the acts on it"
+                          : `${x.description ?? x.name} — ${formatPoints(x.points)} on every act of hers on this photo`
+                      }
+                      className={cn(
+                        "rounded px-1.5 py-0.5 text-[10px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 disabled:opacity-35",
+                        on ? "bg-amber-500/90 text-black" : "bg-white/10 text-white/65 hover:bg-white/15 hover:text-white",
+                      )}
+                    >
+                      {x.name} <span className="tabular-nums opacity-75">{formatPoints(x.points)}</span>
+                    </button>
+                  );
+                })}
+              </div>
             )}
           </div>
         );

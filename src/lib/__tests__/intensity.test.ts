@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { actValue, applySharedExtras, formatPoints, isPointsStep, intensityColor, intensityFilterOptions, intensityTextColor, withIntensityFilter, effectiveExtras, explainActValue, formatIntensity, intensityRows, isIntensityStep, overridesFor, sessionIntensity, suggestScenarioIds, presetAdditions, intensityReview, sessionReview, presetValue, pickLastTime, usualPreset } from "@/lib/intensity";
+import { actValue, applySharedExtras, formatPoints, isPointsStep, intensityColor, intensityFilterOptions, intensityTextColor, withIntensityFilter, effectiveExtras, explainActValue, formatIntensity, intensityRows, isIntensityStep, overridesFor, sessionIntensity, suggestScenarioIds, presetAdditions, intensityReview, sessionReview, presetValue, pickLastTime, usualPreset, actletBonus, signPoints, sessionExtraIds } from "@/lib/intensity";
 
 const semi = { id: "semi", points: 1, groupId: "loc", isMax: false };
 const pub = { id: "pub", points: 2, groupId: "loc", isMax: false };
@@ -260,5 +260,23 @@ describe("usualPreset (2026-10-27)", () => {
     expect(usualPreset(uses, ["p1", "p2"])).toEqual({ presetId: "p1", models: 1 });
     expect(usualPreset([...uses, { presetId: "p2", contributionId: "z" }], ["p1", "p2"])).toEqual({ presetId: "p2", models: 2 });
     expect(usualPreset([], ["p1"])).toBeNull();
+  });
+});
+
+describe("signs and standing extras (2026-11-30)", () => {
+  const points = new Map([["open", 0.5], ["extreme", 1], ["aroused", 0.5], ["tied", 1]]);
+  it("a sign lifts the act on its photo only — the best occurrence counts", () => {
+    // photo 1: Open (0.5) + aroused (0.5) = 1; photo 2: Extreme (1), no sign = 1; photo 3: nothing + tied 1 = 1
+    expect(actletBonus([], [["open"], ["extreme"], []], points, [0.5, 0, 1])).toBe(1);
+    expect(actletBonus([], [["extreme"], []], points, [0, signPoints(["aroused", "tied"], points)])).toBe(1.5);
+  });
+  it("without signs, as before", () => {
+    expect(actletBonus(["open"], [], points)).toBe(0.5);
+    expect(actletBonus([], [["open"]], points, undefined)).toBe(0.5);
+  });
+  it("standing extras join the session's unless switched off there", () => {
+    expect(sessionExtraIds(["semi"], ["taboo"], [])).toEqual(["semi", "taboo"]);
+    expect(sessionExtraIds(["semi"], ["taboo"], ["taboo"])).toEqual(["semi"]);
+    expect(sessionExtraIds(["taboo"], ["taboo"], [])).toEqual(["taboo"]);
   });
 });
