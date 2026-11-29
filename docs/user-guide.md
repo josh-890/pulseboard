@@ -431,6 +431,7 @@ A level is never typed — it follows from the act you pick. So the way to check
 - **Click a photo** to open the viewer: it rates as in a set — **A** opens the act picker, **P** paints an armed act, the pill shows the photo's level. When you close the viewer the bands update.
 - **Select** turns clicks into a selection: **Act…** gives the selected photos another act (the usual picker), **Off ‹act›** takes them off this act — the act stays ticked for the session, the photo's actlet marks for it go — with **Undo**, which brings the marks back too. Esc or **Done** ends selecting.
 - Each tile carries the photo's level pill (hover names all its acts) and the person's avatar (the Atlas's Avatar switch).
+- **Anchors** — your yardstick: the ★ on a tile (on hover) makes the photo a reference of its band, up to **three per band**. A band's anchors stand larger above it, so every new photo is measured against them. Click ★ again to take it off; taking the photo off the act takes the anchor too.
 - From elsewhere: **Check in Atlas** in the catalog's act panel, or the grid icon on an act card of a person's Intensity tab (it opens at that combination).
 
 #### Sharper aligned images from the originals (HD re-bake)

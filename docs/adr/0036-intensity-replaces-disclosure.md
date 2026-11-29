@@ -315,5 +315,10 @@ stands out and is fixed on the spot.
 - **Correcting there**: the viewer rates as in a set (A, P — the intensity of every session shown is loaded);
   selected photos take another act (**Act…**, the same picker) or come **off the act** — exactly those evidence links,
   the ticks stay, the photo's marks for the act go with it and come back with Undo.
+- **Anchors** (rater calibration against drift): up to three photos per band are its reference — the act with exactly
+  these marks. Kept as `ContributionActMedia.isAnchor`, on the evidence link itself: the band follows from the link's
+  marks, and when the link goes the anchor goes (no second store to clean up). Merges and "Make actlet of…" carry it.
+  The Atlas shows a band's anchors as a strip above it.
 - Not kept: no "checked on" state — the Atlas is a view.
-- Still to come: anchors (reference photos per band), and a level wall (the act ↔ level relation across acts).
+- Still to come: anchors as a preview in the viewer's act picker, and a level wall (the act ↔ level relation across
+  acts, built on the anchors).

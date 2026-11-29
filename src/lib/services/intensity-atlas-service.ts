@@ -177,6 +177,7 @@ export async function getIntensityAtlasAct(
       select: {
         contributionActId: true,
         mediaItemId: true,
+        isAnchor: true,
         actlets: { select: { actletId: true } },
         contributionAct: {
           select: { contribution: { select: { personId: true } } },
@@ -192,7 +193,7 @@ export async function getIntensityAtlasAct(
     mediaItemId: r.mediaItemId,
     personId: r.contributionAct.contribution.personId,
     actletIds: r.actlets.map((x) => x.actletId).sort(),
-    isAnchor: false,
+    isAnchor: r.isAnchor,
   }));
 
   const personIds = [...new Set(links.map((l) => l.personId))];

@@ -653,7 +653,7 @@ async function moveActIntoActletInTx(tx: Prisma.TransactionClient, fromActId: st
         notes: true,
         presetId: true,
         extras: { select: { extraId: true, mode: true } },
-        media: { select: { mediaItemId: true } },
+        media: { select: { mediaItemId: true, isAnchor: true } },
         setExclusions: { select: { setId: true } },
       },
     });
@@ -671,7 +671,8 @@ async function moveActIntoActletInTx(tx: Prisma.TransactionClient, fromActId: st
       await tx.contributionActActlet.createMany({ data: [{ contributionActId: target.id, actletId }], skipDuplicates: true });
       if (old.media.length) {
         const data = old.media.map((m) => ({ contributionActId: target!.id, mediaItemId: m.mediaItemId }));
-        await tx.contributionActMedia.createMany({ data, skipDuplicates: true });
+        // An anchor stays one — now of the act · actlet band
+        await tx.contributionActMedia.createMany({ data: old.media.map((m, i) => ({ ...data[i]!, isAnchor: m.isAnchor })), skipDuplicates: true });
         await tx.contributionActMediaActlet.createMany({ data: data.map((d) => ({ ...d, actletId })), skipDuplicates: true });
       }
     }

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { CheckSquare, ImageIcon, Search, Unlink, UserRound, X } from "lucide-react";
+import { CheckSquare, ImageIcon, Search, Star, Unlink, UserRound, X } from "lucide-react";
 import { toast } from "sonner";
 import { GalleryLightbox } from "@/components/gallery/gallery-lightbox";
 import { AtlasAvatarBadge, type AvatarCorner, type AvatarSize } from "@/components/atlas/atlas-avatar-badge";
@@ -13,7 +13,12 @@ import { usePhotoIntensity } from "@/components/intensity/use-photo-intensity";
 import type { PhotoIntensityData } from "@/components/intensity/photo-intensity";
 import { Button } from "@/components/ui/button";
 import { TrailScope } from "@/components/shared/trail-scope";
-import { getPhotoIntensityForSessionsAction, removeEvidenceLinksAction, restoreEvidenceLinksAction } from "@/lib/actions/intensity-actions";
+import {
+  getPhotoIntensityForSessionsAction,
+  removeEvidenceLinksAction,
+  restoreEvidenceLinksAction,
+  setEvidenceAnchorAction,
+} from "@/lib/actions/intensity-actions";
 import { useStoredValue } from "@/lib/hooks/use-stored-value";
 import { atlasByPerson, type AtlasBand, type AtlasTile } from "@/lib/intensity-atlas";
 import { cn, focalStyle } from "@/lib/utils";
@@ -54,6 +59,8 @@ export function IntensityAtlasGrid({ data }: IntensityAtlasGridProps) {
   const [selected, setSelected] = useState<Map<string, { mediaItemId: string; links: Link[] }>>(new Map());
   // Links taken off here, hidden until the server copy arrives
   const [removed, setRemoved] = useState<Set<string>>(new Set());
+  // Anchors set or taken off here, by band and photo, until the server copy arrives
+  const [anchorOverride, setAnchorOverride] = useState<Map<string, boolean>>(new Map());
   const [, startTransition] = useTransition();
 
   // Rating needs the intensity of every session shown — loaded once the grid is up
@@ -75,7 +82,10 @@ export function IntensityAtlasGrid({ data }: IntensityAtlasGridProps) {
   if (seenBands !== data.bands) {
     setSeenBands(data.bands);
     setRemoved(new Set());
+    setAnchorOverride(new Map());
   }
+  const anchorKey = (t: ShownTile) => `${t.band.key}|${t.mediaItemId}`;
+  const isAnchored = (t: ShownTile) => anchorOverride.get(anchorKey(t)) ?? t.isAnchor;
 
   const personById = useMemo(() => new Map(data.people.map((p) => [p.id, p])), [data.people]);
   const itemById = useMemo(() => new Map(data.items.map((it) => [it.id, it])), [data.items]);
@@ -144,6 +154,34 @@ export function IntensityAtlasGrid({ data }: IntensityAtlasGridProps) {
     setSelecting(false);
     setSelected(new Map());
     router.refresh();
+  }
+
+  function toggleAnchor(t: ShownTile) {
+    const key = anchorKey(t);
+    const on = !isAnchored(t);
+    if (on) {
+      const band = bands.find((b) => b.key === t.band.key);
+      const count = (band?.tiles ?? []).filter((x) => x.mediaItemId !== t.mediaItemId && (anchorOverride.get(`${band!.key}|${x.mediaItemId}`) ?? x.isAnchor)).length;
+      if (count >= 3) {
+        toast.error(`${t.band.name} holds up to 3 anchors — take one off first`);
+        return;
+      }
+    }
+    setAnchorOverride((prev) => new Map(prev).set(key, on));
+    startTransition(async () => {
+      const r = await setEvidenceAnchorAction(
+        t.links.map((l) => ({ contributionActId: l.contributionActId, mediaItemId: t.mediaItemId })),
+        on,
+      );
+      if (!r.success) {
+        toast.error(r.error ?? "Could not save");
+        setAnchorOverride((prev) => {
+          const next = new Map(prev);
+          next.delete(key);
+          return next;
+        });
+      }
+    });
   }
 
   function removeSelected() {
@@ -263,6 +301,38 @@ export function IntensityAtlasGrid({ data }: IntensityAtlasGridProps) {
                   {s.tiles.length} photo{s.tiles.length === 1 ? "" : "s"}
                 </span>
               </h2>
+              {groupBy === "combination" && s.tiles.some(isAnchored) && (
+                <ul className="mb-2 flex gap-2 overflow-x-auto pb-1" aria-label={`Anchors of ${s.title}`} data-testid="atlas-anchors">
+                  {s.tiles.filter(isAnchored).map((t) => {
+                    const it = itemById.get(t.mediaItemId);
+                    return (
+                      <li key={t.mediaItemId} className="shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => setViewer({ ids: walk, start: t.mediaItemId })}
+                          aria-label={`Anchor of ${s.title} — ${t.personIds.map(nameOf).join(", ")}, open in the viewer`}
+                          className="relative block h-44 overflow-hidden rounded-lg ring-2 ring-amber-400/80 focus-visible:outline-none focus-visible:ring-ring sm:h-60"
+                          style={{ aspectRatio: it && it.originalWidth > 0 && it.originalHeight > 0 ? `${it.originalWidth} / ${it.originalHeight}` : "3 / 4" }}
+                        >
+                          {it && (
+                            // eslint-disable-next-line @next/next/no-img-element -- MinIO variants, sized by the box
+                            <img
+                              src={it.urls.view_1200 ?? it.urls.gallery_512 ?? it.urls.original ?? ""}
+                              alt=""
+                              loading="lazy"
+                              className="absolute inset-0 h-full w-full object-cover"
+                              style={focalStyle(it.focalX, it.focalY)}
+                            />
+                          )}
+                          <span className="absolute left-1.5 top-1.5 flex items-center gap-1 rounded bg-amber-400 px-1.5 py-0.5 text-[10px] font-semibold text-black">
+                            <Star size={10} className="fill-current" aria-hidden="true" /> Anchor
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
               <ul className="flex flex-wrap gap-1 [--jrow:110px] sm:[--jrow:160px]" aria-label={`Photos of ${s.title}`}>
                 {s.tiles.map((t, i) => {
                   const it = itemById.get(t.mediaItemId);
@@ -271,8 +341,9 @@ export function IntensityAtlasGrid({ data }: IntensityAtlasGridProps) {
                   const first = personById.get(t.personIds[0] ?? "");
                   const key = `${s.key}|${t.mediaItemId}`;
                   const isSelected = selected.has(key);
+                  const anchored = isAnchored(t);
                   return (
-                    <li key={key} className="relative" style={{ flexGrow: r, flexBasis: `calc(${r} * var(--jrow))` }}>
+                    <li key={key} className="group/tile relative" style={{ flexGrow: r, flexBasis: `calc(${r} * var(--jrow))` }}>
                       <button
                         type="button"
                         onClick={() => (selecting ? toggle(key, t, s.personId) : setViewer({ ids: walk, start: t.mediaItemId }))}
@@ -282,6 +353,7 @@ export function IntensityAtlasGrid({ data }: IntensityAtlasGridProps) {
                         className={cn(
                           "group relative block w-full overflow-hidden rounded-md bg-black/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                           isSelected && "ring-2 ring-rose-500 ring-offset-1 ring-offset-background",
+                          !isSelected && anchored && "ring-2 ring-amber-400/80",
                         )}
                         data-testid="atlas-tile"
                       >
@@ -321,6 +393,22 @@ export function IntensityAtlasGrid({ data }: IntensityAtlasGridProps) {
                           </span>
                         )}
                       </button>
+                      {!selecting && (
+                        <button
+                          type="button"
+                          onClick={() => toggleAnchor(t)}
+                          aria-pressed={anchored}
+                          aria-label={anchored ? `${t.band.name}: no longer an anchor` : `Make it an anchor of ${t.band.name}`}
+                          title={anchored ? "Anchor — a reference of its band; click to take it off" : "Make it an anchor — a reference of its band (up to 3)"}
+                          className={cn(
+                            "absolute right-1 top-1 rounded-md p-1 transition-opacity focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:none)]:opacity-100",
+                            anchored ? "bg-amber-400 text-black opacity-100" : "bg-black/55 text-white/85 opacity-0 hover:text-white group-hover/tile:opacity-100",
+                          )}
+                          data-testid="anchor-toggle"
+                        >
+                          <Star size={13} className={cn(anchored && "fill-current")} aria-hidden="true" />
+                        </button>
+                      )}
                       {/* The photo's level and all its acts — another act on it shows here */}
                       {photoIntensity && it && (
                         <span className="pointer-events-auto absolute bottom-1 left-1">

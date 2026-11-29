@@ -420,7 +420,7 @@ export async function unlinkActFromPhotos(personIds: string[], actId: string, me
 }
 
 /** Evidence links taken off, as they were — with their actlet marks — so they can be put back */
-export type EvidenceUndo = { links: { contributionActId: string; mediaItemId: string; actletIds: string[] }[] };
+export type EvidenceUndo = { links: { contributionActId: string; mediaItemId: string; actletIds: string[]; isAnchor: boolean }[] };
 
 /**
  * Takes exact evidence links off (the Intensity Atlas, 2026-11-29): a photo
@@ -434,11 +434,13 @@ export async function removeEvidenceLinks(links: { contributionActId: string; me
     const where = { OR: links.map((l) => ({ contributionActId: l.contributionActId, mediaItemId: l.mediaItemId })) };
     const rows = await tx.contributionActMedia.findMany({
       where,
-      select: { contributionActId: true, mediaItemId: true, actlets: { select: { actletId: true } }, mediaItem: { select: { sessionId: true } } },
+      select: { contributionActId: true, mediaItemId: true, isAnchor: true, actlets: { select: { actletId: true } }, mediaItem: { select: { sessionId: true } } },
     });
     await tx.contributionActMedia.deleteMany({ where });
     return {
-      undo: { links: rows.map((r) => ({ contributionActId: r.contributionActId, mediaItemId: r.mediaItemId, actletIds: r.actlets.map((x) => x.actletId) })) },
+      undo: {
+        links: rows.map((r) => ({ contributionActId: r.contributionActId, mediaItemId: r.mediaItemId, actletIds: r.actlets.map((x) => x.actletId), isAnchor: r.isAnchor })),
+      },
       sessionIds: [...new Set(rows.map((r) => r.mediaItem.sessionId))],
     };
   });
@@ -452,7 +454,10 @@ export async function restoreEvidenceLinks(undo: EvidenceUndo): Promise<{ sessio
       (await tx.contributionAct.findMany({ where: { id: { in: [...new Set(undo.links.map((l) => l.contributionActId))] } }, select: { id: true } })).map((t) => t.id),
     );
     const links = undo.links.filter((l) => ticks.has(l.contributionActId));
-    await tx.contributionActMedia.createMany({ data: links.map((l) => ({ contributionActId: l.contributionActId, mediaItemId: l.mediaItemId })), skipDuplicates: true });
+    await tx.contributionActMedia.createMany({
+      data: links.map((l) => ({ contributionActId: l.contributionActId, mediaItemId: l.mediaItemId, isAnchor: l.isAnchor })),
+      skipDuplicates: true,
+    });
     const actlets = new Set(
       (await tx.intensityActlet.findMany({ where: { id: { in: [...new Set(links.flatMap((l) => l.actletIds))] } }, select: { id: true } })).map((x) => x.id),
     );
@@ -467,6 +472,42 @@ export async function restoreEvidenceLinks(undo: EvidenceUndo): Promise<{ sessio
     }
     const media = await tx.mediaItem.findMany({ where: { id: { in: links.map((l) => l.mediaItemId) } }, distinct: ["sessionId"], select: { sessionId: true } });
     return { sessionIds: media.map((m) => m.sessionId) };
+  });
+}
+
+/** The most anchors a band (an act with exactly these marks) holds */
+export const ANCHORS_PER_BAND = 3;
+
+/**
+ * Makes a photo a reference of its band, or no longer (the Intensity Atlas,
+ * 2026-11-29): its evidence links for the act. The band is the act with
+ * exactly the photo's marks; it holds at most three anchors (a photo counted
+ * once). Kept on the link — it goes with it.
+ */
+export async function setEvidenceAnchor(links: { contributionActId: string; mediaItemId: string }[], on: boolean): Promise<{ sessionIds: string[] }> {
+  if (links.length === 0) return { sessionIds: [] };
+  return prisma.$transaction(async (tx) => {
+    const where = { OR: links.map((l) => ({ contributionActId: l.contributionActId, mediaItemId: l.mediaItemId })) };
+    const rows = await tx.contributionActMedia.findMany({
+      where,
+      select: { mediaItemId: true, actlets: { select: { actletId: true } }, contributionAct: { select: { actId: true } }, mediaItem: { select: { sessionId: true } } },
+    });
+    if (rows.length === 0) throw new Error("The photo is no longer evidence of the act.");
+    if (on) {
+      const comboOf = (ids: { actletId: string }[]) => ids.map((x) => x.actletId).sort().join("+");
+      const actIds = [...new Set(rows.map((r) => r.contributionAct.actId))];
+      if (actIds.length !== 1 || new Set(rows.map((r) => comboOf(r.actlets))).size !== 1) throw new Error("Anchor one band at a time.");
+      const combo = comboOf(rows[0]!.actlets);
+      const anchored = await tx.contributionActMedia.findMany({
+        where: { isAnchor: true, contributionAct: { actId: actIds[0] } },
+        select: { mediaItemId: true, actlets: { select: { actletId: true } } },
+      });
+      const photos = new Set(anchored.filter((a) => comboOf(a.actlets) === combo).map((a) => a.mediaItemId));
+      for (const r of rows) photos.add(r.mediaItemId);
+      if (photos.size > ANCHORS_PER_BAND) throw new Error(`A band holds up to ${ANCHORS_PER_BAND} anchors — take one off first.`);
+    }
+    await tx.contributionActMedia.updateMany({ where, data: { isAnchor: on } });
+    return { sessionIds: [...new Set(rows.map((r) => r.mediaItem.sessionId))] };
   });
 }
 
@@ -835,10 +876,10 @@ export async function mergeContributionIntensityInTx(tx: TxClient, fromId: strin
     }
     if (!there.notes && a.notes) await tx.contributionAct.update({ where: { id: there.id }, data: { notes: a.notes } });
     // Its photos join the act that stays
-    const photos = await tx.contributionActMedia.findMany({ where: { contributionActId: a.id }, select: { mediaItemId: true } });
+    const photos = await tx.contributionActMedia.findMany({ where: { contributionActId: a.id }, select: { mediaItemId: true, isAnchor: true } });
     if (photos.length) {
       await tx.contributionActMedia.createMany({
-        data: photos.map((p) => ({ contributionActId: there.id, mediaItemId: p.mediaItemId })),
+        data: photos.map((p) => ({ contributionActId: there.id, mediaItemId: p.mediaItemId, isAnchor: p.isAnchor })),
         skipDuplicates: true,
       });
     }

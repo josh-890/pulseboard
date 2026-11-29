@@ -2236,6 +2236,8 @@ model ContributionActMedia {
   mediaItem         MediaItem                    @relation(fields: [mediaItemId], references: [id], onDelete: Cascade)
   /// The actlets this photo shows the act with (2026-11-29)
   actlets           ContributionActMediaActlet[]
+  /// A reference photo of its band — the act with exactly these marks (the Intensity Atlas, 2026-11-29; ≤3 per band)
+  isAnchor          Boolean                      @default(false)
   createdAt         DateTime                     @default(now())
 
   @@id([contributionActId, mediaItemId])

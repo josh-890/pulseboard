@@ -28,6 +28,7 @@ import {
   unlinkActFromPhotos,
   unmarkActletFromPhotos,
   removeEvidenceLinks,
+  setEvidenceAnchor,
   restoreEvidenceLinks,
   getSessionIntensity,
   type EvidenceUndo,
@@ -395,5 +396,20 @@ export async function getPhotoIntensityForSessionsAction(sessionIds: string[]): 
       sessions.push(...loaded);
     }
     return buildPhotoIntensity(catalog, sessions);
+  });
+}
+
+/** Makes photos references of their band, or no longer — at most three per band */
+export async function setEvidenceAnchorAction(links: { contributionActId: string; mediaItemId: string }[], on: boolean): Promise<SimpleActionResult> {
+  return withTenantFromHeaders(async () => {
+    try {
+      const r = await setEvidenceAnchor(links, on);
+      await revalidateSessions(r.sessionIds);
+      revalidatePath("/atlas", "layout");
+      return { success: true };
+    } catch (err) {
+      console.error("intensity", err);
+      return { success: false, error: err instanceof Error ? err.message : "Unexpected error" };
+    }
   });
 }

@@ -394,6 +394,10 @@ _Avoid_: variant, detail, sub-act
 **Side** (an actlet group with `isSide`, 2026-11-29):
 A person's side of an act — *giving* or *receiving* — as the act's side actlets (receiving ±0, giving ± the difference). Set per person in the viewer like a role; both may be on one photo. Replaces the `X (giving)` / `X (receiving)` act pairs (folded with "Fold pair into sides…").
 
+**Anchor** (`ContributionActMedia.isAnchor`, 2026-11-29):
+A reference photo of a **band** — an act with exactly these actlets — chosen in the Intensity Atlas, up to three per band; the yardstick other photos of the band are measured against. Lives on the evidence link and goes with it.
+_Avoid_: exemplar, favorite (favorites are a different thing), cover
+
 **Extra group** (code model & DB table: `IntensityExtraGroup`):
 Extras that exclude each other — at most one per act (e.g. Location: Private / Secluded outdoors / Semi-public / Public). An act choosing a grouped extra replaces the inherited choice in that group.
 
