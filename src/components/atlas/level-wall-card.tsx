@@ -1,6 +1,6 @@
 "use client";
 
-import { Star } from "lucide-react";
+import { Check, Plus, Star } from "lucide-react";
 import { formatPoints } from "@/lib/intensity";
 import type { WallEntry } from "@/lib/intensity-level-wall";
 import { cn, focalStyle } from "@/lib/utils";
@@ -14,12 +14,16 @@ export type LevelWallCardProps = {
   selected: boolean;
   onHover: (actId: string | null) => void;
   onOpen: () => void;
+  /** In the compare tray */
+  comparing: boolean;
+  onCompare: () => void;
 };
 
 /** One entry: the act, or its step ("+0.5 Arched"), with up to three photos */
-export function LevelWallCard({ entry: e, thumbs, dim, family, selected, onHover, onOpen }: LevelWallCardProps) {
+export function LevelWallCard({ entry: e, thumbs, dim, family, selected, onHover, onOpen, comparing, onCompare }: LevelWallCardProps) {
   const combo = e.comboKey !== "";
   return (
+    <div className="group/card relative">
     <button
       type="button"
       onClick={onOpen}
@@ -78,5 +82,22 @@ export function LevelWallCard({ entry: e, thumbs, dim, family, selected, onHover
         </>
       )}
     </button>
+    {!e.gap && (
+      <button
+        type="button"
+        onClick={onCompare}
+        aria-pressed={comparing}
+        aria-label={comparing ? `Take ${e.name} out of the comparison` : `Add ${e.name} to the comparison`}
+        title={comparing ? "In the comparison — click to take it out" : "Add to the comparison"}
+        data-testid="wall-compare-toggle"
+        className={cn(
+          "absolute bottom-1 right-1 rounded-md p-0.5 transition-opacity focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+          comparing ? "bg-rose-500 text-white opacity-100" : "bg-background/80 text-muted-foreground opacity-0 hover:text-foreground group-hover/card:opacity-100",
+        )}
+      >
+        {comparing ? <Check size={12} aria-hidden="true" /> : <Plus size={12} aria-hidden="true" />}
+      </button>
+    )}
+    </div>
   );
 }

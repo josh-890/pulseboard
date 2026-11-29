@@ -323,6 +323,12 @@ stands out and is fixed on the spot.
   latest photos, marked as samples); combinations show their step ("+0.5 Arched"), pointing lights up an act's
   family. Moving an entry edits the act's level or an actlet's points in place — the same catalog edit, so every
   rating follows on read; no drag, as a dropped entry would not say which of the two to change.
+- **Compare stage** (`/atlas/intensity/compare`, 2026-11-29): the wall is an overview; a step is judged with the
+  photos large, side by side — Lightroom's Compare/Survey, a grading atlas's standard photographs. Two to four bands
+  as columns (by level), each paging its photos with anchors first; one can be pinned as the reference while the
+  others page; zoom can be linked; ★ and the level/points edit work in place. Chosen by preset (the act's steps, the
+  same level across scenarios, the neighbours) or a tray. A blind mode (order without seeing levels, then reveal)
+  is the next step, once the stage is in use.
   The Atlas shows a band's anchors as a strip above it.
 - Not kept: no "checked on" state — the Atlas is a view.
 - Still to come: anchors as a preview in the viewer's act picker, and a level wall (the act ↔ level relation across

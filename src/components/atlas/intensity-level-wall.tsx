@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
-import { Star } from "lucide-react";
+import Link from "next/link";
+import { Columns3, Star, X } from "lucide-react";
 import { LevelWallCard } from "@/components/atlas/level-wall-card";
 import { LevelOrderToggle } from "@/components/atlas/level-order-toggle";
 import { LevelWallPanel } from "@/components/atlas/level-wall-panel";
@@ -9,7 +10,7 @@ import { IntensityValue } from "@/components/intensity/intensity-value";
 import { TrailScope } from "@/components/shared/trail-scope";
 import { useStoredValue } from "@/lib/hooks/use-stored-value";
 import type { LevelOrder } from "@/lib/intensity-atlas";
-import { levelWallRows, type WallEntry } from "@/lib/intensity-level-wall";
+import { COMPARE_MAX, compareHref, levelWallRows, type WallEntry } from "@/lib/intensity-level-wall";
 import { cn } from "@/lib/utils";
 import type { IntensityLevelWall as WallData } from "@/lib/services/intensity-atlas-service";
 
@@ -33,6 +34,10 @@ export function IntensityLevelWall({ data }: IntensityLevelWallProps) {
   const [hovered, setHovered] = useState<string | null>(null);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const close = useCallback(() => setSelectedKey(null), []);
+  // The compare tray: entries picked with "+" to see side by side
+  const [tray, setTray] = useState<string[]>([]);
+  const toggleTray = (key: string) =>
+    setTray((t) => (t.includes(key) ? t.filter((k) => k !== key) : t.length >= COMPARE_MAX ? t : [...t, key]));
 
   const entries = useMemo(() => data.entries.filter((e) => gaps || !e.gap), [data.entries, gaps]);
   const rows = useMemo(() => {
@@ -115,6 +120,8 @@ export function IntensityLevelWall({ data }: IntensityLevelWallProps) {
                               selected={selectedKey === e.key}
                               onHover={setHovered}
                               onOpen={() => setSelectedKey(selectedKey === e.key ? null : e.key)}
+                              comparing={tray.includes(e.key)}
+                              onCompare={() => toggleTray(e.key)}
                             />
                           ))}
                         </div>
@@ -126,6 +133,38 @@ export function IntensityLevelWall({ data }: IntensityLevelWallProps) {
             </tbody>
           </table>
         </div>
+
+        {tray.length > 0 && (
+          <div
+            role="region"
+            aria-label="Compare tray"
+            data-testid="compare-tray"
+            className="sticky bottom-4 z-30 flex flex-wrap items-center gap-2 rounded-xl border border-white/20 bg-background/90 p-2 shadow-xl backdrop-blur-md"
+          >
+            <span className="text-xs text-muted-foreground">Compare:</span>
+            {tray.map((k) => {
+              const e = data.entries.find((x) => x.key === k);
+              return (
+                <span key={k} className="inline-flex items-center gap-1 rounded-md border border-white/15 bg-card/70 py-0.5 pl-2 pr-1 text-xs">
+                  {e?.name ?? k}
+                  <button type="button" onClick={() => toggleTray(k)} aria-label={`Take ${e?.name ?? k} out`} className="rounded p-0.5 text-muted-foreground hover:text-foreground">
+                    <X size={11} aria-hidden="true" />
+                  </button>
+                </span>
+              );
+            })}
+            <button type="button" onClick={() => setTray([])} className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">
+              Clear
+            </button>
+            {tray.length >= 2 ? (
+              <Link href={compareHref(tray)} className="ml-auto inline-flex items-center gap-1.5 rounded-lg bg-rose-500 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-rose-400">
+                <Columns3 size={13} aria-hidden="true" /> Compare side by side
+              </Link>
+            ) : (
+              <span className="ml-auto text-xs text-muted-foreground">Add one more</span>
+            )}
+          </div>
+        )}
       </div>
 
       {selected && (

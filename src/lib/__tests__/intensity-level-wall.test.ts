@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { entriesMoved, levelWallEntries, levelWallRows, type WallAct } from "@/lib/intensity-level-wall";
+import { compareHref, entriesMoved, familyOf, levelWallEntries, levelWallRows, neighboursOf, parseCompareKeys, rowOf, type WallAct } from "@/lib/intensity-level-wall";
 import type { AtlasLink } from "@/lib/intensity-atlas";
 
 const acts: WallAct[] = [
@@ -67,5 +67,36 @@ describe("levelWallRows", () => {
   it("every half step from the lowest to the highest, empty ones too", () => {
     expect(levelWallRows([{ level: 3 }, { level: 4.5 }, { level: 3.5 }])).toEqual([3, 3.5, 4, 4.5]);
     expect(levelWallRows([])).toEqual([]);
+  });
+});
+
+describe("compare presets", () => {
+  const links = [
+    link("pose", "m1"),
+    link("pose", "m5", ["arch"]),
+    link("pose", "m7", ["give", "arch"]),
+    link("kiss", "m8"),
+    link("toy", "m9"),
+  ];
+  const acts2: WallAct[] = [...acts, { id: "lick", name: "Lick", level: 3.5, scenarioId: "gg", actlets: [] }];
+  const entries = levelWallEntries(acts2, [...links, link("lick", "m10")], true);
+
+  it("the family: the act alone and its combinations, by level", () => {
+    expect(familyOf(entries, "pose:arch").map((e) => e.key)).toEqual(["pose:", "pose:arch", "pose:arch+give"]);
+  });
+
+  it("the row: the same level in every scenario", () => {
+    expect(rowOf(entries, "pose:arch").map((e) => e.key)).toEqual(["lick:", "pose:arch"]);
+  });
+
+  it("the neighbours: the nearest level below and above in the scenario", () => {
+    expect(neighboursOf(entries, "pose:arch").map((e) => e.key)).toEqual(["pose:", "pose:arch", "pose:arch+give"]);
+    expect(neighboursOf(entries, "toy:").map((e) => e.key)).toEqual(["pose:arch+give", "toy:"]);
+    expect(neighboursOf(entries, "kiss:").map((e) => e.key)).toEqual(["lick:", "kiss:"]);
+  });
+
+  it("a compare link round-trips, distinct, combo keys in order", () => {
+    expect(compareHref(["pose:", "pose:arch+give"])).toBe("/atlas/intensity/compare?e=pose:,pose:arch+give");
+    expect(parseCompareKeys("pose:,pose:give+arch,pose:arch give,bad,:x").map((k) => k.key)).toEqual(["pose:", "pose:arch+give"]);
   });
 });

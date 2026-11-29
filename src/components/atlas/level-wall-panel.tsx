@@ -2,14 +2,12 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { LayoutGrid, Settings2, Star, X } from "lucide-react";
-import { toast } from "sonner";
+import { Columns3, LayoutGrid, Settings2, Star, X } from "lucide-react";
 import { IntensityValue } from "@/components/intensity/intensity-value";
 import { IntensityStepInput } from "@/components/settings/intensity/intensity-step-input";
-import { updateIntensityActAction, updateIntensityActletAction } from "@/lib/actions/intensity-catalog-actions";
+import { useLevelEdit } from "@/components/atlas/use-level-edit";
 import { formatPoints, intensityCap } from "@/lib/intensity";
-import { entriesMoved, type WallEntry } from "@/lib/intensity-level-wall";
+import { compareHref, entriesMoved, familyOf, neighboursOf, rowOf, type WallEntry } from "@/lib/intensity-level-wall";
 import { cn, focalStyle } from "@/lib/utils";
 import type { IntensityLevelWall } from "@/lib/services/intensity-atlas-service";
 
@@ -30,7 +28,7 @@ const moves = (n: number) => `moves ${n} entr${n === 1 ? "y" : "ies"} on the wal
 // new row behind it, so the change is seen where it was judged. No overlay:
 // the wall stays visible and live.
 export function LevelWallPanel({ entry, entries, scenarioName, max, thumbs, onClose }: LevelWallPanelProps) {
-  const router = useRouter();
+  const { saveLevel, savePoints } = useLevelEdit();
   const actLevel = entry.level - entry.step;
 
   useEffect(() => {
@@ -40,12 +38,6 @@ export function LevelWallPanel({ entry, entries, scenarioName, max, thumbs, onCl
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
-
-  const save = async (fn: () => Promise<{ success: boolean; error?: string }>) => {
-    const r = await fn();
-    if (!r.success) toast.error(r.error ?? "Could not save");
-    router.refresh();
-  };
 
   return (
     <aside
@@ -110,7 +102,7 @@ export function LevelWallPanel({ entry, entries, scenarioName, max, thumbs, onCl
               value={actLevel}
               label={`Level of ${entry.actName}`}
               max={intensityCap(max)}
-              onCommit={(level) => save(() => updateIntensityActAction(entry.actId, { level }))}
+              onCommit={(level) => saveLevel(entry.actId, level)}
               className="w-20"
             />
             <span className="text-xs text-muted-foreground">{moves(entriesMoved(entries, { actId: entry.actId }))}</span>
@@ -128,7 +120,7 @@ export function LevelWallPanel({ entry, entries, scenarioName, max, thumbs, onCl
                 label={`Points of ${a.name}`}
                 prefix="+"
                 allowNegative
-                onCommit={(points) => save(() => updateIntensityActletAction(a.id, { points }))}
+                onCommit={(points) => savePoints(a.id, points)}
                 className="w-20"
               />
               <span className="text-xs text-muted-foreground">{moves(entriesMoved(entries, { actletId: a.id }))}</span>
@@ -136,6 +128,36 @@ export function LevelWallPanel({ entry, entries, scenarioName, max, thumbs, onCl
           </div>
         ))}
       </div>
+
+      {!entry.gap && (
+        <div className="mt-5 space-y-1.5">
+          <span className={LABEL}>Compare large, side by side</span>
+          <div className="flex flex-wrap gap-1.5" data-testid="wall-presets">
+            {(
+              [
+                ["Its steps", "The act alone and all its combinations", familyOf(entries, entry.key)],
+                ["This level", "The same level in every scenario", rowOf(entries, entry.key)],
+                ["Neighbours", "The nearest level below and above in this scenario", neighboursOf(entries, entry.key)],
+              ] as const
+            ).map(([label, title, group]) =>
+              group.length >= 2 ? (
+                <Link
+                  key={label}
+                  href={compareHref(group.map((x) => x.key))}
+                  title={`${title} — ${group.length} entries`}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-xs text-rose-700 transition-colors hover:bg-rose-500/20 dark:text-rose-300"
+                >
+                  <Columns3 size={13} aria-hidden="true" /> {label} <span className="tabular-nums opacity-70">{group.length}</span>
+                </Link>
+              ) : (
+                <span key={label} title={`${title} — nothing else there`} className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-lg border border-white/10 px-2.5 py-1.5 text-xs text-muted-foreground/60">
+                  <Columns3 size={13} aria-hidden="true" /> {label}
+                </span>
+              ),
+            )}
+          </div>
+        </div>
+      )}
 
       <div className="mt-5 flex flex-wrap gap-2">
         {!entry.gap && (

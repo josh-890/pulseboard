@@ -128,3 +128,72 @@ export function entriesMoved(
     ? entries.filter((e) => e.actId === change.actId).length
     :entries.filter((e) => e.actlets.some((a) => a.id === change.actletId)).length;
 }
+
+// ─── Compare stage (2026-11-29) ─────────────────────────────────────────────
+// Two to four entries large, side by side. What to compare comes from a
+// preset — the act's steps, the same level elsewhere, the neighbours — or
+// from the tray.
+
+/** The act's family: the act alone and every combination of it, by level */
+export function familyOf(entries: WallEntry[], key: string): WallEntry[] {
+  const e = entries.find((x) => x.key === key);
+  if (!e) return [];
+  return byLevel(entries.filter((x) => !x.gap && x.actId === e.actId));
+}
+
+/** The same level in every scenario */
+export function rowOf(entries: WallEntry[], key: string): WallEntry[] {
+  const e = entries.find((x) => x.key === key);
+  if (!e) return [];
+  return byLevel(entries.filter((x) => !x.gap && x.level === e.level));
+}
+
+/**
+ * The entry with its neighbours in its scenario: every entry at the nearest
+ * level below and above (not its own level — that is `rowOf`'s business,
+ * across scenarios)
+ */
+export function neighboursOf(entries: WallEntry[], key: string): WallEntry[] {
+  const e = entries.find((x) => x.key === key);
+  if (!e) return [];
+  const own = entries.filter((x) => !x.gap && x.scenarioId === e.scenarioId);
+  const below = Math.max(...own.filter((x) => x.level < e.level).map((x) => x.level));
+  const above = Math.min(...own.filter((x) => x.level > e.level).map((x) => x.level));
+  return byLevel([e, ...own.filter((x) => x.level === below || x.level === above)]);
+}
+
+const byLevel = (entries: WallEntry[]) =>
+  [...entries].sort((x, y) => x.level - y.level || x.name.localeCompare(y.name));
+
+/** Entries in a compare link, at most this many */
+export const COMPARE_MAX = 8;
+
+/** The compare stage's link: `?e=act:combo,act:combo` (a combo key holds `+`, kept readable) */
+export function compareHref(keys: string[]): string {
+  return `/atlas/intensity/compare?e=${keys.slice(0, COMPARE_MAX).map((k) => encodeURIComponent(k).replace(/%3A/g, ":").replace(/%2B/g, "+")).join(",")}`;
+}
+
+/** The keys a compare link names — distinct, well-formed, at most COMPARE_MAX */
+export function parseCompareKeys(param: string | string[] | undefined): { actId: string; comboKey: string; key: string }[] {
+  const raw = (Array.isArray(param) ? param.join(",") : (param ?? "")).split(",");
+  const seen = new Set<string>();
+  const out: { actId: string; comboKey: string; key: string }[] = [];
+  for (const k of raw) {
+    const i = k.indexOf(":");
+    if (i <= 0) continue;
+    const actId = k.slice(0, i);
+    const comboKey = k
+      .slice(i + 1)
+      // A query string reads "+" as a space
+      .split(/[+ ]/)
+      .filter(Boolean)
+      .sort()
+      .join("+");
+    const key = `${actId}:${comboKey}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ actId, comboKey, key });
+    if (out.length === COMPARE_MAX) break;
+  }
+  return out;
+}

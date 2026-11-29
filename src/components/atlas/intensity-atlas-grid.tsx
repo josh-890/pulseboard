@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState, useTransition } from "react";
+import NextLink from "next/link";
 import { useRouter } from "next/navigation";
-import { CheckSquare, ImageIcon, Search, Star, Unlink, UserRound, X } from "lucide-react";
+import { CheckSquare, Columns3, ImageIcon, Search, Star, Unlink, UserRound, X } from "lucide-react";
 import { toast } from "sonner";
 import { GalleryLightbox } from "@/components/gallery/gallery-lightbox";
 import { LevelOrderToggle } from "@/components/atlas/level-order-toggle";
@@ -21,6 +22,7 @@ import {
   setEvidenceAnchorAction,
 } from "@/lib/actions/intensity-actions";
 import { useStoredValue } from "@/lib/hooks/use-stored-value";
+import { compareHref } from "@/lib/intensity-level-wall";
 import { atlasByPerson, orderBands, type AtlasBand, type AtlasTile, type LevelOrder } from "@/lib/intensity-atlas";
 import { cn, focalStyle } from "@/lib/utils";
 import type { IntensityAtlasAct } from "@/lib/services/intensity-atlas-service";
@@ -288,6 +290,16 @@ export function IntensityAtlasGrid({ data }: IntensityAtlasGridProps) {
             <CheckSquare size={13} aria-hidden="true" />
             Select
           </button>
+          {bands.length > 1 && (
+            <NextLink
+              href={compareHref(ordered.map((b) => `${data.act.id}:${b.key}`))}
+              title="The act alone and its combinations, large and side by side"
+              className={cn("flex items-center gap-1.5 rounded-lg border border-white/15 bg-background/60 text-xs", SEGMENT, OFF)}
+            >
+              <Columns3 size={13} aria-hidden="true" />
+              Compare bands
+            </NextLink>
+          )}
           <span className="text-xs text-muted-foreground">
             {walk.length} photo{walk.length === 1 ? "" : "s"} shown
           </span>

@@ -444,6 +444,17 @@ The act pages check that the right photos carry an act; the **Level wall** (butt
 - **Click an entry** to open its panel (from the right; on a phone from below): the photos larger, the act's **level** and the **points** of its actlets, editable as in the catalog. It says beforehand how many entries a change moves; after it the entry jumps to its new row while the panel stays open. **All its photos** opens the band in the Atlas. Esc closes it.
 - **Show catalog gaps** adds the catalog's acts that have no photo yet, empty, at their level.
 
+#### Comparing large, side by side
+
+The wall shows where entries sit; to judge whether a step **holds**, open two to four of them large, next to each other — the way a grading atlas puts its standard photographs beside the case.
+
+- **From the wall**, an entry's panel offers three presets: **Its steps** (the act alone and all its combinations), **This level** (the same level in every scenario), **Neighbours** (the nearest level below and above in its scenario). Or pick freely: the **+** on an entry (on hover) puts it in the **compare tray** at the bottom; **Compare side by side** opens it from two entries.
+- **From an Atlas act page**: **Compare bands**.
+- Each **column** shows one photo large (anchors first, ★ in the strip below), its level and step, and the act's level and the actlets' points to edit — the columns re-sort by level when you change one. **←/→** or the strip pages a column; **1–4** picks the column the keys act on.
+- **📌 Pin** a column as your reference: it stays first and holds still while **Shift+←/→** pages all the others — measure each candidate against it.
+- **★** (or **A**) makes the photo shown an anchor of its band (up to three).
+- **Link zoom** (**Z**) zooms and pans every column together; **Anchors stacked** (**S**) shows each column's anchors one under another instead. **2 / 3 / 4** sets how many columns fit the screen (more scroll sideways; a phone shows two). Esc goes back.
+
 #### Sharper aligned images from the originals (HD re-bake)
 
 To save space, Pulseboard stores a downscaled (≤4000px) version of each photo, not the original. That's fine normally — but when a template **zooms into a small locus** (eyes especially), the aligned image can look a touch soft, because it was cropped from the downscaled copy.

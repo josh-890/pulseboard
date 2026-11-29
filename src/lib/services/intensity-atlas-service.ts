@@ -346,3 +346,174 @@ export async function getIntensityLevelWall(): Promise<IntensityLevelWall> {
     thumbs,
   };
 }
+
+export type CompareColumn = {
+  /** `actId:comboKey` */
+  key: string;
+  actId: string;
+  actName: string;
+  scenarioName: string;
+  comboKey: string;
+  name: string;
+  actlets: { id: string; name: string; points: number }[];
+  /** The act's level and what its actlets add */
+  actLevel: number;
+  step: number;
+  level: number;
+  /** Anchors first, then the rest newest first */
+  photos: {
+    mediaItemId: string;
+    isAnchor: boolean;
+    links: { contributionActId: string; mediaItemId: string }[];
+    personIds: string[];
+  }[];
+};
+
+export type CompareImage = {
+  fitUrl: string;
+  zoomUrl: string | null;
+  thumbUrl: string;
+  width: number;
+  height: number;
+  focalX: number | null;
+  focalY: number | null;
+};
+
+export type IntensityCompare = {
+  max: number;
+  columns: CompareColumn[];
+  images: Record<string, CompareImage>;
+  /** `Name (ICG-ID)` by person id */
+  people: Record<string, string>;
+};
+
+/**
+ * The compare stage (2026-11-29): the bands named, each with all its photos —
+ * anchors first. A key whose act or combination has no photo is left out.
+ */
+export async function getIntensityCompare(
+  keys: { actId: string; comboKey: string; key: string }[],
+): Promise<IntensityCompare> {
+  const actIds = [...new Set(keys.map((k) => k.actId))];
+  const [max, acts, rows] = await Promise.all([
+    getIntensityMax(),
+    prisma.intensityAct.findMany({
+      where: { id: { in: actIds } },
+      select: {
+        id: true,
+        name: true,
+        level: true,
+        scenario: { select: { name: true } },
+        actlets: {
+          orderBy: { sortOrder: "asc" },
+          select: { id: true, name: true, points: true },
+        },
+      },
+    }),
+    prisma.contributionActMedia.findMany({
+      where: { contributionAct: { actId: { in: actIds } } },
+      select: {
+        contributionActId: true,
+        mediaItemId: true,
+        isAnchor: true,
+        actlets: { select: { actletId: true } },
+        contributionAct: {
+          select: {
+            actId: true,
+            contribution: { select: { personId: true } },
+          },
+        },
+      },
+      orderBy: [{ createdAt: "desc" }, { mediaItemId: "asc" }],
+    }),
+  ]);
+
+  const actById = new Map(acts.map((a) => [a.id, a]));
+  const linksByAct = new Map<string, AtlasLink[]>();
+  for (const r of rows) {
+    const id = r.contributionAct.actId;
+    linksByAct.set(id, [
+      ...(linksByAct.get(id) ?? []),
+      {
+        contributionActId: r.contributionActId,
+        mediaItemId: r.mediaItemId,
+        personId: r.contributionAct.contribution.personId,
+        actletIds: r.actlets.map((x) => x.actletId).sort(),
+        isAnchor: r.isAnchor,
+      },
+    ]);
+  }
+  const bandsByAct = new Map(
+    acts.map((a) => [a.id, atlasBands(a, a.actlets, linksByAct.get(a.id) ?? [])]),
+  );
+
+  const columns: CompareColumn[] = [];
+  for (const k of keys) {
+    const act = actById.get(k.actId);
+    const band = bandsByAct.get(k.actId)?.find((b) => b.key === k.comboKey);
+    if (!act || !band) continue;
+    const ids = band.key ? band.key.split("+") : [];
+    const tiles = [
+      ...band.tiles.filter((t) => t.isAnchor),
+      ...band.tiles.filter((t) => !t.isAnchor),
+    ];
+    columns.push({
+      key: k.key,
+      actId: act.id,
+      actName: act.name,
+      scenarioName: act.scenario.name,
+      comboKey: band.key,
+      name: band.name,
+      actlets: act.actlets.filter((a) => ids.includes(a.id)),
+      actLevel: act.level,
+      step: band.level - act.level,
+      level: band.level,
+      photos: tiles.map((t) => ({
+        mediaItemId: t.mediaItemId,
+        isAnchor: t.isAnchor,
+        links: t.links.map((l) => ({
+          contributionActId: l.contributionActId,
+          mediaItemId: t.mediaItemId,
+        })),
+        personIds: t.personIds,
+      })),
+    });
+  }
+
+  const mediaIds = [
+    ...new Set(columns.flatMap((c) => c.photos.map((p) => p.mediaItemId))),
+  ];
+  const personIds = [
+    ...new Set(columns.flatMap((c) => c.photos.flatMap((p) => p.personIds))),
+  ];
+  const [items, persons] = await Promise.all([
+    getMediaGalleryItemsByIds(mediaIds),
+    prisma.person.findMany({
+      where: { id: { in: personIds } },
+      select: {
+        id: true,
+        icgId: true,
+        aliases: { where: { isCommon: true }, take: 1, select: { name: true } },
+      },
+    }),
+  ]);
+
+  const images: Record<string, CompareImage> = {};
+  for (const it of items) {
+    const u = it.urls;
+    images[it.id] = {
+      fitUrl: u.full_2400 ?? u.gallery_1600 ?? u.gallery_1024 ?? u.view_1200 ?? u.original,
+      zoomUrl: u.master_4000,
+      thumbUrl: u.gallery_512 ?? u.profile_256 ?? u.original,
+      width: it.originalWidth,
+      height: it.originalHeight,
+      focalX: it.focalX,
+      focalY: it.focalY,
+    };
+  }
+  const people: Record<string, string> = {};
+  for (const p of persons)
+    people[p.id] = getDisplayName(p.aliases[0]?.name ?? null, p.icgId);
+
+  return { max, columns, images, people };
+}
