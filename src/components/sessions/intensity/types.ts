@@ -9,6 +9,8 @@ export type SessionActlet = {
   groupId: string | null;
   /** The tags it implies — a photo carrying all of them gets it suggested */
   tagIds?: string[];
+  /** In the act's side group (giving / receiving): set per person like a role, both allowed on one photo */
+  isSide?: boolean;
 };
 
 /** The catalog as a session needs it: scenarios with their acts (lowest first), extras and groups */

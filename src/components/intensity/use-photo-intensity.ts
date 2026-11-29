@@ -319,7 +319,8 @@ export function usePhotoIntensity(
         return next;
       });
       setActletTicks((prev) => new Set([...prev, ...pairs.map((p) => actletKey(p.lead.contributionId, actletId))]));
-      const groupMates = actlet.groupId ? [...actletById.values()].filter((x) => x.groupId === actlet.groupId && x.id !== actletId).map((x) => x.id) : [];
+      // A side group allows both on one photo — the picker switches sides itself
+      const groupMates = actlet.groupId && !actlet.isSide ? [...actletById.values()].filter((x) => x.groupId === actlet.groupId && x.id !== actletId).map((x) => x.id) : [];
       setMarks((prev) => {
         const next = { ...prev };
         for (const p of pairs) {

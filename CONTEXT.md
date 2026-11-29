@@ -391,6 +391,9 @@ _Avoid_: "modifier" (date modifiers), "mod" (body mods), "special" (a scenario),
 A refinement (0 points) or a bonus that belongs to **one act** alone — e.g. Vaginal Sex · Unusual position +0.5, Flaunting Pussy · Close-up ±0. Chosen only on its act; act + actlet counts as an act of its own. Ticked under the act's tick (`ContributionActActlet`) and marked per evidence photo (`ContributionActMediaActlet`); an optional **actlet group** allows one per photo. It implies tags for search, never writes them. Not an extra: extras are global and inherited per session.
 _Avoid_: variant, detail, sub-act
 
+**Side** (an actlet group with `isSide`, 2026-11-29):
+A person's side of an act — *giving* or *receiving* — as the act's side actlets (receiving ±0, giving ± the difference). Set per person in the viewer like a role; both may be on one photo. Replaces the `X (giving)` / `X (receiving)` act pairs (folded with "Fold pair into sides…").
+
 **Extra group** (code model & DB table: `IntensityExtraGroup`):
 Extras that exclude each other — at most one per act (e.g. Location: Private / Secluded outdoors / Semi-public / Public). An act choosing a grouped extra replaces the inherited choice in that group.
 

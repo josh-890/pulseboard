@@ -21,6 +21,7 @@ import {
   deleteIntensityActletGroupAction,
   getIntensityActletUsageAction,
   moveIntensityActletAction,
+  setIntensityActletGroupSideAction,
   setIntensityActletTagsAction,
   updateIntensityActletAction,
 } from "@/lib/actions/intensity-catalog-actions";
@@ -149,11 +150,26 @@ export function IntensityActletsSection({ act }: IntensityActletsSectionProps) {
       <IntensityAddInput placeholder="+ Actlet" label={`New actlet of ${act.name}`} onAdd={(name) => call(() => createIntensityActletAction(act.id, name, 0))} />
 
       <div className="space-y-1">
-        <span className="text-muted-foreground text-[11px]">Groups — a photo shows at most one actlet of a group</span>
+        <span className="text-muted-foreground text-[11px]">
+          Groups — a photo shows at most one actlet of a group. A <em>side</em> group holds giving / receiving, set per person in the viewer.
+        </span>
         <ul className="flex flex-wrap gap-1" aria-label={`Actlet groups of ${act.name}`}>
           {act.actletGroups.map((g) => (
             <li key={g.id} className="bg-muted/30 inline-flex items-center gap-1 rounded-md border border-white/10 py-0.5 pl-2 pr-0.5 text-xs">
               {g.name}
+              <label
+                className="text-muted-foreground ml-1 inline-flex items-center gap-1"
+                title="The person's side (giving / receiving): set per person in the viewer like a role; both may be on one photo"
+              >
+                <input
+                  type="checkbox"
+                  checked={g.isSide}
+                  onChange={(e) => run(() => setIntensityActletGroupSideAction(g.id, e.target.checked))}
+                  aria-label={`${g.name} is the side (giving / receiving)`}
+                  className="h-3 w-3 accent-primary"
+                />
+                side
+              </label>
               <button type="button" className={ICON} aria-label={`Delete the group ${g.name}`} onClick={() => run(() => deleteIntensityActletGroupAction(g.id))}>
                 <Trash2 size={11} aria-hidden />
               </button>

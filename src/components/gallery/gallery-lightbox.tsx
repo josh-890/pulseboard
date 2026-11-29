@@ -745,7 +745,15 @@ function SimpleLightbox({
                 // An armed actlet (2026-11-29): P marks it (ticking and linking its act), ⇧P takes the mark off
                 if (p.actletId) {
                   if (e.shiftKey) photoIntensity.unmarkActlet([item], p.personIds, p.actletId);
-                  else if (photoIntensity.actletStateAt([item], p.personIds, p.actletId).marked !== "all") photoIntensity.applyActlet([item], p.personIds, p.actletId);
+                  else {
+                    // An armed side takes the other side off (unless the armed act holds both for her)
+                    const armed = photoIntensity.actletById.get(p.actletId);
+                    const both = new Set(armedAct.parts.filter((q) => q !== p && q.actletId).flatMap((q) => q.personIds.filter((id) => p.personIds.includes(id))));
+                    const others = armed?.isSide ? [...photoIntensity.actletById.values()].filter((x) => x.groupId === armed.groupId && x.id !== armed.id) : [];
+                    const oneSided = p.personIds.filter((id) => !both.has(id));
+                    for (const o of others) if (oneSided.length && photoIntensity.actletStateAt([item], oneSided, o.id).marked !== "none") photoIntensity.unmarkActlet([item], oneSided, o.id);
+                    if (photoIntensity.actletStateAt([item], p.personIds, p.actletId).marked !== "all") photoIntensity.applyActlet([item], p.personIds, p.actletId);
+                  }
                 } else if (e.shiftKey) photoIntensity.unlink([item], p.personIds, p.actId);
                 else if (photoIntensity.stateAt([item], p.personIds, p.actId).linked !== "all") photoIntensity.apply([item], p.personIds, p.actId);
               }

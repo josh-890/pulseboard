@@ -101,7 +101,7 @@ export async function getIntensityCatalog() {
                 _count: { select: { ticks: true, marks: true } },
               },
             },
-            actletGroups: { orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true } },
+            actletGroups: { orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true, isSide: true } },
           },
         },
       },
@@ -554,6 +554,19 @@ export async function renameIntensityActletGroup(id: string, name: string) {
   return prisma.intensityActletGroup.update({ where: { id }, data: { name: cleanName(name) } });
 }
 
+/**
+ * Marks a group as the act's side (giving / receiving): the viewer sets it per
+ * person like a role. One per act; its actlets are matched by name — giving,
+ * receiving.
+ */
+export async function setIntensityActletGroupSide(id: string, isSide: boolean) {
+  await prisma.$transaction(async (tx) => {
+    const g = await tx.intensityActletGroup.findUniqueOrThrow({ where: { id }, select: { actId: true } });
+    if (isSide) await tx.intensityActletGroup.updateMany({ where: { actId: g.actId, id: { not: id } }, data: { isSide: false } });
+    await tx.intensityActletGroup.update({ where: { id }, data: { isSide } });
+  });
+}
+
 /** Deletes a group; its actlets stay, ungrouped */
 export async function deleteIntensityActletGroup(id: string) {
   await prisma.intensityActletGroup.delete({ where: { id } });
@@ -619,6 +632,19 @@ export async function convertActToActlet(fromActId: string, toActId: string, nam
   return prisma.$transaction(async (tx) => {
     const sortOrder = await nextSortOrder(tx.intensityActlet.aggregate({ where: { actId: toActId }, _max: { sortOrder: true } }));
     const actlet = await tx.intensityActlet.create({ data: { actId: toActId, name: cleanName(name), points, description: null, sortOrder } });
+    const moved = await moveActIntoActletInTx(tx, fromActId, toActId, actlet.id);
+    return { actletId: actlet.id, moved, from: from.name };
+  });
+}
+
+/**
+ * Every tick of `fromActId` becomes `actletId` ticked on `toActId` for the same
+ * contribution (ticked there if missing — notes, extras and set exclusions come
+ * along when it is new); its photos move along, marked with the actlet. Then
+ * the old ticks and the old act go. Returns how many ticks moved.
+ */
+async function moveActIntoActletInTx(tx: Prisma.TransactionClient, fromActId: string, toActId: string, actletId: string) {
+  {
     const olds = await tx.contributionAct.findMany({
       where: { actId: fromActId },
       select: {
@@ -642,17 +668,104 @@ export async function convertActToActlet(fromActId: string, toActId: string, nam
       } else if (!target.notes && old.notes) {
         await tx.contributionAct.update({ where: { id: target.id }, data: { notes: old.notes } });
       }
-      await tx.contributionActActlet.create({ data: { contributionActId: target.id, actletId: actlet.id } });
+      await tx.contributionActActlet.createMany({ data: [{ contributionActId: target.id, actletId }], skipDuplicates: true });
       if (old.media.length) {
         const data = old.media.map((m) => ({ contributionActId: target!.id, mediaItemId: m.mediaItemId }));
         await tx.contributionActMedia.createMany({ data, skipDuplicates: true });
-        await tx.contributionActMediaActlet.createMany({ data: data.map((d) => ({ ...d, actletId: actlet.id })), skipDuplicates: true });
+        await tx.contributionActMediaActlet.createMany({ data: data.map((d) => ({ ...d, actletId })), skipDuplicates: true });
       }
     }
     // The old act's ticks go (their evidence, extras and exclusions with them — all carried over above), then the act
     await tx.contributionAct.deleteMany({ where: { actId: fromActId } });
     await tx.intensityAct.delete({ where: { id: fromActId } });
-    return { actletId: actlet.id, moved: olds.length, from: from.name };
+    return olds.length;
+  }
+}
+
+// ─── A giving / receiving pair folded into one act with sides (2026-11-29) ──
+// "X (receiving)" becomes "X"; a side group holds the actlets receiving (±0)
+// and giving (the difference, so every value stays); every tick and photo gets
+// its side marked; "X (giving)" moves in as the giving actlet and goes.
+
+const PAIR_NAME = /^(.*) \((giving|receiving)\)$/;
+
+export type FoldPairPreview = {
+  base: string;
+  receiving: { id: string; level: number; ticks: number; photos: number };
+  giving: { id: string; level: number; ticks: number; photos: number };
+  /** The giving actlet's points: its level minus receiving's */
+  givingPoints: number;
+  /** Ticks of giving whose person has receiving ticked in the same session — they join it */
+  joins: number;
+  /** Presets that hold the giving act — it leaves them */
+  presets: number;
+};
+
+async function findPair(actId: string) {
+  const act = await prisma.intensityAct.findUniqueOrThrow({ where: { id: actId }, select: { id: true, name: true, scenarioId: true } });
+  const m = act.name.match(PAIR_NAME);
+  if (!m) throw new Error(`${act.name} is not one side of a giving / receiving pair.`);
+  const base = m[1]!;
+  const [receiving, giving, taken] = await Promise.all([
+    prisma.intensityAct.findUnique({
+      where: { scenarioId_name: { scenarioId: act.scenarioId, name: `${base} (receiving)` } },
+      select: { id: true, level: true, _count: { select: { actlets: true } } },
+    }),
+    prisma.intensityAct.findUnique({
+      where: { scenarioId_name: { scenarioId: act.scenarioId, name: `${base} (giving)` } },
+      select: { id: true, level: true, _count: { select: { actlets: true } } },
+    }),
+    prisma.intensityAct.findUnique({ where: { scenarioId_name: { scenarioId: act.scenarioId, name: base } }, select: { id: true } }),
+  ]);
+  if (!receiving || !giving) throw new Error(`${base} needs both a (giving) and a (receiving) act in the same scenario.`);
+  if (giving._count.actlets > 0) throw new Error(`${base} (giving) has actlets of its own — remove them first.`);
+  if (taken) throw new Error(`The scenario already has an act called “${base}”.`);
+  return { base, receiving, giving };
+}
+
+export async function previewFoldPair(actId: string): Promise<FoldPairPreview> {
+  const { base, receiving, giving } = await findPair(actId);
+  const count = (id: string) =>
+    Promise.all([prisma.contributionAct.count({ where: { actId: id } }), prisma.contributionActMedia.count({ where: { contributionAct: { actId: id } } })]);
+  const [[rt, rp], [gt, gp], joins, presets] = await Promise.all([
+    count(receiving.id),
+    count(giving.id),
+    prisma.contributionAct.count({ where: { actId: giving.id, contribution: { intensityActs: { some: { actId: receiving.id } } } } }),
+    prisma.intensityPresetAct.count({ where: { actId: giving.id } }),
+  ]);
+  return {
+    base,
+    receiving: { id: receiving.id, level: receiving.level, ticks: rt, photos: rp },
+    giving: { id: giving.id, level: giving.level, ticks: gt, photos: gp },
+    givingPoints: giving.level - receiving.level,
+    joins,
+    presets,
+  };
+}
+
+export async function foldPairIntoSides(actId: string) {
+  const { base, receiving, giving } = await findPair(actId);
+  return prisma.$transaction(async (tx) => {
+    const before = await tx.intensityAct.findUniqueOrThrow({ where: { id: receiving.id }, select: { name: true, scenario: { select: { name: true } } } });
+    await tx.intensityAct.update({ where: { id: receiving.id }, data: { name: base } });
+    // Saved filters naming the receiving act follow the rename
+    await rewriteSavedQueries(tx, { kind: "act", scenario: before.scenario.name, from: before.name, to: base, nameStaysTaken: false });
+    const groupOrder = await nextSortOrder(tx.intensityActletGroup.aggregate({ where: { actId: receiving.id }, _max: { sortOrder: true } }));
+    const group = await tx.intensityActletGroup.create({ data: { actId: receiving.id, name: "Side", isSide: true, sortOrder: groupOrder } });
+    const order = await nextSortOrder(tx.intensityActlet.aggregate({ where: { actId: receiving.id }, _max: { sortOrder: true } }));
+    const rec = await tx.intensityActlet.create({ data: { actId: receiving.id, name: "receiving", points: 0, groupId: group.id, sortOrder: order } });
+    const giv = await tx.intensityActlet.create({
+      data: { actId: receiving.id, name: "giving", points: giving.level - receiving.level, groupId: group.id, sortOrder: order + 1 },
+    });
+    // Every receiving tick and photo says so now
+    const recTicks = await tx.contributionAct.findMany({ where: { actId: receiving.id }, select: { id: true, media: { select: { mediaItemId: true } } } });
+    if (recTicks.length) {
+      await tx.contributionActActlet.createMany({ data: recTicks.map((t) => ({ contributionActId: t.id, actletId: rec.id })), skipDuplicates: true });
+      const marks = recTicks.flatMap((t) => t.media.map((m) => ({ contributionActId: t.id, mediaItemId: m.mediaItemId, actletId: rec.id })));
+      if (marks.length) await tx.contributionActMediaActlet.createMany({ data: marks, skipDuplicates: true });
+    }
+    const moved = await moveActIntoActletInTx(tx, giving.id, receiving.id, giv.id);
+    return { actId: receiving.id, receiving: recTicks.length, giving: moved };
   });
 }
 

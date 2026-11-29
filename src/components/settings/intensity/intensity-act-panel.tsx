@@ -33,6 +33,7 @@ import { useCatalogCall } from "./use-catalog-call";
 import { IntensityPanelShell } from "./intensity-panel-shell";
 import { IntensityActletsSection } from "./intensity-actlets-section";
 import { IntensityActToActlet } from "./intensity-act-to-actlet";
+import { IntensityFoldPair } from "./intensity-fold-pair";
 
 export type IntensityActPanelProps = {
   act: IntensityCatalog["scenarios"][number]["acts"][number];
@@ -215,6 +216,7 @@ export function IntensityActPanel({
 
       <div className="mt-auto border-t border-white/10 pt-3">
         <IntensityActToActlet act={{ id: act.id, name: act.name, actletCount: act.actlets.length }} targets={targets} onDone={onClose} />
+        {/ \((giving|receiving)\)$/.test(act.name) && <IntensityFoldPair act={{ id: act.id, name: act.name }} onDone={onClose} />}
         <button
           type="button"
           onClick={() => setConfirming(true)}

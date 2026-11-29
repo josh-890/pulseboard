@@ -42,6 +42,9 @@ import {
   deleteIntensityActletGroup,
   previewActToActlet,
   convertActToActlet,
+  setIntensityActletGroupSide,
+  previewFoldPair,
+  foldPairIntoSides,
 } from "@/lib/services/intensity-catalog-service";
 import type { IntensityActPlace } from "@/lib/services/intensity-catalog-service";
 import {
@@ -269,4 +272,21 @@ export async function previewActToActletAction(fromActId: string, toActId: strin
 /** Makes an act an actlet of another — its ticks and photos move along, the act goes */
 export async function convertActToActletAction(fromActId: string, toActId: string, name: string, points: number) {
   return run(() => convertActToActlet(fromActId, toActId, name, points));
+}
+
+export async function setIntensityActletGroupSideAction(id: string, isSide: boolean) {
+  return run(() => setIntensityActletGroupSide(id, isSide));
+}
+/** What folding a giving / receiving pair into one act with sides would move */
+export async function previewFoldPairAction(actId: string) {
+  return withTenantFromHeaders(async () => {
+    try {
+      return { success: true as const, preview: await previewFoldPair(actId) };
+    } catch (err) {
+      return { success: false as const, error: err instanceof Error ? err.message : "Unexpected error" };
+    }
+  });
+}
+export async function foldPairIntoSidesAction(actId: string) {
+  return run(() => foldPairIntoSides(actId));
 }

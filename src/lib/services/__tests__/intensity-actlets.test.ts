@@ -215,4 +215,46 @@ describe("actlets", () => {
     await prisma.contributionAct.delete({ where: { id: target.id } });
     await prisma.intensityExtra.delete({ where: { id: extra.id } });
   });
+
+  it("a giving / receiving pair folds into one act with sides — every tick and photo keeps its value, now with its side", async () => {
+    const { foldPairIntoSides, previewFoldPair } = await import("@/lib/services/intensity-catalog-service");
+    const { getPersonIntensity, applyActletToPhotos } = await import("@/lib/services/intensity-service");
+    const rec = await prisma.intensityAct.create({ data: { scenarioId: ids.scenario!, name: `${RUN} Fist (receiving)`, level: 6 } });
+    const giv = await prisma.intensityAct.create({ data: { scenarioId: ids.scenario!, name: `${RUN} Fist (giving)`, level: 5.5 } });
+    // Receiving on photo 1, giving on photo 2 — same person, same session
+    const r = await prisma.contributionAct.create({ data: { contributionId: ids.c!, actId: rec.id } });
+    await prisma.contributionActMedia.create({ data: { contributionActId: r.id, mediaItemId: media[0]! } });
+    const g = await prisma.contributionAct.create({ data: { contributionId: ids.c!, actId: giv.id } });
+    await prisma.contributionActMedia.create({ data: { contributionActId: g.id, mediaItemId: media[1]! } });
+    const before = (await getPersonIntensity(ids.person!)).peak?.value;
+
+    const preview = await previewFoldPair(giv.id);
+    expect(preview).toMatchObject({ base: `${RUN} Fist`, givingPoints: -0.5, joins: 1 });
+    await foldPairIntoSides(giv.id);
+
+    expect(await prisma.intensityAct.count({ where: { id: giv.id } })).toBe(0);
+    const act = await prisma.intensityAct.findUniqueOrThrow({
+      where: { id: rec.id },
+      select: { name: true, actletGroups: { select: { isSide: true } }, actlets: { select: { id: true, name: true, points: true } } },
+    });
+    expect(act.name).toBe(`${RUN} Fist`);
+    expect(act.actletGroups).toEqual([{ isSide: true }]);
+    const side = Object.fromEntries(act.actlets.map((x) => [x.name, x]));
+    expect([side.receiving?.points, side.giving?.points]).toEqual([0, -0.5]);
+    const marks = await prisma.contributionActMediaActlet.findMany({ where: { contributionActId: r.id }, select: { mediaItemId: true, actletId: true } });
+    expect(marks.map((m) => [m.mediaItemId, m.actletId]).sort()).toEqual(
+      [
+        [media[0], side.receiving!.id],
+        [media[1], side.giving!.id],
+      ].sort(),
+    );
+    expect((await getPersonIntensity(ids.person!)).peak?.value).toBe(before);
+
+    // A side group allows both sides on one photo ("both") — marking one does not replace the other
+    await applyActletToPhotos([ids.person!], side.giving!.id, [media[0]!]);
+    expect(await prisma.contributionActMediaActlet.count({ where: { contributionActId: r.id, mediaItemId: media[0]! } })).toBe(2);
+
+    await expect(previewFoldPair(ids.act!)).rejects.toThrow("not one side");
+    await prisma.contributionAct.delete({ where: { id: r.id } });
+  });
 });

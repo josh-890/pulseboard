@@ -283,3 +283,21 @@ variation vs modifier):
    describes the photo (framing, pose, object) stays a Composer tag.
 8. An existing act can be **made an actlet** of another act, losslessly (ticks, evidence and extras move; the old
    act goes).
+
+## Amendment 2026-11-29 — giving and receiving as sides
+
+The pairs of rule 6b (`X (giving)` / `X (receiving)`, two acts held together by their names) become **one act with
+sides**: an actlet group marked **side** (`IntensityActletGroup.isSide`) holding the actlets *receiving* (±0 — the act's
+level is the receiving one, as "receiving unless set" always was) and *giving* (the difference, negative too: Fisting
+giving −0.5). The levels of rule 6b are unchanged; only the shape is.
+
+- **Why actlets:** a person may give on one photo and receive on another in the same session, so the side needs a tick
+  per person, a mark per photo and points — what actlets already are. A field on the tick would rebuild them.
+- **In the viewer** a side group is not shown as chips: each chosen person keeps her side (giving · receiving · both,
+  kept while paging, ⇄ swaps), and picking the act ticks it for everyone with her side actlet marked on the photo; a
+  one-sided person's other side comes off. A side group allows both on one photo ("both"); other groups stay one per
+  photo.
+- **Folding a pair** (the act's panel, "Fold pair into sides…"): `X (receiving)` is renamed `X` (saved filters follow),
+  gets the side group, its ticks and photos are marked receiving; `X (giving)` moves in as the giving actlet
+  (ticks, photos, notes, extras, exclusions) and goes. Every value stays. Pairs not yet folded keep working as before.
+

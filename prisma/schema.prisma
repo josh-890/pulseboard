@@ -2127,6 +2127,9 @@ model IntensityActletGroup {
   actId     String
   act       IntensityAct      @relation(fields: [actId], references: [id], onDelete: Cascade)
   name      String
+  /// The person's side of the act (giving / receiving, 2026-11-29): the viewer
+  /// sets one per person, as a role kept while paging, instead of a chip
+  isSide    Boolean           @default(false)
   sortOrder Int               @default(0)
   actlets   IntensityActlet[]
   createdAt DateTime          @default(now())

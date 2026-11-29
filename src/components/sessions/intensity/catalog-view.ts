@@ -23,6 +23,7 @@ export function sessionIntensityCatalog(full: IntensityCatalog | null): SessionI
           points: x.points,
           groupId: x.groupId,
           tagIds: x.tags.map((t) => t.tagDefinition.id),
+          isSide: a.actletGroups.some((g) => g.id === x.groupId && g.isSide),
         })),
       })),
     })),
