@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, Layers, Link2 } from "lucide-react";
 import { toast } from "sonner";
+import { CompareAddPicker } from "@/components/atlas/compare-add-picker";
 import { LevelCompareColumn } from "@/components/atlas/level-compare-column";
 import { LevelOrderToggle } from "@/components/atlas/level-order-toggle";
 import { ZOOM_FIT, type ZoomView } from "@/components/media/zoomable-image";
@@ -12,11 +13,14 @@ import { TrailScope } from "@/components/shared/trail-scope";
 import { setEvidenceAnchorAction } from "@/lib/actions/intensity-actions";
 import { useStoredValue } from "@/lib/hooks/use-stored-value";
 import type { LevelOrder } from "@/lib/intensity-atlas";
+import { compareHref } from "@/lib/intensity-level-wall";
 import { cn } from "@/lib/utils";
-import type { CompareColumn, IntensityCompare } from "@/lib/services/intensity-atlas-service";
+import type { CompareCandidate, CompareColumn, IntensityCompare } from "@/lib/services/intensity-atlas-service";
 
 export type LevelCompareStageProps = {
   data: IntensityCompare;
+  /** Every entry rated — what "+ Add" offers */
+  candidates: CompareCandidate[];
 };
 
 type Cols = "2" | "3" | "4";
@@ -35,7 +39,7 @@ const WIDTH: Record<Cols, string> = {
 // Lightroom's Compare/Survey and a grading atlas's standard photographs in
 // one. Columns by level; a pinned one stays first and holds still while
 // Shift+←/→ pages the others; Link zoom couples the views.
-export function LevelCompareStage({ data }: LevelCompareStageProps) {
+export function LevelCompareStage({ data, candidates }: LevelCompareStageProps) {
   const router = useRouter();
   const [order, setOrder] = useStoredValue<LevelOrder>("atlas.intensity.order", "asc");
   const [cols, setCols] = useStoredValue<Cols>("atlas.compare.cols", "3");
@@ -48,6 +52,19 @@ export function LevelCompareStage({ data }: LevelCompareStageProps) {
   // The photo shown per column, by id — it holds when an anchor reorders the strip
   const [shown, setShown] = useState<Record<string, string>>({});
   const [view, setView] = useState<ZoomView>(ZOOM_FIT);
+  const [changing, startChange] = useTransition();
+
+  // Adding and removing rewrites the link — Back, a bookmark and a reload keep it
+  const keys = data.columns.map((c) => c.key);
+  const setKeys = (next: string[]) => startChange(() => router.replace(compareHref(next), { scroll: false }));
+  const add = (key: string) => {
+    setFocusKey(key);
+    setKeys([...keys, key]);
+  };
+  const remove = (key: string) => {
+    if (pinned === key) setPinned(null);
+    setKeys(keys.filter((k) => k !== key));
+  };
 
   const columns = useMemo(() => {
     const sorted = [...data.columns].sort((x, y) => (order === "asc" ? x.level - y.level : y.level - x.level) || x.name.localeCompare(y.name));
@@ -146,6 +163,7 @@ export function LevelCompareStage({ data }: LevelCompareStageProps) {
           >
             <Layers size={13} aria-hidden="true" /> Anchors stacked
           </button>
+          <CompareAddPicker candidates={candidates} chosen={keys} max={data.max} onAdd={add} disabled={changing} />
           <span className="ml-auto hidden text-[11px] text-muted-foreground lg:inline">
             1–4 column · ←/→ photo · Shift+←/→ all but the pinned · A anchor · double-click zoom
           </span>
@@ -153,13 +171,14 @@ export function LevelCompareStage({ data }: LevelCompareStageProps) {
 
         {columns.length === 0 ? (
           <div className="rounded-2xl border border-white/20 bg-card/70 p-12 text-center text-sm text-muted-foreground">
-            Nothing to compare — these entries have no photos (any more).{" "}
+            Nothing to compare yet — pick entries with <span className="font-medium text-foreground">+ Add</span>, or on the{" "}
             <Link href="/atlas/intensity/levels" className="underline underline-offset-2 hover:text-foreground">
               Level wall
             </Link>
+            .
           </div>
         ) : (
-          <div className="flex min-h-0 flex-1 snap-x gap-3 overflow-x-auto" data-testid="compare-stage">
+          <div className={cn("flex min-h-0 flex-1 snap-x gap-3 overflow-x-auto transition-opacity", changing && "opacity-60")} data-testid="compare-stage" aria-busy={changing}>
             {columns.map((c, i) => (
               <div key={c.key} className={cn("flex min-h-0 w-[calc((100%-0.75rem)/2)] shrink-0 flex-col", WIDTH[cols])}>
                 <LevelCompareColumn
@@ -171,6 +190,7 @@ export function LevelCompareStage({ data }: LevelCompareStageProps) {
                   onFocus={() => setFocusKey(c.key)}
                   pinned={pinned === c.key}
                   onPin={() => setPinned(pinned === c.key ? null : c.key)}
+                  onRemove={changing ? undefined : () => remove(c.key)}
                   stacked={stacked}
                   onAnchor={(p) => void anchor(c, p)}
                   view={linked ? view : undefined}

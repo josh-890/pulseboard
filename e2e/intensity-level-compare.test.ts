@@ -117,3 +117,35 @@ test("an Atlas act page compares its bands", async ({ page }) => {
   await page.getByRole("link", { name: "Compare bands" }).click();
   await expect(page.getByTestId("compare-column")).toHaveCount(2);
 });
+
+test("the stage adds any entry with + Add and removes one with ✕; the wall's tray is remembered", async ({ page }) => {
+  await page.goto(`/atlas/intensity/compare?e=${POSE.id}:`);
+  const cols = page.getByTestId("compare-column");
+  await expect(cols).toHaveCount(1);
+
+  // + Add, searched across scenarios: the kiss (G-G) and the arched pose
+  for (const name of [KISS.name, ARCH.name]) {
+    await page.getByRole("button", { name: "Add", exact: true }).click();
+    await page.getByPlaceholder("Act, actlet, scenario or level…").fill(name);
+    await page.getByTestId("compare-add-option").filter({ hasText: name }).first().click();
+  }
+  await expect(cols).toHaveCount(3);
+  await expect(page).toHaveURL(new RegExp(`${KISS.id}`));
+  await expect(page.getByTestId("compare-stage")).toContainText(`+0.5 ${ARCH.name}`);
+
+  // ✕ takes one off — the link follows
+  await cols.filter({ hasText: KISS.name }).getByRole("button", { name: /^Remove / }).click();
+  await expect(cols).toHaveCount(2);
+  await expect(page).not.toHaveURL(new RegExp(`${KISS.id}`));
+
+  // The tray survives leaving the wall
+  await page.goto("/atlas/intensity/levels");
+  await page.evaluate(() => localStorage.removeItem("atlas.levels.tray"));
+  await page.reload();
+  const entry = page.locator(`[data-act="${KISS.id}"]`).first().locator("..");
+  await entry.getByTestId("wall-compare-toggle").click();
+  await expect(page.getByTestId("compare-tray")).toContainText(KISS.name);
+  await page.goto("/atlas/intensity/levels");
+  await expect(page.getByTestId("compare-tray")).toContainText(KISS.name);
+  await page.getByTestId("compare-tray").getByRole("button", { name: "Clear" }).click();
+});

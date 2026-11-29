@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Pin, PinOff, Star } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pin, PinOff, Star, X } from "lucide-react";
 import { IntensityValue } from "@/components/intensity/intensity-value";
 import { ZoomableImage, type ZoomView } from "@/components/media/zoomable-image";
 import { IntensityStepInput } from "@/components/settings/intensity/intensity-step-input";
@@ -19,6 +19,8 @@ export type LevelCompareColumnProps = {
   onFocus: () => void;
   pinned: boolean;
   onPin: () => void;
+  /** Takes the entry off the stage (absent while a change is on its way) */
+  onRemove?: () => void;
   /** The column's anchors one under another instead of one photo */
   stacked: boolean;
   onAnchor: (photo: CompareColumn["photos"][number]) => void;
@@ -44,6 +46,7 @@ export function LevelCompareColumn({
   onFocus,
   pinned,
   onPin,
+  onRemove,
   stacked,
   onAnchor,
   view,
@@ -90,6 +93,9 @@ export function LevelCompareColumn({
           </div>
           <button type="button" onClick={onPin} aria-pressed={pinned} aria-label={pinned ? `Unpin ${c.name}` : `Pin ${c.name} as the reference`} title={pinned ? "Unpin" : "Pin as the reference — it stays first and holds still"} className={cn(ICON, pinned && "text-rose-500")}>
             {pinned ? <PinOff size={14} aria-hidden="true" /> : <Pin size={14} aria-hidden="true" />}
+          </button>
+          <button type="button" onClick={onRemove} disabled={!onRemove} aria-label={`Remove ${c.name} from the comparison`} title="Remove from the comparison" className={ICON}>
+            <X size={14} aria-hidden="true" />
           </button>
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">

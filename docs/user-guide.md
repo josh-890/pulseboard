@@ -448,8 +448,9 @@ The act pages check that the right photos carry an act; the **Level wall** (butt
 
 The wall shows where entries sit; to judge whether a step **holds**, open two to four of them large, next to each other — the way a grading atlas puts its standard photographs beside the case.
 
-- **From the wall**, an entry's panel offers three presets: **Its steps** (the act alone and all its combinations), **This level** (the same level in every scenario), **Neighbours** (the nearest level below and above in its scenario). Or pick freely: the **+** on an entry (on hover) puts it in the **compare tray** at the bottom; **Compare side by side** opens it from two entries.
+- **From the wall**, an entry's panel offers three presets: **Its steps** (the act alone and all its combinations), **This level** (the same level in every scenario), **Neighbours** (the nearest level below and above in its scenario). Or pick freely: the **+** on an entry (bottom right of its card) puts it in the **compare tray** at the bottom; **Compare side by side** opens it from two entries. The tray is remembered — it is still there when you come back to the wall.
 - **From an Atlas act page**: **Compare bands**.
+- **On the stage itself**: **+ Add** searches every act and combination rated, in any scenario (type a name, a scenario or a level — e.g. *Visible Pussy*, *Spread Legs*, *Showing Pussy*); the **✕** in a column's header takes it off. The link follows, so Back and a bookmark keep the selection. Up to eight entries.
 - Each **column** shows one photo large (anchors first, ★ in the strip below), its level and step, and the act's level and the actlets' points to edit — the columns re-sort by level when you change one. **←/→** or the strip pages a column; **1–4** picks the column the keys act on.
 - **📌 Pin** a column as your reference: it stays first and holds still while **Shift+←/→** pages all the others — measure each candidate against it.
 - **★** (or **A**) makes the photo shown an anchor of its band (up to three).

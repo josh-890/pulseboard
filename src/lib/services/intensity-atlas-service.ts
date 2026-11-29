@@ -262,7 +262,8 @@ export type IntensityLevelWall = {
 };
 
 /** The Level wall (2026-11-29): every act and combination rated, at its level, with its anchors or samples */
-export async function getIntensityLevelWall(): Promise<IntensityLevelWall> {
+/** Every act and combination rated (and, with `gaps`, the acts without a photo) */
+async function loadWallEntries(gaps: boolean) {
   const [max, scenarios, rows] = await Promise.all([
     getIntensityMax(),
     prisma.intensityScenario.findMany({
@@ -315,9 +316,13 @@ export async function getIntensityLevelWall(): Promise<IntensityLevelWall> {
       actletIds: r.actlets.map((x) => x.actletId).sort(),
       isAnchor: r.isAnchor,
     })),
-    true,
+    gaps,
   );
+  return { max, scenarios: scenarios.map((s) => ({ id: s.id, name: s.name })), entries };
+}
 
+export async function getIntensityLevelWall(): Promise<IntensityLevelWall> {
+  const { max, scenarios, entries } = await loadWallEntries(true);
   const ids = [
     ...new Set(entries.flatMap((e) => e.shown.map((x) => x.mediaItemId))),
   ];
@@ -339,12 +344,28 @@ export async function getIntensityLevelWall(): Promise<IntensityLevelWall> {
     if (url) thumbs[m.id] = { url, focalX: m.focalX, focalY: m.focalY };
   }
 
-  return {
-    max,
-    scenarios: scenarios.map((s) => ({ id: s.id, name: s.name })),
-    entries,
-    thumbs,
-  };
+  return { max, scenarios, entries, thumbs };
+}
+
+export type CompareCandidate = {
+  key: string;
+  name: string;
+  scenarioName: string;
+  level: number;
+  photos: number;
+};
+
+/** What the compare stage can add: every entry rated, by scenario and level */
+export async function getIntensityCompareCandidates(): Promise<CompareCandidate[]> {
+  const { scenarios, entries } = await loadWallEntries(false);
+  const scenarioName = new Map(scenarios.map((s) => [s.id, s.name]));
+  return entries.map((e) => ({
+    key: e.key,
+    name: e.name,
+    scenarioName: scenarioName.get(e.scenarioId) ?? "",
+    level: e.level,
+    photos: e.photos,
+  }));
 }
 
 export type CompareColumn = {

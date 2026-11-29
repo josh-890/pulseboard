@@ -92,7 +92,7 @@ export function LevelWallCard({ entry: e, thumbs, dim, family, selected, onHover
         data-testid="wall-compare-toggle"
         className={cn(
           "absolute bottom-1 right-1 rounded-md p-0.5 transition-opacity focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
-          comparing ? "bg-rose-500 text-white opacity-100" : "bg-background/80 text-muted-foreground opacity-0 hover:text-foreground group-hover/card:opacity-100",
+          comparing ? "bg-rose-500 text-white opacity-100" : "bg-background/80 text-muted-foreground opacity-50 hover:text-foreground group-hover/card:opacity-100 [@media(hover:none)]:opacity-100",
         )}
       >
         {comparing ? <Check size={12} aria-hidden="true" /> : <Plus size={12} aria-hidden="true" />}

@@ -34,10 +34,16 @@ export function IntensityLevelWall({ data }: IntensityLevelWallProps) {
   const [hovered, setHovered] = useState<string | null>(null);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const close = useCallback(() => setSelectedKey(null), []);
-  // The compare tray: entries picked with "+" to see side by side
-  const [tray, setTray] = useState<string[]>([]);
+  // The compare tray: entries picked with "+" to see side by side — remembered,
+  // so it is still there after a look at the stage or elsewhere
+  const [stored, setStored] = useStoredValue<string>("atlas.levels.tray", "");
+  const tray = useMemo(
+    () => stored.split(",").filter((k) => data.entries.some((e) => e.key === k && !e.gap)),
+    [stored, data.entries],
+  );
+  const setTray = (keys: string[]) => setStored(keys.join(","));
   const toggleTray = (key: string) =>
-    setTray((t) => (t.includes(key) ? t.filter((k) => k !== key) : t.length >= COMPARE_MAX ? t : [...t, key]));
+    setTray(tray.includes(key) ? tray.filter((k) => k !== key) : tray.length >= COMPARE_MAX ? tray : [...tray, key]);
 
   const entries = useMemo(() => data.entries.filter((e) => gaps || !e.gap), [data.entries, gaps]);
   const rows = useMemo(() => {

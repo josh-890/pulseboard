@@ -1,5 +1,5 @@
 import { withTenantFromHeaders } from "@/lib/tenant-context";
-import { getIntensityCompare } from "@/lib/services/intensity-atlas-service";
+import { getIntensityCompare, getIntensityCompareCandidates } from "@/lib/services/intensity-atlas-service";
 import { LevelCompareStage } from "@/components/atlas/level-compare-stage";
 import { parseCompareKeys } from "@/lib/intensity-level-wall";
 
@@ -13,7 +13,10 @@ export default async function IntensityComparePage({
 }) {
   return withTenantFromHeaders(async () => {
     const { e } = await searchParams;
-    const data = await getIntensityCompare(parseCompareKeys(e));
-    return <LevelCompareStage data={data} />;
+    const [data, candidates] = await Promise.all([
+      getIntensityCompare(parseCompareKeys(e)),
+      getIntensityCompareCandidates(),
+    ]);
+    return <LevelCompareStage data={data} candidates={candidates} />;
   });
 }
