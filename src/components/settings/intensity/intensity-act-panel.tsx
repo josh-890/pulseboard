@@ -32,6 +32,7 @@ import { IntensityStepInput } from "./intensity-step-input";
 import { useCatalogCall } from "./use-catalog-call";
 import { IntensityPanelShell } from "./intensity-panel-shell";
 import { IntensityActletsSection } from "./intensity-actlets-section";
+import { IntensityActToActlet } from "./intensity-act-to-actlet";
 
 export type IntensityActPanelProps = {
   act: IntensityCatalog["scenarios"][number]["acts"][number];
@@ -39,6 +40,8 @@ export type IntensityActPanelProps = {
   /** The top of the scale — a level goes up to half a step below */
   max: number;
   scenarios: { id: string; name: string }[];
+  /** Every other act — where this one can become an actlet (2026-11-29) */
+  targets: { id: string; name: string; level: number; scenarioName: string }[];
   onClose: () => void;
   /** The previous / next card in reading order; null at the end */
   onStep: (step: 1 | -1) => void;
@@ -56,6 +59,7 @@ export function IntensityActPanel({
   scenarioId,
   max,
   scenarios,
+  targets,
   onClose,
   onStep,
   canStep,
@@ -210,6 +214,7 @@ export function IntensityActPanel({
       </div>
 
       <div className="mt-auto border-t border-white/10 pt-3">
+        <IntensityActToActlet act={{ id: act.id, name: act.name, actletCount: act.actlets.length }} targets={targets} onDone={onClose} />
         <button
           type="button"
           onClick={() => setConfirming(true)}

@@ -200,6 +200,9 @@ export function IntensityCatalogEditor({
       scenarioId={selectedAct.scenarioId}
       max={max}
       scenarios={scenarios.map((s) => ({ id: s.id, name: s.name }))}
+      targets={scenarios.flatMap((s) =>
+        s.acts.filter((a) => a.id !== selectedAct.id).map((a) => ({ id: a.id, name: a.name, level: a.level, scenarioName: s.name })),
+      )}
       onClose={selection.close}
       onStep={step}
       canStep={canStep}

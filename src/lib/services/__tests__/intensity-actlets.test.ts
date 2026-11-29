@@ -185,4 +185,34 @@ describe("actlets", () => {
     await prisma.contributionAct.delete({ where: { id: ca.id } });
     await deleteIntensityActlet(a.id);
   });
+
+  it("an act made an actlet of another moves losslessly: ticks, photos (marked), extras — values unchanged at the keeping points", async () => {
+    const { convertActToActlet, previewActToActlet } = await import("@/lib/services/intensity-catalog-service");
+    const { getPersonIntensity } = await import("@/lib/services/intensity-service");
+    const from = await prisma.intensityAct.create({ data: { scenarioId: ids.scenario!, name: `${RUN} Fisting`, level: 6 } });
+    const extra = await prisma.intensityExtra.create({ data: { name: `${RUN} public`, points: 0.5 } });
+    const ca = await prisma.contributionAct.create({ data: { contributionId: ids.c!, actId: from.id, notes: "seen" } });
+    await prisma.contributionActMedia.createMany({ data: media.map((mediaItemId) => ({ contributionActId: ca.id, mediaItemId })) });
+    await prisma.contributionActExtra.create({ data: { contributionActId: ca.id, extraId: extra.id, mode: "ADD" } });
+    const before = (await getPersonIntensity(ids.person!)).peak?.value;
+
+    const preview = await previewActToActlet(from.id, ids.act!);
+    expect(preview).toMatchObject({ keepPoints: 1, ticks: 1, photos: 2, joins: 0 });
+    await convertActToActlet(from.id, ids.act!, "Fist", preview.keepPoints);
+
+    expect(await prisma.intensityAct.count({ where: { id: from.id } })).toBe(0);
+    const target = await prisma.contributionAct.findUniqueOrThrow({
+      where: { contributionId_actId: { contributionId: ids.c!, actId: ids.act! } },
+      select: { id: true, notes: true, actlets: true, media: { select: { mediaItemId: true, actlets: true } }, extras: true },
+    });
+    expect(target.notes).toBe("seen");
+    expect(target.actlets).toHaveLength(1);
+    expect(target.media.map((m) => [m.mediaItemId, m.actlets.length]).sort()).toEqual(media.map((m) => [m, 1]).sort());
+    expect(target.extras.map((e) => e.extraId)).toEqual([extra.id]);
+    expect((await getPersonIntensity(ids.person!)).peak?.value).toBe(before);
+
+    await expect(previewActToActlet(ids.act!, ids.act!)).rejects.toThrow("itself");
+    await prisma.contributionAct.delete({ where: { id: target.id } });
+    await prisma.intensityExtra.delete({ where: { id: extra.id } });
+  });
 });

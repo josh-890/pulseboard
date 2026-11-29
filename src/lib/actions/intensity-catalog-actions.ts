@@ -40,6 +40,8 @@ import {
   createIntensityActletGroup,
   renameIntensityActletGroup,
   deleteIntensityActletGroup,
+  previewActToActlet,
+  convertActToActlet,
 } from "@/lib/services/intensity-catalog-service";
 import type { IntensityActPlace } from "@/lib/services/intensity-catalog-service";
 import {
@@ -252,4 +254,19 @@ export async function renameIntensityActletGroupAction(id: string, name: string)
 }
 export async function deleteIntensityActletGroupAction(id: string) {
   return run(() => deleteIntensityActletGroup(id));
+}
+
+/** What making an act an actlet of another would move — read before asking */
+export async function previewActToActletAction(fromActId: string, toActId: string) {
+  return withTenantFromHeaders(async () => {
+    try {
+      return { success: true as const, preview: await previewActToActlet(fromActId, toActId) };
+    } catch (err) {
+      return { success: false as const, error: err instanceof Error ? err.message : "Unexpected error" };
+    }
+  });
+}
+/** Makes an act an actlet of another — its ticks and photos move along, the act goes */
+export async function convertActToActletAction(fromActId: string, toActId: string, name: string, points: number) {
+  return run(() => convertActToActlet(fromActId, toActId, name, points));
 }

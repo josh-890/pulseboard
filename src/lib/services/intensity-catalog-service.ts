@@ -559,6 +559,103 @@ export async function deleteIntensityActletGroup(id: string) {
   await prisma.intensityActletGroup.delete({ where: { id } });
 }
 
+// ─── An act made an actlet of another (2026-11-29) ──────────────────────────
+// Losslessly: every tick of the old act becomes the new actlet ticked on the
+// target act for the same person in the same session (ticked there if missing),
+// its evidence photos move along marked with the actlet, then the old act goes.
+
+export type ActToActletPreview = {
+  from: { name: string; level: number; scenario: string };
+  to: { name: string; level: number; scenario: string };
+  /** Points that keep every value as it was: the old level minus the target's */
+  keepPoints: number;
+  ticks: number;
+  photos: number;
+  /** Ticks where the target act is ticked already — they join it (its own extras win) */
+  joins: number;
+  /** Presets that hold the old act — it leaves them */
+  presets: number;
+  /** Sets that leave the old act out — kept only where the target act is new there */
+  exclusions: number;
+};
+
+async function checkActToActlet(fromActId: string, toActId: string) {
+  if (fromActId === toActId) throw new Error("An act cannot become an actlet of itself.");
+  const [from, to] = await Promise.all([
+    prisma.intensityAct.findUniqueOrThrow({
+      where: { id: fromActId },
+      select: { name: true, level: true, scenario: { select: { name: true } }, _count: { select: { actlets: true } } },
+    }),
+    prisma.intensityAct.findUniqueOrThrow({ where: { id: toActId }, select: { name: true, level: true, scenario: { select: { name: true } } } }),
+  ]);
+  if (from._count.actlets > 0) throw new Error(`${from.name} has actlets of its own — remove them first.`);
+  return { from, to };
+}
+
+export async function previewActToActlet(fromActId: string, toActId: string): Promise<ActToActletPreview> {
+  const { from, to } = await checkActToActlet(fromActId, toActId);
+  const [ticks, photos, joins, presets, exclusions] = await Promise.all([
+    prisma.contributionAct.count({ where: { actId: fromActId } }),
+    prisma.contributionActMedia.count({ where: { contributionAct: { actId: fromActId } } }),
+    prisma.contributionAct.count({ where: { actId: fromActId, contribution: { intensityActs: { some: { actId: toActId } } } } }),
+    prisma.intensityPresetAct.count({ where: { actId: fromActId } }),
+    prisma.setActExclusion.count({ where: { contributionAct: { actId: fromActId } } }),
+  ]);
+  return {
+    from: { name: from.name, level: from.level, scenario: from.scenario.name },
+    to: { name: to.name, level: to.level, scenario: to.scenario.name },
+    keepPoints: from.level - to.level,
+    ticks,
+    photos,
+    joins,
+    presets,
+    exclusions,
+  };
+}
+
+export async function convertActToActlet(fromActId: string, toActId: string, name: string, points: number) {
+  checkPoints(points);
+  const { from } = await checkActToActlet(fromActId, toActId);
+  return prisma.$transaction(async (tx) => {
+    const sortOrder = await nextSortOrder(tx.intensityActlet.aggregate({ where: { actId: toActId }, _max: { sortOrder: true } }));
+    const actlet = await tx.intensityActlet.create({ data: { actId: toActId, name: cleanName(name), points, description: null, sortOrder } });
+    const olds = await tx.contributionAct.findMany({
+      where: { actId: fromActId },
+      select: {
+        id: true,
+        contributionId: true,
+        notes: true,
+        presetId: true,
+        extras: { select: { extraId: true, mode: true } },
+        media: { select: { mediaItemId: true } },
+        setExclusions: { select: { setId: true } },
+      },
+    });
+    for (const old of olds) {
+      let target = await tx.contributionAct.findUnique({ where: { contributionId_actId: { contributionId: old.contributionId, actId: toActId } } });
+      if (!target) {
+        target = await tx.contributionAct.create({ data: { contributionId: old.contributionId, actId: toActId, notes: old.notes, presetId: old.presetId } });
+        if (old.extras.length) await tx.contributionActExtra.createMany({ data: old.extras.map((e) => ({ contributionActId: target!.id, ...e })) });
+        if (old.setExclusions.length) {
+          await tx.setActExclusion.createMany({ data: old.setExclusions.map((x) => ({ setId: x.setId, contributionActId: target!.id })) });
+        }
+      } else if (!target.notes && old.notes) {
+        await tx.contributionAct.update({ where: { id: target.id }, data: { notes: old.notes } });
+      }
+      await tx.contributionActActlet.create({ data: { contributionActId: target.id, actletId: actlet.id } });
+      if (old.media.length) {
+        const data = old.media.map((m) => ({ contributionActId: target!.id, mediaItemId: m.mediaItemId }));
+        await tx.contributionActMedia.createMany({ data, skipDuplicates: true });
+        await tx.contributionActMediaActlet.createMany({ data: data.map((d) => ({ ...d, actletId: actlet.id })), skipDuplicates: true });
+      }
+    }
+    // The old act's ticks go (their evidence, extras and exclusions with them — all carried over above), then the act
+    await tx.contributionAct.deleteMany({ where: { actId: fromActId } });
+    await tx.intensityAct.delete({ where: { id: fromActId } });
+    return { actletId: actlet.id, moved: olds.length, from: from.name };
+  });
+}
+
 // ─── Extra groups ────────────────────────────────────────────────────────────
 
 export async function createIntensityExtraGroup(name: string) {
