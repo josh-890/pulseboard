@@ -139,7 +139,10 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, onArm }
     : rowsOf(scenarios.find((s) => s.id === tab) ?? { id: "", name: "", acts: [] }, "");
   const at = Math.min(active, Math.max(0, rows.length - 1));
   // The highlighted row is a giving/receiving pair: the people show their side
-  const activePair = !!rows[at]?.pair || !!rows[at]?.sides;
+  // The people's sides show while the list holds an act with sides (or a pair) — not only
+  // while one is highlighted: they sit above the list, so following the hover would shift
+  // the rows under the pointer and flicker (2026-11-29)
+  const activePair = rows.some((r) => r.pair || r.sides);
 
   useEffect(() => {
     listRef.current?.querySelector<HTMLElement>(`[data-row="${at}"]`)?.scrollIntoView({ block: "nearest" });

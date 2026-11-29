@@ -150,6 +150,14 @@ const marked = async (c: string, actletId: string) =>
 test("an act with sides: each person's side picks her side actlet in one step; ⇄ swaps; switching takes the other side off", async ({ page }) => {
   const picker = await openViewer(page, 0);
   await picker.getByRole("button", { name: `${Q.name} (${Q.icg})` }).click();
+  // On the G-G tab the sides stand above the list whatever is hovered — no rows shift under the pointer
+  await picker.getByRole("tab", { name: "G-G" }).click();
+  const sides = picker.getByRole("group", { name: "Who gives, who receives" });
+  await expect(sides).toBeVisible();
+  const before = await picker.getByRole("option").first().boundingBox();
+  await picker.getByRole("option").first().hover();
+  await expect(sides).toBeVisible();
+  expect((await picker.getByRole("option").first().boundingBox())?.y).toBe(before?.y);
   await picker.getByLabel("Find an act").fill(SIDED.name);
   await expect(picker.getByRole("option")).toHaveCount(1);
   // The sides are set per person, not as chips
