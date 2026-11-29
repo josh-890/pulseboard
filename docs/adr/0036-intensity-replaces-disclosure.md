@@ -318,6 +318,11 @@ stands out and is fixed on the spot.
 - **Anchors** (rater calibration against drift): up to three photos per band are its reference — the act with exactly
   these marks. Kept as `ContributionActMedia.isAnchor`, on the evidence link itself: the band follows from the link's
   marks, and when the link goes the anchor goes (no second store to clean up). Merges and "Make actlet of…" carry it.
+- **Level wall** (`/atlas/intensity/levels`, 2026-11-29): the check of the catalog's calibration rather than of the
+  photos — a row per half step, a column per scenario, every band rated at its level with its anchors (else the
+  latest photos, marked as samples); combinations show their step ("+0.5 Arched"), pointing lights up an act's
+  family. Moving an entry edits the act's level or an actlet's points in place — the same catalog edit, so every
+  rating follows on read; no drag, as a dropped entry would not say which of the two to change.
   The Atlas shows a band's anchors as a strip above it.
 - Not kept: no "checked on" state — the Atlas is a view.
 - Still to come: anchors as a preview in the viewer's act picker, and a level wall (the act ↔ level relation across

@@ -434,6 +434,16 @@ A level is never typed — it follows from the act you pick. So the way to check
 - **Anchors** — your yardstick: the ★ on a tile (on hover) makes the photo a reference of its band, up to **three per band**. A band's anchors stand larger above it, so every new photo is measured against them. Click ★ again to take it off; taking the photo off the act takes the anchor too.
 - From elsewhere: **Check in Atlas** in the catalog's act panel, or the grid icon on an act card of a person's Intensity tab (it opens at that combination).
 
+#### Checking the levels themselves — the Level wall
+
+The act pages check that the right photos carry an act; the **Level wall** (button next to Rising / Falling in the Atlas's Intensity section) checks that the **acts sit at the right levels**. It is a table: a **row per level** (every half step, empty ones thin, so distances read true), a **column per scenario** (Solo, G-G, …). Every act and every act · actlet combination you have rated stands in its cell with its **anchors** — or, while it has none, its three latest photos as dashed **samples**.
+
+- **Down a column**: are the steps right within a scenario? A combination shows its step, e.g. **+0.5 Arched** under *Pose*.
+- **Across a row**: is the same level as intense in another scenario?
+- **Point at an entry** (or focus it): its act's whole family lights up — the act and all its combinations — and everything else dims, so you see one act's steps against its neighbours.
+- **Click an entry** to open its panel (from the right; on a phone from below): the photos larger, the act's **level** and the **points** of its actlets, editable as in the catalog. It says beforehand how many entries a change moves; after it the entry jumps to its new row while the panel stays open. **All its photos** opens the band in the Atlas. Esc closes it.
+- **Show catalog gaps** adds the catalog's acts that have no photo yet, empty, at their level.
+
 #### Sharper aligned images from the originals (HD re-bake)
 
 To save space, Pulseboard stores a downscaled (≤4000px) version of each photo, not the original. That's fine normally — but when a template **zooms into a small locus** (eyes especially), the aligned image can look a touch soft, because it was cropped from the downscaled copy.

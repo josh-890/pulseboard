@@ -14,6 +14,11 @@ import {
   type AtlasLink,
 } from "@/lib/intensity-atlas";
 import {
+  levelWallEntries,
+  type WallAct,
+  type WallEntry,
+} from "@/lib/intensity-level-wall";
+import {
   getHeadshotsForPersons,
   getMediaGalleryItemsByIds,
 } from "@/lib/services/media-service";
@@ -241,5 +246,103 @@ export async function getIntensityAtlasAct(
         items.map((it) => it.sessionId).filter((id): id is string => !!id),
       ),
     ],
+  };
+}
+
+export type IntensityLevelWall = {
+  max: number;
+  scenarios: { id: string; name: string }[];
+  /** Every band rated, and every act with no photo yet (`gap`) — the page shows those on request */
+  entries: WallEntry[];
+  /** The photos the entries show */
+  thumbs: Record<
+    string,
+    { url: string; focalX: number | null; focalY: number | null }
+  >;
+};
+
+/** The Level wall (2026-11-29): every act and combination rated, at its level, with its anchors or samples */
+export async function getIntensityLevelWall(): Promise<IntensityLevelWall> {
+  const [max, scenarios, rows] = await Promise.all([
+    getIntensityMax(),
+    prisma.intensityScenario.findMany({
+      orderBy: { sortOrder: "asc" },
+      select: {
+        id: true,
+        name: true,
+        acts: {
+          orderBy: [{ level: "asc" }, { sortOrder: "asc" }],
+          select: {
+            id: true,
+            name: true,
+            level: true,
+            actlets: {
+              orderBy: { sortOrder: "asc" },
+              select: { id: true, name: true, points: true },
+            },
+          },
+        },
+      },
+    }),
+    prisma.contributionActMedia.findMany({
+      select: {
+        contributionActId: true,
+        mediaItemId: true,
+        isAnchor: true,
+        actlets: { select: { actletId: true } },
+        contributionAct: {
+          select: {
+            actId: true,
+            contribution: { select: { personId: true } },
+          },
+        },
+      },
+      // The newest rated first — samples are the latest
+      orderBy: [{ createdAt: "desc" }, { mediaItemId: "asc" }],
+    }),
+  ]);
+
+  const acts: WallAct[] = scenarios.flatMap((s) =>
+    s.acts.map((a) => ({ ...a, scenarioId: s.id })),
+  );
+  const entries = levelWallEntries(
+    acts,
+    rows.map((r) => ({
+      actId: r.contributionAct.actId,
+      contributionActId: r.contributionActId,
+      mediaItemId: r.mediaItemId,
+      personId: r.contributionAct.contribution.personId,
+      actletIds: r.actlets.map((x) => x.actletId).sort(),
+      isAnchor: r.isAnchor,
+    })),
+    true,
+  );
+
+  const ids = [
+    ...new Set(entries.flatMap((e) => e.shown.map((x) => x.mediaItemId))),
+  ];
+  const media = ids.length
+    ? await prisma.mediaItem.findMany({
+        where: { id: { in: ids } },
+        select: {
+          id: true,
+          variants: true,
+          fileRef: true,
+          focalX: true,
+          focalY: true,
+        },
+      })
+    : [];
+  const thumbs: IntensityLevelWall["thumbs"] = {};
+  for (const m of media) {
+    const url = thumbOf(m.variants, m.fileRef);
+    if (url) thumbs[m.id] = { url, focalX: m.focalX, focalY: m.focalY };
+  }
+
+  return {
+    max,
+    scenarios: scenarios.map((s) => ({ id: s.id, name: s.name })),
+    entries,
+    thumbs,
   };
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronRight, Gauge } from "lucide-react";
+import { ChevronRight, Gauge, Rows3 } from "lucide-react";
 import { LevelOrderToggle } from "@/components/atlas/level-order-toggle";
 import { IntensityValue } from "@/components/intensity/intensity-value";
 import { useStoredValue } from "@/lib/hooks/use-stored-value";
@@ -44,7 +44,14 @@ export function IntensityAtlasIndexSection({
             {index.photos === 1 ? "" : "s"}
           </p>
         </div>
-        <div className="ml-auto">
+        <div className="ml-auto flex items-center gap-2">
+          <Link
+            href="/atlas/intensity/levels"
+            className="bg-background/60 text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex items-center gap-1.5 rounded-lg border border-white/15 px-2.5 py-1.5 text-xs transition-colors hover:bg-white/10 focus-visible:ring-1 focus-visible:outline-none"
+            title="All acts at their levels, side by side — are the levels right?"
+          >
+            <Rows3 size={13} aria-hidden="true" /> Level wall
+          </Link>
           <LevelOrderToggle order={order} onChange={setOrder} />
         </div>
       </div>
