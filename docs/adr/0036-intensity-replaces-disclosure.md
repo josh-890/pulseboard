@@ -301,3 +301,19 @@ giving −0.5). The levels of rule 6b are unchanged; only the shape is.
   gets the side group, its ticks and photos are marked receiving; `X (giving)` moves in as the giving actlet
   (ticks, photos, notes, extras, exclusions) and goes. Every value stays. Pairs not yet folded keep working as before.
 
+
+## Amendment 2026-11-29 — the Intensity Atlas (checking the ratings)
+
+A level is never typed: it follows from the act chosen (+ actlets, extras). So the commonest inconsistency is a photo
+under the wrong act, and the check is the one label QA uses — one class in a grid, same next to same, the outlier
+stands out and is fixed on the spot.
+
+- **`/atlas` → Intensity**: every act with evidence photos, per scenario, highest first (photos · people · thumbs).
+  **`/atlas/intensity/[actId]`**: every evidence photo of the act across people and sets, **banded by combination**
+  (the act alone, then act · actlet(s) at their lifted level — the same key as the person's ladder), switchable to
+  **by person**. Generated, never curated, like the locus Atlas (ADR-0014).
+- **Correcting there**: the viewer rates as in a set (A, P — the intensity of every session shown is loaded);
+  selected photos take another act (**Act…**, the same picker) or come **off the act** — exactly those evidence links,
+  the ticks stay, the photo's marks for the act go with it and come back with Undo.
+- Not kept: no "checked on" state — the Atlas is a view.
+- Still to come: anchors (reference photos per band), and a level wall (the act ↔ level relation across acts).

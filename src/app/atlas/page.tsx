@@ -3,12 +3,14 @@ import Link from "next/link";
 import Image from "next/image";
 import { LayoutGrid, Frame, ChevronRight } from "lucide-react";
 import { getAtlasLocusCategories } from "@/lib/services/atlas-service";
+import { getIntensityAtlasIndex } from "@/lib/services/intensity-atlas-service";
+import { IntensityAtlasIndexSection } from "@/components/atlas/intensity-atlas-index";
 
 export const dynamic = "force-dynamic";
 
 export default async function AtlasPage() {
   return withTenantFromHeaders(async () => {
-    const categories = await getAtlasLocusCategories();
+    const [categories, intensity] = await Promise.all([getAtlasLocusCategories(), getIntensityAtlasIndex()]);
     const total = categories.reduce((n, c) => n + c.alignedCount, 0);
 
     return (
@@ -78,6 +80,7 @@ export default async function AtlasPage() {
             ))}
           </div>
         )}
+        {intensity.scenarios.length > 0 && <IntensityAtlasIndexSection index={intensity} />}
       </div>
     );
   });

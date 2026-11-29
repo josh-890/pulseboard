@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { LayoutGrid } from "lucide-react";
 import { cn, focalStyle, formatPartialDateISO } from "@/lib/utils";
 import type { BandAct } from "./act-sequence";
 
@@ -39,8 +41,12 @@ export function IntensityActCard({ act, onOpen }: IntensityActCardProps) {
 
   const tiles = photos.slice(0, 3);
   const more = photos.length - tiles.length;
+  // The act across everyone in the Atlas (2026-11-29) — at this combination's band
+  const plus = entry.id.indexOf("+");
+  const atlasHref = plus < 0 ? `/atlas/intensity/${entry.id}` : `/atlas/intensity/${entry.id.slice(0, plus)}#band-${entry.id.slice(plus + 1)}`;
   return (
-    <button
+    <div className="group/card relative">
+      <button
       type="button"
       onClick={() => onOpen((owned[0] ?? photos[0]!).id)}
       aria-label={`${entry.name} — ${plural(photos.length, "photo")}, open in the viewer`}
@@ -78,5 +84,14 @@ export function IntensityActCard({ act, onOpen }: IntensityActCardProps) {
         </span>
       </span>
     </button>
+      <Link
+        href={atlasHref}
+        aria-label={`${entry.name} across everyone, in the Atlas`}
+        title="Compare across everyone in the Atlas"
+        className="absolute right-1.5 top-1.5 rounded-md bg-black/55 p-1 text-white/85 opacity-0 transition-opacity hover:text-white focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-hover/card:opacity-100 [@media(hover:none)]:opacity-100"
+      >
+        <LayoutGrid size={13} aria-hidden="true" />
+      </Link>
+    </div>
   );
 }

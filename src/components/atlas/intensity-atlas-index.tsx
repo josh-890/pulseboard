@@ -1,0 +1,109 @@
+import Link from "next/link";
+import { ChevronRight, Gauge } from "lucide-react";
+import { IntensityValue } from "@/components/intensity/intensity-value";
+import { focalStyle } from "@/lib/utils";
+import type { IntensityAtlasIndex } from "@/lib/services/intensity-atlas-service";
+
+export type IntensityAtlasIndexSectionProps = {
+  index: IntensityAtlasIndex;
+};
+
+// The Atlas's Intensity section (2026-11-29): every act with evidence photos,
+// per scenario, highest first — each opens its grid across people and sets,
+// to check that the photos rated with it belong together.
+export function IntensityAtlasIndexSection({
+  index,
+}: IntensityAtlasIndexSectionProps) {
+  const acts = index.scenarios.reduce((n, s) => n + s.acts.length, 0);
+  return (
+    <section className="space-y-4" aria-labelledby="atlas-intensity">
+      <div className="flex items-center gap-3 pt-2">
+        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-500/15">
+          <Gauge size={18} className="text-rose-500" aria-hidden="true" />
+        </div>
+        <div>
+          <h2
+            id="atlas-intensity"
+            className="text-lg leading-tight font-semibold"
+          >
+            Intensity
+          </h2>
+          <p className="text-muted-foreground text-sm">
+            Per act, its photos across people and sets — do they belong
+            together? {acts} act{acts === 1 ? "" : "s"} · {index.photos} photo
+            {index.photos === 1 ? "" : "s"}
+          </p>
+        </div>
+      </div>
+
+      {index.scenarios.map((s) => (
+        <div key={s.id} className="space-y-2">
+          <h3 className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
+            {s.name}
+          </h3>
+          <ul
+            className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+            aria-label={`Acts of ${s.name}`}
+          >
+            {s.acts.map((a) => (
+              <li key={a.id}>
+                <Link
+                  href={`/atlas/intensity/${a.id}`}
+                  className="group bg-card/70 focus-visible:ring-ring block rounded-2xl border border-white/20 p-3 shadow-md backdrop-blur-sm transition-colors hover:border-rose-500/40 focus-visible:ring-2 focus-visible:outline-none"
+                  data-testid="atlas-intensity-act"
+                >
+                  <div className="mb-2 flex items-center gap-2">
+                    <IntensityValue
+                      value={a.level}
+                      max={index.max}
+                      className="text-xs"
+                    />
+                    <span className="min-w-0 flex-1 truncate text-sm font-medium">
+                      {a.name}
+                    </span>
+                    <span className="text-muted-foreground flex shrink-0 items-center gap-0.5 text-xs">
+                      {a.photos} · {a.people}{" "}
+                      {a.people === 1 ? "person" : "people"}
+                      <ChevronRight
+                        size={13}
+                        className="transition-transform group-hover:translate-x-0.5"
+                        aria-hidden="true"
+                      />
+                    </span>
+                  </div>
+                  <div className="flex gap-1">
+                    {a.thumbs.map((t, i) => (
+                      <div
+                        key={i}
+                        className="bg-muted/30 relative aspect-[3/4] flex-1 overflow-hidden rounded-md"
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element -- MinIO variants, sized by the box */}
+                        <img
+                          src={t.url}
+                          alt=""
+                          loading="lazy"
+                          className="absolute inset-0 h-full w-full object-cover"
+                          style={focalStyle(t.focalX, t.focalY)}
+                        />
+                      </div>
+                    ))}
+                    {Array.from(
+                      { length: Math.max(0, 4 - a.thumbs.length) },
+                      (_, i) => (
+                        <div
+                          key={`e${i}`}
+                          className="bg-muted/10 aspect-[3/4] flex-1 rounded-md border border-dashed border-white/10"
+                          aria-hidden="true"
+                        />
+                      ),
+                    )}
+                  </div>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </section>
+  );
+}

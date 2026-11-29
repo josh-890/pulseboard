@@ -419,6 +419,57 @@ export async function unlinkActFromPhotos(personIds: string[], actId: string, me
   });
 }
 
+/** Evidence links taken off, as they were — with their actlet marks — so they can be put back */
+export type EvidenceUndo = { links: { contributionActId: string; mediaItemId: string; actletIds: string[] }[] };
+
+/**
+ * Takes exact evidence links off (the Intensity Atlas, 2026-11-29): a photo
+ * that does not belong to the act, for the people it was linked for. The
+ * ticks stay; the photo's actlet marks for the act go with it (cascade) and
+ * come back with the undo.
+ */
+export async function removeEvidenceLinks(links: { contributionActId: string; mediaItemId: string }[]): Promise<{ undo: EvidenceUndo; sessionIds: string[] }> {
+  if (links.length === 0) return { undo: { links: [] }, sessionIds: [] };
+  return prisma.$transaction(async (tx) => {
+    const where = { OR: links.map((l) => ({ contributionActId: l.contributionActId, mediaItemId: l.mediaItemId })) };
+    const rows = await tx.contributionActMedia.findMany({
+      where,
+      select: { contributionActId: true, mediaItemId: true, actlets: { select: { actletId: true } }, mediaItem: { select: { sessionId: true } } },
+    });
+    await tx.contributionActMedia.deleteMany({ where });
+    return {
+      undo: { links: rows.map((r) => ({ contributionActId: r.contributionActId, mediaItemId: r.mediaItemId, actletIds: r.actlets.map((x) => x.actletId) })) },
+      sessionIds: [...new Set(rows.map((r) => r.mediaItem.sessionId))],
+    };
+  });
+}
+
+/** Puts `removeEvidenceLinks` back: the links whose tick is still there, with the marks whose actlet still exists */
+export async function restoreEvidenceLinks(undo: EvidenceUndo): Promise<{ sessionIds: string[] }> {
+  if (undo.links.length === 0) return { sessionIds: [] };
+  return prisma.$transaction(async (tx) => {
+    const ticks = new Set(
+      (await tx.contributionAct.findMany({ where: { id: { in: [...new Set(undo.links.map((l) => l.contributionActId))] } }, select: { id: true } })).map((t) => t.id),
+    );
+    const links = undo.links.filter((l) => ticks.has(l.contributionActId));
+    await tx.contributionActMedia.createMany({ data: links.map((l) => ({ contributionActId: l.contributionActId, mediaItemId: l.mediaItemId })), skipDuplicates: true });
+    const actlets = new Set(
+      (await tx.intensityActlet.findMany({ where: { id: { in: [...new Set(links.flatMap((l) => l.actletIds))] } }, select: { id: true } })).map((x) => x.id),
+    );
+    const marks = links.flatMap((l) => l.actletIds.filter((id) => actlets.has(id)).map((actletId) => ({ contributionActId: l.contributionActId, mediaItemId: l.mediaItemId, actletId })));
+    if (marks.length) {
+      // A mark needs its actlet ticked on the act
+      await tx.contributionActActlet.createMany({
+        data: [...new Map(marks.map((m) => [`${m.contributionActId}:${m.actletId}`, { contributionActId: m.contributionActId, actletId: m.actletId }])).values()],
+        skipDuplicates: true,
+      });
+      await tx.contributionActMediaActlet.createMany({ data: marks, skipDuplicates: true });
+    }
+    const media = await tx.mediaItem.findMany({ where: { id: { in: links.map((l) => l.mediaItemId) } }, distinct: ["sessionId"], select: { sessionId: true } });
+    return { sessionIds: media.map((m) => m.sessionId) };
+  });
+}
+
 /** Takes an `applyActToPhotos` back: its links go, then the acts it ticked — unless they have photos again */
 export async function undoApplyActToPhotos(undo: PhotoActUndo) {
   await prisma.$transaction(async (tx) => {

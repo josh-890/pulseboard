@@ -424,6 +424,15 @@ The **Atlas** (sidebar) is the pay-off: pick a locus and see **every person's al
 
 **Avatar** (next to the filter, on by default): each image carries a small round avatar of the person it belongs to — on the tiles and in the lightbox, so you still know whose eyes or pose you are looking at while paging across people. The four arrows next to it put the avatar in a corner of your choice (top left by default); **S · M · L** set its size (tiles 36 / 56 / 80 px, lightbox 80 / 128 / 192 px; S by default). All three are remembered in this browser for every Atlas category.
 
+#### Checking your ratings — the Intensity Atlas
+
+A level is never typed — it follows from the act you pick. So the way to check your ratings is to look at **one act across everyone**: below the loci, the Atlas lists every act that has photos, per scenario, highest first. Open one to see **all its photos from every person and set**, in bands: the act alone, then each combination with actlets (*Cunnilingus · giving*, *… · unusual position*) at the level they lift it to. Same next to same — a photo that does not belong stands out. **By person** groups the same photos per person instead (do you rate someone more strictly?).
+
+- **Click a photo** to open the viewer: it rates as in a set — **A** opens the act picker, **P** paints an armed act, the pill shows the photo's level. When you close the viewer the bands update.
+- **Select** turns clicks into a selection: **Act…** gives the selected photos another act (the usual picker), **Off ‹act›** takes them off this act — the act stays ticked for the session, the photo's actlet marks for it go — with **Undo**, which brings the marks back too. Esc or **Done** ends selecting.
+- Each tile carries the photo's level pill (hover names all its acts) and the person's avatar (the Atlas's Avatar switch).
+- From elsewhere: **Check in Atlas** in the catalog's act panel, or the grid icon on an act card of a person's Intensity tab (it opens at that combination).
+
 #### Sharper aligned images from the originals (HD re-bake)
 
 To save space, Pulseboard stores a downscaled (≤4000px) version of each photo, not the original. That's fine normally — but when a template **zooms into a small locus** (eyes especially), the aligned image can look a touch soft, because it was cropped from the downscaled copy.

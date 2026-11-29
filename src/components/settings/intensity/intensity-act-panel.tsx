@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Loader2, Trash2 } from "lucide-react";
+import { LayoutGrid, Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -215,6 +215,13 @@ export function IntensityActPanel({
       </div>
 
       <div className="mt-auto border-t border-white/10 pt-3">
+        <Link
+          href={`/atlas/intensity/${act.id}`}
+          title="Its photos across people and sets — do they belong together?"
+          className="text-muted-foreground hover:text-foreground hover:bg-muted/40 inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-sm"
+        >
+          <LayoutGrid size={14} aria-hidden="true" /> Check in Atlas
+        </Link>
         <IntensityActToActlet act={{ id: act.id, name: act.name, actletCount: act.actlets.length }} targets={targets} onDone={onClose} />
         {/ \((giving|receiving)\)$/.test(act.name) && <IntensityFoldPair act={{ id: act.id, name: act.name }} onDone={onClose} />}
         <button

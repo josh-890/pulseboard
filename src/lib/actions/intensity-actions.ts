@@ -27,6 +27,10 @@ import {
   undoIntensityPreset,
   unlinkActFromPhotos,
   unmarkActletFromPhotos,
+  removeEvidenceLinks,
+  restoreEvidenceLinks,
+  getSessionIntensity,
+  type EvidenceUndo,
   type PhotoActUndo,
   type PhotoActletUndo,
   type PresetUndo,
@@ -39,6 +43,9 @@ import {
   type BulkEntity,
 } from "@/lib/services/intensity-bulk-service";
 import { prisma } from "@/lib/db";
+import { getIntensityCatalog } from "@/lib/services/intensity-catalog-service";
+import { sessionIntensityCatalog } from "@/components/sessions/intensity/catalog-view";
+import { buildPhotoIntensity, type PhotoIntensityData } from "@/components/intensity/photo-intensity";
 import type { SimpleActionResult } from "@/lib/types";
 
 // Intensity on a session (ADR-0036, slice 2): extras per person, acts ticked,
@@ -336,5 +343,57 @@ export async function setContributionActActletAction(contributionActId: string, 
     const session = await getContributionActSessionId(contributionActId);
     await setContributionActActlet(contributionActId, actletId, ticked);
     return [session];
+  });
+}
+
+// The Intensity Atlas (2026-11-29): an act's photos across people and sets —
+// a photo that does not belong is taken off (with Undo), and the viewer rates
+// as in a set, which needs the intensity of every session shown.
+
+/** Takes exact evidence links off — the ticks stay; returns what to put back */
+export async function removeEvidenceLinksAction(
+  links: { contributionActId: string; mediaItemId: string }[],
+): Promise<SimpleActionResult & { undo?: EvidenceUndo }> {
+  return withTenantFromHeaders(async () => {
+    try {
+      const r = await removeEvidenceLinks(links);
+      await revalidateSessions(r.sessionIds);
+      revalidatePath("/atlas", "layout");
+      return { success: true, undo: r.undo };
+    } catch (err) {
+      console.error("intensity", err);
+      return { success: false, error: err instanceof Error ? err.message : "Unexpected error" };
+    }
+  });
+}
+
+export async function restoreEvidenceLinksAction(undo: EvidenceUndo): Promise<SimpleActionResult> {
+  return withTenantFromHeaders(async () => {
+    try {
+      const r = await restoreEvidenceLinks(undo);
+      await revalidateSessions(r.sessionIds);
+      revalidatePath("/atlas", "layout");
+      return { success: true };
+    } catch (err) {
+      console.error("intensity", err);
+      return { success: false, error: err instanceof Error ? err.message : "Unexpected error" };
+    }
+  });
+}
+
+/** The photo intensity of these sessions — what the viewer and "Act…" rate with, across sessions */
+export async function getPhotoIntensityForSessionsAction(sessionIds: string[]): Promise<PhotoIntensityData | null> {
+  return withTenantFromHeaders(async () => {
+    const catalog = sessionIntensityCatalog(await getIntensityCatalog());
+    if (!catalog) return null;
+    const ids = [...new Set(sessionIds)];
+    const sessions: { id: string; contributions: Awaited<ReturnType<typeof getSessionIntensity>> }[] = [];
+    // A few at a time — an act can be on photos of many sessions
+    for (let i = 0; i < ids.length; i += 8) {
+      const chunk = ids.slice(i, i + 8);
+      const loaded = await Promise.all(chunk.map(async (id) => ({ id, contributions: await getSessionIntensity(id) })));
+      sessions.push(...loaded);
+    }
+    return buildPhotoIntensity(catalog, sessions);
   });
 }
