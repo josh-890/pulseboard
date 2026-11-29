@@ -108,7 +108,7 @@ export async function getIntensityAtlasIndex(): Promise<IntensityAtlasIndex> {
         name: s.name,
         acts: s.acts
           .filter((a) => byAct.has(a.id))
-          .sort((x, y) => y.level - x.level || x.sortOrder - y.sortOrder)
+          .sort((x, y) => x.level - y.level || x.sortOrder - y.sortOrder)
           .map((a) => {
             const e = byAct.get(a.id)!;
             return {

@@ -37,8 +37,8 @@ export const comboKey = (actletIds: string[]) =>
   [...actletIds].sort().join("+");
 
 /**
- * The bands of an act: one per combination present, the act alone first, then
- * highest first. Links keep their order (the caller sorts them); a photo shows
+ * The bands of an act: one per combination present, by rising level (see
+ * `orderBands`). Links keep their order (the caller sorts them); a photo shows
  * once per band, holding every person it is evidence for with that mark set.
  */
 export function atlasBands(
@@ -83,12 +83,25 @@ export function atlasBands(
     if (!tile.personIds.includes(l.personId)) tile.personIds.push(l.personId);
     tile.isAnchor ||= l.isAnchor;
   }
-  return [...bands.values()].sort((x, y) =>
-    x.key === ""
-      ? -1
-      : y.key === ""
-        ? 1
-        : y.level - x.level || x.name.localeCompare(y.name),
+  return orderBands([...bands.values()], "asc");
+}
+
+/** Rising (the default) or falling levels */
+export type LevelOrder = "asc" | "desc";
+
+/**
+ * Bands by level, rising or falling; at the same level the act alone comes
+ * first, then by name.
+ */
+export function orderBands<T extends { key: string; name: string; level: number }>(
+  bands: T[],
+  order: LevelOrder,
+): T[] {
+  return [...bands].sort(
+    (x, y) =>
+      (order === "asc" ? x.level - y.level : y.level - x.level) ||
+      (x.key === "" ? -1 : y.key === "" ? 1 : 0) ||
+      x.name.localeCompare(y.name),
   );
 }
 

@@ -96,6 +96,11 @@ test("the Atlas lists the act; its page bands the photos by actlets, or by perso
   await expect(bands.nth(0)).toContainText(`${ACT.name}4 photos`);
   await expect(bands.nth(1)).toContainText(`${ACT.name} · ${BONUS.name}1 photo`);
   await expect(bands.nth(1).getByRole("heading").getByText("3.5")).toBeVisible();
+  // Rising by default; Falling turns it round (and is remembered)
+  await page.getByRole("button", { name: "Falling" }).click();
+  await expect(bands.nth(0)).toContainText(`${ACT.name} · ${BONUS.name}1 photo`);
+  await page.getByRole("button", { name: "Rising" }).click();
+  await expect(bands.nth(0)).toContainText(`${ACT.name}4 photos`);
 
   await page.getByRole("button", { name: "By person" }).click();
   await expect(bands).toHaveCount(2);

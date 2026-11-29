@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { CheckSquare, ImageIcon, Search, Star, Unlink, UserRound, X } from "lucide-react";
 import { toast } from "sonner";
 import { GalleryLightbox } from "@/components/gallery/gallery-lightbox";
+import { LevelOrderToggle } from "@/components/atlas/level-order-toggle";
 import { AtlasAvatarBadge, type AvatarCorner, type AvatarSize } from "@/components/atlas/atlas-avatar-badge";
 import { BulkActEvidence } from "@/components/intensity/bulk-act-evidence";
 import { IntensityValue } from "@/components/intensity/intensity-value";
@@ -20,7 +21,7 @@ import {
   setEvidenceAnchorAction,
 } from "@/lib/actions/intensity-actions";
 import { useStoredValue } from "@/lib/hooks/use-stored-value";
-import { atlasByPerson, type AtlasBand, type AtlasTile } from "@/lib/intensity-atlas";
+import { atlasByPerson, orderBands, type AtlasBand, type AtlasTile, type LevelOrder } from "@/lib/intensity-atlas";
 import { cn, focalStyle } from "@/lib/utils";
 import type { IntensityAtlasAct } from "@/lib/services/intensity-atlas-service";
 
@@ -47,6 +48,8 @@ const linkKey = (l: { contributionActId: string }, mediaItemId: string) => `${l.
 export function IntensityAtlasGrid({ data }: IntensityAtlasGridProps) {
   const router = useRouter();
   const [groupBy, setGroupBy] = useStoredValue<GroupBy>("atlas.intensity.groupBy", "combination");
+  // Rising levels by default; the same choice as the Atlas's Intensity section
+  const [order, setOrder] = useStoredValue<LevelOrder>("atlas.intensity.order", "asc");
   const [query, setQuery] = useState("");
   const [viewer, setViewer] = useState<{ ids: string[]; start: string } | null>(null);
   // The avatar, as on the locus Atlas — the same choice
@@ -107,19 +110,20 @@ export function IntensityAtlasGrid({ data }: IntensityAtlasGridProps) {
         .filter((b) => b.tiles.length > 0),
     [data.bands, removed],
   );
+  const ordered = useMemo(() => orderBands(bands, order), [bands, order]);
 
   const sections = useMemo((): Section[] => {
     const q = query.trim().toLowerCase();
     if (groupBy === "person") {
-      return atlasByPerson(bands, (id) => personById.get(id)?.name ?? id)
+      return atlasByPerson(ordered, (id) => personById.get(id)?.name ?? id)
         .filter((p) => !q || p.name.toLowerCase().includes(q))
         .map((p) => ({ key: `p-${p.personId}`, title: p.name, level: null, personId: p.personId, tiles: p.tiles }));
     }
     const keep = (t: AtlasTile) => !q || t.personIds.some((id) => (personById.get(id)?.name ?? "").toLowerCase().includes(q));
-    return bands
+    return ordered
       .map((b) => ({ key: b.key || "act", title: b.name, level: b.level, tiles: b.tiles.filter(keep).map((t) => ({ ...t, band: b })) }))
       .filter((s) => s.tiles.length > 0);
-  }, [bands, groupBy, query, personById]);
+  }, [ordered, groupBy, query, personById]);
 
   // The viewer walks what is shown, each photo once
   const walk = useMemo(() => [...new Set(sections.flatMap((s) => s.tiles.map((t) => t.mediaItemId)))], [sections]);
@@ -253,6 +257,7 @@ export function IntensityAtlasGrid({ data }: IntensityAtlasGridProps) {
               </button>
             ))}
           </div>
+          <LevelOrderToggle order={order} onChange={setOrder} />
           <div className="relative w-full max-w-xs">
             <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
             <input

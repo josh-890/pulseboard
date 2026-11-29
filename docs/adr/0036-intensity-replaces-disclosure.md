@@ -308,7 +308,7 @@ A level is never typed: it follows from the act chosen (+ actlets, extras). So t
 under the wrong act, and the check is the one label QA uses — one class in a grid, same next to same, the outlier
 stands out and is fixed on the spot.
 
-- **`/atlas` → Intensity**: every act with evidence photos, per scenario, highest first (photos · people · thumbs).
+- **`/atlas` → Intensity**: every act with evidence photos, per scenario, by rising level — **Rising / Falling** switches it there and on the act page, remembered (photos · people · thumbs).
   **`/atlas/intensity/[actId]`**: every evidence photo of the act across people and sets, **banded by combination**
   (the act alone, then act · actlet(s) at their lifted level — the same key as the person's ladder), switchable to
   **by person**. Generated, never curated, like the locus Atlas (ADR-0014).

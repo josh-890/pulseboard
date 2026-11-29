@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { atlasBands, atlasByPerson, comboKey, type AtlasLink } from "@/lib/intensity-atlas";
+import { atlasBands, atlasByPerson, comboKey, orderBands, type AtlasLink } from "@/lib/intensity-atlas";
 
 const act = { name: "Pose", level: 3 };
 const actlets = [
@@ -16,14 +16,15 @@ const link = (mediaItemId: string, personId: string, actletIds: string[] = [], i
 });
 
 describe("atlasBands", () => {
-  it("bands by combination — the act alone first, then highest first — at the lifted level", () => {
+  it("bands by combination at the lifted level, rising — the act alone first at its level", () => {
     const bands = atlasBands(act, actlets, [link("m1", "p"), link("m2", "p", ["a"]), link("m3", "q", ["b", "a"]), link("m4", "q", ["g"])]);
     expect(bands.map((b) => [b.name, b.level, b.tiles.map((t) => t.mediaItemId)])).toEqual([
       ["Pose", 3, ["m1"]],
-      ["Pose · giving", 4, ["m4"]],
-      ["Pose · Close + Arched", 3.5, ["m3"]],
       ["Pose · Close", 3, ["m2"]],
+      ["Pose · Close + Arched", 3.5, ["m3"]],
+      ["Pose · giving", 4, ["m4"]],
     ]);
+    expect(orderBands(bands, "desc").map((b) => b.name)).toEqual(["Pose · giving", "Pose · Close + Arched", "Pose", "Pose · Close"]);
   });
 
   it("shows a photo once per band with everyone it is evidence for; anchored if any link is", () => {

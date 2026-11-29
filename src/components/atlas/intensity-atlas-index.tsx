@@ -1,6 +1,11 @@
+"use client";
+
 import Link from "next/link";
 import { ChevronRight, Gauge } from "lucide-react";
+import { LevelOrderToggle } from "@/components/atlas/level-order-toggle";
 import { IntensityValue } from "@/components/intensity/intensity-value";
+import { useStoredValue } from "@/lib/hooks/use-stored-value";
+import type { LevelOrder } from "@/lib/intensity-atlas";
 import { focalStyle } from "@/lib/utils";
 import type { IntensityAtlasIndex } from "@/lib/services/intensity-atlas-service";
 
@@ -9,15 +14,20 @@ export type IntensityAtlasIndexSectionProps = {
 };
 
 // The Atlas's Intensity section (2026-11-29): every act with evidence photos,
-// per scenario, highest first — each opens its grid across people and sets,
+// per scenario, by rising level (or falling, as chosen) — each opens its grid across people and sets,
 // to check that the photos rated with it belong together.
 export function IntensityAtlasIndexSection({
   index,
 }: IntensityAtlasIndexSectionProps) {
   const acts = index.scenarios.reduce((n, s) => n + s.acts.length, 0);
+  // The service sends them rising; the same choice as an act's page
+  const [order, setOrder] = useStoredValue<LevelOrder>(
+    "atlas.intensity.order",
+    "asc",
+  );
   return (
     <section className="space-y-4" aria-labelledby="atlas-intensity">
-      <div className="flex items-center gap-3 pt-2">
+      <div className="flex flex-wrap items-center gap-3 pt-2">
         <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-500/15">
           <Gauge size={18} className="text-rose-500" aria-hidden="true" />
         </div>
@@ -34,6 +44,9 @@ export function IntensityAtlasIndexSection({
             {index.photos === 1 ? "" : "s"}
           </p>
         </div>
+        <div className="ml-auto">
+          <LevelOrderToggle order={order} onChange={setOrder} />
+        </div>
       </div>
 
       {index.scenarios.map((s) => (
@@ -45,7 +58,7 @@ export function IntensityAtlasIndexSection({
             className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
             aria-label={`Acts of ${s.name}`}
           >
-            {s.acts.map((a) => (
+            {(order === "asc" ? s.acts : [...s.acts].reverse()).map((a) => (
               <li key={a.id}>
                 <Link
                   href={`/atlas/intensity/${a.id}`}
