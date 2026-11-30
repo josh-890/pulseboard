@@ -7,6 +7,7 @@ import {
   applyActToPhotosAction,
   setContributionActExtrasByActAction,
   setSignOnPhotosAction,
+  setSessionMenOnCameraAction,
   undoSetSignOnPhotosAction,
   undoApplyActletToPhotosAction,
   undoApplyActToPhotosAction,
@@ -14,7 +15,7 @@ import {
   unmarkActletFromPhotosAction,
 } from "@/lib/actions/intensity-actions";
 import { imageShownIds } from "@/lib/image-shown";
-import { overridesFor, SCENARIO_IDS, suggestScenarioIds, type ActExtraOverride } from "@/lib/intensity";
+import { overridesFor, partnerOfCast, SCENARIO_IDS, suggestScenarioIds, type ActExtraOverride } from "@/lib/intensity";
 import type { GalleryItem } from "@/lib/types";
 import type { GalleryCastMember } from "@/lib/types/gallery";
 import { actKey, actletKey, quickActsOf, signKey, type PhotoIntensityData, type PhotoLead } from "./photo-intensity";
@@ -58,6 +59,8 @@ export function usePhotoIntensity(
   const [roles, setRoles] = useState<Record<string, ActRole>>({});
   // Whom each person does it with (2026-12-01): a partner actlet's name (Woman / Man), kept while paging
   const [partners, setPartners] = useState<Record<string, string>>({});
+  // Men on camera per session (2026-12-01), as said here since the data came
+  const [menSaid, setMenSaid] = useState<Record<string, number | null>>({});
   // The acts linked or armed here, most recent first — the quick picks lead with them
   const [recent, setRecent] = useState<string[]>([]);
   const [, startTransition] = useTransition();
@@ -69,6 +72,7 @@ export function usePhotoIntensity(
     setActletTicks(actletTicksOf(data));
     setMarks(data?.marks ?? {});
     setSigns(data?.signs ?? {});
+    setMenSaid({});
   }
 
   const castById = useMemo(() => new Map(cast.map((c) => [c.id, c])), [cast]);
@@ -107,6 +111,61 @@ export function usePhotoIntensity(
     [data, fallbackSessionId, castById],
   );
 
+  /** Whether a lead of the session has an act ticked that needs a man: one without a partner group in Partner, or marked Man */
+  const manTicked = useCallback(
+    (sessionId: string): boolean => {
+      const leads = data?.sessions[sessionId] ?? [];
+      const prefixes = leads.map((l) => `${l.contributionId}:`);
+      for (const k of ticks) {
+        if (!prefixes.some((p) => k.startsWith(p))) continue;
+        const act = actById.get(k.slice(k.indexOf(":") + 1));
+        if (act?.scenarioId === SCENARIO_IDS.partner && !(act.actlets ?? []).some((x) => x.isPartner)) return true;
+      }
+      for (const k of actletTicks) {
+        if (!prefixes.some((p) => k.startsWith(p))) continue;
+        const x = actletById.get(k.slice(k.indexOf(":") + 1));
+        if (x?.isPartner && x.name === "Man") return true;
+      }
+      return false;
+    },
+    [data, ticks, actletTicks, actById, actletById],
+  );
+
+  /** Men on camera in a session (2026-12-01): as said — else one where an act with a man is ticked, else none */
+  const menOn = useCallback(
+    (sessionId: string | null): { men: number; said: number | null } => {
+      if (!sessionId) return { men: 0, said: null };
+      const said = sessionId in menSaid ? menSaid[sessionId]! : (data?.men?.[sessionId] ?? null);
+      return { men: said ?? (manTicked(sessionId) ? 1 : 0), said };
+    },
+    [menSaid, data, manTicked],
+  );
+
+  const setMen = useCallback((sessionId: string, men: number | null) => {
+    const before = menSaid;
+    setMenSaid((prev) => ({ ...prev, [sessionId]: men }));
+    startTransition(async () => {
+      const r = await setSessionMenOnCameraAction(sessionId, men);
+      if (!r.success) {
+        toast.error(r.error ?? "Could not save");
+        setMenSaid(before);
+      }
+    });
+  }, [menSaid]);
+
+  /**
+   * Whom a partner act on this photo is with (2026-12-01): only women on it and
+   * no men in the session → Woman; men and no other woman → Man; both → choose
+   */
+  const partnerModeOn = useCallback(
+    (item: GalleryItem): "Woman" | "Man" | "choose" => {
+      const on = peopleOn(item);
+      const women = [...on.leads.map((l) => l.sexAtBirth), ...on.others.map((o) => castById.get(o.id)?.sexAtBirth ?? null)].filter((x) => x !== "male").length;
+      return partnerOfCast(Math.max(0, women - 1), menOn(on.sessionId).men);
+    },
+    [peopleOn, castById, menOn],
+  );
+
   /** The scenario the photo suggests — from who is on it, not the session's cast */
   const suggestedScenarioId = useCallback(
     (item: GalleryItem, forPersonId?: string): string | null => {
@@ -120,10 +179,11 @@ export function usePhotoIntensity(
       const ids = suggestScenarioIds(
         self.sex,
         sexes.filter((s) => s !== self).map((s) => s.sex),
+        menOn(on.sessionId).men,
       );
       return ids.find((id) => data?.catalog.scenarios.some((s) => s.id === id)) ?? null;
     },
-    [peopleOn, castById, data],
+    [peopleOn, castById, data, menOn],
   );
 
   /**
@@ -143,7 +203,7 @@ export function usePhotoIntensity(
           .map((k) => actById.get(k.slice(k.indexOf(":") + 1))?.scenarioId)
           .filter((id): id is string => !!id && id !== SCENARIO_IDS.solo),
       );
-      const partner = [SCENARIO_IDS.gb, SCENARIO_IDS.group, SCENARIO_IDS.gg].filter((id) => ticked.has(id));
+      const partner = [SCENARIO_IDS.partner, SCENARIO_IDS.group].filter((id) => ticked.has(id));
       const ordered = fromCast === SCENARIO_IDS.solo || fromCast === null ? [...partner, ...(fromCast ? [fromCast] : [])] : [fromCast, ...partner];
       return [...new Set(ordered)].filter((id) => data?.catalog.scenarios.some((s) => s.id === id));
     },
@@ -532,6 +592,9 @@ export function usePhotoIntensity(
     resetRoles,
     partnerOf,
     setPartner,
+    menOn,
+    setMen,
+    partnerModeOn,
     actsOf,
     extrasOf,
     setActExtras,

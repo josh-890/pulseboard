@@ -14,6 +14,12 @@ import type { PhotoVariants } from "@/lib/types";
 type TxClient = Prisma.TransactionClient;
 
 /** The on-camera contributions of a session with their intensity, and the scenarios their cast suggests */
+/** How many men are on camera in a session (2026-12-01) — null: not said */
+export async function setSessionMenOnCamera(sessionId: string, men: number | null) {
+  if (men !== null && (!Number.isInteger(men) || men < 0 || men > 99)) throw new Error("Men on camera is a whole number from 0.");
+  await prisma.session.update({ where: { id: sessionId }, data: { menOnCamera: men } });
+}
+
 export async function getSessionIntensity(sessionId: string) {
   const contributions = await prisma.sessionContribution.findMany({
     where: { sessionId, roleDefinition: LEAD_ROLE },
@@ -21,6 +27,7 @@ export async function getSessionIntensity(sessionId: string) {
     select: {
       id: true,
       roleDefinition: { select: { name: true } },
+      session: { select: { menOnCamera: true } },
       person: {
         select: {
           id: true,
@@ -61,7 +68,9 @@ export async function getSessionIntensity(sessionId: string) {
         name: c.person.aliases[0]?.name ?? c.person.icgId ?? c.person.id,
         sexAtBirth: c.person.sexAtBirth,
       },
-      suggestedScenarioIds: suggestScenarioIds(c.person.sexAtBirth, [...others.values()]),
+      suggestedScenarioIds: suggestScenarioIds(c.person.sexAtBirth, [...others.values()], c.session.menOnCamera ?? 0),
+      // Men on camera in the session (2026-12-01) — not recorded as people; null: not said
+      menOnCamera: c.session.menOnCamera,
       extraIds: c.intensityExtras.map((e) => e.extraId),
       // The person's standing extras (2026-11-30): inherited here unless switched off
       standing: c.person.intensityStandingExtras.map((e) => ({ extraId: e.extraId, off: c.standingExtrasOff.some((o) => o.extraId === e.extraId) })),

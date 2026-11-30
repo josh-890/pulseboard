@@ -30,6 +30,8 @@ export type PhotoIntensityData = {
   marks: Record<string, string[]>;
   /** Photo id → `contributionId:signId` of the signs marked on it (2026-11-30) */
   signs: Record<string, string[]>;
+  /** Session id → men on camera (2026-12-01): men are not recorded as people — null: not said */
+  men: Record<string, number | null>;
 };
 
 /** The key of one act of one lead */
@@ -47,7 +49,9 @@ export function buildPhotoIntensity(
   const marks: Record<string, string[]> = {};
   const signs: Record<string, string[]> = {};
   const bySession: Record<string, PhotoLead[]> = {};
+  const men: Record<string, number | null> = {};
   for (const s of sessions) {
+    men[s.id] = s.contributions[0]?.menOnCamera ?? null;
     bySession[s.id] = s.contributions.map((c) => {
       for (const a of c.acts) {
         for (const m of a.mediaIds) (evidence[m] ??= []).push(actKey(c.id, a.actId));
@@ -68,7 +72,7 @@ export function buildPhotoIntensity(
       };
     });
   }
-  return { catalog, sessions: bySession, evidence, marks, signs };
+  return { catalog, sessions: bySession, evidence, marks, signs, men };
 }
 
 /** An act already ticked in the session, offered as a quick pick (2026-11-28) */

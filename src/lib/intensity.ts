@@ -165,27 +165,39 @@ export function intensityRows(described: number[], actLevels: number[], showHalf
   return [...rows].sort((a, b) => a - b);
 }
 
-/** The seeded scenarios the cast suggests (ADR-0036) — by id, so renaming keeps the rule */
+/** The seeded scenarios the cast suggests (ADR-0036) — by id, so renaming keeps the rule; Partner was G-G (2026-12-01) */
 export const SCENARIO_IDS = {
   solo: "dsit-solo",
-  gg: "dsit-gg",
-  gb: "dsit-gb",
+  partner: "dsit-gg",
   group: "dsit-group",
 } as const;
 
 /**
- * Which scenarios a person's cast suggests: alone → Solo; with one
- * other → G-G (two women) or G-B (a woman and a man); with two or more others →
- * Group. Unknown sexes suggest nothing — every scenario stays one click away.
+ * Which columns a person's cast suggests (2026-12-01), the first to open: alone
+ * → Solo; with others → Partner; with two or more men → Group first, then
+ * Partner; one man and another woman → Partner, then Group. Men are not
+ * recorded as people — `men` is the session's men on camera (a man in the cast
+ * counts too).
  */
-export function suggestScenarioIds(self: string | null, others: (string | null)[]): string[] {
-  if (others.length === 0) return [SCENARIO_IDS.solo];
-  if (others.length >= 2) return [SCENARIO_IDS.group];
-  const pair = [self, others[0]];
-  if (pair.some((s) => s !== "female" && s !== "male")) return [];
-  if (pair.every((s) => s === "female")) return [SCENARIO_IDS.gg];
-  if (pair.includes("female") && pair.includes("male")) return [SCENARIO_IDS.gb];
-  return [];
+export function suggestScenarioIds(self: string | null, others: (string | null)[], men = 0): string[] {
+  const castMen = others.filter((s) => s === "male").length + (self === "male" ? 1 : 0);
+  const allMen = Math.max(men, castMen);
+  const otherWomen = others.filter((s) => s !== "male").length;
+  if (otherWomen === 0 && allMen === 0) return [SCENARIO_IDS.solo];
+  if (allMen >= 2) return [SCENARIO_IDS.group, SCENARIO_IDS.partner];
+  if (allMen === 1 && otherWomen >= 1) return [SCENARIO_IDS.partner, SCENARIO_IDS.group];
+  return [SCENARIO_IDS.partner];
+}
+
+/**
+ * Whom she does a partner act with, from the photo's other women and the
+ * session's men (2026-12-01): only women → Woman, only men → Man, both → the
+ * user chooses (one choice for everyone chosen).
+ */
+export function partnerOfCast(otherWomen: number, men: number): "Woman" | "Man" | "choose" {
+  if (men === 0) return "Woman";
+  if (otherWomen === 0) return "Man";
+  return "choose";
 }
 
 /** An act's departures from the inherited extras, so that it carries exactly `wanted` */

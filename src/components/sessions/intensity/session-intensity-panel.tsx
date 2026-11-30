@@ -22,6 +22,7 @@ import {
   undoIntensityPresetAction,
   setContributionActExtrasAction,
   setStandingExtraOffAction,
+  setSessionMenOnCameraAction,
   setContributionActActletAction,
   setActEvidenceAction,
   setContributionActNoteAction,
@@ -31,6 +32,7 @@ import {
 } from "@/lib/actions/intensity-actions";
 import { applySharedExtras, countsIn, formatIntensity, overridesFor, presetAdditions, presetValue } from "@/lib/intensity";
 import { IntensityValue } from "@/components/intensity/intensity-value";
+import { MenOnCameraField } from "@/components/intensity/men-on-camera-field";
 import type { IntensityHints, SessionIntensity } from "@/lib/services/intensity-service";
 import type { SimpleActionResult } from "@/lib/types";
 import { cn, formatPartialDate } from "@/lib/utils";
@@ -81,6 +83,14 @@ export function SessionIntensityPanel({ sessionId, contributions, catalog, hints
     setLeftOut(new Set(release.excluded));
   }
   const [state, apply] = useOptimistic(initialPanelState(contributions), reducePanel);
+  // Men on camera (2026-12-01): the session's, follows the server's copy
+  const said = contributions[0]?.menOnCamera ?? null;
+  const [men, setMen] = useState(said);
+  const [seenMen, setSeenMen] = useState(said);
+  if (said !== seenMen) {
+    setSeenMen(said);
+    setMen(said);
+  }
   const [, startTransition] = useTransition();
   const [selected, setSelected] = useState<string[]>(() => (contributions[0] ? [contributions[0].id] : []));
   const [query, setQuery] = useState("");
@@ -628,6 +638,22 @@ export function SessionIntensityPanel({ sessionId, contributions, catalog, hints
           </div>
         )}
       </div>
+
+      {/* Men are not recorded as people: the session says how many are on camera (2026-12-01) */}
+      <MenOnCameraField
+        value={men}
+        onChange={(n) => {
+          const before = men;
+          setMen(n);
+          startTransition(async () => {
+            const r = await setSessionMenOnCameraAction(sessionId, n);
+            if (!r.success) {
+              toast.error(r.error ?? "Could not save");
+              setMen(before);
+            }
+          });
+        }}
+      />
 
       <div className="space-y-1">
         <p className="text-[11px] font-medium text-muted-foreground">Extras in this session — every act inherits them</p>

@@ -397,6 +397,9 @@ An extra set on the **person** that every session of hers inherits on read (swit
 **Partner group** (`IntensityActletGroup.isPartner`, 2026-12-01):
 An act's actlet group *whom she does it with* — Woman / Man — set per person in the picker like the side (giving / receiving), one per photo. Man adds +0.5 below boundary 5.
 
+**Men on camera** (`Session.menOnCamera`, 2026-12-01):
+Men are not recorded as people; the session says how many are on camera (null: not said — assumed from what is ticked). It suggests the column and whom a partner act is with.
+
 **Rule A** (2026-12-01):
 A step-up of the same action is an **actlet**, unless it crosses a boundary; a different action is an **act**.
 

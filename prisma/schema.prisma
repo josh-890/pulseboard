@@ -1178,6 +1178,8 @@ model ProjectLabel {
 
 model Session {
   id              String        @id @default(cuid())
+  /// Men on camera (2026-12-01, intensity): men are not recorded as people — null = not said
+  menOnCamera     Int?
   projectId       String?
   project         Project?      @relation(fields: [projectId], references: [id])
   labelId         String?

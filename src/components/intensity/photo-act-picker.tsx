@@ -183,10 +183,14 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, onArm }
   const activePair = rows.some((r) => r.pair || r.sides);
   // Whom each chosen person does it with (Woman / Man) shows the same way — names from the first such act
   const partnerNames = rows.find((r) => r.partners)?.partners?.map((x) => x.name) ?? [];
-  /** The partner actlet of a row for a person: her chosen name, else the group's first */
+  // Whom with follows from the photo and the session's men (2026-12-01): only women → Woman, only men →
+  // Man; with both, one choice for everyone chosen
+  const partnerMode = first ? intensity.partnerModeOn(first) : "Woman";
+  const chosenPartner = partnerMode === "choose" ? (intensity.partnerOf(chosen[0] ?? "") ?? "Man") : partnerMode;
+  /** The partner actlet of a row: Woman / Man as the cast says or as chosen, else the group's first */
   const partnerFor = (row: Row, personId: string) => {
     if (!row.partners) return null;
-    const name = intensity.partnerOf(personId);
+    const name = partnerMode === "choose" ? (intensity.partnerOf(personId) ?? chosenPartner) : partnerMode;
     return row.partners.find((x) => x.name === name) ?? row.partners[0]!;
   };
 
@@ -503,37 +507,30 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, onArm }
         </div>
       )}
 
-      {/* Whom with (Woman / Man): each chosen person's partner — kept while paging (2026-12-01) */}
-      {partnerNames.length > 1 && (
-        <div role="group" aria-label="Whom with" className="flex flex-wrap items-center gap-x-2 gap-y-1" data-testid="photo-act-partners">
-          {chosen.map((id) => {
-            const current = intensity.partnerOf(id) ?? partnerNames[0];
-            return (
-              <span key={id} className="inline-flex items-center gap-1 text-[11px]">
-                <span className={muted}>{nameOf(id)} with</span>
-                <span role="radiogroup" aria-label={`Whom ${nameOf(id)} does it with`} className={cn("inline-flex rounded-md p-0.5", dark ? "bg-white/10" : "bg-muted")}>
-                  {partnerNames.map((name) => (
-                    <button
-                      key={name}
-                      type="button"
-                      role="radio"
-                      aria-checked={current === name}
-                      onClick={() => {
-                        intensity.setPartner(id, name);
-                        inputRef.current?.focus();
-                      }}
-                      className={cn(
-                        "rounded px-1.5 py-px text-[10px] font-medium transition-colors duration-150",
-                        current === name ? "bg-primary text-primary-foreground" : dark ? "text-white/60 hover:text-white" : "text-muted-foreground hover:text-foreground",
-                      )}
-                    >
-                      {name}
-                    </button>
-                  ))}
-                </span>
-              </span>
-            );
-          })}
+      {/* Whom with (Woman / Man): only where women and men are both in it — one choice for everyone chosen (2026-12-01) */}
+      {partnerNames.length > 1 && partnerMode === "choose" && (
+        <div role="group" aria-label="Whom with" className="flex flex-wrap items-center gap-1 text-[11px]" data-testid="photo-act-partners">
+          <span className={muted}>with</span>
+          <span role="radiogroup" aria-label="Whom with" className={cn("inline-flex rounded-md p-0.5", dark ? "bg-white/10" : "bg-muted")}>
+            {partnerNames.map((name) => (
+              <button
+                key={name}
+                type="button"
+                role="radio"
+                aria-checked={chosenPartner === name}
+                onClick={() => {
+                  for (const id of chosen) intensity.setPartner(id, name);
+                  inputRef.current?.focus();
+                }}
+                className={cn(
+                  "rounded px-1.5 py-px text-[10px] font-medium transition-colors duration-150",
+                  chosenPartner === name ? "bg-primary text-primary-foreground" : dark ? "text-white/60 hover:text-white" : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {name}
+              </button>
+            ))}
+          </span>
         </div>
       )}
 

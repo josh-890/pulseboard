@@ -61,14 +61,14 @@ export async function planBulkIntensityPreset(entity: BulkEntity, ids: string[],
   const leads = await prisma.sessionContribution.findMany({
     where: { sessionId: { in: sessionIds }, roleDefinition: LEAD_ROLE },
     orderBy: [{ sessionId: "asc" }, { createdAt: "asc" }],
-    select: { id: true, sessionId: true, person: { select: { id: true, sexAtBirth: true } } },
+    select: { id: true, sessionId: true, session: { select: { menOnCamera: true } }, person: { select: { id: true, sexAtBirth: true } } },
   });
   const contributionIds: string[] = [];
   const sessions = new Set<string>();
   let otherCast = 0;
   for (const c of leads) {
     const others = leads.filter((o) => o.sessionId === c.sessionId && o.person.id !== c.person.id).map((o) => o.person.sexAtBirth);
-    const suggested = suggestScenarioIds(c.person.sexAtBirth, others);
+    const suggested = suggestScenarioIds(c.person.sexAtBirth, others, c.session.menOnCamera ?? 0);
     if (suggested.length > 0 && !suggested.includes(preset.scenarioId)) {
       otherCast++;
       continue;

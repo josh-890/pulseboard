@@ -5,6 +5,7 @@ import { formatIntensity, formatPoints } from "@/lib/intensity";
 import type { GalleryItem } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import type { PhotoIntensity } from "./use-photo-intensity";
+import { MenOnCameraField } from "./men-on-camera-field";
 
 export type PhotoIntensitySectionProps = {
   intensity: PhotoIntensity;
@@ -17,7 +18,8 @@ export type PhotoIntensitySectionProps = {
 // lead on it, the acts ticked in its session — highest first, those this photo
 // is evidence for marked, with × to take the photo back (the tick stays).
 export function PhotoIntensitySection({ intensity, item, onRate }: PhotoIntensitySectionProps) {
-  const { leads, others } = intensity.peopleOn(item);
+  const { leads, others, sessionId } = intensity.peopleOn(item);
+  const men = intensity.menOn(sessionId);
   const linked = new Set(intensity.linkedOn(item).map((l) => l.key));
   // Signs (2026-11-30): marked per lead on this photo; they lift every act of hers here
   const signs = intensity.catalog.signs ?? [];
@@ -30,6 +32,8 @@ export function PhotoIntensitySection({ intensity, item, onRate }: PhotoIntensit
   }
   return (
     <div className="space-y-2.5 px-1 pb-3" data-testid="photo-intensity-section">
+      {/* Men are not recorded as people: the session says how many there are (2026-12-01) */}
+      {sessionId && <MenOnCameraField dark value={men.said} assumed={men.men} onChange={(n) => intensity.setMen(sessionId, n)} />}
       {leads.map((l) => {
         const acts = intensity.actsOf(l.contributionId);
         const top = acts[0]?.level;

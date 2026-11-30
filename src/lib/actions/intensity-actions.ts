@@ -35,6 +35,7 @@ import {
   undoSetSignOnPhotos,
   setPersonStandingExtras,
   setStandingExtraOff,
+  setSessionMenOnCamera,
   type EvidenceUndo,
   type PhotoSignUndo,
   type PhotoActUndo,
@@ -372,6 +373,14 @@ export async function setStandingExtraOffAction(contributionId: string, extraId:
   return run(
     () => getContributionsSessionId([contributionId]),
     () => setStandingExtraOff(contributionId, extraId, off),
+  );
+}
+
+/** How many men are on camera in a session (2026-12-01) — null: not said */
+export async function setSessionMenOnCameraAction(sessionId: string, men: number | null) {
+  return run(
+    async () => sessionId,
+    () => setSessionMenOnCamera(sessionId, men),
   );
 }
 

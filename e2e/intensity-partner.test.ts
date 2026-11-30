@@ -3,8 +3,9 @@ import { test, expect } from "@playwright/test";
 import { Client } from "pg";
 
 // Intensity dimensions R2b (2026-12-01): an act done with a woman or a man has a
-// partner group (Woman / Man); the picker shows "with Woman | Man" per person,
-// kept while paging, and a pick marks her partner on the photo.
+// partner group (Woman / Man). Men are not recorded as people — the session says
+// how many are on camera; whom with follows from that and the women on the photo,
+// and only where both are in it the picker asks once.
 
 const db = new Client({ connectionString: process.env.DATABASE_URL });
 const RUN = Date.now().toString(36);
@@ -16,6 +17,7 @@ const GROUP = `e2e-alg-ptn-${RUN}`;
 const WOMAN = `e2e-actlet-ptnw-${RUN}`;
 const MAN = `e2e-actlet-ptnm-${RUN}`;
 const PHOTO = { id: `${SESSION}-m1`, caption: `Test ptn photo ${RUN}` };
+const Q = { id: `e2e-person-ptq-${RUN}`, icg: `E2E-PTQ-${RUN}`.toUpperCase(), name: `Test Quinn ${RUN}`, c: `${SESSION}-c2` };
 
 test.describe.configure({ timeout: 90_000 });
 
@@ -50,26 +52,50 @@ test.afterAll(async () => {
   await db.query(`DELETE FROM "SessionContribution" WHERE "sessionId" = $1`, [SESSION]);
   await db.query(`DELETE FROM "IntensityAct" WHERE id = $1`, [ACT.id]);
   await db.query(`DELETE FROM "Session" WHERE id = $1`, [SESSION]);
-  await db.query(`DELETE FROM "PersonAlias" WHERE "personId" = $1`, [P.id]);
-  await db.query(`DELETE FROM "Person" WHERE id = $1`, [P.id]);
+  await db.query(`DELETE FROM "PersonAlias" WHERE "personId" IN ($1, $2)`, [P.id, Q.id]);
+  await db.query(`DELETE FROM "Person" WHERE id IN ($1, $2)`, [P.id, Q.id]);
   await db.end();
 });
 
-test("the picker sets whom she does it with — Man marks Man on the photo and lifts the act", async ({ page }) => {
+async function openPicker(page: import("@playwright/test").Page) {
   await page.goto(`/sets/${SET}`);
   await page.getByRole("button", { name: PHOTO.caption }).hover();
   await page.getByRole("button", { name: "Open image" }).first().click();
   await expect(page.getByRole("button", { name: "Rate an act on this photo" })).toBeVisible({ timeout: 15_000 });
+}
+
+const marked = async () => (await db.query(`SELECT "actletId" FROM "ContributionActMediaActlet" WHERE "mediaItemId" = $1`, [PHOTO.id])).rows.map((r) => r.actletId);
+
+test("alone with a man: the session says one man on camera, a pick marks Man — no question asked", async ({ page }) => {
+  await openPicker(page);
+  // The info panel (I): men on camera, not said yet
+  await page.keyboard.press("i");
+  const men = page.getByTestId("photo-intensity-section").getByTestId("men-on-camera");
+  await men.getByRole("button", { name: "One man more" }).click();
+  await expect.poll(async () => (await db.query(`SELECT "menOnCamera" FROM "Session" WHERE id = $1`, [SESSION])).rows[0]?.menOnCamera).toBe(1);
+  await page.keyboard.press("a");
+  const picker = page.getByTestId("photo-act-picker");
+  await picker.getByLabel("Find an act").fill(ACT.name);
+  await expect(picker.getByTestId("photo-act-partners")).toHaveCount(0);
+  await picker.getByRole("option").filter({ hasText: ACT.name }).getByRole("button").first().click();
+  await expect.poll(marked).toEqual([MAN]);
+  // Woman / Man is no chip of its own
+  await expect(picker.getByRole("button", { name: /^Man/ })).toHaveCount(0);
+});
+
+test("a woman and a man in it: the picker asks once, for everyone chosen", async ({ page }) => {
+  await db.query(`DELETE FROM "ContributionAct" WHERE "contributionId" = $1`, [P.c]);
+  await db.query(`INSERT INTO "Person" (id, "icgId", "sexAtBirth") VALUES ($1, $2, 'female')`, [Q.id, Q.icg]);
+  await db.query(`INSERT INTO "PersonAlias" (id, "personId", name, "isCommon") VALUES ($1, $2, $3, true)`, [`${Q.id}-a`, Q.id, Q.name]);
+  await db.query(`INSERT INTO "SessionContribution" (id, "sessionId", "personId", "roleDefinitionId") VALUES ($1, $2, $3, 'crd_model')`, [Q.c, SESSION, Q.id]);
+  await openPicker(page);
   await page.keyboard.press("a");
   const picker = page.getByTestId("photo-act-picker");
   await picker.getByLabel("Find an act").fill(ACT.name);
   const partners = picker.getByTestId("photo-act-partners");
-  await expect(partners.getByRole("radio", { name: "Woman" })).toHaveAttribute("aria-checked", "true");
-  await partners.getByRole("radio", { name: "Man", exact: true }).click();
+  await expect(partners.getByRole("radio")).toHaveCount(2);
+  await expect(partners.getByRole("radio", { name: "Man", exact: true })).toHaveAttribute("aria-checked", "true");
+  await partners.getByRole("radio", { name: "Woman" }).click();
   await picker.getByRole("option").filter({ hasText: ACT.name }).getByRole("button").first().click();
-  await expect
-    .poll(async () => (await db.query(`SELECT "actletId" FROM "ContributionActMediaActlet" WHERE "mediaItemId" = $1`, [PHOTO.id])).rows.map((r) => r.actletId))
-    .toEqual([MAN]);
-  // Woman / Man is no chip of its own
-  await expect(picker.getByRole("button", { name: /^Man/ })).toHaveCount(0);
+  await expect.poll(marked).toEqual([WOMAN]);
 });
