@@ -39,6 +39,8 @@ type Row = {
   pair?: { giving: ActRef; receiving: ActRef };
   /** An act with a side group (2026-11-29): giving / receiving as its actlets, set per person like a pair's sides */
   sides?: { giving: SideRef; receiving: SideRef };
+  /** An act with a partner group (2026-12-01): Woman / Man as its actlets, set per person like the side */
+  partners?: { id: string; name: string; points: number }[];
   /** Found through an actlet's words (2026-11-30): "spagat" → Showing · Extreme — a pick marks the actlet */
   via?: { actletId: string; actletName: string; points: number; term: string };
 };
@@ -57,7 +59,7 @@ function actletRowsOf(s: { id: string; name: string; acts: CatalogAct[] }, q: st
   const out: Row[] = [];
   for (const a of s.acts) {
     for (const x of a.actlets ?? []) {
-      if (x.isSide) continue;
+      if (x.isSide || x.isPartner) continue;
       const own = x.name.toLowerCase().includes(q);
       const hit = own ? null : (x.terms ?? []).find((t) => t.term.toLowerCase().includes(q));
       if (!own && !hit) continue;
@@ -102,6 +104,7 @@ function rowsOf(s: { id: string; name: string; acts: CatalogAct[] }, scenarioNam
     const side = (name: string) => a.actlets?.find((x) => x.isSide && x.name.toLowerCase() === name);
     const giving = side("giving");
     const receiving = side("receiving");
+    const partners = (a.actlets ?? []).filter((x) => x.isPartner).map((x) => ({ id: x.id, name: x.name, points: x.points }));
     out.push({
       key: `${s.id}:${a.id}`,
       name: a.name,
@@ -110,6 +113,7 @@ function rowsOf(s: { id: string; name: string; acts: CatalogAct[] }, scenarioNam
       scenarioName,
       act: { id: a.id, level: a.level },
       ...(giving && receiving ? { sides: { giving: { id: giving.id, points: giving.points }, receiving: { id: receiving.id, points: receiving.points } } } : {}),
+      ...(partners.length > 1 ? { partners } : {}),
     });
   }
   return out;
@@ -177,6 +181,14 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, onArm }
   // while one is highlighted: they sit above the list, so following the hover would shift
   // the rows under the pointer and flicker (2026-11-29)
   const activePair = rows.some((r) => r.pair || r.sides);
+  // Whom each chosen person does it with (Woman / Man) shows the same way — names from the first such act
+  const partnerNames = rows.find((r) => r.partners)?.partners?.map((x) => x.name) ?? [];
+  /** The partner actlet of a row for a person: her chosen name, else the group's first */
+  const partnerFor = (row: Row, personId: string) => {
+    if (!row.partners) return null;
+    const name = intensity.partnerOf(personId);
+    return row.partners.find((x) => x.name === name) ?? row.partners[0]!;
+  };
 
   useEffect(() => {
     listRef.current?.querySelector<HTMLElement>(`[data-row="${at}"]`)?.scrollIntoView({ block: "nearest" });
@@ -227,10 +239,14 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, onArm }
       return;
     }
     const parts = partsOf(row);
+    // Whom with: each person's partner actlet goes along (2026-12-01)
+    const withWhom = row.act && row.partners ? chosen.map((id) => ({ personId: id, actlet: partnerFor(row, id)! })) : [];
     if (onArm) {
-      const label = row.pair || row.sides ? `${row.name} · ${chosen.map((id) => `${nameOf(id)} ${intensity.roleOf(id)}`).join(", ")}` : row.name;
+      const roles = row.pair || row.sides ? chosen.map((id) => `${nameOf(id)} ${intensity.roleOf(id)}`) : [];
+      const label = roles.length || withWhom.length ? `${row.name} · ${[...roles, ...withWhom.map((w) => `with ${w.actlet.name}`)].join(", ")}` : row.name;
+      const partnerParts = withWhom.map((w) => ({ actId: row.act!.id, personIds: [w.personId], actletId: w.actlet.id }));
       intensity.noteUsed(parts.map((p) => p.actletId ?? p.actId));
-      onArm({ label, parts });
+      onArm({ label, parts: [...parts, ...partnerParts] });
       return;
     }
     if (stateOf(row).linked === "all") {
@@ -247,6 +263,7 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, onArm }
         if (intensity.actletStateAt(items, part.personIds, part.actletId).marked !== "all") intensity.applyActlet(items, part.personIds, part.actletId);
       } else if (intensity.stateAt(items, part.personIds, part.actId).linked !== "all") intensity.apply(items, part.personIds, part.actId);
     }
+    for (const w of withWhom) if (intensity.actletStateAt(items, [w.personId], w.actlet.id).marked !== "all") intensity.applyActlet(items, [w.personId], w.actlet.id);
   }
 
   /** A quick pick: links (or takes back) the photos for those who have the act ticked — or arms it */
@@ -320,7 +337,7 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, onArm }
       // ⌥1–9: the highlighted act's actlet of that number (2026-11-29)
       e.preventDefault();
       const row = rows[at];
-      const x = row?.act ? intensity.actletsOf(row.act.id).filter((a) => !a.isSide)[Number(e.code.slice(5)) - 1] : undefined;
+      const x = row?.act ? intensity.actletsOf(row.act.id).filter((a) => !a.isSide && !a.isPartner)[Number(e.code.slice(5)) - 1] : undefined;
       if (row && x) toggleActlet(row, x.id, x.name);
     } else if (!query && /^[1-9]$/.test(e.key) && !e.metaKey && !e.ctrlKey && !e.altKey) {
       // 1–9 with the search empty: the quick pick of that number (act names never start with a digit)
@@ -486,6 +503,40 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, onArm }
         </div>
       )}
 
+      {/* Whom with (Woman / Man): each chosen person's partner — kept while paging (2026-12-01) */}
+      {partnerNames.length > 1 && (
+        <div role="group" aria-label="Whom with" className="flex flex-wrap items-center gap-x-2 gap-y-1" data-testid="photo-act-partners">
+          {chosen.map((id) => {
+            const current = intensity.partnerOf(id) ?? partnerNames[0];
+            return (
+              <span key={id} className="inline-flex items-center gap-1 text-[11px]">
+                <span className={muted}>{nameOf(id)} with</span>
+                <span role="radiogroup" aria-label={`Whom ${nameOf(id)} does it with`} className={cn("inline-flex rounded-md p-0.5", dark ? "bg-white/10" : "bg-muted")}>
+                  {partnerNames.map((name) => (
+                    <button
+                      key={name}
+                      type="button"
+                      role="radio"
+                      aria-checked={current === name}
+                      onClick={() => {
+                        intensity.setPartner(id, name);
+                        inputRef.current?.focus();
+                      }}
+                      className={cn(
+                        "rounded px-1.5 py-px text-[10px] font-medium transition-colors duration-150",
+                        current === name ? "bg-primary text-primary-foreground" : dark ? "text-white/60 hover:text-white" : "text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      {name}
+                    </button>
+                  ))}
+                </span>
+              </span>
+            );
+          })}
+        </div>
+      )}
+
       {/* Which act: type to search every column */}
       <label className={cn("flex items-center gap-1.5 rounded-md border px-2", dark ? "border-white/15 bg-white/5" : "border-border bg-background")}>
         <Search size={13} aria-hidden className={muted} />
@@ -584,7 +635,7 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, onArm }
               </button>
               {row.act && !row.via && (i === at || st.linked !== "none") && (() => {
                 // The side actlets are set through the people's sides above, not as chips
-                const actlets = intensity.actletsOf(row.act.id).filter((x) => !x.isSide);
+                const actlets = intensity.actletsOf(row.act.id).filter((x) => !x.isSide && !x.isPartner);
                 if (actlets.length === 0) return null;
                 return (
                   <ul className="ml-9 mt-0.5 mb-1 flex flex-wrap gap-1" aria-label={`Actlets of ${row.name}`} data-testid="actlet-chips">

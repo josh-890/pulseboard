@@ -51,6 +51,7 @@ import {
   previewActMerge,
   mergeIntensityActs,
   setIntensityActletGroupSide,
+  setIntensityActletGroupPartner,
   previewFoldPair,
   foldPairIntoSides,
 } from "@/lib/services/intensity-catalog-service";
@@ -322,6 +323,10 @@ export async function mergeIntensityActsAction(fromActId: string, intoActId: str
 
 export async function setIntensityActletGroupSideAction(id: string, isSide: boolean) {
   return run(() => setIntensityActletGroupSide(id, isSide));
+}
+
+export async function setIntensityActletGroupPartnerAction(id: string, isPartner: boolean) {
+  return run(() => setIntensityActletGroupPartner(id, isPartner));
 }
 /** What folding a giving / receiving pair into one act with sides would move */
 export async function previewFoldPairAction(actId: string) {

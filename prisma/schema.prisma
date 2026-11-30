@@ -2207,6 +2207,9 @@ model IntensityActletGroup {
   /// The person's side of the act (giving / receiving, 2026-11-29): the viewer
   /// sets one per person, as a role kept while paging, instead of a chip
   isSide    Boolean           @default(false)
+  /// Whom she does it with (Woman / Man, 2026-12-01): like the side, chosen per
+  /// person in the viewer as a role; unlike it, one per photo
+  isPartner Boolean           @default(false)
   sortOrder Int               @default(0)
   actlets   IntensityActlet[]
   createdAt DateTime          @default(now())

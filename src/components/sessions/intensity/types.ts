@@ -15,6 +15,8 @@ export type SessionActlet = {
   terms?: { term: string; via: string }[];
   /** In the act's side group (giving / receiving): set per person like a role, both allowed on one photo */
   isSide?: boolean;
+  /** In the act's partner group (Woman / Man, 2026-12-01): set per person like a role, one per photo */
+  isPartner?: boolean;
 };
 
 /** A sign as a session needs it (2026-11-30): at most one of a group per person and photo */

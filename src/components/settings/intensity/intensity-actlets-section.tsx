@@ -22,6 +22,7 @@ import {
   getIntensityActletUsageAction,
   moveIntensityActletAction,
   setIntensityActletGroupSideAction,
+  setIntensityActletGroupPartnerAction,
   setIntensityActletTagsAction,
   updateIntensityActletAction,
 } from "@/lib/actions/intensity-catalog-actions";
@@ -151,7 +152,7 @@ export function IntensityActletsSection({ act }: IntensityActletsSectionProps) {
 
       <div className="space-y-1">
         <span className="text-muted-foreground text-[11px]">
-          Groups — a photo shows at most one actlet of a group. A <em>side</em> group holds giving / receiving, set per person in the viewer.
+          Groups — a photo shows at most one actlet of a group. A <em>side</em> group holds giving / receiving, a <em>partner</em> group Woman / Man — both set per person in the viewer.
         </span>
         <ul className="flex flex-wrap gap-1" aria-label={`Actlet groups of ${act.name}`}>
           {act.actletGroups.map((g) => (
@@ -169,6 +170,19 @@ export function IntensityActletsSection({ act }: IntensityActletsSectionProps) {
                   className="h-3 w-3 accent-primary"
                 />
                 side
+              </label>
+              <label
+                className="text-muted-foreground ml-1 inline-flex items-center gap-1"
+                title="Whom she does it with (Woman / Man): set per person in the viewer like the side; one per photo"
+              >
+                <input
+                  type="checkbox"
+                  checked={g.isPartner}
+                  onChange={(e) => run(() => setIntensityActletGroupPartnerAction(g.id, e.target.checked))}
+                  aria-label={`${g.name} is the partner (Woman / Man)`}
+                  className="h-3 w-3 accent-primary"
+                />
+                partner
               </label>
               <button type="button" className={ICON} aria-label={`Delete the group ${g.name}`} onClick={() => run(() => deleteIntensityActletGroupAction(g.id))}>
                 <Trash2 size={11} aria-hidden />

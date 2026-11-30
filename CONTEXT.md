@@ -376,7 +376,7 @@ _Avoid_: "skill" (retired — it named an ability); "disclosure" (the first draf
 A **title** and a **description** for each intensity value (0–10 in 0.5 steps), in the user's words — the first column of the catalog matrix. Acts line up on the row of their level.
 
 **Scenario** (code model & DB table: `IntensityScenario`):
-A column of the catalog — the **interaction** an act is (2026-11-30, ADR-0036 "dimensions"), decided per act, not by the cast: Solo (what she does or shows herself, also with others present; Glamour merged into it 2026-10-23) · G-G (with a woman) · G-B (with a man) · Group (only what needs several partners at once) · Control & Dignity (was Special: an axis ticked in addition). Ordered. Suggested from a session's on-camera cast (alone → Solo, one other woman → G-G, a man → G-B, two or more → Group; an unknown sex suggests nothing) — by the seeded scenario ids, so renaming keeps the rule; the user decides.
+A column of the catalog — the **interaction** an act is (ADR-0036 "dimensions"), decided per act, not by the cast: Solo (done on herself, also with others present) · **Partner** (needs another person — G-G and G-B merged 2026-12-01; *whom with* is the act's **partner group**, Woman / Man, chosen per photo) · Group (needs several at once) · Control & Dignity (was Special: an axis ticked in addition). Ordered. Suggested from a session's on-camera cast (alone → Solo, one other woman → G-G, a man → G-B, two or more → Group; an unknown sex suggests nothing) — by the seeded scenario ids, so renaming keeps the rule; the user decides.
 _Avoid_: "situation" (ADR-0035's word), "setup".
 
 **Act** (code model & DB table: `IntensityAct`):
@@ -393,6 +393,12 @@ _Avoid_: "photo extra", "marker"
 
 **Standing extra** (`PersonIntensityExtra`, 2026-11-30):
 An extra set on the **person** that every session of hers inherits on read (switched off per session) — the cultural taboo of her environment. Never copied onto sessions.
+
+**Partner group** (`IntensityActletGroup.isPartner`, 2026-12-01):
+An act's actlet group *whom she does it with* — Woman / Man — set per person in the picker like the side (giving / receiving), one per photo. Man adds +0.5 below boundary 5.
+
+**Rule A** (2026-12-01):
+A step-up of the same action is an **actlet**, unless it crosses a boundary; a different action is an **act**.
 
 **Exhibiting** (2026-11-30, was "Flaunting"):
 The presentation step above Showing: she is *into it* — delight in being seen, shown by behaviour and expression, never by how wide the pose is (that is the Pose actlet).

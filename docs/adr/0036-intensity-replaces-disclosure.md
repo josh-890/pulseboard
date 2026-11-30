@@ -368,3 +368,36 @@ G-G, 11 anal twins, about 12 Group "+0.5" copies) whose rule-derived levels were
 9. **Merge into…** moves an act's ticks, photos, anchors, notes, extras and presets into another and removes it.
 Slices: R1 these tools (2026-11-30), R2 the catalogue migration with a dry-run report, R3 the descriptions (user
 approval), R4 calibration on the Level wall.
+
+## Amendment 2026-12-01 — grilling round 2 (27 questions), R2b
+After R2 (applied 2026-11-30; 144 → 71 acts), each ladder of acts was checked against one rule.
+
+1. **Rule A.** A step-up of the same action is an **actlet** unless it crosses a boundary. A different action is an
+   **act**, even without a boundary of its own (Blowjob and Sex both at 5.5). A boundary marks an entry, not
+   dominance: mechanical acts and actlets may rise above a plain act of the next band.
+2. **Columns.** Solo = done on herself. **Partner** = needs another person; G-G and G-B are merged, and Woman / Man
+   becomes a **partner group** chosen per photo (Man +0.5 below 5, ±0 from 5, Rimming +1). Group = needs several at
+   once. Control & Dignity = ticked in addition. Self → by another stays a column because it crosses boundary 5;
+   Woman → Man does not.
+3. **Boundaries renamed.**
+   - **3.5 Sexual Display**: she shows sexuality. Insertion is mechanical; Stimulation (was Masturbation) is shown
+     lust, real or acted, and needs her hand at the genitals.
+   - **5 Interpersonal Sexual**: sexual stimulation by or of another; mechanical or display hand acts by a partner sit
+     below.
+   - **6 Body Protection**: the disgust reflex and the stretch limit. Sex without a condom is the normal case, so Sex
+     moves to 5.5 and the condom is an actlet −0.5.
+4. **New actlet groups.**
+   - Means (3+ fingers, Large toy, Everyday object, Absurd object) on Insertion and Stimulation.
+   - Climax (Orgasm / Squirting) on Stimulation.
+   - Sensual on the non-display acts.
+   - Finish (Face / Mouth) + Swallowed on the new act **Cumshot** (was Facial and Swallowing).
+   - Openings (Same opening / Airtight) on Double Penetration.
+   - Wrecked on Gaping; + Toy (double) on Sex; Squirting on Forced Orgasm.
+   - Pose actlets renamed Spread · Wide spread · Extreme spread.
+5. **Renames.** Body as Playground → Experimenting (consensual; degradation is additionally Control & Dignity).
+   Petting → Light Petting (non-genital). Degradation as Theme → Degradation (the level is the same whether or not it
+   is the scene's theme). New partner acts: Insertion (4) and Pissing (6, with sides).
+6. **Every direction.** The partner hand acts and Stimulation get sides (receiving / giving).
+
+Migration: `scripts/intensity-dimensions-r2b.ts` (dry run by default; `scripts/lib/intensity-migration.ts`); 71 → 51
+acts. Only Sex ticks change value (−0.5). Themes of whole sessions or sets are a separate topic.

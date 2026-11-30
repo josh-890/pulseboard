@@ -56,6 +56,8 @@ export function usePhotoIntensity(
   const [picked, setPicked] = useState<string[]>([]);
   // Each person's side for giving/receiving acts — kept while paging, like the people
   const [roles, setRoles] = useState<Record<string, ActRole>>({});
+  // Whom each person does it with (2026-12-01): a partner actlet's name (Woman / Man), kept while paging
+  const [partners, setPartners] = useState<Record<string, string>>({});
   // The acts linked or armed here, most recent first — the quick picks lead with them
   const [recent, setRecent] = useState<string[]>([]);
   const [, startTransition] = useTransition();
@@ -518,6 +520,9 @@ export function usePhotoIntensity(
     [],
   );
   const resetRoles = useCallback(() => setRoles({}), []);
+  /** The partner actlet's name chosen for a person — null: the group's first (Woman) */
+  const partnerOf = useCallback((personId: string): string | null => partners[personId] ?? null, [partners]);
+  const setPartner = useCallback((personId: string, name: string) => setPartners((prev) => ({ ...prev, [personId]: name })), []);
 
   if (!data) return null;
   return {
@@ -525,6 +530,8 @@ export function usePhotoIntensity(
     setRole,
     swapRoles,
     resetRoles,
+    partnerOf,
+    setPartner,
     actsOf,
     extrasOf,
     setActExtras,

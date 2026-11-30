@@ -748,7 +748,7 @@ function SimpleLightbox({
                   else {
                     // An armed side takes the other side off (unless the armed act holds both for her)
                     const armed = photoIntensity.actletById.get(p.actletId);
-                    const both = new Set(armedAct.parts.filter((q) => q !== p && q.actletId).flatMap((q) => q.personIds.filter((id) => p.personIds.includes(id))));
+                    const both = new Set(armedAct.parts.filter((q) => q !== p && q.actletId && photoIntensity.actletById.get(q.actletId)?.isSide).flatMap((q) => q.personIds.filter((id) => p.personIds.includes(id))));
                     const others = armed?.isSide ? [...photoIntensity.actletById.values()].filter((x) => x.groupId === armed.groupId && x.id !== armed.id) : [];
                     const oneSided = p.personIds.filter((id) => !both.has(id));
                     for (const o of others) if (oneSided.length && photoIntensity.actletStateAt([item], oneSided, o.id).marked !== "none") photoIntensity.unmarkActlet([item], oneSided, o.id);

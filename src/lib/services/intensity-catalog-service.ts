@@ -115,7 +115,7 @@ export async function getIntensityCatalog() {
                 _count: { select: { ticks: true, marks: true } },
               },
             },
-            actletGroups: { orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true, isSide: true } },
+            actletGroups: { orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true, isSide: true, isPartner: true } },
           },
         },
       },
@@ -588,9 +588,24 @@ export async function renameIntensityActletGroup(id: string, name: string) {
  */
 export async function setIntensityActletGroupSide(id: string, isSide: boolean) {
   await prisma.$transaction(async (tx) => {
-    const g = await tx.intensityActletGroup.findUniqueOrThrow({ where: { id }, select: { actId: true } });
+    const g = await tx.intensityActletGroup.findUniqueOrThrow({ where: { id }, select: { actId: true, isPartner: true } });
+    if (isSide && g.isPartner) throw new Error("The partner group cannot be the side group too.");
     if (isSide) await tx.intensityActletGroup.updateMany({ where: { actId: g.actId, id: { not: id } }, data: { isSide: false } });
     await tx.intensityActletGroup.update({ where: { id }, data: { isSide } });
+  });
+}
+
+/**
+ * Marks a group as the act's partner — whom she does it with, Woman / Man
+ * (2026-12-01): the viewer sets it per person like a role. One per act, never
+ * the side group too.
+ */
+export async function setIntensityActletGroupPartner(id: string, isPartner: boolean) {
+  await prisma.$transaction(async (tx) => {
+    const g = await tx.intensityActletGroup.findUniqueOrThrow({ where: { id }, select: { actId: true, isSide: true } });
+    if (isPartner && g.isSide) throw new Error("The side group cannot be the partner group too.");
+    if (isPartner) await tx.intensityActletGroup.updateMany({ where: { actId: g.actId, id: { not: id } }, data: { isPartner: false } });
+    await tx.intensityActletGroup.update({ where: { id }, data: { isPartner } });
   });
 }
 
