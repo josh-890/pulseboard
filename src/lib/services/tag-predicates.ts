@@ -379,8 +379,9 @@ function sessionExtrasOf(contribution: Prisma.Sql): Prisma.Sql {
         AND NOT EXISTS (SELECT 1 FROM "ContributionStandingExtraOff" xo WHERE xo."contributionId" = psc.id AND xo."extraId" = pe."extraId")`;
 }
 
-function actValues(where: Prisma.Sql, max: number, photo: Prisma.Sql | null = null): Prisma.Sql {
-  return Prisma.sql`SELECT CASE WHEN bool_or(ivx."isMax") THEN ${max}::float8
+function actValues(where: Prisma.Sql, max: number, photo: Prisma.Sql | null = null, keyed = false): Prisma.Sql {
+  const key = keyed ? Prisma.sql`ca.id AS "contributionActId", ca."contributionId" AS "contributionId", ` : Prisma.empty;
+  return Prisma.sql`SELECT ${key}CASE WHEN bool_or(ivx."isMax") THEN ${max}::float8
       ELSE GREATEST(0::float8, LEAST(${intensityCap(max)}::float8, a.level + ${actletBonusSql(photo)} + COALESCE(sum(ivx.points), 0))) END AS value
     FROM "ContributionAct" ca
     JOIN "IntensityAct" a ON a.id = ca."actId"
@@ -396,6 +397,15 @@ function actValues(where: Prisma.Sql, max: number, photo: Prisma.Sql | null = nu
     ) ivx ON TRUE
     WHERE ${where}
     GROUP BY ca.id, a.level`;
+}
+
+/**
+ * Every ticked act's value with its tick and contribution (2026-11-30) — for a
+ * catalogue migration to compare every value before and after, in its own
+ * transaction. The same math as everywhere else.
+ */
+export function tickValuesSql(max: number): Prisma.Sql {
+  return actValues(Prisma.sql`TRUE`, max, null, true);
 }
 
 /** An act set `set` leaves out — a split session's act that this release does not show */
