@@ -21,6 +21,12 @@ export type IntensityActCellProps = {
   level: number;
   acts: IntensityCatalog["scenarios"][number]["acts"];
   showDescriptions: boolean;
+  /** Actlets as chips on the cards (2026-12-01) */
+  showActlets?: boolean;
+  /** Ladders by id — a card takes its ladder's colour */
+  ladderById?: Map<string, { id: string; name: string; color: string }>;
+  /** The ladder lit up — the others' cards dim; "" = none */
+  litLadder?: string;
   /** A card is being dragged — every cell is a target */
   dragging?: boolean;
   /** A card from another cell would land here: before this act, or at the end (null) */
@@ -41,6 +47,9 @@ export function IntensityActCell({
   level,
   acts,
   showDescriptions,
+  showActlets = false,
+  ladderById,
+  litLadder = "",
   dragging = false,
   dropBeforeId,
   selectedId = null,
@@ -76,6 +85,9 @@ export function IntensityActCell({
                 <IntensityActRow
                   act={act}
                   showDescription={showDescriptions}
+                  showActlets={showActlets}
+                  ladder={act.ladderId ? (ladderById?.get(act.ladderId) ?? null) : null}
+                  dimmed={!!litLadder && act.ladderId !== litLadder}
                   selected={act.id === selectedId}
                   onOpen={onOpen}
                 />

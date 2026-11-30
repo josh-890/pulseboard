@@ -2041,10 +2041,27 @@ model IntensityAct {
   /// Its actlets (2026-11-29): refinements and bonuses that belong to this act alone
   actlets       IntensityActlet[]
   actletGroups  IntensityActletGroup[]
+  /// Its ladder (2026-12-01): the family of acts it rises in — a colour on the board
+  ladderId      String?
+  ladder        IntensityLadder?       @relation(fields: [ladderId], references: [id], onDelete: SetNull)
   createdAt     DateTime               @default(now())
 
   @@unique([scenarioId, name])
   @@index([scenarioId])
+  @@index([ladderId])
+}
+
+/// A ladder (2026-12-01): a family of acts rising over the levels, across the
+/// columns — Display, Hand, Stimulation, Body limit … Its colour tints its acts
+/// on the catalog board, and the legend lights one up.
+model IntensityLadder {
+  id        String         @id @default(cuid())
+  name      String         @unique
+  /// A key of the palette in src/lib/intensity-ladders.ts
+  color     String         @default("slate")
+  sortOrder Int            @default(0)
+  acts      IntensityAct[]
+  createdAt DateTime       @default(now())
 }
 
 model IntensityExtraGroup {

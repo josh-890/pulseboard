@@ -21,6 +21,7 @@ import {
   getIntensityActUsageAction,
   moveIntensityActsAction,
   updateIntensityActAction,
+  setIntensityActsLadderAction,
 } from "@/lib/actions/intensity-catalog-actions";
 import { formatIntensity, intensityCap } from "@/lib/intensity";
 import type {
@@ -42,6 +43,8 @@ export type IntensityActPanelProps = {
   /** The top of the scale — a level goes up to half a step below */
   max: number;
   scenarios: { id: string; name: string }[];
+  /** The ladders it can be put on (2026-12-01) */
+  ladders: { id: string; name: string }[];
   /** Every other act — where this one can become an actlet (2026-11-29) */
   targets: { id: string; name: string; level: number; scenarioName: string }[];
   onClose: () => void;
@@ -61,6 +64,7 @@ export function IntensityActPanel({
   scenarioId,
   max,
   scenarios,
+  ladders,
   targets,
   onClose,
   onStep,
@@ -151,6 +155,23 @@ export function IntensityActPanel({
           />
         </div>
       </div>
+
+      <label className="block space-y-1">
+        <span className={LABEL}>Ladder</span>
+        <select
+          value={act.ladderId ?? ""}
+          onChange={(e) => void call(() => setIntensityActsLadderAction([act.id], e.target.value || null))}
+          aria-label={`Ladder of ${act.name}`}
+          className="bg-muted/30 focus:ring-ring h-7 w-full rounded-md border border-white/15 px-1.5 text-sm focus:ring-1 focus:outline-none"
+        >
+          <option value="">No ladder</option>
+          {ladders.map((l) => (
+            <option key={l.id} value={l.id}>
+              {l.name}
+            </option>
+          ))}
+        </select>
+      </label>
 
       <div className="space-y-1">
         <span className={LABEL}>Description</span>

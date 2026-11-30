@@ -10,6 +10,7 @@ import {
 } from "@/lib/intensity";
 import { getSetting, setSetting } from "@/lib/services/setting-service";
 import { renameInTagQuery, type CatalogRename } from "@/lib/tag-query";
+import { isLadderColor } from "@/lib/intensity-ladders";
 
 // The intensity catalog (ADR-0036): scenarios (columns, ordered by sortOrder),
 // each with its own acts carrying an intensity level; extras that add fixed
@@ -75,7 +76,7 @@ export async function setIntensityMax(next: number) {
 }
 
 export async function getIntensityCatalog() {
-  const [max, scale, boundaries, scenarios, groupRows, extraRows, presets, signGroups, signRows] = await Promise.all([
+  const [max, scale, boundaries, scenarios, groupRows, extraRows, presets, signGroups, signRows, ladders] = await Promise.all([
     getIntensityMax(),
     prisma.intensityScaleStep.findMany({ orderBy: { value: "asc" }, select: { value: true, title: true, description: true } }),
     prisma.intensityBoundary.findMany({
@@ -146,6 +147,11 @@ export async function getIntensityCatalog() {
         _count: { select: { marks: true, retiredExtras: true } },
       },
     }),
+    // Ladders (2026-12-01): families of acts, a colour each
+    prisma.intensityLadder.findMany({
+      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+      select: { id: true, name: true, color: true, _count: { select: { acts: true } } },
+    }),
   ]);
   // Where each counts not (2026-10-23): a group for all its extras, an extra without a group on its own; Max always counts
   const groups = groupRows.map(({ scenariosOff, ...g }) => ({ ...g, offIn: scenariosOff.map((o) => o.scenarioId) }));
@@ -154,7 +160,7 @@ export async function getIntensityCatalog() {
     ...e,
     offIn: e.isMax ? [] : e.groupId ? (groupOff.get(e.groupId) ?? []) : scenariosOff.map((o) => o.scenarioId),
   }));
-  return { max, scale, boundaries, scenarios, groups, extras, presets, signGroups, signs: signRows };
+  return { max, scale, boundaries, scenarios, groups, extras, presets, signGroups, signs: signRows, ladders };
 }
 
 /**
@@ -902,6 +908,49 @@ export async function foldPairIntoSides(actId: string) {
     const moved = await moveActIntoActletInTx(tx, giving.id, receiving.id, giv.id);
     return { actId: receiving.id, receiving: recTicks.length, giving: moved };
   });
+}
+
+// ─── Ladders (2026-12-01) ────────────────────────────────────────────────────
+// A family of acts rising over the levels across the columns; its colour tints
+// its acts on the board. An act belongs to at most one.
+
+function checkLadderColor(color: string) {
+  if (!isLadderColor(color)) throw new Error("Not a ladder colour.");
+}
+
+export async function createIntensityLadder(name: string, color: string) {
+  checkLadderColor(color);
+  const sortOrder = await nextSortOrder(prisma.intensityLadder.aggregate({ _max: { sortOrder: true } }));
+  return prisma.intensityLadder.create({ data: { name: cleanName(name), color, sortOrder } });
+}
+
+export async function updateIntensityLadder(id: string, data: { name?: string; color?: string }) {
+  if (data.color !== undefined) checkLadderColor(data.color);
+  return prisma.intensityLadder.update({
+    where: { id },
+    data: { ...(data.name !== undefined && { name: cleanName(data.name) }), ...(data.color !== undefined && { color: data.color }) },
+  });
+}
+
+export async function moveIntensityLadder(id: string, direction: -1 | 1) {
+  await prisma.$transaction(async (tx) => {
+    const all = await tx.intensityLadder.findMany({ orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true } });
+    const i = all.findIndex((l) => l.id === id);
+    const j = i + direction;
+    if (i < 0 || j < 0 || j >= all.length) return;
+    [all[i], all[j]] = [all[j]!, all[i]!];
+    for (const [k, l] of all.entries()) await tx.intensityLadder.update({ where: { id: l.id }, data: { sortOrder: k } });
+  });
+}
+
+/** Deletes a ladder; its acts stay, without one */
+export async function deleteIntensityLadder(id: string) {
+  await prisma.intensityLadder.delete({ where: { id } });
+}
+
+/** Puts acts on a ladder — or off any (null) */
+export async function setIntensityActsLadder(actIds: string[], ladderId: string | null) {
+  await prisma.intensityAct.updateMany({ where: { id: { in: actIds } }, data: { ladderId } });
 }
 
 // ─── Extra groups ────────────────────────────────────────────────────────────

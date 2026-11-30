@@ -6,6 +6,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { updateIntensityActAction } from "@/lib/actions/intensity-catalog-actions";
 import type { IntensityCatalog } from "@/lib/services/intensity-catalog-service";
 import { cn } from "@/lib/utils";
+import { ladderColor } from "@/lib/intensity-ladders";
 import { IntensityHoverText } from "@/components/intensity/intensity-hover-text";
 import { useCatalogCall } from "./use-catalog-call";
 import { swallowClickAfterDrag } from "./use-act-board";
@@ -16,8 +17,16 @@ export type IntensityActRowProps = {
   showDescription: boolean;
   /** Open in the act's panel */
   selected?: boolean;
+  /** Its actlets as chips, with their points (2026-12-01) — else "+ N actlets" */
+  showActlets?: boolean;
+  /** Its ladder — the card takes its colour */
+  ladder?: { name: string; color: string } | null;
+  /** Another ladder is lit up */
+  dimmed?: boolean;
   onOpen: (id: string) => void;
 };
+
+const points = (p: number) => (p > 0 ? `+${p}` : p < 0 ? `−${-p}` : "±0");
 
 // One act in its cell, a card: its title (what a session offers to tick), the
 // description behind it, and how many sessions tick it. Click (or Enter) opens
@@ -31,6 +40,9 @@ export function IntensityActRow({
   act,
   showDescription,
   selected = false,
+  showActlets = false,
+  ladder = null,
+  dimmed = false,
   onOpen,
 }: IntensityActRowProps) {
   const { call } = useCatalogCall();
@@ -66,7 +78,7 @@ export function IntensityActRow({
       {...attributes}
       {...listeners}
       aria-roledescription="act card"
-      aria-label={`${act.name}, level ${act.level} — open with Enter, drag with Space`}
+      aria-label={`${act.name}, level ${act.level}${ladder ? `, ladder ${ladder.name}` : ""} — open with Enter, drag with Space`}
       aria-current={selected ? "true" : undefined}
       // Typing is not a drag
       onMouseDown={(e) => !isControl(e.target) && listeners?.onMouseDown?.(e)}
@@ -91,8 +103,10 @@ export function IntensityActRow({
         setRenaming(true);
       }}
       className={cn(
-        "group/act bg-muted/30 relative cursor-grab rounded-lg border border-white/10 px-1.5 py-0.5 active:cursor-grabbing",
+        "group/act relative cursor-grab rounded-lg border px-1.5 py-0.5 transition-opacity duration-150 active:cursor-grabbing",
+        ladder ? ladderColor(ladder.color).card : "bg-muted/30 border-white/10",
         "focus-visible:ring-primary/60 outline-none focus-visible:ring-2",
+        dimmed && !selected && "opacity-25 hover:opacity-70",
         selected && "border-primary/60 bg-primary/10 ring-primary/40 ring-1",
         isDragging && "opacity-30",
       )}
@@ -133,7 +147,23 @@ export function IntensityActRow({
                 {act.name}
               </span>
             </IntensityHoverText>
-            {act.actlets.length > 0 && (
+            {act.actlets.length > 0 && showActlets && (
+              <span className="flex flex-wrap gap-0.5 px-1 pb-0.5" data-testid="act-actlet-chips">
+                {act.actlets.map((a) => (
+                  <span
+                    key={a.id}
+                    title={a.groupId ? `${a.name} — one of its group per photo` : `${a.name} — combines freely`}
+                    className={cn(
+                      "rounded border border-current/40 px-1 text-[10px] leading-4 whitespace-nowrap tabular-nums opacity-90",
+                      a.groupId && "border-dashed",
+                    )}
+                  >
+                    {a.name} {points(a.points)}
+                  </span>
+                ))}
+              </span>
+            )}
+            {act.actlets.length > 0 && !showActlets && (
               <span
                 className="text-muted-foreground block truncate px-1 text-[10px]"
                 title={act.actlets.map((a) => `${a.name} (${a.points > 0 ? "+" : ""}${a.points})`).join(" · ")}

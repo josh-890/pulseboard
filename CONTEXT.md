@@ -400,6 +400,9 @@ An act's actlet group *whom she does it with* — Woman / Man — set per person
 **Men on camera** (`Session.menOnCamera`, 2026-12-01):
 Men are not recorded as people; the session says how many are on camera (null: not said — assumed from what is ticked). It suggests the column and whom a partner act is with.
 
+**Ladder** (code model & DB table: `IntensityLadder`, 2026-12-01):
+A family of acts that rises over the levels, across the columns — Display, Hand, Stimulation, Body limit. A colour on the catalog board; an act belongs to at most one.
+
 **Rule A** (2026-12-01):
 A step-up of the same action is an **actlet**, unless it crosses a boundary; a different action is an **act**.
 

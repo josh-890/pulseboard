@@ -52,6 +52,11 @@ import {
   mergeIntensityActs,
   setIntensityActletGroupSide,
   setIntensityActletGroupPartner,
+  createIntensityLadder,
+  updateIntensityLadder,
+  moveIntensityLadder,
+  deleteIntensityLadder,
+  setIntensityActsLadder,
   previewFoldPair,
   foldPairIntoSides,
 } from "@/lib/services/intensity-catalog-service";
@@ -340,4 +345,26 @@ export async function previewFoldPairAction(actId: string) {
 }
 export async function foldPairIntoSidesAction(actId: string) {
   return run(() => foldPairIntoSides(actId));
+}
+
+// ─── Ladders (2026-12-01) ────────────────────────────────────────────────────
+
+export async function createIntensityLadderAction(name: string, color: string) {
+  return run(() => createIntensityLadder(name, color));
+}
+
+export async function updateIntensityLadderAction(id: string, data: { name?: string; color?: string }) {
+  return run(() => updateIntensityLadder(id, data));
+}
+
+export async function moveIntensityLadderAction(id: string, direction: -1 | 1) {
+  return run(() => moveIntensityLadder(id, direction));
+}
+
+export async function deleteIntensityLadderAction(id: string) {
+  return run(() => deleteIntensityLadder(id));
+}
+
+export async function setIntensityActsLadderAction(actIds: string[], ladderId: string | null) {
+  return run(() => setIntensityActsLadder(actIds, ladderId));
 }

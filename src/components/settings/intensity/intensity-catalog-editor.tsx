@@ -23,6 +23,9 @@ import { useCatalogCall } from "./use-catalog-call";
 import { cellKey, useActBoard } from "./use-act-board";
 import { IntensityDragCard } from "./intensity-drag-card";
 import { IntensityActPanel } from "./intensity-act-panel";
+import { IntensityLadderLegend } from "./intensity-ladder-legend";
+import { IntensityLaddersPanel } from "./intensity-ladders-panel";
+import { useStoredValue } from "@/lib/hooks/use-stored-value";
 import { IntensityMaxInput } from "./intensity-max-input";
 import { IntensitySeam } from "./intensity-seam";
 import {
@@ -62,6 +65,11 @@ export function IntensityCatalogEditor({
   const { scale, boundaries, scenarios, groups, extras } = catalog;
   const [showHalfSteps, setShowHalfSteps] = useState(false);
   const [showDescriptions, setShowDescriptions] = useState(false);
+  // Ladders (2026-12-01): the one lit up, and the actlets on the cards — remembered
+  const [activeLadder, setActiveLadder] = useStoredValue<string>("intensity.board.ladder", "");
+  const [actletsShown, setActletsShown] = useStoredValue<"on" | "off">("intensity.board.actlets", "on");
+  const ladderById = useMemo(() => new Map(catalog.ladders.map((l) => [l.id, l])), [catalog.ladders]);
+  const litLadder = ladderById.has(activeLadder) ? activeLadder : "";
   // A value's description, unfolded on its own (all with "Descriptions")
   const [openSteps, setOpenSteps] = useState<Set<number>>(() => new Set());
   const toggleStep = (value: number) =>
@@ -201,6 +209,7 @@ export function IntensityCatalogEditor({
       scenarioId={selectedAct.scenarioId}
       max={max}
       scenarios={scenarios.map((s) => ({ id: s.id, name: s.name }))}
+      ladders={catalog.ladders}
       targets={scenarios.flatMap((s) =>
         s.acts.filter((a) => a.id !== selectedAct.id).map((a) => ({ id: a.id, name: a.name, level: a.level, scenarioName: s.name })),
       )}
@@ -273,6 +282,15 @@ export function IntensityCatalogEditor({
             <label className="text-muted-foreground flex items-center gap-2 text-xs">
               <input
                 type="checkbox"
+                checked={actletsShown === "on"}
+                onChange={(e) => setActletsShown(e.target.checked ? "on" : "off")}
+                className="accent-primary h-3.5 w-3.5"
+              />
+              Actlets
+            </label>
+            <label className="text-muted-foreground flex items-center gap-2 text-xs">
+              <input
+                type="checkbox"
                 checked={showHalfSteps}
                 onChange={(e) => setShowHalfSteps(e.target.checked)}
                 className="accent-primary h-3.5 w-3.5"
@@ -291,6 +309,8 @@ export function IntensityCatalogEditor({
             <IntensityMaxInput max={max} />
           </div>
         </div>
+
+        <IntensityLadderLegend ladders={catalog.ladders} active={litLadder} onActive={setActiveLadder} />
 
         <DndContext
           id="intensity-board"
@@ -418,6 +438,9 @@ export function IntensityCatalogEditor({
                                 level={value}
                                 acts={cellActs(s.id, value)}
                                 showDescriptions={showDescriptions}
+                                showActlets={actletsShown === "on"}
+                                ladderById={ladderById}
+                                litLadder={litLadder}
                                 dragging={dragging}
                                 dropBeforeId={
                                   board.target?.cell === cellKey(s.id, value)
@@ -502,6 +525,15 @@ export function IntensityCatalogEditor({
           scenarios={scenarios.map((s) => ({ id: s.id, name: s.name }))}
           signs={catalog.signs}
         />
+      </div>
+
+      <div id="ladders" className="scroll-mt-4 space-y-2">
+        <h2 className="text-base font-semibold">Ladders</h2>
+        <p className="text-muted-foreground max-w-2xl text-sm">
+          A family of acts that rises over the levels, across the columns — Display, Hand, Stimulation, Body limit. Its colour
+          tints its acts on the board; click a ladder above the board to light it up. Put an act on its ladder in the act’s panel.
+        </p>
+        <IntensityLaddersPanel ladders={catalog.ladders} />
       </div>
 
       <div id="signs" className="scroll-mt-4 space-y-2">
