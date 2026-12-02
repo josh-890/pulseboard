@@ -42,7 +42,6 @@ import type { ProductionContext } from "@/components/gallery/gallery-lightbox";
 import {
   IntensityPanelProvider,
   IntensityPanelToggle,
-  RatingQueueBar,
   IntensitySummary,
   sessionIntensityCatalog,
   SessionIntensityPanel,
@@ -52,8 +51,6 @@ import {
 } from "@/components/sessions/intensity";
 import { cookies } from "next/headers";
 import { getIntensityHints, getSessionIntensity } from "@/lib/services/intensity-service";
-import { getRatingQueue } from "@/lib/services/rating-queue-service";
-import { rateHref } from "@/lib/rating-queue";
 import { buildPhotoIntensity } from "@/components/intensity/photo-intensity";
 import { getIntensityCatalog } from "@/lib/services/intensity-catalog-service";
 import { ReferenceSessionPage } from "@/components/sessions/reference-session-page";
@@ -64,7 +61,7 @@ export const dynamic = "force-dynamic";
 
 type SessionDetailPageProps = {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ tab?: string; tags?: string; rate?: string; photo?: string }>;
+  searchParams: Promise<{ tab?: string; tags?: string; photo?: string }>;
 };
 
 // ── Sub-components ──────────────────────────────────────────────────────────
@@ -267,9 +264,6 @@ export default async function SessionDetailPage({ params, searchParams }: Sessio
     ? await Promise.all([getSessionIntensity(id), getIntensityCatalog(), getIntensityHints(id)])
     : [[], null, null];
   const intensityCatalog: SessionIntensityCatalog | null = sessionIntensityCatalog(intensityCatalogFull);
-  // The rating queue (2026-10-25): a list walked session by session, the panel open
-  const rate = resolvedSearchParams.rate;
-  const ratingQueue = intensityCatalog && rate ? await getRatingQueue(rate, id) : null;
   const photoIntensity = intensityCatalog ? buildPhotoIntensity(intensityCatalog, [{ id, contributions: intensityRows }]) : undefined;
   const behindCameraContributors = mergeSessionContributors([], behindCameraCredits).filter(
     (c): c is Extract<SessionContributor, { kind: "artist" }> => c.kind === "artist",
@@ -309,9 +303,6 @@ export default async function SessionDetailPage({ params, searchParams }: Sessio
 
   return (
     <div className="space-y-6">
-      {/* In the rating queue its bar leads, in place of the browse nav */}
-      {ratingQueue && rate && <RatingQueueBar queue={ratingQueue} rate={rate} />}
-
       {/* Back link + browse nav + actions row */}
       <RecordRecent type="session" id={id} name={session.name} />
       <TrailHeaderRow
@@ -319,11 +310,9 @@ export default async function SessionDetailPage({ params, searchParams }: Sessio
         entityId={id}
         fallbackBack={<SessionBrowseBackLink />}
         fallbackNav={
-          !ratingQueue ? (
-            <Suspense fallback={null}>
-              <SessionBrowseNavBar sessionId={id} />
-            </Suspense>
-          ) : undefined
+          <Suspense fallback={null}>
+            <SessionBrowseNavBar sessionId={id} />
+          </Suspense>
         }
         actions={
           !isReference ? (
@@ -423,7 +412,7 @@ export default async function SessionDetailPage({ params, searchParams }: Sessio
       {/* 2-column layout for production sessions: gallery left; sidebar
           (contributors, sets, tags) right — or the intensity panel, beside the photos */}
       {!isReference && (
-        <IntensityPanelProvider initialOpen={intensityPanelOpen || !!ratingQueue}>
+        <IntensityPanelProvider initialOpen={intensityPanelOpen}>
         <SessionWorkspace
           panel={
             intensityCatalog ? (
@@ -433,7 +422,6 @@ export default async function SessionDetailPage({ params, searchParams }: Sessio
                 contributions={intensityRows}
                 catalog={intensityCatalog}
                 hints={intensityHints ?? undefined}
-                queue={ratingQueue && rate ? { nextHref: ratingQueue.nextId ? rateHref(ratingQueue.nextId, rate) : ratingQueue.listHref } : undefined}
               />
             ) : null
           }

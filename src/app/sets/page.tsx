@@ -19,7 +19,6 @@ import { BrowserToolbar } from "@/components/shared/browser-toolbar";
 import type { BrowserToolbarConfig, FilterGroup } from "@/components/shared/browser-toolbar";
 import { SavedViewsBar } from "@/components/shared/saved-views-bar";
 import { AddSetSheet } from "@/components/sets/add-set-sheet";
-import { RateTheseButton } from "@/components/sessions/intensity";
 import { ratingFilterOptions } from "@/components/shared/rating-filter-options";
 import { PivotScopeProvider } from "@/components/shared/pivot";
 
@@ -332,11 +331,6 @@ export default async function SetsPage({ searchParams }: SetsPageProps) {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          {hasIntensity && (
-            <Suspense>
-              <RateTheseButton from="sets" />
-            </Suspense>
-          )}
           <AddSetSheet
             channels={channels}
             recentChannelIds={recentChannelIds}

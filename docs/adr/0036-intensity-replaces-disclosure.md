@@ -401,3 +401,26 @@ After R2 (applied 2026-11-30; 144 → 71 acts), each ladder of acts was checked 
 
 Migration: `scripts/intensity-dimensions-r2b.ts` (dry run by default; `scripts/lib/intensity-migration.ts`); 71 → 51
 acts. Only Sex ticks change value (−0.5). Themes of whole sessions or sets are a separate topic.
+
+## Amendment 2026-12-02 — rating from the photo (grilling round 3)
+
+**Target.** Not complete annotation. Two ways in, both kept: (1) the **peak** — per person the photo with her
+highest act, found in the set's gallery and rated right (it is the number used); (2) **spontaneous marking** in the
+viewer — "it is obvious what happens here", marked now.
+
+**Decisions (slice U1 + U4 built; U2 set panel + gallery and U3 men in the cast follow).**
+- A photo is read as **who → what → which direction**. ① The **participants** (women chosen, men counted) decide the
+  column (1 Solo · 2 Partner · 3+ Group first, Partner below) and Woman/Man — the column tabs and the Woman | Man
+  switch go. ② The act, by ladder. ③ Its **card** whenever it has a direction or refinements: the direction as a
+  sentence between two (no hidden default; one side per woman with three or more), each actlet group a fixed line
+  with an explicit "—", loose actlets, Control & Dignity (added for the receiving one), the signs per woman, the sum
+  with the peak preview — ⏎ sets it all in one transaction (`setPhotoActState`). Research: nested classifications
+  (Labelbox, Label Studio), CVAT's attribute mode, synoptic reporting (fixed lines with "—" are missed less).
+- **Quick picks = final states** set on photos of the session (as the tile hover reads), stable order, 1–9.
+- **Retired:** arming an act and painting with P (every photo needed checking anyway), presets in the catalog and
+  in bulk, the rating queue (*Rate these*). Presets, *Same as* and *Like last time* leave the session panel with its
+  rebuild (U2); the preset tables are dropped after that.
+- Decided for U2/U3: a photo-first set panel (peak strip with the peak photo; the picker for the gallery selection);
+  the gallery behaves like a pro tool while the panel is open (click selects, double-click opens); a crown on each
+  person's peak tile, sort by level, a person focus, all / rated / unrated; "in set" derived from the photos; Men on
+  camera moves into the cast as an anonymous count; the info panel's intensity section shows only.

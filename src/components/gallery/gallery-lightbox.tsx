@@ -43,7 +43,6 @@ import { GalleryFilmstrip } from "./gallery-filmstrip";
 import { LightboxToolbar } from "./lightbox-toolbar";
 import { LightboxShortcutsSheet } from "./lightbox-shortcuts-sheet";
 import type { PhotoIntensity } from "@/components/intensity/use-photo-intensity";
-import type { ArmedAct } from "@/components/intensity/photo-act-picker";
 import { GalleryInfoPanel } from "./gallery-info-panel";
 import { LightboxRatePanel } from "./lightbox-rate-panel";
 import { useMediaQuery } from "@/lib/hooks/use-media-query";
@@ -191,12 +190,10 @@ function SimpleLightbox({
   const [toolbarMenu, setToolbarMenu] = useState<"more" | "slots" | null>(null);
   // ADR-0036 (2026-11-28): the rating panel, docked left of the photo (A); bumped to refocus its search
   const [ratePanel, setRatePanel] = useState(false);
-  const [actPickMode, setActPickMode] = useState<"apply" | "arm">("apply");
   const [rateFocus, setRateFocus] = useState(0);
   // One panel at a time: beside the photo on a wide screen, a bottom sheet on a phone
   const wide = useMediaQuery("(min-width: 1024px)");
-  const openRatePanel = useCallback((mode: "apply" | "arm") => {
-    setActPickMode(mode);
+  const openRatePanel = useCallback(() => {
     setRatePanel(true);
     setRateFocus((n) => n + 1);
   }, []);
@@ -336,28 +333,8 @@ function SimpleLightbox({
     [item, handleFavorite, markTags, tagController],
   );
 
-  const { armed: armedTag, arm: armTagStore, disarm: disarmTag } = useArmedTag();
-  // ADR-0036 (2026-11-28): an act held ready — P links it on each photo while paging.
-  // One thing is armed at a time: arming an act lets go of the tag, and back.
-  const [armedAct, setArmedAct] = useState<ArmedAct | null>(null);
-  const armTag = useCallback(
-    (tag: PaletteTag) => {
-      setArmedAct(null);
-      armTagStore(tag);
-    },
-    [armTagStore],
-  );
-  // The sides set for giving/receiving acts last while the viewer is open
-  const resetRolesRef = useRef(photoIntensity?.resetRoles);
-  resetRolesRef.current = photoIntensity?.resetRoles;
-  useEffect(() => () => resetRolesRef.current?.(), []);
-  const armAct = useCallback(
-    (armed: ArmedAct) => {
-      disarmTag();
-      setArmedAct(armed);
-    },
-    [disarmTag],
-  );
+  const { armed: armedTag, arm: armTagStore } = useArmedTag();
+  const armTag = useCallback((tag: PaletteTag) => armTagStore(tag), [armTagStore]);
   const [armPaletteOpen, setArmPaletteOpen] = useState(false);
   const applyTagToCurrent = useCallback(
     (tag: PaletteTag, on?: boolean) => {
@@ -696,6 +673,8 @@ function SimpleLightbox({
       // Skip if user is typing in an input/textarea
       const tag = (e.target as HTMLElement)?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      // The rating panel keeps its keys (2026-12-02): letters choose people, digits and arrows its card
+      if ((e.target as HTMLElement)?.closest?.('[data-testid="lightbox-rate-panel"]')) return;
       // The delete confirmation owns the keyboard (Esc cancels it, not the viewer)
       if (deleteConfirmOpen || shortcutsOpen || toolbarMenu) return;
 
@@ -734,30 +713,10 @@ function SimpleLightbox({
           break;
         case "p":
         case "P":
-          // ADR-0033 painter: P puts the armed tag on, Shift+P takes it off — or the armed act (2026-11-28)
+          // ADR-0033 painter: P puts the armed tag on, Shift+P takes it off
           if (item) {
             e.preventDefault();
-            if (armedAct && photoIntensity) {
-              const here = photoIntensity.peopleOn(item).leads.map((l) => l.personId);
-              const parts = armedAct.parts.map((p) => ({ ...p, personIds: p.personIds.filter((id) => here.includes(id)) })).filter((p) => p.personIds.length);
-              if (parts.length === 0) toast.message(`Nobody the act is armed for is on this photo`);
-              for (const p of parts) {
-                // An armed actlet (2026-11-29): P marks it (ticking and linking its act), ⇧P takes the mark off
-                if (p.actletId) {
-                  if (e.shiftKey) photoIntensity.unmarkActlet([item], p.personIds, p.actletId);
-                  else {
-                    // An armed side takes the other side off (unless the armed act holds both for her)
-                    const armed = photoIntensity.actletById.get(p.actletId);
-                    const both = new Set(armedAct.parts.filter((q) => q !== p && q.actletId && photoIntensity.actletById.get(q.actletId)?.isSide).flatMap((q) => q.personIds.filter((id) => p.personIds.includes(id))));
-                    const others = armed?.isSide ? [...photoIntensity.actletById.values()].filter((x) => x.groupId === armed.groupId && x.id !== armed.id) : [];
-                    const oneSided = p.personIds.filter((id) => !both.has(id));
-                    for (const o of others) if (oneSided.length && photoIntensity.actletStateAt([item], oneSided, o.id).marked !== "none") photoIntensity.unmarkActlet([item], oneSided, o.id);
-                    if (photoIntensity.actletStateAt([item], p.personIds, p.actletId).marked !== "all") photoIntensity.applyActlet([item], p.personIds, p.actletId);
-                  }
-                } else if (e.shiftKey) photoIntensity.unlink([item], p.personIds, p.actId);
-                else if (photoIntensity.stateAt([item], p.personIds, p.actId).linked !== "all") photoIntensity.apply([item], p.personIds, p.actId);
-              }
-            } else if (!armedTag) toast.message("Nothing armed — Shift+T arms a tag, Shift+A an act");
+            if (!armedTag) toast.message("Nothing armed — Shift+T arms a tag");
             else applyTagToCurrent(armedTag, !e.shiftKey);
           }
           break;
@@ -842,8 +801,7 @@ function SimpleLightbox({
           // ADR-0036 (2026-11-28): rate an act on this photo
           if (photoIntensity && item && !e.metaKey && !e.ctrlKey && !e.altKey) {
             e.preventDefault();
-            // Shift+A: pick an act to arm for painting with P
-            openRatePanel(e.shiftKey ? "arm" : "apply");
+            openRatePanel();
           }
           break;
         case "x":
@@ -895,7 +853,7 @@ function SimpleLightbox({
     }
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [onClose, goNext, goPrev, handleToggleInfoPanel, hasFocalPointSupport, canCopyToReference, handleCopyTrigger, setMark, addToTarget, item, armedTag, applyTagToCurrent, tagSlots, toggleTagMark, deleteConfirmOpen, shortcutsOpen, toolbarMenu, toggleTray, photoIntensity, armedAct, ratePanel, openRatePanel, onDelete, onSetCover, coverMediaItemId, showOrigin, origin, router, cast, toggleFocusHotkey]);
+  }, [onClose, goNext, goPrev, handleToggleInfoPanel, hasFocalPointSupport, canCopyToReference, handleCopyTrigger, setMark, addToTarget, item, armedTag, applyTagToCurrent, tagSlots, toggleTagMark, deleteConfirmOpen, shortcutsOpen, toolbarMenu, toggleTray, photoIntensity, ratePanel, openRatePanel, onDelete, onSetCover, coverMediaItemId, showOrigin, origin, router, cast, toggleFocusHotkey]);
 
   useEffect(() => {
     const original = document.body.style.overflow;
@@ -955,7 +913,7 @@ function SimpleLightbox({
     showOrigin,
     origin,
     photoIntensity,
-    onRateAct: () => openRatePanel("apply"),
+    onRateAct: () => openRatePanel(),
   };
 
   const ratePanelProps =
@@ -965,12 +923,6 @@ function SimpleLightbox({
           item,
           onPrev: goPrev,
           onNext: goNext,
-          mode: actPickMode,
-          onModeChange: setActPickMode,
-          onArm: (armed: ArmedAct) => {
-            armAct(armed);
-            setRatePanel(false);
-          },
           onClose: () => setRatePanel(false),
           focusSignal: rateFocus,
         }
@@ -1031,18 +983,7 @@ function SimpleLightbox({
                 intensity: photoIntensity,
                 item,
                 open: ratePanel,
-                onToggle: () => (ratePanel ? setRatePanel(false) : openRatePanel("apply")),
-                armed: armedAct,
-                onDisarm: () => setArmedAct(null),
-                onSwapArmed: () =>
-                  setArmedAct((prev) => {
-                    if (!prev || prev.parts.length !== 2) return prev;
-                    const [a, b] = prev.parts as [ArmedAct["parts"][number], ArmedAct["parts"][number]];
-                    const parts = [{ ...a, personIds: b.personIds }, { ...b, personIds: a.personIds }];
-                    // The label names the sides: swap them there too
-                    const label = prev.label.replace(/ giving\b/g, " \u0000").replace(/ receiving\b/g, " giving").replace(/ \u0000/g, " receiving");
-                    return { label, parts };
-                  }),
+                onToggle: () => (ratePanel ? setRatePanel(false) : openRatePanel()),
               }
             : undefined
         }

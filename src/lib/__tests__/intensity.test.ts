@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { actValue, applySharedExtras, formatPoints, isPointsStep, intensityColor, intensityFilterOptions, intensityTextColor, withIntensityFilter, effectiveExtras, explainActValue, formatIntensity, intensityRows, isIntensityStep, overridesFor, sessionIntensity, suggestScenarioIds, partnerOfCast, presetAdditions, intensityReview, sessionReview, presetValue, pickLastTime, usualPreset, actletBonus, signPoints, sessionExtraIds } from "@/lib/intensity";
+import { actValue, applySharedExtras, formatPoints, isPointsStep, intensityColor, intensityFilterOptions, intensityTextColor, withIntensityFilter, effectiveExtras, explainActValue, formatIntensity, intensityRows, isIntensityStep, overridesFor, sessionIntensity, suggestScenarioIds, presetAdditions, intensityReview, sessionReview, presetValue, pickLastTime, usualPreset, actletBonus, signPoints, sessionExtraIds } from "@/lib/intensity";
 
 const semi = { id: "semi", points: 1, groupId: "loc", isMax: false };
 const pub = { id: "pub", points: 2, groupId: "loc", isMax: false };
@@ -76,15 +76,6 @@ describe("suggestScenarioIds", () => {
   it("two or more men → Group first; a man and another woman → Partner, then Group", () => {
     expect(suggestScenarioIds("female", [], 2)).toEqual(["dsit-group", "dsit-gg"]);
     expect(suggestScenarioIds("female", ["female"], 1)).toEqual(["dsit-gg", "dsit-group"]);
-  });
-});
-
-describe("partnerOfCast", () => {
-  it("only women → Woman, only men → Man, both → choose", () => {
-    expect(partnerOfCast(1, 0)).toBe("Woman");
-    expect(partnerOfCast(3, 0)).toBe("Woman");
-    expect(partnerOfCast(0, 1)).toBe("Man");
-    expect(partnerOfCast(1, 1)).toBe("choose");
   });
 });
 

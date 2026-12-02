@@ -15,7 +15,6 @@ import type { getSessions } from "@/lib/services/session-service";
 import type { SessionFilters } from "@/lib/services/session-service";
 import { useBulkSelection } from "@/hooks/use-bulk-selection";
 import { BulkSelectionBar } from "@/components/shared/bulk-selection-bar";
-import { BulkIntensityPresetButton } from "@/components/sessions/intensity/bulk-intensity-preset-button";
 import { useMergeBasket } from "@/components/sessions/merge-basket";
 import {
   saveBrowseContext,
@@ -64,8 +63,6 @@ type SessionGridProps = {
   nextCursor: string | null;
   totalCount: number;
   filters: SessionFilters;
-  /** The intensity catalog has acts — the selection bar offers a preset (2026-10-27) */
-  intensity?: boolean;
 };
 
 function hasActiveFilters(filters: SessionFilters): boolean {
@@ -89,7 +86,6 @@ export function SessionGrid({
   nextCursor: initialCursor,
   totalCount,
   filters,
-  intensity = false,
 }: SessionGridProps) {
   const { density } = useDensity();
   const { sessionsLayout, sessionsCoverAspect } = useBrowserLayout();
@@ -339,7 +335,6 @@ export function SessionGrid({
           onSelectAll={() => bulk.selectAll(sessions.map((s) => s.id))}
           actions={
             <>
-              {intensity && <BulkIntensityPresetButton entity="SESSION" ids={[...bulk.selectedIds]} />}
               <span title={canCompare ? "Compare the two side by side, then merge" : "Select exactly 2 sessions to merge"}>
                 <button
                   type="button"

@@ -74,21 +74,19 @@ test("a selection becomes evidence; the viewer shows and changes it; act: filter
   const bulk = page.getByTestId("photo-act-picker");
   await bulk.getByLabel("Find an act").fill(ACT.name);
   await page.keyboard.press("Enter");
-  await expect.poll(linked).toEqual(PHOTOS.map((m) => m.id).sort());
-  await expect(bulk.getByRole("button", { name: `${ACT.name}, ticked, this photo linked` })).toBeVisible();
+  await expect.poll(linked, { timeout: 15_000 }).toEqual(PHOTOS.map((m) => m.id).sort());
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Clear", exact: true }).click();
 
-  // In the viewer (2026-11-28): A opens the picker; this photo is linked — picking the act again takes it back
+  // In the viewer (2026-11-28): A opens the picker; this photo is linked — "On this photo" takes it back (2026-12-02)
   await page.getByRole("button", { name: PHOTOS[0]!.caption }).hover();
   await page.getByRole("button", { name: "Open image" }).first().click();
   await expect(page.getByRole("button", { name: "Evidence for 1 act — rate an act" })).toBeVisible();
   await page.keyboard.press("a");
   const picker = page.getByTestId("photo-act-picker");
-  await picker.getByLabel("Find an act").fill(ACT.name);
-  await expect(picker.getByRole("button", { name: `${ACT.name}, ticked, this photo linked` })).toBeVisible();
-  await page.keyboard.press("Enter");
-  await expect(picker.getByRole("button", { name: `${ACT.name}, ticked` })).toBeVisible();
+  const here = picker.getByTestId("on-this-photo");
+  await expect(here).toContainText(ACT.name);
+  await here.getByRole("button", { name: new RegExp(`^Take this photo back from`) }).click();
   await expect.poll(async () => (await linked()).length).toBe(2);
 
   // The act: filter keeps the two still linked

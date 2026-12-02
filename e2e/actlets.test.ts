@@ -99,31 +99,34 @@ async function openViewer(page: Page, photo: number) {
   return picker;
 }
 
-test("in the viewer an act's actlet chips mark the photo — ticking the act — and lift its level; unlinking takes the mark", async ({ page }) => {
+test("in the viewer the act's card marks an actlet — ticking the act — and lifts its level; taking the photo back takes the mark", async ({ page }) => {
   const picker = await openViewer(page, 0);
-  await picker.getByLabel("Find an act").fill(ACT.name);
-  const chips = picker.getByTestId("actlet-chips");
-  await expect(chips.getByRole("button", { name: `${ACT.name} · ${BONUS.name} +1` })).toBeVisible();
-  // ⌥1: the first actlet — the act is ticked and linked in the same step
-  await page.keyboard.press("Alt+1");
-  await expect.poll(() => actletState(BONUS.id)).toEqual({ ticks: 1, photos: [PHOTOS[0]!.id] });
-  await expect(chips.getByRole("button", { name: `${ACT.name} · ${BONUS.name} +1, marked on this photo` })).toBeVisible();
-  // The photo's level: 2.5 + 1
-  await expect(page.getByTestId("photo-intensity").last()).toHaveAttribute("aria-label", new RegExp(`^Intensity 3\\.5 — ${ACT.name} · ${BONUS.name}`));
-  // Act + actlet is a quick pick of its own
-  await picker.getByLabel("Find an act").fill("");
-  await expect(picker.getByTestId("quick-acts").getByRole("button", { name: new RegExp(`${ACT.name} · ${BONUS.name}, 1 photo, this photo linked`) })).toBeVisible();
-
-  // Unlinking the photo from the act takes the actlet's mark with it; the tick stays
+  await picker.getByRole("button", { name: new RegExp(`${P.name} \\(${P.icg}\\)`) }).click();
   await picker.getByLabel("Find an act").fill(ACT.name);
   await page.keyboard.press("Enter");
+  // The card: one line per actlet of its own — a digit chooses, ⏎ sets act and actlet at once (2026-12-02)
+  const card = picker.getByTestId("act-detail-card");
+  await expect(card).toBeFocused();
+  await page.keyboard.press("1");
+  await page.keyboard.press("Enter");
+  await expect.poll(() => actletState(BONUS.id)).toEqual({ ticks: 1, photos: [PHOTOS[0]!.id] });
+  // The photo's level: 2.5 + 1
+  await expect(page.getByTestId("photo-intensity").last()).toHaveAttribute("aria-label", new RegExp(`^Intensity 3\\.5 — ${ACT.name} · ${BONUS.name}`));
+  // What stands on the photo is a quick pick: the final state, not the bare act
+  await expect(picker.getByTestId("quick-acts")).toContainText(`${ACT.name} · ${BONUS.name}`);
+
+  // Taking the photo back from the act takes the actlet's mark with it; the tick stays
+  await picker.getByTestId("on-this-photo").getByRole("button", { name: /^Take this photo back from/ }).click();
   await expect.poll(() => actletState(BONUS.id)).toEqual({ ticks: 1, photos: [] });
 });
 
 test("the session panel ticks an actlet without a photo — the session's value rises; unticking takes its marks", async ({ page }) => {
   const picker = await openViewer(page, 0);
+  await picker.getByRole("button", { name: new RegExp(`${P.name} \\(${P.icg}\\)`) }).click();
   await picker.getByLabel("Find an act").fill(ACT.name);
-  await picker.getByTestId("actlet-chips").getByRole("button", { name: new RegExp(PRECISE.name) }).click();
+  await page.keyboard.press("Enter");
+  await picker.getByTestId("act-detail-card").getByRole("radio", { name: `${PRECISE.name} ✓` }).click();
+  await page.keyboard.press("Enter");
   await expect.poll(() => actletState(PRECISE.id)).toEqual({ ticks: 1, photos: [PHOTOS[0]!.id] });
 
   await page.goto(`/sessions/${SESSION}`);
@@ -147,33 +150,25 @@ const marked = async (c: string, actletId: string) =>
     )
   ).rows.map((r) => r.m);
 
-test("an act with sides: each person's side picks her side actlet in one step; ⇄ swaps; switching takes the other side off", async ({ page }) => {
+test("an act with sides: the card asks the direction — Ada → Bel; reopened from the photo, the other way switches the sides", async ({ page }) => {
   const picker = await openViewer(page, 0);
-  await picker.getByRole("button", { name: `${Q.name} (${Q.icg})` }).click();
-  // On the G-G tab the sides stand above the list whatever is hovered — no rows shift under the pointer
-  await picker.getByRole("tab", { name: "G-G" }).click();
-  const sides = picker.getByRole("group", { name: "Who gives, who receives" });
-  await expect(sides).toBeVisible();
-  const before = await picker.getByRole("option").first().boundingBox();
-  await picker.getByRole("option").first().hover();
-  await expect(sides).toBeVisible();
-  expect((await picker.getByRole("option").first().boundingBox())?.y).toBe(before?.y);
+  await picker.getByRole("button", { name: new RegExp(`${P.name} \\(${P.icg}\\)`) }).click();
+  await picker.getByRole("button", { name: new RegExp(`${Q.name} \\(${Q.icg}\\)`) }).click();
   await picker.getByLabel("Find an act").fill(SIDED.name);
-  await expect(picker.getByRole("option")).toHaveCount(1);
-  // The sides are set per person, not as chips
-  await expect(picker.getByTestId("actlet-chips")).toHaveCount(0);
-  const ada = picker.getByRole("radiogroup", { name: `${P.name}'s side` });
-  const bel = picker.getByRole("radiogroup", { name: `${Q.name}'s side` });
-  await expect(bel.getByRole("radio", { name: "receiving" })).toHaveAttribute("aria-checked", "true");
-  await ada.getByRole("radio", { name: "giving" }).click();
+  await page.keyboard.press("Enter");
+  const card = picker.getByTestId("act-detail-card");
+  await expect(card.getByRole("radio", { name: new RegExp(`→`) }).first()).toBeVisible();
+  await page.keyboard.press("1");
   await page.keyboard.press("Enter");
   await expect.poll(() => marked(P.c, SIDED.give)).toEqual([PHOTOS[0]!.id]);
   await expect.poll(() => marked(Q.c, SIDED.get)).toEqual([PHOTOS[0]!.id]);
   // Ada's photo value: 5.5 + 0.5
   await expect(page.getByTestId("photo-intensity").last()).toHaveAttribute("aria-label", new RegExp(`^Intensity 6 — ${SIDED.name} · giving`));
 
-  // ⇄ and pick again on the same photo: the sides switch, the old ones go
-  await picker.getByRole("button", { name: "Swap sides" }).click();
+  // Reopened from "On this photo": the direction stands; the other way switches the sides, the old ones go
+  await picker.getByTestId("on-this-photo").getByRole("button", { name: new RegExp(SIDED.name) }).first().click();
+  await expect(card.getByRole("radio", { checked: true }).first()).toContainText("→");
+  await page.keyboard.press("2");
   await page.keyboard.press("Enter");
   await expect.poll(() => marked(P.c, SIDED.get)).toEqual([PHOTOS[0]!.id]);
   await expect.poll(() => marked(P.c, SIDED.give)).toEqual([]);

@@ -14,7 +14,6 @@ import { LightboxOriginLink } from "./lightbox-origin-link";
 import { LightboxTagPill } from "./lightbox-tag-pill";
 import { LightboxActPill } from "./lightbox-act-pill";
 import type { PhotoIntensity } from "@/components/intensity/use-photo-intensity";
-import type { ArmedAct } from "@/components/intensity/photo-act-picker";
 import { LightboxToolbarButton } from "./lightbox-toolbar-button";
 
 // The viewer's top bar (2026-10-17), in three zones so nothing covers the photo
@@ -48,9 +47,6 @@ export type LightboxToolbarProps = {
     /** The rating panel docked beside the photo (A) */
     open: boolean;
     onToggle: () => void;
-    armed: ArmedAct | null;
-    onDisarm: () => void;
-    onSwapArmed: () => void;
   };
   armedTag: PaletteTag | null;
   onApplySlot: (tag: PaletteTag) => void;

@@ -170,6 +170,8 @@ export const SCENARIO_IDS = {
   solo: "dsit-solo",
   partner: "dsit-gg",
   group: "dsit-group",
+  /** Control & Dignity (was Special) — ticked in addition to the act (2026-12-02: a line of the picker's card) */
+  cnd: "dsit-special",
 } as const;
 
 /**
@@ -187,17 +189,6 @@ export function suggestScenarioIds(self: string | null, others: (string | null)[
   if (allMen >= 2) return [SCENARIO_IDS.group, SCENARIO_IDS.partner];
   if (allMen === 1 && otherWomen >= 1) return [SCENARIO_IDS.partner, SCENARIO_IDS.group];
   return [SCENARIO_IDS.partner];
-}
-
-/**
- * Whom she does a partner act with, from the photo's other women and the
- * session's men (2026-12-01): only women → Woman, only men → Man, both → the
- * user chooses (one choice for everyone chosen).
- */
-export function partnerOfCast(otherWomen: number, men: number): "Woman" | "Man" | "choose" {
-  if (men === 0) return "Woman";
-  if (otherWomen === 0) return "Man";
-  return "choose";
 }
 
 /** An act's departures from the inherited extras, so that it carries exactly `wanted` */

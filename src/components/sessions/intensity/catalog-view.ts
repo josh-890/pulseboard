@@ -16,12 +16,14 @@ export function sessionIntensityCatalog(full: IntensityCatalog | null): SessionI
         name: a.name,
         description: a.description,
         level: a.level,
+        ladderId: a.ladderId,
         actlets: a.actlets.map((x) => ({
           id: x.id,
           name: x.name,
           description: x.description,
           points: x.points,
           groupId: x.groupId,
+          groupName: a.actletGroups.find((g) => g.id === x.groupId)?.name ?? null,
           tagIds: x.tags.map((t) => t.tagDefinition.id),
           tagSets: x.tags.map((t) => [
             t.tagDefinition.id,
@@ -57,5 +59,6 @@ export function sessionIntensityCatalog(full: IntensityCatalog | null): SessionI
     })),
     signs: full.signs.map((x) => ({ id: x.id, name: x.name, description: x.description, points: x.points, groupId: x.groupId })),
     signGroups: full.signGroups,
+    ladders: full.ladders.map((l) => ({ id: l.id, name: l.name, color: l.color })),
   };
 }

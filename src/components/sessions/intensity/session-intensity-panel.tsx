@@ -54,8 +54,6 @@ export type SessionIntensityPanelProps = {
    * a session split into several sets, each ticked act can be left out of this one
    */
   release?: SetRelease;
-  /** In the rating queue (2026-10-25): where "Next" (⏎) goes — the next session, or back to the list */
-  queue?: { nextHref: string };
 };
 
 export type SetRelease = {
@@ -72,7 +70,7 @@ export type SetRelease = {
 // camera as chips — one or several selected — over a single editor. With
 // several selected, every change applies to all of them; a half tick (−) says
 // only some have an act, and names them. Changes show at once and save behind.
-export function SessionIntensityPanel({ sessionId, contributions, catalog, hints, release, queue }: SessionIntensityPanelProps) {
+export function SessionIntensityPanel({ sessionId, contributions, catalog, hints, release }: SessionIntensityPanelProps) {
   const { setOpen } = useIntensityPanel();
   const router = useRouter();
   // The set's left-out acts, changed at once and saved behind; follows the server's copy
@@ -340,7 +338,7 @@ export function SessionIntensityPanel({ sessionId, contributions, catalog, hints
     });
   }
 
-  // Digits apply a preset, ⏎ goes to the next session in the rating queue — while the panel has focus, not while typing or on a button
+  // Digits apply a preset — while the panel has focus, not while typing or on a button
   function onPanelKey(e: React.KeyboardEvent) {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const t = e.target as HTMLElement;
@@ -351,9 +349,6 @@ export function SessionIntensityPanel({ sessionId, contributions, catalog, hints
       if (!preset) return;
       e.preventDefault();
       applyPreset(preset.id);
-    } else if (e.key === "Enter" && queue) {
-      e.preventDefault();
-      router.push(queue.nextHref);
     }
   }
 
@@ -624,19 +619,6 @@ export function SessionIntensityPanel({ sessionId, contributions, catalog, hints
           usual={usual}
           onApply={applyPreset}
         />
-        {queue && (
-          <div className="flex justify-end">
-            <button
-              type="button"
-              onClick={() => router.push(queue.nextHref)}
-              title="The next session in the rating queue (⏎ while the panel has focus)"
-              className="focus-visible:ring-ring inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium hover:bg-muted focus-visible:ring-1 focus-visible:outline-none"
-            >
-              Next session
-              <kbd className="text-muted-foreground ml-0.5 font-mono text-[10px]" aria-hidden="true">⏎</kbd>
-            </button>
-          </div>
-        )}
       </div>
 
       {/* Men are not recorded as people: the session says how many are on camera (2026-12-01) */}

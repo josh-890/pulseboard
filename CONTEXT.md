@@ -429,6 +429,14 @@ The one extra (`isMax`) that sets an act's value to **10** whatever the sum. Amo
 **Act value / session intensity / peak intensity**:
 An act's value = Max ? 10 : min(9.5, level + extras' points). A person's **session intensity** = their highest act value in that session — or 10 when **Max** is among their session extras, acts or not; **peak intensity** = their highest overall (also per scenario). Computed on read, never stored. Peak replaces the retired CP/WCP; distinct from the manual **PGRADE** on `Person`.
 
+**Participant** (2026-12-02, grilling round 3; UI only, not stored):
+Who takes part in an act on a photo — the women chosen (session leads on it) and the men counted (men are not recorded as people). Not everyone visible: someone watching is no participant. The participants decide the **column** (one → Solo, two → Partner, more → Group) and whom a partner act is with (any man → *Man*, else *Woman*). An act with sides asks its **direction** between two participants as a sentence (*Ada → Bel*).
+_Avoid_: cast (the session's people), people on the photo
+
+**Final state** (2026-12-02):
+An act as it stands on one photo — the act and each participant's actlets there (side, partner, refinements), read like the tile's hover: *Ada → Bel Cunnilingus*, *Ada Showing · Wide spread*. The picker's quick picks are a session's final states; the card sets one in a single step.
+_Avoid_: preset (retired), combo
+
 **Evidence** (code model & DB table: `ContributionActMedia`):
 A photo of the session linked to a *ticked* act of one person there (ADR-0036, slice 3b). No evidence without a tick; it is not a tag (a person-less tag would drift from the ticks). Filtered with `act:` in the tag query.
 

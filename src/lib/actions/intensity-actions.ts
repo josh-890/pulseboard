@@ -5,6 +5,8 @@ import { revalidatePath } from "next/cache";
 import {
   applyActToPhotos,
   applyActletToPhotos,
+  setPhotoActState,
+  undoSetPhotoActState,
   applyIntensityPreset,
   copyContributionIntensity,
   copyIntensityLikeLastTime,
@@ -40,15 +42,10 @@ import {
   type PhotoSignUndo,
   type PhotoActUndo,
   type PhotoActletUndo,
+  type PhotoStateEntry,
+  type PhotoStateUndo,
   type PresetUndo,
 } from "@/lib/services/intensity-service";
-import {
-  applyBulkIntensityPreset,
-  getBulkPresetChoices,
-  planBulkIntensityPreset,
-  undoBulkIntensityPreset,
-  type BulkEntity,
-} from "@/lib/services/intensity-bulk-service";
 import { prisma } from "@/lib/db";
 import { getIntensityCatalog } from "@/lib/services/intensity-catalog-service";
 import { sessionIntensityCatalog } from "@/components/sessions/intensity/catalog-view";
@@ -250,52 +247,6 @@ export async function copyIntensityLikeLastTimeAction(
   return { ...result, undo };
 }
 
-// ─── A preset in bulk from /sessions and /sets (2026-10-27) ──────────────────
-
-async function runBulk<T>(fn: () => Promise<T>): Promise<{ success: true; data: T } | { success: false; error: string }> {
-  return withTenantFromHeaders(async () => {
-    try {
-      return { success: true as const, data: await fn() };
-    } catch (err) {
-      console.error("intensity bulk", err);
-      return { success: false as const, error: err instanceof Error ? err.message : "Unexpected error" };
-    }
-  });
-}
-
-function revalidateRated() {
-  for (const path of ["/sessions", "/sets"]) revalidatePath(path);
-  revalidatePath("/sessions/[id]", "page");
-  revalidatePath("/sets/[id]", "page");
-}
-
-export async function getBulkPresetChoicesAction() {
-  return runBulk(() => getBulkPresetChoices());
-}
-
-/** Whom the preset would reach — nothing is written */
-export async function planBulkIntensityPresetAction(entity: BulkEntity, ids: string[], presetId: string) {
-  return runBulk(async () => {
-    const { contributionIds, ...plan } = await planBulkIntensityPreset(entity, ids, presetId);
-    return { ...plan, models: contributionIds.length };
-  });
-}
-
-export async function applyBulkIntensityPresetAction(entity: BulkEntity, ids: string[], presetId: string, expected: number) {
-  return runBulk(async () => {
-    const { undo } = await applyBulkIntensityPreset(entity, ids, presetId, expected);
-    revalidateRated();
-    return undo;
-  });
-}
-
-export async function undoBulkIntensityPresetAction(undo: PresetUndo) {
-  return runBulk(async () => {
-    await undoBulkIntensityPreset(undo);
-    revalidateRated();
-  });
-}
-
 // ─── Actlets (2026-11-29) ────────────────────────────────────────────────────
 
 async function guarded(fn: () => Promise<string[]>): Promise<SimpleActionResult> {
@@ -325,6 +276,31 @@ export async function applyActletToPhotosAction(
       console.error("intensity", err);
       return { success: false, error: err instanceof Error ? err.message : "Unexpected error" };
     }
+  });
+}
+
+/** A final state from the picker's detail card (2026-12-02): act + exactly these actlets, per person, on the photos */
+export async function setPhotoActStateAction(
+  entries: PhotoStateEntry[],
+  mediaItemIds: string[],
+): Promise<SimpleActionResult & { undo?: PhotoStateUndo }> {
+  return withTenantFromHeaders(async () => {
+    try {
+      const r = await setPhotoActState(entries, mediaItemIds);
+      await revalidateSessions(r.sessionIds);
+      return { success: true, undo: r.undo };
+    } catch (err) {
+      console.error("intensity", err);
+      return { success: false, error: err instanceof Error ? err.message : "Unexpected error" };
+    }
+  });
+}
+
+export async function undoSetPhotoActStateAction(undo: PhotoStateUndo) {
+  return guarded(async () => {
+    const sessions = await getMediaSessionIds([...undo.added, ...undo.removed, ...undo.acts.flatMap((a) => a.links)].map((l) => l.mediaItemId));
+    await undoSetPhotoActState(undo);
+    return sessions;
   });
 }
 

@@ -15,7 +15,6 @@ import { BrowserToolbar } from "@/components/shared/browser-toolbar";
 import type { BrowserToolbarConfig, FilterGroup } from "@/components/shared/browser-toolbar";
 import { SavedViewsBar } from "@/components/shared/saved-views-bar";
 import { AddSessionSheet } from "@/components/sessions/add-session-sheet";
-import { RateTheseButton } from "@/components/sessions/intensity";
 import { PivotScopeProvider } from "@/components/shared/pivot";
 
 export const dynamic = "force-dynamic";
@@ -206,11 +205,6 @@ export default async function SessionsPage({ searchParams }: SessionsPageProps) 
           </div>
         </div>
         <div className="flex items-center gap-2">
-          {hasIntensity && (
-            <Suspense>
-              <RateTheseButton from="sessions" />
-            </Suspense>
-          )}
           <AddSessionSheet labels={labelOptions} projects={projectOptions} />
         </div>
       </div>
@@ -236,7 +230,6 @@ export default async function SessionsPage({ searchParams }: SessionsPageProps) 
           nextCursor={paginated.nextCursor}
           totalCount={paginated.totalCount}
           filters={filters}
-          intensity={hasIntensity}
         />
       </PivotScopeProvider>
     </div>

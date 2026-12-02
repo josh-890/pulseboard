@@ -96,9 +96,12 @@ test("the picker finds an actlet by a word of its tags; a sign on the photo lift
   await page.keyboard.press("a");
   const picker = page.getByTestId("photo-act-picker");
   await picker.getByLabel("Find an act").fill(TAGS.spagat);
-  const row = picker.getByRole("option").filter({ hasText: `${ACT.name} · ${EXTREME.name}` });
-  await expect(row.getByTestId("actlet-via")).toHaveText(`via ${TAGS.spagat} → splits ${RUN}`);
+  const row = picker.getByRole("option").filter({ hasText: `${ACT.name}` });
+  await expect(row.getByTestId("actlet-via")).toHaveText(`· ${EXTREME.name} — via ${TAGS.spagat} → splits ${RUN}`);
+  // The row opens the act's card with the actlet chosen (2026-12-02); ⏎ sets both
   await row.getByRole("button").first().click();
+  await expect(picker.getByTestId("act-detail-card").getByRole("radio", { name: `${EXTREME.name} ✓` })).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("Enter");
   await expect
     .poll(async () => (await db.query(`SELECT 1 FROM "ContributionActMediaActlet" WHERE "actletId" = $1 AND "mediaItemId" = $2`, [EXTREME.id, PHOTO.id])).rowCount)
     .toBe(1);

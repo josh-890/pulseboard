@@ -31,12 +31,6 @@ import {
   createIntensitySignGroup,
   renameIntensitySignGroup,
   deleteIntensitySignGroup,
-  createIntensityPreset,
-  updateIntensityPreset,
-  setIntensityPresetActs,
-  setIntensityPresetExtras,
-  moveIntensityPreset,
-  deleteIntensityPreset,
   createIntensityActlet,
   updateIntensityActlet,
   moveIntensityActlet,
@@ -202,31 +196,6 @@ export async function deleteIntensityExtraAction(id: string) {
   return run(() => deleteIntensityExtra(id));
 }
 
-// ─── Presets (2026-10-24) ──
-
-/** Returns the new preset's id, so it opens right away */
-export async function createIntensityPresetAction(scenarioId: string, name: string): Promise<SimpleActionResult & { id?: string }> {
-  let id: string | undefined;
-  const result = await run(async () => {
-    id = await createIntensityPreset(scenarioId, name);
-  });
-  return { ...result, id };
-}
-export async function updateIntensityPresetAction(id: string, data: { name?: string; description?: string }) {
-  return run(() => updateIntensityPreset(id, data));
-}
-export async function setIntensityPresetActsAction(id: string, actIds: string[]) {
-  return run(() => setIntensityPresetActs(id, actIds));
-}
-export async function setIntensityPresetExtrasAction(id: string, extraIds: string[]) {
-  return run(() => setIntensityPresetExtras(id, extraIds));
-}
-export async function moveIntensityPresetAction(id: string, direction: -1 | 1) {
-  return run(() => moveIntensityPreset(id, direction));
-}
-export async function deleteIntensityPresetAction(id: string) {
-  return run(() => deleteIntensityPreset(id));
-}
 
 // ─── Export / import (2026-10-26) ─────────────────────────────────────────────
 

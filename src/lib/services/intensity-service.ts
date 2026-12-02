@@ -383,6 +383,75 @@ export async function applyActletToPhotos(personIds: string[], actletId: string,
   });
 }
 
+// ─── A final state on photos (2026-12-02): act + actlets in one step ─────────
+
+/** One person's part: the act, and exactly the actlets of it to carry on the photos */
+export type PhotoStateEntry = { personId: string; actId: string; actletIds: string[] };
+
+/** What setting a final state changed — enough to take it back */
+export type PhotoStateUndo = {
+  acts: PhotoActUndo[];
+  ticks: { contributionActId: string; actletId: string }[];
+  added: { contributionActId: string; mediaItemId: string; actletId: string }[];
+  removed: { contributionActId: string; mediaItemId: string; actletId: string }[];
+};
+
+/**
+ * Sets what the picker's detail card says (2026-12-02, grilling round 3): for
+ * each entry the act is ticked and the photos linked where missing (as
+ * `applyActToPhotos`), then the photos carry exactly the given actlets of that
+ * act — missing ones ticked and marked, others of the act taken off. One
+ * transaction; the undo names every change.
+ */
+export async function setPhotoActState(entries: PhotoStateEntry[], mediaItemIds: string[]) {
+  return prisma.$transaction(async (tx) => {
+    const undo: PhotoStateUndo = { acts: [], ticks: [], added: [], removed: [] };
+    const sessionIds = new Set<string>();
+    for (const e of entries) {
+      const r = await applyActToPhotosInTx(tx, [e.personId], e.actId, mediaItemIds);
+      undo.acts.push(r.undo);
+      r.sessionIds.forEach((id) => sessionIds.add(id));
+      const own = await tx.intensityActlet.findMany({ where: { actId: e.actId }, select: { id: true } });
+      const target = new Set(e.actletIds.filter((id) => own.some((x) => x.id === id)));
+      for (const { contributionActId } of r.acts) {
+        for (const actletId of target) {
+          const ticked = await tx.contributionActActlet.findUnique({ where: { contributionActId_actletId: { contributionActId, actletId } } });
+          if (!ticked) {
+            await tx.contributionActActlet.create({ data: { contributionActId, actletId } });
+            undo.ticks.push({ contributionActId, actletId });
+          }
+        }
+        const evidence = await tx.contributionActMedia.findMany({ where: { contributionActId, mediaItemId: { in: mediaItemIds } }, select: { mediaItemId: true } });
+        for (const { mediaItemId } of evidence) {
+          const marks = await tx.contributionActMediaActlet.findMany({ where: { contributionActId, mediaItemId }, select: { actletId: true } });
+          const had = new Set(marks.map((m) => m.actletId));
+          for (const m of marks) {
+            if (target.has(m.actletId)) continue;
+            await tx.contributionActMediaActlet.delete({ where: { contributionActId_mediaItemId_actletId: { contributionActId, mediaItemId, actletId: m.actletId } } });
+            undo.removed.push({ contributionActId, mediaItemId, actletId: m.actletId });
+          }
+          const add = [...target].filter((id) => !had.has(id)).map((actletId) => ({ contributionActId, mediaItemId, actletId }));
+          if (add.length) {
+            await tx.contributionActMediaActlet.createMany({ data: add, skipDuplicates: true });
+            undo.added.push(...add);
+          }
+        }
+      }
+    }
+    return { undo, sessionIds: [...sessionIds] };
+  });
+}
+
+/** Takes a `setPhotoActState` back: its marks go, removed ones return, its ticks go, then each act's own undo */
+export async function undoSetPhotoActState(undo: PhotoStateUndo) {
+  await prisma.$transaction(async (tx) => {
+    for (const m of undo.added) await tx.contributionActMediaActlet.deleteMany({ where: m });
+    if (undo.removed.length) await tx.contributionActMediaActlet.createMany({ data: undo.removed, skipDuplicates: true });
+    for (const t of undo.ticks) await tx.contributionActActlet.deleteMany({ where: t });
+  });
+  for (const a of [...undo.acts].reverse()) await undoApplyActToPhotos(a);
+}
+
 /** Takes the actlet's mark off photos of these people — the photos stay evidence, the ticks stay */
 export async function unmarkActletFromPhotos(personIds: string[], actletId: string, mediaItemIds: string[]) {
   await prisma.contributionActMediaActlet.deleteMany({

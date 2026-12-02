@@ -7,13 +7,9 @@ import { parsePartialDateBound } from "@/lib/utils";
 import type { SessionFilters, SessionSort } from "@/lib/services/session-service";
 import type { CastCountBucket, SetFilters, SetSort } from "@/lib/services/set-service";
 import type { SessionStatus, SetType } from "@/lib/types";
-import type { ListParams } from "@/lib/rating-queue";
+export type ListParams = Record<string, string | undefined>;
 
-export type { ListParams };
-
-// The /sessions and /sets URL parameters turned into their list filters — in
-// one place, because the rating queue (2026-10-25) walks the same list the
-// browser shows: `?rate=sessions?<its query>` on a session page.
+// The /sessions and /sets URL parameters turned into their list filters, in one place.
 
 
 const SESSION_STATUSES = new Set<string>(["DRAFT", "CONFIRMED"]);
