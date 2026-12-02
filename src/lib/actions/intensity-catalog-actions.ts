@@ -238,7 +238,7 @@ export async function createIntensityActletAction(actId: string, name: string, p
 }
 export async function updateIntensityActletAction(
   id: string,
-  data: { name?: string; description?: string | null; points?: number; groupId?: string | null },
+  data: { name?: string; description?: string | null; points?: number; groupId?: string | null; notWithMan?: boolean },
 ) {
   return run(() => updateIntensityActlet(id, data));
 }

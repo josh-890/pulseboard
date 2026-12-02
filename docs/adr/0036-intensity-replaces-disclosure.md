@@ -416,6 +416,9 @@ viewer — "it is obvious what happens here", marked now.
   with an explicit "—", loose actlets, Control & Dignity (added for the receiving one), the signs per woman, the sum
   with the peak preview — ⏎ sets it all in one transaction (`setPhotoActState`). Research: nested classifications
   (Labelbox, Label Studio), CVAT's attribute mode, synoptic reporting (fixed lines with "—" are missed less).
+- **A side no woman takes with a man** (2026-12-03): an actlet of a side group can be marked `notWithMan` (giving
+  Cunnilingus — she cannot give it to a man; Blowjob is its own act). With a man as her partner (one woman, men in)
+  the picker leaves her only the other side and sets it without asking. Catalog data, not a rule on an act's name.
 - **Quick picks = final states** set on photos of the session (as the tile hover reads), stable order, 1–9.
 - **Retired:** arming an act and painting with P (every photo needed checking anyway), presets in the catalog and
   in bulk, the rating queue (*Rate these*). Presets, *Same as* and *Like last time* leave the session panel with its

@@ -98,6 +98,7 @@ export async function getIntensityCatalog() {
                 description: true,
                 points: true,
                 groupId: true,
+                notWithMan: true,
                 tags: {
                   select: {
                     tagDefinition: {
@@ -514,7 +515,7 @@ export async function createIntensityActlet(actId: string, name: string, points:
 
 export async function updateIntensityActlet(
   id: string,
-  data: { name?: string; description?: string | null; points?: number; groupId?: string | null },
+  data: { name?: string; description?: string | null; points?: number; groupId?: string | null; notWithMan?: boolean },
 ) {
   if (data.points !== undefined) checkPoints(data.points);
   return prisma.$transaction(async (tx) => {
@@ -530,6 +531,7 @@ export async function updateIntensityActlet(
         ...(data.description !== undefined && { description: data.description?.trim() || null }),
         ...(data.points !== undefined && { points: data.points }),
         ...(data.groupId !== undefined && { groupId: data.groupId }),
+        ...(data.notWithMan !== undefined && { notWithMan: data.notWithMan }),
       },
     });
   });

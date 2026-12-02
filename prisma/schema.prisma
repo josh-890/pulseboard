@@ -2208,6 +2208,9 @@ model IntensityActlet {
   groupId     String?
   group       IntensityActletGroup?        @relation(fields: [groupId], references: [id], onDelete: SetNull)
   sortOrder   Int                          @default(0)
+  /// A side no woman takes with a man (2026-12-02): giving Cunnilingus — with a
+  /// man as her partner the picker leaves her the other side and does not ask
+  notWithMan  Boolean                      @default(false)
   tags        IntensityActletTag[]
   ticks       ContributionActActlet[]
   marks       ContributionActMediaActlet[]

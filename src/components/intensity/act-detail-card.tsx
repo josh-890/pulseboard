@@ -6,9 +6,12 @@ import { IntensityValue } from "./intensity-value";
 import { actValue, effectiveExtras, extrasForScenario, formatPoints } from "@/lib/intensity";
 import {
   directionMode,
+  fixedSide,
   partnerNameFor,
+  sentenceOfSide,
   sideActletIds,
   sidesOfSentence,
+  sidesOpen,
   type Participants,
   type Sentence,
   type Side,
@@ -54,6 +57,10 @@ export function ActDetailCard({ intensity, items, participants, actId, start, pe
   const sided = !!side.giving && !!side.receiving;
   const partner = actlets.find((x) => x.isPartner && x.name === partnerNameFor(participants));
   const mode = directionMode(participants, sided);
+  // A side no woman takes with a man (giving Cunnilingus) drops out; one left is set, not asked
+  const notWithMan = { giving: side.giving?.notWithMan, receiving: side.receiving?.notWithMan };
+  const open = sidesOpen(participants, notWithMan);
+  const fixed = sided ? fixedSide(participants, notWithMan) : null;
   const women = participants.women;
   const nameById = new Map(leads.map((l) => [l.personId, nameOf(l.label)]));
   const first = items[0];
@@ -72,8 +79,8 @@ export function ActDetailCard({ intensity, items, participants, actId, start, pe
   const signs = intensity.catalog.signs ?? [];
 
   const [chosen, setChosen] = useState<Set<string>>(() => new Set(start.actletIds));
-  const [sentence, setSentence] = useState<Sentence | null>(start.sentence ?? null);
-  const [sides, setSides] = useState<Record<string, Side>>(start.sides ?? {});
+  const [sentence, setSentence] = useState<Sentence | null>(() => (fixed && mode === "sentence" ? sentenceOfSide(fixed) : (start.sentence ?? null)));
+  const [sides, setSides] = useState<Record<string, Side>>(() => (fixed && mode === "perWoman" ? { [women[0]!]: fixed } : (start.sides ?? {})));
   const [cnd, setCnd] = useState<string | null>(start.cndActId ?? null);
   // Signs per woman as on the photo now
   const signsNow = new Map<string, Set<string>>();
@@ -106,7 +113,7 @@ export function ActDetailCard({ intensity, items, participants, actId, start, pe
         { id: "forward", label: `${left} → ${right}` },
         { id: "back", label: `${right} → ${left}` },
         { id: "mutual", label: "both ways" },
-      ],
+      ].filter((o) => b !== undefined || open.includes(o.id === "forward" ? "giving" : o.id === "back" ? "receiving" : "both")),
       value: sentence,
       set: (v) => setSentence(v as Sentence | null),
     });
@@ -121,7 +128,7 @@ export function ActDetailCard({ intensity, items, participants, actId, start, pe
           { id: "giving", label: "giving" },
           { id: "receiving", label: "receiving" },
           { id: "both", label: "both" },
-        ],
+        ].filter((o) => open.includes(o.id as Side)),
         value: sides[w] ?? null,
         set: (v) => setSides((prev) => (v ? { ...prev, [w]: v as Side } : Object.fromEntries(Object.entries(prev).filter(([k]) => k !== w)))),
       });

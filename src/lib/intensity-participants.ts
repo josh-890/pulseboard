@@ -61,6 +61,28 @@ export function sidesOfSentence(p: Participants, s: Sentence): Record<string, Si
   return s === "forward" ? { [a!]: "giving", [b]: "receiving" } : { [a!]: "receiving", [b]: "giving" };
 }
 
+/**
+ * The sides a woman can take (2026-12-02). With a man as her only partner —
+ * she the one woman, men taking part — a side marked "not with a man" drops
+ * out (giving Cunnilingus), and "both" with it. Otherwise all three.
+ */
+export function sidesOpen(p: Participants, notWithMan: { giving?: boolean; receiving?: boolean }): Side[] {
+  const all: Side[] = ["giving", "receiving", "both"];
+  if (p.women.length !== 1 || p.men === 0) return all;
+  return all.filter((s) => (s === "both" ? !notWithMan.giving && !notWithMan.receiving : !notWithMan[s]));
+}
+
+/** The side left when only one is open — the picker sets it and does not ask */
+export function fixedSide(p: Participants, notWithMan: { giving?: boolean; receiving?: boolean }): Side | null {
+  const open = sidesOpen(p, notWithMan);
+  return open.length === 1 ? open[0]! : null;
+}
+
+/** A side as the sentence between a woman and a man: she gives → forward, she receives → back */
+export function sentenceOfSide(side: Side): Sentence {
+  return side === "both" ? "mutual" : side === "giving" ? "forward" : "back";
+}
+
 /** The side actlet ids a side stands for */
 export function sideActletIds(side: Side, sides: { giving: string; receiving: string }): string[] {
   return side === "both" ? [sides.giving, sides.receiving] : [sides[side]];

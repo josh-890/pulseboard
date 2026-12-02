@@ -127,6 +127,21 @@ export function IntensityActletsSection({ act }: IntensityActletsSectionProps) {
                     ))}
                   </select>
                 </label>
+                {act.actletGroups.some((g) => g.id === a.groupId && g.isSide) && (
+                  <label
+                    className="text-muted-foreground inline-flex items-center gap-1"
+                    title="No woman takes this side with a man (giving Cunnilingus): with a man as her partner the picker sets the other side and does not ask"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={a.notWithMan}
+                      onChange={(e) => run(() => updateIntensityActletAction(a.id, { notWithMan: e.target.checked }))}
+                      aria-label={`${a.name}: not with a man`}
+                      className="h-3 w-3 accent-primary"
+                    />
+                    not with a man
+                  </label>
+                )}
                 <span className="text-muted-foreground">
                   {a._count.ticks} {a._count.ticks === 1 ? "tick" : "ticks"} · {a._count.marks} {a._count.marks === 1 ? "photo" : "photos"}
                 </span>

@@ -187,3 +187,31 @@ test("with a man: Ada + M1 is Partner · Man; the next photo repeats it with 1",
   await page.keyboard.press("1");
   await expect.poll(() => state(A.c, SIDED.id)).toEqual([`p1:pkget+pkman`, `p2:pkget+pkman`]);
 });
+
+test("with a man, a side she cannot take drops out: ⏎ sets Man → Ada at once, no card", async ({ page }) => {
+  await db.query(`UPDATE "Session" SET "menOnCamera" = 1 WHERE id = $1`, [SESSION]);
+  await db.query(`UPDATE "IntensityActlet" SET "notWithMan" = true WHERE id = $1`, [SIDED.give]);
+  try {
+    const picker = await openPicker(page, 0);
+    await page.keyboard.press("Shift+A");
+    await page.keyboard.press("1");
+    await page.keyboard.press("Enter");
+    await picker.getByLabel("Find an act").fill("pksided");
+    await page.keyboard.press("Enter");
+    await expect.poll(() => state(A.c, SIDED.id)).toEqual([`p1:pkget+pkman`]);
+    await expect(picker.getByTestId("act-detail-card")).toHaveCount(0);
+    await expect(picker.getByTestId("on-this-photo")).toContainText(`Man → Ada ${RUN} ${SIDED.name}`);
+    // Two women: both ways stay open — the card asks
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByText(`2 / ${PHOTOS.length}`)).toBeVisible();
+    await picker.getByTestId("picker-participants").focus();
+    await page.keyboard.press("Shift+A");
+    await page.keyboard.press("b");
+    await page.keyboard.press("Enter");
+    await picker.getByLabel("Find an act").fill("pksided");
+    await page.keyboard.press("Enter");
+    await expect(picker.getByTestId("act-detail-card").getByRole("radio", { name: `Direction Ada ${RUN} → Bel ${RUN}` })).toBeVisible();
+  } finally {
+    await db.query(`UPDATE "IntensityActlet" SET "notWithMan" = false WHERE id = $1`, [SIDED.give]);
+  }
+});

@@ -19,6 +19,8 @@ export type SessionActlet = {
   isSide?: boolean;
   /** In the act's partner group (Woman / Man, 2026-12-01): set per person like a role, one per photo */
   isPartner?: boolean;
+  /** A side no woman takes with a man (2026-12-02): giving Cunnilingus */
+  notWithMan?: boolean;
 };
 
 /** A sign as a session needs it (2026-11-30): at most one of a group per person and photo */

@@ -9,7 +9,9 @@ import {
   columnsFor,
   finalStateKey,
   finalStateLabel,
+  fixedSide,
   partnerNameFor,
+  sideActletIds,
   type FinalState,
   type Participants,
   type Sentence,
@@ -169,16 +171,22 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext }: Photo
     const act = intensity.actById.get(row.actId);
     if (!act) return;
     const actlets = act.actlets ?? [];
-    const sided = actlets.some((x) => x.isSide);
+    const giving = actlets.find((x) => x.isSide && x.name.toLowerCase() === "giving");
+    const receiving = actlets.find((x) => x.isSide && x.name.toLowerCase() === "receiving");
+    const sided = !!giving && !!receiving;
+    // With a man, a side she cannot take drops out (giving Cunnilingus): the one left is set, not asked
+    const fixed = sided ? fixedSide(participants, { giving: giving.notWithMan, receiving: receiving.notWithMan }) : null;
     const refines = actlets.some((x) => !x.isSide && !x.isPartner);
-    if (forceCard || sided || refines || row.via) {
+    if (forceCard || (sided && !fixed) || refines || row.via) {
       setCard({ hand: handKey, actId: row.actId, start: startFor(row.actId, row.via?.actletId) });
       return;
     }
     const partner = actlets.find((x) => x.isPartner && x.name === partnerNameFor(participants));
     const many = participants.women.length + participants.men >= 2;
-    const entries: StateEntry[] = participants.women.map((w) => ({ personId: w, actId: act.id, actletIds: partner && many ? [partner.id] : [] }));
-    const who = participants.women.map((w) => nameOf(leads.find((l) => l.personId === w)?.label ?? w)).join(", ") + (participants.men ? " + Man" : "");
+    const sideIds = fixed && giving && receiving ? sideActletIds(fixed, { giving: giving.id, receiving: receiving.id }) : [];
+    const entries: StateEntry[] = participants.women.map((w) => ({ personId: w, actId: act.id, actletIds: [...sideIds, ...(partner && many ? [partner.id] : [])] }));
+    const names = participants.women.map((w) => nameOf(leads.find((l) => l.personId === w)?.label ?? w)).join(", ");
+    const who = fixed === "receiving" ? `Man → ${names}` : fixed === "giving" ? `${names} → Man` : names + (participants.men ? " + Man" : "");
     intensity.commit(items, entries, `${who} ${act.name}`);
     setQuery("");
   }

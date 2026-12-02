@@ -7,7 +7,10 @@ import {
   finalStateKey,
   finalStateLabel,
   finalStatesOf,
+  fixedSide,
   partnerNameFor,
+  sentenceOfSide,
+  sidesOpen,
   peakOf,
   sidesOfSentence,
   type LabelActlet,
@@ -44,6 +47,19 @@ describe("direction", () => {
     const withMan = { women: ["ada"], men: 1 };
     expect(sidesOfSentence(withMan, "forward")).toEqual({ ada: "giving" });
     expect(sidesOfSentence(withMan, "back")).toEqual({ ada: "receiving" });
+  });
+
+  it("leaves a woman with a man only the sides she can take (Cunnilingus: she receives)", () => {
+    const cunnilingus = { giving: true };
+    expect(sidesOpen({ women: ["ada"], men: 1 }, cunnilingus)).toEqual(["receiving"]);
+    expect(fixedSide({ women: ["ada"], men: 1 }, cunnilingus)).toBe("receiving");
+    expect(fixedSide({ women: ["ada"], men: 2 }, cunnilingus)).toBe("receiving");
+    expect(sentenceOfSide("receiving")).toBe("back");
+    // Between two women, or with another woman in it, both ways stay open
+    expect(sidesOpen({ women: ["ada", "bel"], men: 0 }, cunnilingus)).toEqual(["giving", "receiving", "both"]);
+    expect(fixedSide({ women: ["ada", "bel"], men: 1 }, cunnilingus)).toBeNull();
+    // An act open both ways with a man is asked
+    expect(fixedSide({ women: ["ada"], men: 1 }, {})).toBeNull();
   });
 });
 
