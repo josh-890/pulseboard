@@ -23,7 +23,7 @@ import { EditSetSheet } from "@/components/sets/edit-set-sheet";
 import { deleteSet } from "@/lib/actions/set-actions";
 import { SetActionsMenu } from "@/components/sets/set-actions-menu";
 import { SetHero } from "@/components/sets/set-hero";
-import { getCastTwins } from "@/lib/services/relationship-service";
+import { getCastBonds } from "@/lib/services/relationship-service";
 import { SetArchivePanel } from "@/components/sets/set-archive-panel";
 import { getSetArchiveCastGap } from "@/lib/services/attribution-confirm-service";
 import { toArchiveStub } from "@/lib/archive-stub";
@@ -88,8 +88,8 @@ export default async function SetDetailPage({ params, searchParams }: SetDetailP
     const composerSummary = composer && setData.type === "photo" ? await getComposerSummary(id) : null;
 
     const participantIds = participants.map((p) => p.personId);
-    // Twins in the cast (2026-12-03): side by side in the hero, joined by ⚢
-    const castTwins = await getCastTwins(participantIds);
+    // Family in the cast (2026-12-03): side by side in the hero, joined by a sign — ⚢ twins, ♀♀ sisters …
+    const castBonds = await getCastBonds(participantIds);
     const [galleryItems, coverArt, coverPhotoMap, headshotMap, participantEraMap, referenceTargets, castDirectory] = await Promise.all([
       getSetMediaGallery(id, setData.coverMediaItemId),
       // The set's cover art, apart from the photos (ADR-0040)
@@ -245,7 +245,7 @@ export default async function SetDetailPage({ params, searchParams }: SetDetailP
             />
           }
           headshotMap={headshotMap}
-          twins={castTwins}
+          bonds={castBonds}
           participantEraMap={Object.fromEntries(participantEraMap)}
           backdropEnabled={backdropEnabled}
           mediaCount={galleryItems.length}

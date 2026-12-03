@@ -710,24 +710,32 @@ async function joinCreditedSets(tx: TxClient, personId: string, credits: Contact
   return joined.size;
 }
 
+/** A family bond in the set hero's cast rail (2026-12-03) */
+export type CastBondKind = "twin" | "sibling" | "parent" | "relative";
+export type CastBond = { a: string; b: string; kind: CastBondKind; women: boolean };
+
+const BOND_OF_SLUG: Record<string, CastBondKind> = { twin: "twin", sibling: "sibling", parent: "parent", child: "parent", relative: "relative" };
+const BOND_RANK: CastBondKind[] = ["twin", "sibling", "parent", "relative"];
+
 /**
- * Bonds among a cast shown in the hero (2026-12-03): twins — pairs of these
- * people recorded as Twin in the Connections, each pair once.
+ * Family bonds among a cast shown in the hero (2026-12-03): pairs recorded in
+ * the Connections as Twin, Sibling, Parent / Child or Relative — each pair once,
+ * the closest bond where several are recorded. `women`: both are women.
  */
-export async function getCastTwins(personIds: string[]): Promise<[string, string][]> {
+export async function getCastBonds(personIds: string[]): Promise<CastBond[]> {
   if (personIds.length < 2) return [];
   const rows = await prisma.personRelationship.findMany({
-    where: { personId: { in: personIds }, toPersonId: { in: personIds }, role: { slug: "twin" } },
-    select: { personId: true, toPersonId: true },
+    where: { personId: { in: personIds }, toPersonId: { in: personIds }, role: { slug: { in: Object.keys(BOND_OF_SLUG) } } },
+    select: { personId: true, toPersonId: true, role: { select: { slug: true } }, person: { select: { sexAtBirth: true } }, toPerson: { select: { sexAtBirth: true } } },
   });
-  const seen = new Set<string>();
-  const out: [string, string][] = [];
+  const byPair = new Map<string, CastBond>();
   for (const r of rows) {
     if (!r.toPersonId || r.toPersonId === r.personId) continue;
+    const kind = BOND_OF_SLUG[r.role.slug]!;
     const key = [r.personId, r.toPersonId].sort().join("|");
-    if (seen.has(key)) continue;
-    seen.add(key);
-    out.push([r.personId, r.toPersonId]);
+    const had = byPair.get(key);
+    if (had && BOND_RANK.indexOf(had.kind) <= BOND_RANK.indexOf(kind)) continue;
+    byPair.set(key, { a: r.personId, b: r.toPersonId, kind, women: r.person.sexAtBirth === "female" && r.toPerson?.sexAtBirth === "female" });
   }
-  return out;
+  return [...byPair.values()].sort((x, y) => BOND_RANK.indexOf(x.kind) - BOND_RANK.indexOf(y.kind));
 }

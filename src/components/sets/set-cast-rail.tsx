@@ -3,6 +3,7 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import type { CastBond, CastBondKind } from "@/lib/services/relationship-service";
 import { cn, focalStyle, getInitialsFromName } from "@/lib/utils";
 import {
   Tooltip,
@@ -35,13 +36,22 @@ export type CastMember = {
  * chips overflow the width the rail scrolls; edge fades cue that there's more.
  * Support follows the models behind an "Appearing" label, in smaller chips.
  */
+/** How each family bond shows between two chips (2026-12-03) — a sign, its colour, its words */
+const BOND_LOOK: Record<CastBondKind, { sign: string; tone: string; words: (women: boolean) => string }> = {
+  twin: { sign: "⚢", tone: "text-pink-500/80 dark:text-pink-300/80", words: () => "Twins" },
+  sibling: { sign: "♀♀", tone: "text-violet-500/80 dark:text-violet-300/80 tracking-[-0.25em]", words: (w) => (w ? "Sisters" : "Siblings") },
+  parent: { sign: "↕", tone: "text-amber-600/80 dark:text-amber-300/80", words: (w) => (w ? "Mother & daughter" : "Parent & child") },
+  relative: { sign: "∿", tone: "text-sky-600/80 dark:text-sky-300/80", words: () => "Relatives" },
+};
+
 /**
- * Twins side by side (2026-12-03): the second of a pair moves right after the
- * first, where both are models or both only appearing
+ * Family side by side (2026-12-03): the second of a pair moves right after the
+ * first — closest bonds first (twins, sisters, parent, relatives) — where both
+ * are models or both only appearing, and the pair is not side by side yet
  */
-export function withTwinsTogether(cast: CastMember[], twins: [string, string][]): CastMember[] {
+export function withBondsTogether(cast: CastMember[], bonds: CastBond[]): CastMember[] {
   const out = [...cast];
-  for (const [a, b] of twins) {
+  for (const { a, b } of bonds) {
     const i = out.findIndex((m) => m.personId === a);
     const j = out.findIndex((m) => m.personId === b);
     if (i < 0 || j < 0 || !!out[i]!.support !== !!out[j]!.support || Math.abs(i - j) === 1) continue;
@@ -51,10 +61,10 @@ export function withTwinsTogether(cast: CastMember[], twins: [string, string][])
   return out;
 }
 
-export function SetCastRail({ cast: given, twins = [] }: { cast: CastMember[]; twins?: [string, string][] }) {
-  const cast = withTwinsTogether(given, twins);
-  const isTwin = (a?: CastMember, b?: CastMember) =>
-    !!a && !!b && twins.some(([x, y]) => (x === a.personId && y === b.personId) || (x === b.personId && y === a.personId));
+export function SetCastRail({ cast: given, bonds = [] }: { cast: CastMember[]; bonds?: CastBond[] }) {
+  const cast = withBondsTogether(given, bonds);
+  const bondOf = (x?: CastMember, y?: CastMember) =>
+    x && y ? bonds.find((d) => (d.a === x.personId && d.b === y.personId) || (d.a === y.personId && d.b === x.personId)) : undefined;
   const scrollRef = useRef<HTMLDivElement>(null);
   const [fade, setFade] = useState({ left: false, right: false });
 
@@ -93,26 +103,34 @@ export function SetCastRail({ cast: given, twins = [] }: { cast: CastMember[]; t
           const firstSupport = m.support && !cast[i - 1]?.support;
           return (
             <Fragment key={m.personId}>
-            {isTwin(cast[i - 1], m) && (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <span
-                    role="img"
-                    aria-label={`Twins: ${cast[i - 1]!.name} and ${m.name}`}
-                    data-testid="twin-bond"
-                    className={cn(
-                      "z-10 -mx-2 flex shrink-0 self-start text-xl leading-none text-pink-500/80 dark:text-pink-300/80",
-                      m.support ? "mt-[24px]" : "mt-[31px]",
-                    )}
-                  >
-                    ⚢
-                  </span>
-                </TooltipTrigger>
-                <TooltipContent side="top" className="text-xs">
-                  Twins
-                </TooltipContent>
-              </Tooltip>
-            )}
+            {(() => {
+              const bond = bondOf(cast[i - 1], m);
+              if (!bond) return null;
+              const look = BOND_LOOK[bond.kind];
+              const words = look.words(bond.women);
+              return (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <span
+                      role="img"
+                      aria-label={`${words}: ${cast[i - 1]!.name} and ${m.name}`}
+                      data-testid="cast-bond"
+                      data-bond={bond.kind}
+                      className={cn(
+                        "z-10 -mx-2 flex shrink-0 self-start text-xl leading-none",
+                        look.tone,
+                        m.support ? "mt-[24px]" : "mt-[31px]",
+                      )}
+                    >
+                      {look.sign}
+                    </span>
+                  </TooltipTrigger>
+                  <TooltipContent side="top" className="text-xs">
+                    {words}
+                  </TooltipContent>
+                </Tooltip>
+              );
+            })()}
             {firstSupport && (
               <div className="flex shrink-0 items-center self-stretch border-l border-white/10 pl-2">
                 <span className="text-[11px] uppercase tracking-wide text-muted-foreground/70 [writing-mode:vertical-rl] rotate-180">
