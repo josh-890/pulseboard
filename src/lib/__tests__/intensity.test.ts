@@ -219,3 +219,21 @@ describe("signs and standing extras (2026-11-30)", () => {
     expect(sessionExtraIds(["taboo"], ["taboo"], [])).toEqual(["taboo"]);
   });
 });
+
+describe("menRelationPoints (2026-12-03)", () => {
+  const men = [
+    { position: 1, relationExtraId: "partner" },
+    { position: 2, relationExtraId: "anon" },
+    { position: 3, relationExtraId: null },
+  ];
+  const pts = (id: string) => ({ partner: -0.5, anon: 0.5 })[id];
+  it("counts only where a man takes part — the named ones, else all; the most points wins", async () => {
+    const { menRelationPoints } = await import("@/lib/intensity");
+    expect(menRelationPoints(false, undefined, men, 3, pts)).toBe(0);
+    expect(menRelationPoints(true, undefined, men, 3, pts)).toBe(0.5);
+    expect(menRelationPoints(true, [1], men, 3, pts)).toBe(-0.5);
+    expect(menRelationPoints(false, [1, 3], men, 3, pts)).toBe(-0.5);
+    expect(menRelationPoints(true, [3], men, 3, pts)).toBe(0);
+    expect(menRelationPoints(true, undefined, [], 1, pts)).toBe(0);
+  });
+});

@@ -7,6 +7,7 @@ import { actValue, effectiveExtras, extrasForScenario, formatPoints } from "@/li
 import {
   directionMode,
   fixedSide,
+  menOf,
   partnerNameFor,
   sentenceOfSide,
   sideActletIds,
@@ -222,7 +223,10 @@ export function ActDetailCard({ intensity, items, participants, actId, start, pe
     const lead = leads.find((l) => l.personId === w);
     if (!lead) return null;
     const pts = actletIdsOf(w).reduce((s, id) => s + (intensity.actletById.get(id)?.points ?? 0), 0);
-    const signPts = [...(signPick.get(w) ?? [])].reduce((s, id) => s + (intensity.signById.get(id)?.points ?? 0), 0);
+    const signPts =
+      [...(signPick.get(w) ?? [])].reduce((s, id) => s + (intensity.signById.get(id)?.points ?? 0), 0) +
+      // The chosen men's relation (2026-12-03)
+      (participants.men > 0 ? intensity.menRelation(first ? intensity.peopleOn(first).sessionId : null, menOf(participants)) : 0);
     const byId = new Map(intensity.catalog.extras.map((e) => [e.id, e]));
     const inherited = lead.extraIds.map((id) => byId.get(id)).filter((e) => e !== undefined);
     const ex = intensity.extrasOf(lead, actId);

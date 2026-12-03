@@ -114,6 +114,28 @@ export function actletBonus(
 }
 
 /**
+ * The men's relation on one act occurrence (2026-12-03, Relation round): only
+ * where a man takes part — the act marked *Man* there, or men named — the
+ * relation of the men in it (named ones, else all of the session's), the one
+ * with the most points; men without a relation add nothing.
+ */
+export function menRelationPoints(
+  withMan: boolean,
+  named: number[] | undefined,
+  sessionMen: { position: number; relationExtraId: string | null }[],
+  menCount: number,
+  pointsOf: (extraId: string) => number | undefined,
+): number {
+  if (!withMan && !named?.length) return 0;
+  const inIt = new Set(named?.length ? named : Array.from({ length: Math.max(menCount, 0) }, (_, i) => i + 1));
+  const pts = sessionMen
+    .filter((m) => inIt.has(m.position) && m.relationExtraId)
+    .map((m) => pointsOf(m.relationExtraId!))
+    .filter((p): p is number => p !== undefined);
+  return pts.length ? Math.max(...pts) : 0;
+}
+
+/**
  * What the signs marked on a photo for one person add (2026-11-30): their
  * points summed — they lift every act of the person on that photo
  */

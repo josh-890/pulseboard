@@ -8,6 +8,7 @@ import { formatIntensity } from "@/lib/intensity";
 import {
   columnsFor,
   finalStateKey,
+  menOf,
   finalStateLabel,
   fixedSide,
   partnerNameFor,
@@ -60,6 +61,8 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, hideTar
   const sessionId = on?.sessionId ?? null;
   const men = intensity.menOn(sessionId).men;
   const participants = intensity.participantsOn(items);
+  // The men chosen take part by M-position (2026-12-03) — their relation counts on the photo
+  const menNow = participants.men > 0 ? menOf(participants) : [];
   const setParticipants = intensity.setParticipants;
   const handKey = items.map((i) => i.id).join(",");
 
@@ -139,7 +142,7 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, hideTar
   const onPhoto = new Set(first ? intensity.statesOn(first).map(finalStateKey) : []);
 
   function applyQuick(s: FinalState) {
-    intensity.commit(items, s.parts.map((p) => ({ personId: p.personId, actId: s.actId, actletIds: p.actletIds })), labelOf(s));
+    intensity.commit(items, s.parts.map((p) => ({ personId: p.personId, actId: s.actId, actletIds: p.actletIds, men: menNow })), labelOf(s));
   }
 
   /** The card's start for an act: what stands on the photo for these women, else the actlet the search found */
@@ -186,7 +189,7 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, hideTar
     const partner = actlets.find((x) => x.isPartner && x.name === partnerNameFor(participants));
     const many = participants.women.length + participants.men >= 2;
     const sideIds = fixed && giving && receiving ? sideActletIds(fixed, { giving: giving.id, receiving: receiving.id }) : [];
-    const entries: StateEntry[] = participants.women.map((w) => ({ personId: w, actId: act.id, actletIds: [...sideIds, ...(partner && many ? [partner.id] : [])] }));
+    const entries: StateEntry[] = participants.women.map((w) => ({ personId: w, actId: act.id, actletIds: [...sideIds, ...(partner && many ? [partner.id] : [])], men: menNow }));
     const names = participants.women.map((w) => nameOf(leads.find((l) => l.personId === w)?.label ?? w)).join(", ");
     const who = fixed === "receiving" ? `Man → ${names}` : fixed === "giving" ? `${names} → Man` : names + (participants.men ? " + Man" : "");
     intensity.commit(items, entries, `${who} ${act.name}`);
@@ -194,7 +197,7 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, hideTar
   }
 
   function commitCard(entries: StateEntry[], signs: { personId: string; on: string[]; off: string[] }[], label: string) {
-    intensity.commit(items, entries, label, () => {
+    intensity.commit(items, entries.map((e) => ({ ...e, men: menNow })), label, () => {
       for (const s of signs) {
         for (const id of s.off) intensity.setSign(items, [s.personId], id, false);
         for (const id of s.on) intensity.setSign(items, [s.personId], id, true, true);

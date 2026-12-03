@@ -3,6 +3,7 @@ import {
   actValue,
   sessionExtraIds,
   signPoints,
+  menRelationPoints,
   effectiveExtras,
   explainActValue,
   sessionIntensity,
@@ -25,6 +26,8 @@ export type PanelAct = {
   /** Actlets ticked on it, and those marked per evidence photo (2026-11-29) */
   actletIds?: string[];
   marks?: Record<string, string[]>;
+  /** The men named per photo (2026-12-03) — absent: all of the session's */
+  men?: Record<string, number[]>;
 };
 export type PersonState = {
   /** The extras set on the session */
@@ -34,6 +37,9 @@ export type PersonState = {
   standingIds?: string[];
   /** Signs marked on photos for the person (2026-11-30): photo id → sign ids */
   signs?: Record<string, string[]>;
+  /** The session's men on camera and each one's relation (2026-12-03) */
+  menCount?: number;
+  sessionMen?: { position: number; relationExtraId: string | null }[];
 };
 export type PanelState = Record<string, PersonState>;
 
@@ -57,6 +63,8 @@ export function initialPanelState(contributions: SessionIntensity): PanelState {
         acts: c.acts.map((a) => ({ ...a })),
         standingIds: c.standing.filter((x) => !x.off).map((x) => x.extraId),
         signs: c.signs,
+        menCount: c.menOnCamera ?? 0,
+        sessionMen: c.men,
       },
     ]),
   );
@@ -131,6 +139,7 @@ export function personView(p: PersonState, catalog: SessionIntensityCatalog, act
   const byId = new Map(catalog.extras.map((e) => [e.id, e]));
   const actletPoints = new Map(catalog.scenarios.flatMap((s) => s.acts.flatMap((a) => (a.actlets ?? []).map((x) => [x.id, x.points] as const))));
   const signPointsOf = new Map((catalog.signs ?? []).map((x) => [x.id, x.points] as const));
+  const manActlets = new Set(catalog.scenarios.flatMap((s) => s.acts.flatMap((a) => (a.actlets ?? []).filter((x) => x.isPartner && x.name === "Man").map((x) => x.id))));
   const inherited = sessionExtraIds(p.extraIds, p.standingIds ?? [], [])
     .map((id) => byId.get(id))
     .filter((e) => e !== undefined);
@@ -146,7 +155,12 @@ export function personView(p: PersonState, catalog: SessionIntensityCatalog, act
         a.actletIds ?? [],
         a.mediaIds.map((m) => a.marks?.[m] ?? []),
         actletPoints,
-        a.mediaIds.map((m) => signPoints(p.signs?.[m] ?? [], signPointsOf)),
+        // … and the men's relation where a man takes part (2026-12-03)
+        a.mediaIds.map(
+          (m) =>
+            signPoints(p.signs?.[m] ?? [], signPointsOf) +
+            menRelationPoints((a.marks?.[m] ?? []).some((id) => manActlets.has(id)), a.men?.[m], p.sessionMen ?? [], p.menCount ?? 0, (id) => byId.get(id)?.points),
+        ),
       );
       return [
         a.actId,

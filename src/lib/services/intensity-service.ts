@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
-import { actletBonus, overridesFor, sessionExtraIds, signPoints, suggestScenarioIds } from "@/lib/intensity";
+import { actletBonus, menRelationPoints, overridesFor, sessionExtraIds, signPoints, suggestScenarioIds } from "@/lib/intensity";
 import { summarizePersonIntensity } from "@/lib/intensity-person";
 import { LEAD_ROLE } from "@/lib/services/session-contributors";
 import { getIntensityMax } from "@/lib/services/intensity-catalog-service";
@@ -74,7 +74,7 @@ export async function getSessionIntensity(sessionId: string) {
           actId: true,
           notes: true,
           extras: { select: { extraId: true, mode: true } },
-          media: { orderBy: { createdAt: "asc" }, select: { mediaItemId: true, actlets: { select: { actletId: true } } } },
+          media: { orderBy: { createdAt: "asc" }, select: { mediaItemId: true, men: true, actlets: { select: { actletId: true } } } },
           actlets: { select: { actletId: true } },
         },
       },
@@ -113,6 +113,8 @@ export async function getSessionIntensity(sessionId: string) {
         // Actlets (2026-11-29): ticked on the act, and marked per evidence photo
         actletIds: a.actlets.map((t) => t.actletId),
         marks: Object.fromEntries(a.media.filter((m) => m.actlets.length).map((m) => [m.mediaItemId, m.actlets.map((x) => x.actletId)])),
+        // The men named per photo (2026-12-03) — absent: all of the session's
+        men: Object.fromEntries(a.media.filter((m) => m.men.length).map((m) => [m.mediaItemId, m.men])) as Record<string, number[]>,
       })),
     };
   });
@@ -380,13 +382,16 @@ export async function applyActletToPhotos(personIds: string[], actletId: string,
 // ─── A final state on photos (2026-12-02): act + actlets in one step ─────────
 
 /** One person's part: the act, and exactly the actlets of it to carry on the photos */
-export type PhotoStateEntry = { personId: string; actId: string; actletIds: string[] };
+/** `men`: the men taking part by M-position (2026-12-03) — empty or absent: all of the session's */
+export type PhotoStateEntry = { personId: string; actId: string; actletIds: string[]; men?: number[] };
 
 /** What setting a final state changed — enough to take it back */
 export type PhotoStateUndo = {
   acts: PhotoActUndo[];
   ticks: { contributionActId: string; actletId: string }[];
   added: { contributionActId: string; mediaItemId: string; actletId: string }[];
+  /** The men an evidence photo named before (2026-12-03) */
+  men?: { contributionActId: string; mediaItemId: string; men: number[] }[];
   removed: { contributionActId: string; mediaItemId: string; actletId: string }[];
 };
 
@@ -399,7 +404,7 @@ export type PhotoStateUndo = {
  */
 export async function setPhotoActState(entries: PhotoStateEntry[], mediaItemIds: string[]) {
   return prisma.$transaction(async (tx) => {
-    const undo: PhotoStateUndo = { acts: [], ticks: [], added: [], removed: [] };
+    const undo: PhotoStateUndo = { acts: [], ticks: [], added: [], removed: [], men: [] };
     const sessionIds = new Set<string>();
     for (const e of entries) {
       const r = await applyActToPhotosInTx(tx, [e.personId], e.actId, mediaItemIds);
@@ -415,8 +420,13 @@ export async function setPhotoActState(entries: PhotoStateEntry[], mediaItemIds:
             undo.ticks.push({ contributionActId, actletId });
           }
         }
-        const evidence = await tx.contributionActMedia.findMany({ where: { contributionActId, mediaItemId: { in: mediaItemIds } }, select: { mediaItemId: true } });
-        for (const { mediaItemId } of evidence) {
+        const evidence = await tx.contributionActMedia.findMany({ where: { contributionActId, mediaItemId: { in: mediaItemIds } }, select: { mediaItemId: true, men: true } });
+        const men = [...new Set(e.men ?? [])].filter((n) => Number.isInteger(n) && n > 0).sort((a, b) => a - b);
+        for (const { mediaItemId, men: before } of evidence) {
+          if (before.join() !== men.join()) {
+            await tx.contributionActMedia.update({ where: { contributionActId_mediaItemId: { contributionActId, mediaItemId } }, data: { men } });
+            undo.men!.push({ contributionActId, mediaItemId, men: before });
+          }
           const marks = await tx.contributionActMediaActlet.findMany({ where: { contributionActId, mediaItemId }, select: { actletId: true } });
           const had = new Set(marks.map((m) => m.actletId));
           for (const m of marks) {
@@ -442,6 +452,7 @@ export async function undoSetPhotoActState(undo: PhotoStateUndo) {
     for (const m of undo.added) await tx.contributionActMediaActlet.deleteMany({ where: m });
     if (undo.removed.length) await tx.contributionActMediaActlet.createMany({ data: undo.removed, skipDuplicates: true });
     for (const t of undo.ticks) await tx.contributionActActlet.deleteMany({ where: t });
+    for (const m of undo.men ?? []) await tx.contributionActMedia.updateMany({ where: { contributionActId: m.contributionActId, mediaItemId: m.mediaItemId }, data: { men: m.men } });
   });
   for (const a of [...undo.acts].reverse()) await undoApplyActToPhotos(a);
 }
@@ -874,7 +885,16 @@ export async function getPersonIntensity(personId: string) {
     prisma.sessionContribution.findMany({
       where: { personId, roleDefinition: LEAD_ROLE },
       select: {
-        session: { select: { id: true, name: true, date: true, datePrecision: true } },
+        session: {
+          select: {
+            id: true,
+            name: true,
+            date: true,
+            datePrecision: true,
+            menOnCamera: true,
+            men: { select: { position: true, relationExtraId: true } },
+          },
+        },
         intensityExtras: { select: { extraId: true } },
         standingExtrasOff: { select: { extraId: true } },
         intensitySigns: { select: { mediaItemId: true, signId: true } },
@@ -883,12 +903,14 @@ export async function getPersonIntensity(personId: string) {
             actId: true,
             extras: { select: { extraId: true, mode: true } },
             actlets: { select: { actletId: true } },
-            media: { select: { mediaItemId: true, actlets: { select: { actletId: true } } } },
+            media: { select: { mediaItemId: true, men: true, actlets: { select: { actletId: true } } } },
           },
         },
       },
     }),
-    prisma.intensityAct.findMany({ select: { id: true, level: true, scenarioId: true, actlets: { select: { id: true, points: true } } } }),
+    prisma.intensityAct.findMany({
+      select: { id: true, level: true, scenarioId: true, actlets: { select: { id: true, points: true, name: true, group: { select: { isPartner: true } } } } },
+    }),
     prisma.intensityExtra.findMany({
       select: {
         id: true,
@@ -905,6 +927,8 @@ export async function getPersonIntensity(personId: string) {
   ]);
   const actletPoints = new Map(acts.flatMap((a) => a.actlets.map((x) => [x.id, x.points] as const)));
   const signPointsOf = new Map(signs.map((x) => [x.id, x.points] as const));
+  const extraPoints = new Map(extras.map((e) => [e.id, e.points] as const));
+  const manActlets = new Set(acts.flatMap((a) => a.actlets.filter((x) => x.group?.isPartner && x.name === "Man").map((x) => x.id)));
   const standingIds = standing.map((x) => x.extraId);
   return summarizePersonIntensity(
     contributions
@@ -928,7 +952,18 @@ export async function getPersonIntensity(personId: string) {
             a.media.map((m) => m.actlets.map((x) => x.actletId)),
             actletPoints,
             // The signs marked on each photo for the person (2026-11-30)
-            a.media.map((m) => signPoints(c.intensitySigns.filter((x) => x.mediaItemId === m.mediaItemId).map((x) => x.signId), signPointsOf)),
+            // … and the men's relation where a man takes part (2026-12-03)
+            a.media.map(
+              (m) =>
+                signPoints(c.intensitySigns.filter((x) => x.mediaItemId === m.mediaItemId).map((x) => x.signId), signPointsOf) +
+                menRelationPoints(
+                  m.actlets.some((x) => manActlets.has(x.actletId)),
+                  m.men,
+                  c.session.men,
+                  c.session.menOnCamera ?? 0,
+                  (id) => extraPoints.get(id),
+                ),
+            ),
           ),
         })),
       })),

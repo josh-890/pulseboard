@@ -40,7 +40,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  const persons = [ids.anna, ids.bea, ids.carl, ids.dora, ids.erin, ids.fay].filter(Boolean) as string[];
+  const persons = [ids.anna, ids.bea, ids.carl, ids.dora, ids.erin, ids.fay, ids.gina].filter(Boolean) as string[];
   await prisma.sessionContribution.deleteMany({ where: { personId: { in: persons } } });
   await prisma.mediaItem.deleteMany({ where: { filename: { startsWith: RUN } } });
   await prisma.session.deleteMany({ where: { name: { startsWith: RUN } } });
@@ -392,6 +392,58 @@ describe("intensity on sets (2026-10-24)", () => {
       await prisma.setMediaItem.deleteMany({ where: { setId: { in: [tame, full] } } });
       await prisma.setSession.deleteMany({ where: { setId: { in: [tame, full] } } });
       await prisma.set.deleteMany({ where: { id: { in: [tame, full] } } });
+    }
+  });
+});
+
+describe("the men's relation (2026-12-03)", () => {
+  it("counts where a man takes part — the named men, else all; the same in SQL, the panel and the person", async () => {
+    const { tickValuesSql } = await import("@/lib/services/tag-predicates");
+    const { personView, initialPanelState } = await import("@/components/sessions/intensity/panel-state");
+    const { getIntensityMax } = await import("@/lib/services/intensity-catalog-service");
+    const { getPersonIntensity } = await import("@/lib/services/intensity-service");
+    await person("gina", "female");
+    const s = (await prisma.session.create({ data: { name: `${RUN} men`, menOnCamera: 2 } })).id;
+    const c = (await prisma.sessionContribution.create({ data: { sessionId: s, personId: ids.gina!, roleDefinitionId: "crd_model" } })).id;
+    const act = (await prisma.intensityAct.create({ data: { scenarioId: ids.scenario!, name: "with him", level: 5 } })).id;
+    const with_ = (await prisma.intensityActletGroup.create({ data: { actId: act, name: "With", isPartner: true } })).id;
+    const man = (await prisma.intensityActlet.create({ data: { actId: act, name: "Man", points: 0, groupId: with_ } })).id;
+    const rel = (await prisma.intensityExtraGroup.create({ data: { name: `${RUN} rel` } })).id;
+    const partner = (await prisma.intensityExtra.create({ data: { name: `${RUN} life partner`, points: -0.5, groupId: rel } })).id;
+    const anon = (await prisma.intensityExtra.create({ data: { name: `${RUN} anonymous`, points: 0.5, groupId: rel } })).id;
+    await prisma.sessionMan.createMany({ data: [{ sessionId: s, position: 1, relationExtraId: partner }, { sessionId: s, position: 2, relationExtraId: anon }] });
+    const photo = (
+      await prisma.mediaItem.create({ data: { sessionId: s, mediaType: "PHOTO", filename: `${RUN}-men.jpg`, mimeType: "image/jpeg", size: 1, originalWidth: 1, originalHeight: 1 } })
+    ).id;
+    const ca = (await prisma.contributionAct.create({ data: { contributionId: c, actId: act } })).id;
+    await prisma.contributionActMedia.create({ data: { contributionActId: ca, mediaItemId: photo } });
+    const max = await getIntensityMax();
+    const sql = async () => (await prisma.$queryRaw<{ contributionActId: string; value: number }[]>(tickValuesSql(max))).find((r) => r.contributionActId === ca)!.value;
+    const panel = async () => {
+      const rows = await getSessionIntensity(s);
+      const cat = await (await import("@/lib/services/intensity-catalog-service")).getIntensityCatalog();
+      const { sessionIntensityCatalog } = await import("@/components/sessions/intensity/catalog-view");
+      const view = sessionIntensityCatalog(cat)!;
+      const acts = new Map(view.scenarios.flatMap((sc) => sc.acts.map((a) => [a.id, { level: a.level, name: a.name, scenarioId: sc.id, scenario: sc.name }] as const)));
+      return personView(initialPanelState(rows)[c]!, view, acts).ticked.get(act)!.value;
+    };
+    try {
+      // Not marked with a man, nobody named: no relation
+      expect(await sql()).toBe(5);
+      // Marked Man, nobody named: all men — the most points (anonymous +0.5)
+      await prisma.contributionActMediaActlet.create({ data: { contributionActId: ca, mediaItemId: photo, actletId: man } });
+      expect(await sql()).toBe(5.5);
+      expect(await panel()).toBe(5.5);
+      // M1 named: her life partner −0.5
+      await prisma.contributionActMedia.update({ where: { contributionActId_mediaItemId: { contributionActId: ca, mediaItemId: photo } }, data: { men: [1] } });
+      expect(await sql()).toBe(4.5);
+      expect(await panel()).toBe(4.5);
+      expect((await getPersonIntensity(ids.gina!)).peak?.value).toBe(4.5);
+    } finally {
+      await prisma.contributionAct.deleteMany({ where: { contributionId: c } });
+      await prisma.intensityAct.delete({ where: { id: act } });
+      await prisma.intensityExtra.deleteMany({ where: { groupId: rel } });
+      await prisma.intensityExtraGroup.delete({ where: { id: rel } });
     }
   });
 });

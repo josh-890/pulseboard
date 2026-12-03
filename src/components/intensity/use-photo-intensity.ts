@@ -12,8 +12,9 @@ import {
   unlinkActFromPhotosAction,
 } from "@/lib/actions/intensity-actions";
 import { imageShownIds } from "@/lib/image-shown";
-import { overridesFor, SCENARIO_IDS, type ActExtraOverride } from "@/lib/intensity";
+import { menRelationPoints, overridesFor, SCENARIO_IDS, type ActExtraOverride } from "@/lib/intensity";
 import {
+  menOf as menOfChosen,
   distinctFinalStates,
   finalStatesOf,
   peakOf,
@@ -36,7 +37,8 @@ export type PeopleOnPhoto = {
 };
 
 /** One person's part of what the picker sets: the act and exactly these actlets of it */
-export type StateEntry = { personId: string; actId: string; actletIds: string[] };
+/** `men`: the men taking part by M-position (2026-12-03) — empty: all of the session's */
+export type StateEntry = { personId: string; actId: string; actletIds: string[]; men?: number[] };
 
 // The intensity of the photos in hand (2026-11-28; rebuilt 2026-12-02 for
 // rating from the photo — who, what, which direction): shown at once, saved
@@ -54,6 +56,8 @@ export function usePhotoIntensity(
   const [marks, setMarks] = useState<Record<string, string[]>>(data?.marks ?? {});
   // Signs (2026-11-30): per photo, `contributionId:signId`
   const [signs, setSigns] = useState<Record<string, string[]>>(data?.signs ?? {});
+  // The men named per photo act (2026-12-03): photo → `contributionId:actId` → M-positions
+  const [evMen, setEvMen] = useState<Record<string, Record<string, number[]>>>(data?.evidenceMen ?? {});
   // An act's own departures from the session extras, by `contributionId:actId`
   const [overrides, setOverrides] = useState<Record<string, ActExtraOverride[]>>(() => overridesOf(data));
   // The participants last chosen — kept while paging, where they are on the photo (2026-12-02)
@@ -69,6 +73,7 @@ export function usePhotoIntensity(
     setActletTicks(actletTicksOf(data));
     setMarks(data?.marks ?? {});
     setSigns(data?.signs ?? {});
+    setEvMen(data?.evidenceMen ?? {});
     setMenSaid({});
   }
 
@@ -168,15 +173,34 @@ export function usePhotoIntensity(
       const on = peopleOn(first);
       const women = [...new Set(items.flatMap((i) => peopleOn(i).leads.map((l) => l.personId)))];
       const men = menOn(on.sessionId).men;
-      const kept = { women: chosen.women.filter((id) => women.includes(id)), men: Math.min(chosen.men, men) };
+      const menAt = menOfChosen(chosen).filter((n) => n <= men);
+      const kept = { women: chosen.women.filter((id) => women.includes(id)), men: menAt.length, menAt };
       if (kept.women.length > 0) return kept;
-      if (women.length === 1) return { women, men: men === 0 ? 0 : kept.men };
-      return { women: [], men: kept.men };
+      if (women.length === 1) return men === 0 ? { women, men: 0 } : { ...kept, women };
+      return { ...kept, women: [] };
     },
     [peopleOn, menOn, chosen],
   );
 
   /** The acts a photo is evidence for, with whose they are and the value they reach there */
+  /**
+   * The men's relation on a lead's act on a photo (2026-12-03): where a man takes
+   * part (the act marked *Man* there, or men named), the relation of the men in it
+   */
+  const relationAt = useCallback(
+    (mediaId: string, contributionId: string, actId: string, markedActletIds: string[]) => {
+      const sessionId = leadByContribution.get(contributionId)?.sessionId;
+      if (!sessionId) return 0;
+      const withMan = markedActletIds.some((id) => {
+        const x = actletById.get(id);
+        return x?.isPartner && x.name === "Man";
+      });
+      const said = sessionId in menSaid ? menSaid[sessionId]! : (data?.men?.[sessionId] ?? null);
+      return menRelationPoints(withMan, evMen[mediaId]?.[actKey(contributionId, actId)], data?.menInfo?.[sessionId] ?? [], said ?? 0, (id) => extraById.get(id)?.points);
+    },
+    [leadByContribution, actletById, menSaid, data, evMen, extraById],
+  );
+
   const linkedOn = useCallback(
     (item: GalleryItem) => {
       const leads = new Map(peopleOn(item).leads.map((l) => [l.contributionId, l]));
@@ -194,10 +218,11 @@ export function usePhotoIntensity(
         const lifted = (signs[item.id] ?? [])
           .filter((k) => k.startsWith(`${contributionId}:`))
           .reduce((sum, k) => sum + (signById.get(k.slice(contributionId.length + 1))?.points ?? 0), 0);
-        return [{ key, lead, act, actlets, value: act.level + actlets.reduce((sum, x) => sum + x.points, 0) + lifted }];
+        const related = relationAt(item.id, contributionId, actId, actlets.map((x) => x.id));
+        return [{ key, lead, act, actlets, value: act.level + actlets.reduce((sum, x) => sum + x.points, 0) + lifted + related }];
       });
     },
-    [evidence, marks, signs, signById, peopleOn, actById, actletById],
+    [evidence, marks, signs, signById, peopleOn, actById, actletById, relationAt],
   );
 
   /** The links on photos as (photo, person, act, actlets) rows — for final states */
@@ -274,9 +299,10 @@ export function usePhotoIntensity(
         (id) => signById.get(id)?.points ?? 0,
         extraById,
         data?.catalog.max ?? 10,
+        (mediaId, actId, marked) => relationAt(mediaId, lead.contributionId, actId, marked),
       );
     },
-    [ticks, actletTicks, overrides, evidence, marks, signs, actById, actletById, signById, extraById, data],
+    [ticks, actletTicks, overrides, evidence, marks, signs, actById, actletById, signById, extraById, data, relationAt],
   );
 
   const restore = useCallback(() => {
@@ -285,6 +311,7 @@ export function usePhotoIntensity(
     setActletTicks(actletTicksOf(data));
     setMarks(data?.marks ?? {});
     setSigns(data?.signs ?? {});
+    setEvMen(data?.evidenceMen ?? {});
   }, [data]);
 
   /**
@@ -305,6 +332,17 @@ export function usePhotoIntensity(
         for (const p of pairs) {
           const key = actKey(p.lead.contributionId, p.e.actId);
           if (!(next[p.item.id] ?? []).includes(key)) next[p.item.id] = [...(next[p.item.id] ?? []), key];
+        }
+        return next;
+      });
+      setEvMen((prev) => {
+        const next = { ...prev };
+        for (const p of pairs) {
+          const row = { ...(next[p.item.id] ?? {}) };
+          const key = actKey(p.lead.contributionId, p.e.actId);
+          if (p.e.men?.length) row[key] = p.e.men;
+          else delete row[key];
+          next[p.item.id] = row;
         }
         return next;
       });
@@ -487,6 +525,11 @@ export function usePhotoIntensity(
     catalog: data.catalog,
     /** Each man of a session told apart (2026-12-03): note and relation by M-position */
     menInfoOf: (sessionId: string | null) => (sessionId ? (data.menInfo?.[sessionId] ?? []) : []),
+    /** What the chosen men's relation adds on a photo of the session (2026-12-03) — the card's preview */
+    menRelation: (sessionId: string | null, named: number[]) => {
+      if (!sessionId || named.length === 0) return 0;
+      return menRelationPoints(true, named, data.menInfo?.[sessionId] ?? [], named.length, (id) => extraById.get(id)?.points);
+    },
     /** A lead by its contribution */
     leadOf: (contributionId: string) => leadByContribution.get(contributionId) ?? null,
     photosOf,

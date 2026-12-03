@@ -2323,6 +2323,8 @@ model ContributionActMedia {
   actlets           ContributionActMediaActlet[]
   /// A reference photo of its band — the act with exactly these marks (the Intensity Atlas, 2026-11-29; ≤3 per band)
   isAnchor          Boolean                      @default(false)
+  /// The men on camera taking part here, by M-position (2026-12-03) — empty: all of the session's
+  men               Int[]                        @default([])
   createdAt         DateTime                     @default(now())
 
   @@id([contributionActId, mediaItemId])

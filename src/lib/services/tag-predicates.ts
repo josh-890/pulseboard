@@ -352,6 +352,24 @@ const countsHere = Prisma.sql`(ie."isMax" OR NOT EXISTS (
  * plus the signs marked there for the person, 2026-11-30; only `photo` when given)
  * or each actlet ticked but marked on no photo; 0 without any.
  */
+/**
+ * The men's relation on an act occurrence (2026-12-03, as `menRelationPoints`):
+ * where a man takes part — the act marked *Man* on the photo, or men named — the
+ * relation of the men in it (named ones, else all of the session's), most points
+ */
+const menRelationSql = Prisma.sql`COALESCE((
+  SELECT max(rx.points) FROM "SessionMan" sm
+    JOIN "IntensityExtra" rx ON rx.id = sm."relationExtraId"
+    JOIN "SessionContribution" scm ON scm.id = ca."contributionId"
+  WHERE sm."sessionId" = scm."sessionId"
+    AND (cardinality(cam.men) = 0 OR sm.position = ANY(cam.men))
+    AND (cardinality(cam.men) > 0 OR EXISTS (
+      SELECT 1 FROM "ContributionActMediaActlet" mkm
+        JOIN "IntensityActlet" ilm ON ilm.id = mkm."actletId"
+        JOIN "IntensityActletGroup" gm ON gm.id = ilm."groupId"
+      WHERE mkm."contributionActId" = cam."contributionActId" AND mkm."mediaItemId" = cam."mediaItemId" AND gm."isPartner" AND ilm.name = 'Man'))
+), 0)`;
+
 function actletBonusSql(photo: Prisma.Sql | null): Prisma.Sql {
   const onPhoto = photo ? Prisma.sql` AND cam."mediaItemId" = ${photo}` : Prisma.empty;
   const tickOnly = photo
@@ -363,7 +381,8 @@ function actletBonusSql(photo: Prisma.Sql | null): Prisma.Sql {
       SELECT COALESCE((SELECT sum(il.points) FROM "ContributionActMediaActlet" mk JOIN "IntensityActlet" il ON il.id = mk."actletId"
         WHERE mk."contributionActId" = cam."contributionActId" AND mk."mediaItemId" = cam."mediaItemId"), 0)
         + COALESCE((SELECT sum(sg.points) FROM "ContributionMediaSign" ms JOIN "IntensitySign" sg ON sg.id = ms."signId"
-        WHERE ms."contributionId" = ca."contributionId" AND ms."mediaItemId" = cam."mediaItemId"), 0) AS b
+        WHERE ms."contributionId" = ca."contributionId" AND ms."mediaItemId" = cam."mediaItemId"), 0)
+        + ${menRelationSql} AS b
       FROM "ContributionActMedia" cam WHERE cam."contributionActId" = ca.id${onPhoto}${tickOnly}
     ) o), 0)`;
 }

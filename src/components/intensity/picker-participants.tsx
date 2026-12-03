@@ -2,7 +2,7 @@
 
 import { forwardRef } from "react";
 import { Plus, Users } from "lucide-react";
-import type { Participants } from "@/lib/intensity-participants";
+import { menOf, type Participants } from "@/lib/intensity-participants";
 import type { PhotoLead } from "./photo-intensity";
 import { cn } from "@/lib/utils";
 
@@ -52,7 +52,12 @@ export const PickerParticipants = forwardRef<HTMLDivElement, PickerParticipantsP
   const muted = dark ? "text-white/55" : "text-muted-foreground";
   const toggleWoman = (id: string, only: boolean) =>
     onChange(only ? { women: [id], men: 0 } : { ...value, women: value.women.includes(id) ? value.women.filter((x) => x !== id) : [...value.women, id] });
-  const toggleMan = (n: number) => onChange({ ...value, men: value.men >= n ? n - 1 : n });
+  // Each man on his own (2026-12-03): which of them takes part is kept — his relation counts
+  const chosenMen = menOf(value);
+  const toggleMan = (n: number) => {
+    const menAt = chosenMen.includes(n) ? chosenMen.filter((x) => x !== n) : [...chosenMen, n].sort((a, b) => a - b);
+    onChange({ ...value, men: menAt.length, menAt });
+  };
 
   function onKey(e: React.KeyboardEvent<HTMLDivElement>) {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -127,10 +132,10 @@ export const PickerParticipants = forwardRef<HTMLDivElement, PickerParticipantsP
           key={`m${n}`}
           type="button"
           tabIndex={-1}
-          aria-pressed={value.men >= n}
+          aria-pressed={chosenMen.includes(n)}
           onClick={() => toggleMan(n)}
           title={`${manNotes?.[n] ? `${manNotes[n]} — ` : ""}a man on camera — ${n} toggles`}
-          className={cn(chip(value.men >= n), "pl-2")}
+          className={cn(chip(chosenMen.includes(n)), "pl-2")}
         >
           M{n}
           {manNotes?.[n] && <span className="max-w-24 truncate font-normal opacity-80">{manNotes[n]}</span>}

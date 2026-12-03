@@ -215,3 +215,20 @@ test("with a man, a side she cannot take drops out: ⏎ sets Man → Ada at once
     await db.query(`UPDATE "IntensityActlet" SET "notWithMan" = false WHERE id = $1`, [SIDED.give]);
   }
 });
+
+test("two men on camera: choosing M2 alone records him on the photo — his relation is the one that counts", async ({ page }) => {
+  await db.query(`UPDATE "Session" SET "menOnCamera" = 2 WHERE id = $1`, [SESSION]);
+  const picker = await openPicker(page, 0);
+  await page.keyboard.press("Shift+A");
+  await page.keyboard.press("2");
+  await expect(picker.getByTestId("picker-participants").getByRole("button", { name: /^M2/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(picker.getByTestId("picker-participants").getByRole("button", { name: /^M1/ })).toHaveAttribute("aria-pressed", "false");
+  await page.keyboard.press("Enter");
+  await picker.getByLabel("Find an act").fill("pksided");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("2"); // Man → Ada
+  await page.keyboard.press("Enter");
+  await expect
+    .poll(async () => (await db.query(`SELECT cam.men FROM "ContributionActMedia" cam JOIN "ContributionAct" ca ON ca.id = cam."contributionActId" WHERE ca."contributionId" = $1`, [A.c])).rows.map((r) => r.men))
+    .toEqual([[2]]);
+});

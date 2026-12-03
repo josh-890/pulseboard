@@ -21,7 +21,14 @@ export type Participants = {
   women: string[];
   /** How many men take part (0 …) */
   men: number;
+  /** Which men, by M-position (2026-12-03) — absent: the first `men` */
+  menAt?: number[];
 };
+
+/** The men taking part by M-position: those chosen, else the first `men` */
+export function menOf(p: Participants): number[] {
+  return p.menAt ?? Array.from({ length: p.men }, (_, i) => i + 1);
+}
 
 /** The columns the participants open, first to show: one → Solo; two → Partner; more → Group, then Partner */
 export function columnsFor(p: Participants): string[] {
@@ -201,6 +208,8 @@ export function peakOf<E extends IntensityExtraRef>(
   signPointsOf: (id: string) => number,
   extras: Map<string, E>,
   max: number,
+  /** The men's relation on an occurrence (2026-12-03) — the photo, the act, the actlets marked there */
+  relationAt?: (mediaId: string, actId: string, marked: string[]) => number,
 ): Peak | null {
   const inherited = input.extraIds.map((id) => extras.get(id)).filter((e): e is E => !!e);
   let best: Peak | null = null;
@@ -217,7 +226,10 @@ export function peakOf<E extends IntensityExtraRef>(
     for (const m of photos) {
       const mine = (input.marks[m] ?? []).filter((id) => actletOf(id)?.actId === a.actId);
       mine.forEach((id) => marked.add(id));
-      const bonus = mine.reduce((s, id) => s + (actletOf(id)?.points ?? 0), 0) + (input.signs[m] ?? []).reduce((s, id) => s + signPointsOf(id), 0);
+      const bonus =
+        mine.reduce((s, id) => s + (actletOf(id)?.points ?? 0), 0) +
+        (input.signs[m] ?? []).reduce((s, id) => s + signPointsOf(id), 0) +
+        (relationAt?.(m, a.actId, mine) ?? 0);
       consider(value(bonus), a.actId, m);
     }
     const loose = a.actletIds.filter((id) => !marked.has(id) && actletOf(id));
