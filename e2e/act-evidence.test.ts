@@ -94,7 +94,7 @@ test("a selection becomes evidence; the viewer shows and changes it; act: filter
   await expect(page.getByText("2 of 3 images")).toBeVisible();
 });
 
-test("the panel counts an act's photos and opens the picker; the person tab shows the act in pictures", async ({ page }) => {
+test("the panel counts an act's photos and selects them in the gallery; the person tab shows the act in pictures", async ({ page }) => {
   await link([PHOTOS[0]!.id, PHOTOS[2]!.id]);
   await page.goto(`/sessions/${SESSION}`);
   // A rated photo shows its level on the tile, naming its acts (2026-11-28)
@@ -103,11 +103,12 @@ test("the panel counts an act's photos and opens the picker; the person tab show
   const panel = await openPanel(page);
   const photos = panel.getByRole("button", { name: `Photos of ${ACT.name}: 2 — change` });
   await expect(photos).toBeVisible();
+  // Her act's photos (2026-12-02): a click selects them in the gallery — the picker beside rates them
   await photos.click();
-  const picker = page.getByRole("dialog", { name: new RegExp(`${ACT.name} — `) });
-  await expect(picker).toBeVisible();
-  await picker.getByRole("button", { name: "Close" }).first().click();
-  await expect(picker).toHaveCount(0);
+  await expect(panel.getByTestId("picker-target")).toContainText("2 photos");
+  await expect(page.locator(`[data-media-id="${PHOTOS[0]!.id}"]`)).toHaveClass(/ring-2/);
+  await expect(page.locator(`[data-media-id="${PHOTOS[2]!.id}"]`)).toHaveClass(/ring-2/);
+  await page.keyboard.press("Escape");
 
   // The person's tab (2026-11-28): a card per act; a click opens the viewer in place, naming the act
   await page.goto(`/people/${P.id}?tab=intensity`);

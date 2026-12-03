@@ -85,8 +85,9 @@ import {
 } from "@/components/ui/select";
 import { useStoredValue } from "@/lib/hooks/use-stored-value";
 import { usePhotoIntensity } from "@/components/intensity/use-photo-intensity";
-import { PhotoIntensityBadge } from "@/components/intensity/photo-intensity-badge";
 import { BulkActEvidence } from "@/components/intensity/bulk-act-evidence";
+import { useRating } from "@/components/intensity/rating-context";
+import { filterRated, RatedFilterControl, sortByLevel, useRatingAids, type RatedFilter } from "@/components/intensity/use-rating-aids";
 import type { PhotoIntensityData } from "@/components/intensity/photo-intensity";
 
 type ClipGroup = {
@@ -170,9 +171,11 @@ export function SetDetailGallery({
   photoIntensity: photoIntensityData,
 }: SetDetailGalleryProps) {
   const router = useRouter();
-  const photoIntensity = usePhotoIntensity(photoIntensityData, { cast: cast ?? [], sessionId: primarySessionId });
+  // Beside the intensity panel the gallery shares the panel's copy (2026-12-02, U2)
+  const rating = useRating();
+  const ownIntensity = usePhotoIntensity(rating ? undefined : photoIntensityData, { cast: cast ?? [], sessionId: primarySessionId });
+  const photoIntensity = rating?.intensity ?? ownIntensity;
   // A rated photo shows its level on the tile, its acts on hover (2026-11-28)
-  const intensityBadge = photoIntensity ? (it: GalleryItem) => <PhotoIntensityBadge intensity={photoIntensity} item={it} /> : undefined;
   const [coverId, setCoverId] = useState(initialCoverId ?? null);
   const [localItems, setLocalItems] = useState(initialItems);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
@@ -306,8 +309,15 @@ export function SetDetailGallery({
       ),
     [localItems, coverId, sortMode, tagMatchSet],
   );
+  // While rating (2026-12-02): only rated / unrated photos, and sorted by level
+  const aids = useRatingAids(photoIntensity);
+  const ratedFilter = aids.filter;
+  const ratedItems = useMemo(() => {
+    const kept = filterRated(baseItems, photoIntensity, ratedFilter);
+    return sortMode === "level" ? sortByLevel(kept, photoIntensity) : kept;
+  }, [baseItems, photoIntensity, ratedFilter, sortMode]);
   // Color / B&W (ADR-0041) narrows the base list the same way
-  const { tone, setTone, keep: keepTone, available: toneAvailable, items } = useToneFilter(baseItems, isReordering);
+  const { tone, setTone, keep: keepTone, available: toneAvailable, items } = useToneFilter(ratedItems, isReordering);
 
   const indexMap = useMemo(() => {
     const map = new Map<string, number>();
@@ -469,6 +479,7 @@ export function SetDetailGallery({
     onOpen: openInLightbox,
     keyboardEnabled:
       openIndex === null && !deleteDialogOpen && !splitDialogOpen && !pickerOpen && !isReordering,
+    pro: !!rating?.active && !isReordering,
   });
   const {
     selectedIds,
@@ -481,6 +492,23 @@ export function SetDetailGallery({
     groupState,
     pruneToVisible,
   } = selection;
+
+  // The panel beside rates what is selected here, and can select photos here
+  const publishRating = rating?.publish;
+  const registerRating = rating?.register;
+  const selectOnly = selection.selectOnly;
+  const moveBy = selection.moveBy;
+  useEffect(() => publishRating?.(localItems, selectedIds), [publishRating, localItems, selectedIds]);
+  useEffect(() => {
+    registerRating?.({
+      select: (ids) => {
+        selectOnly(ids);
+        if (ids[0]) document.querySelector(`[data-media-id="${CSS.escape(ids[0])}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" });
+      },
+      move: (delta) => moveBy(delta),
+    });
+    return () => registerRating?.(null);
+  }, [registerRating, selectOnly, moveBy]);
 
   // A filter change drops what it hides from the selection: a bulk action must
   // never reach an image you can no longer see.
@@ -655,6 +683,26 @@ export function SetDetailGallery({
 
   const hasSelection = selectedIds.size > 0;
 
+  // A filter change drops what it hides from the selection — the panel never rates what you cannot see
+  const changeRatedFilter = (f: RatedFilter) => {
+    aids.setFilter(f);
+    pruneToVisible(filterRated(baseItems, photoIntensity, f).map((it) => it.id));
+  };
+  const sortSelect = (
+    <Select value={sortMode} onValueChange={handleSortChange}>
+      <SelectTrigger className="h-7 w-[130px] text-xs gap-1 ml-auto">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {GALLERY_SORT_OPTIONS.filter((opt) => opt.value !== "level" || photoIntensity).map((opt) => (
+          <SelectItem key={opt.value} value={opt.value} className="text-xs">
+            {opt.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+
   return (
     <div ref={containerRef} className="relative">
       {tagFilter && !isReordering && (
@@ -687,7 +735,8 @@ export function SetDetailGallery({
       {filterActive ? (
         gridItems.length > 0 ? (
           <JustifiedGrid
-            tileBadge={intensityBadge}
+            tileBadge={aids.tileBadge}
+            tileDim={aids.tileDim}
             items={gridItems}
             selectable
             selectedIds={selectedIds}
@@ -734,7 +783,8 @@ export function SetDetailGallery({
                 <div className="flex-1 h-px bg-white/10" />
               </div>
               <JustifiedGrid
-                tileBadge={intensityBadge}
+                tileBadge={aids.tileBadge}
+            tileDim={aids.tileDim}
                 items={group.items}
                 selectable
                 selectedIds={selectedIds}
@@ -770,7 +820,8 @@ export function SetDetailGallery({
                 <div className="flex-1 h-px bg-white/10" />
               </div>
               <JustifiedGrid
-                tileBadge={intensityBadge}
+                tileBadge={aids.tileBadge}
+            tileDim={aids.tileDim}
                 items={group.items}
                 selectable
                 selectedIds={selectedIds}
@@ -786,7 +837,8 @@ export function SetDetailGallery({
           ))
         ) : (
           <JustifiedGrid
-            tileBadge={intensityBadge}
+            tileBadge={aids.tileBadge}
+            tileDim={aids.tileDim}
             items={items}
             selectable
             selectedIds={selectedIds}
@@ -804,6 +856,8 @@ export function SetDetailGallery({
       <div className="mt-3 flex items-center gap-2 flex-wrap">
         {hasSelection ? (
           <>
+            {aids.active && <RatedFilterControl value={aids.filter} onChange={changeRatedFilter} />}
+            {aids.active && sortSelect}
             <span className="text-sm text-muted-foreground" aria-live="polite">
               {selectedIds.size} of {visibleOrder.length} selected
             </span>
@@ -865,7 +919,7 @@ export function SetDetailGallery({
               onApplied={(change) => setLocalItems((prev) => applyTagChangeToItems(prev, change))}
               hotkeysEnabled={openIndex === null && !deleteDialogOpen && !splitDialogOpen && !pickerOpen && !isReordering}
             />
-            {photoIntensity && <BulkActEvidence intensity={photoIntensity} items={localItems.filter((it) => selectedIds.has(it.id))} />}
+            {photoIntensity && !rating?.active && <BulkActEvidence intensity={photoIntensity} items={localItems.filter((it) => selectedIds.has(it.id))} />}
             {cast && cast.length > 0 && (
               <BulkPeopleShownControl
                 cast={cast}
@@ -940,18 +994,8 @@ export function SetDetailGallery({
                 Group by session
               </Button>
             )}
-            <Select value={sortMode} onValueChange={handleSortChange}>
-              <SelectTrigger className="h-7 w-[130px] text-xs gap-1 ml-auto">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {GALLERY_SORT_OPTIONS.map((opt) => (
-                  <SelectItem key={opt.value} value={opt.value} className="text-xs">
-                    {opt.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            {aids.active && <RatedFilterControl value={aids.filter} onChange={changeRatedFilter} />}
+            {sortSelect}
             {/* Reordering a tag-filtered subset would re-sort only what is visible */}
             {items.length > 1 && sortMode === "user" && !tagMatchSet && (
               <Button
@@ -1210,6 +1254,7 @@ export function SetDetailGallery({
           collectionContext={collectionContext}
           cast={cast}
           photoIntensity={photoIntensity}
+          openRatePanel={!!rating?.active}
           onHiddenPersonsChange={(id, hidden) =>
             setLocalItems((prev) =>
               prev.map((it) => (it.id === id ? { ...it, hiddenPersonIds: hidden } : it)),

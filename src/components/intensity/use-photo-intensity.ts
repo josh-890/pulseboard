@@ -235,22 +235,39 @@ export function usePhotoIntensity(
   );
 
   /** A lead's peak in their session and where it is (2026-12-02) */
+  /**
+   * A lead's peak and its photo. On a set (2026-12-02) only its photos count:
+   * an act counts there when linked to one of them, or to no photo at all.
+   */
   const peakFor = useCallback(
-    (lead: PhotoLead): Peak | null => {
+    (lead: PhotoLead, only?: { photos?: Set<string> }): Peak | null => {
       const prefix = `${lead.contributionId}:`;
       const strip = (keys: string[] | undefined) => (keys ?? []).filter((k) => k.startsWith(prefix)).map((k) => k.slice(prefix.length));
-      const byPhoto = (src: Record<string, string[]>) =>
-        Object.fromEntries(Object.entries(src).map(([m, keys]) => [m, strip(keys)] as const).filter(([, ids]) => ids.length > 0));
+      const byPhoto = (src: Record<string, string[]>, inSet = true) =>
+        Object.fromEntries(
+          Object.entries(src)
+            .filter(([m]) => !inSet || !only?.photos || only.photos.has(m))
+            .map(([m, keys]) => [m, strip(keys)] as const)
+            .filter(([, ids]) => ids.length > 0),
+        );
+      const everywhere = byPhoto(evidence, false);
+      const here = byPhoto(evidence);
+      const counts = (actId: string) => {
+        if (!only?.photos) return true;
+        const linked = Object.values(everywhere).some((ids) => ids.includes(actId));
+        return !linked || Object.values(here).some((ids) => ids.includes(actId));
+      };
       const acts = [...ticks]
         .filter((k) => k.startsWith(prefix))
         .map((k) => k.slice(prefix.length))
+        .filter(counts)
         .map((actId) => ({
           actId,
           overrides: overrides[actKey(lead.contributionId, actId)] ?? [],
           actletIds: [...actletTicks].filter((k) => k.startsWith(prefix)).map((k) => k.slice(prefix.length)).filter((id) => actletById.get(id)?.actId === actId),
         }));
       return peakOf(
-        { acts, evidence: byPhoto(evidence), marks: byPhoto(marks), signs: byPhoto(signs), extraIds: lead.extraIds },
+        { acts, evidence: here, marks: byPhoto(marks), signs: byPhoto(signs), extraIds: lead.extraIds },
         (id) => actById.get(id),
         (id) => actletById.get(id),
         (id) => signById.get(id)?.points ?? 0,
@@ -453,9 +470,23 @@ export function usePhotoIntensity(
     [data],
   );
 
+  /** The photos a lead's act is linked to, as they stand here */
+  const photosOf = useCallback(
+    (contributionId: string, actId: string) => {
+      const key = actKey(contributionId, actId);
+      return Object.entries(evidence)
+        .filter(([, keys]) => keys.includes(key))
+        .map(([m]) => m);
+    },
+    [evidence],
+  );
+
   if (!data) return null;
   return {
     catalog: data.catalog,
+    /** A lead by its contribution */
+    leadOf: (contributionId: string) => leadByContribution.get(contributionId) ?? null,
+    photosOf,
     actById,
     actletById,
     signById,

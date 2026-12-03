@@ -423,7 +423,15 @@ viewer — "it is obvious what happens here", marked now.
 - **Retired:** arming an act and painting with P (every photo needed checking anyway), presets in the catalog and
   in bulk, the rating queue (*Rate these*). Presets, *Same as* and *Like last time* leave the session panel with its
   rebuild (U2); the preset tables are dropped after that.
-- Decided for U2/U3: a photo-first set panel (peak strip with the peak photo; the picker for the gallery selection);
-  the gallery behaves like a pro tool while the panel is open (click selects, double-click opens); a crown on each
-  person's peak tile, sort by level, a person focus, all / rated / unrated; "in set" derived from the photos; Men on
-  camera moves into the cast as an anonymous count; the info panel's intensity section shows only.
+- **U2 built (2026-12-03):** the panel beside the gallery is photo first — on top each person's peak (value, act,
+  the photo it is on, "no photo"), Men on camera, the session's extras folded; below, the viewer's picker for the
+  photos selected in the gallery, or the chosen person's acts with their photos. While it is open the gallery is a
+  pro tool (click selects, Ctrl adds, ⇧ range, ←→ move, ⏎ / double-click opens the viewer with A docked; research:
+  Lightroom, Capture One, Photo Mechanic). Peak finding: a crown on each person's peak tile, sort *Level*, a person
+  focus (others dimmed), All · Rated · Unrated. The act's photo picker (`ActEvidencePicker`) and the tick list of
+  every act are gone — one picker everywhere.
+- **"In set" derived from the photos (2026-12-03):** an act counts in a set when linked to one of its photos, or to
+  no photo at all (then everywhere, flagged "no photo"). The manual *in set / not in set* switch is retired; the
+  `SetActExclusion` rows are reported and dropped with the preset tables (U2c).
+- Decided for U3: Men on camera moves into the cast as an anonymous count; the info panel's intensity section shows
+  only.

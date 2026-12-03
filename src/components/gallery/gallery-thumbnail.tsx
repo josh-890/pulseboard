@@ -39,6 +39,8 @@ type GalleryThumbnailProps = {
   tileAction?: ReactNode;
   /** A badge of the tile's own, bottom-left — e.g. the photo's intensity */
   tileBadge?: ReactNode;
+  /** Stepped back — another person is in focus (2026-12-02) */
+  dimmed?: boolean;
 };
 
 export function GalleryThumbnail({
@@ -57,6 +59,7 @@ export function GalleryThumbnail({
   markControls = true,
   tileAction,
   tileBadge,
+  dimmed = false,
 }: GalleryThumbnailProps) {
   const markTags = useMarkTags();
   const [showSetCount] = useShowSetCount();
@@ -140,10 +143,12 @@ export function GalleryThumbnail({
         "group relative shrink-0 overflow-hidden rounded-lg transition-shadow duration-150 focus-visible:outline-2 focus-visible:outline-primary",
         selectable ? "cursor-pointer" : "cursor-zoom-in",
         selectable && isSelected && "ring-2 ring-primary ring-offset-1 ring-offset-background",
+        dimmed && !isSelected && "opacity-25 transition-opacity duration-200 hover:opacity-70",
       )}
       style={{ width, height }}
       aria-label={item.caption ?? "Gallery image"}
       data-media-id={item.id}
+      data-dimmed={dimmed || undefined}
     >
       <Image
         src={imgSrc}

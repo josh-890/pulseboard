@@ -41,6 +41,7 @@ import { sessionSetsInCoverOrder } from "@/lib/session-cover";
 import type { ProductionContext } from "@/components/gallery/gallery-lightbox";
 import {
   IntensityPanelProvider,
+  RatingProvider,
   IntensityPanelToggle,
   IntensitySummary,
   sessionIntensityCatalog,
@@ -50,7 +51,7 @@ import {
   type SessionIntensityCatalog,
 } from "@/components/sessions/intensity";
 import { cookies } from "next/headers";
-import { getIntensityHints, getSessionIntensity } from "@/lib/services/intensity-service";
+import { getSessionIntensity } from "@/lib/services/intensity-service";
 import { buildPhotoIntensity } from "@/components/intensity/photo-intensity";
 import { getIntensityCatalog } from "@/lib/services/intensity-catalog-service";
 import { ReferenceSessionPage } from "@/components/sessions/reference-session-page";
@@ -260,9 +261,9 @@ export default async function SessionDetailPage({ params, searchParams }: Sessio
 
   // Intensity (ADR-0036) — shown once the catalog has acts; the panel opens as it was left
   const intensityPanelOpen = (await cookies()).get(INTENSITY_PANEL_COOKIE)?.value === "1";
-  const [intensityRows, intensityCatalogFull, intensityHints] = !isReference
-    ? await Promise.all([getSessionIntensity(id), getIntensityCatalog(), getIntensityHints(id)])
-    : [[], null, null];
+  const [intensityRows, intensityCatalogFull] = !isReference
+    ? await Promise.all([getSessionIntensity(id), getIntensityCatalog()])
+    : [[], null];
   const intensityCatalog: SessionIntensityCatalog | null = sessionIntensityCatalog(intensityCatalogFull);
   const photoIntensity = intensityCatalog ? buildPhotoIntensity(intensityCatalog, [{ id, contributions: intensityRows }]) : undefined;
   const behindCameraContributors = mergeSessionContributors([], behindCameraCredits).filter(
@@ -413,6 +414,7 @@ export default async function SessionDetailPage({ params, searchParams }: Sessio
           (contributors, sets, tags) right — or the intensity panel, beside the photos */}
       {!isReference && (
         <IntensityPanelProvider initialOpen={intensityPanelOpen}>
+        <RatingProvider data={photoIntensity} cast={castDirectory ?? []} sessionId={id}>
         <SessionWorkspace
           panel={
             intensityCatalog ? (
@@ -421,7 +423,6 @@ export default async function SessionDetailPage({ params, searchParams }: Sessio
                 sessionId={id}
                 contributions={intensityRows}
                 catalog={intensityCatalog}
-                hints={intensityHints ?? undefined}
               />
             ) : null
           }
@@ -552,6 +553,7 @@ export default async function SessionDetailPage({ params, searchParams }: Sessio
             <SessionTagSection sessionId={id} initialTags={sessionTags} />
           </>}
         />
+        </RatingProvider>
         </IntensityPanelProvider>
       )}
     </div>

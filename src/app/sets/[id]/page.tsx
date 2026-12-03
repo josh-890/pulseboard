@@ -38,6 +38,7 @@ import { buildPhotoIntensity } from "@/components/intensity/photo-intensity";
 import {
   INTENSITY_PANEL_COOKIE,
   IntensityPanelProvider,
+  RatingProvider,
   SessionWorkspace,
   SetIntensityPanel,
   SetIntensitySummary,
@@ -279,8 +280,9 @@ export default async function SetDetailPage({ params, searchParams }: SetDetailP
 
         {/* 2-column layout: gallery left, metadata sidebar right — or the intensity panel (2026-10-24) */}
         <IntensityPanelProvider initialOpen={intensityPanelOpen}>
+        <RatingProvider setScoped data={photoIntensity} cast={castDirectory ?? []} sessionId={setData.sessionLinks?.find((l) => l.isPrimary)?.sessionId}>
         <SessionWorkspace
-          panel={intensityCatalog ? <SetIntensityPanel setId={id} intensity={setIntensity} catalog={intensityCatalog} /> : null}
+          panel={intensityCatalog ? <SetIntensityPanel intensity={setIntensity} catalog={intensityCatalog} /> : null}
           main={
           <SetDetailGallery
             items={galleryItems}
@@ -374,6 +376,7 @@ export default async function SetDetailPage({ params, searchParams }: SetDetailP
             )}
           </>}
         />
+        </RatingProvider>
         </IntensityPanelProvider>
       </div>
     );

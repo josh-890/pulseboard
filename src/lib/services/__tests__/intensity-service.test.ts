@@ -126,9 +126,9 @@ describe("session merge", () => {
   });
 });
 
-describe("several people, undo, same as", () => {
-  it("ticks for several, restores an act with its note and departures, copies from another", async () => {
-    const { setContributionsAct, setContributionsExtras, restoreContributionActs, copyContributionIntensity, getContributionsSessionId } =
+describe("several people, undo", () => {
+  it("ticks for several, restores an act with its note and departures", async () => {
+    const { setContributionsAct, setContributionsExtras, restoreContributionActs, getContributionsSessionId } =
       await import("@/lib/services/intensity-service");
     const s5 = (await prisma.session.create({ data: { name: `${RUN} five` } })).id;
     const x = (await prisma.sessionContribution.create({ data: { sessionId: s5, personId: ids.anna!, roleDefinitionId: "crd_model" } })).id;
@@ -146,17 +146,6 @@ describe("several people, undo, same as", () => {
     const back = await prisma.contributionAct.findFirstOrThrow({ where: { contributionId: x, actId: ids.act1 }, include: { extras: true } });
     expect(back.notes).toBe("back");
     expect(back.extras.map((e) => [e.mode, e.extraId])).toEqual([["ADD", ids.first]]);
-
-    // Same as x: y takes x's extras; it already had act1, which stays its own
-    await setContributionsAct([x], ids.act2!, true);
-    await copyContributionIntensity(x, y);
-    const yNow = await prisma.sessionContribution.findUniqueOrThrow({
-      where: { id: y },
-      select: { intensityExtras: { select: { extraId: true } }, intensityActs: { select: { actId: true, notes: true, extras: true } } },
-    });
-    expect(yNow.intensityExtras.map((e) => e.extraId)).toEqual([ids.pub]);
-    expect(yNow.intensityActs.map((a) => a.actId).sort()).toEqual([ids.act1, ids.act2].sort());
-    expect(yNow.intensityActs.find((a) => a.actId === ids.act1)!.extras).toEqual([]); // not overwritten
   });
 });
 
@@ -169,7 +158,7 @@ describe("photos as evidence (slice 3b)", () => {
     ).id;
 
   it("links photos of the act's session only; unticking takes them along, undo brings them back; a merge keeps them", async () => {
-    const { setActsEvidence, setActEvidence, setContributionsAct, restoreContributionActs, getContributionActsSessionId } = await import(
+    const { setActsEvidence, setContributionsAct, restoreContributionActs, getContributionActsSessionId } = await import(
       "@/lib/services/intensity-service"
     );
     const s6 = (await prisma.session.create({ data: { name: `${RUN} six` } })).id;
@@ -185,8 +174,7 @@ describe("photos as evidence (slice 3b)", () => {
     let rows = await getSessionIntensity(s6);
     expect(rows[0]!.acts[0]!.mediaIds.sort()).toEqual([p1, p2].sort()); // the other session's photo is not evidence here
 
-    await setActsEvidence([ca], [p2], false);
-    await setActEvidence(ca, [p2]); // the picker replaces
+    await setActsEvidence([ca], [p1], false);
     rows = await getSessionIntensity(s6);
     expect(rows[0]!.acts[0]!.mediaIds).toEqual([p2]);
 
@@ -352,9 +340,9 @@ describe("extras for some scenarios only (2026-10-23)", () => {
 });
 
 describe("intensity on sets (2026-10-24)", () => {
-  it("a set shows its session's acts minus those it leaves out — in its view, the SQL filter and the card peaks", async () => {
+  it("a set shows the acts on its photos and those with no photo — in its view, the SQL filter and the card peaks (derived 2026-12-02)", async () => {
     const { resolveTagFilterParam, findTagMatchIds } = await import("@/lib/services/tag-filter-service");
-    const { setContributionsAct, getSetIntensity, setSetActExcluded, setActsEvidence } = await import("@/lib/services/intensity-service");
+    const { setContributionsAct, getSetIntensity, setActsEvidence } = await import("@/lib/services/intensity-service");
     const { setIntensityPeaks } = await import("@/lib/services/tag-predicates");
     await person("fay", "female");
     const s = (await prisma.session.create({ data: { name: `${RUN} split` } })).id;
@@ -378,31 +366,30 @@ describe("intensity on sets (2026-10-24)", () => {
       return (await findTagMatchIds("SET", filter.resolved, [tame, full])).sort();
     };
     try {
-      let view = await getSetIntensity(tame);
+      const view = await getSetIntensity(tame);
       expect(view.sessions).toHaveLength(1);
       expect(view.sessions[0]!.shared).toBe(true);
-      expect(view.evidenceInSet).toEqual([]); // act two's photo is elsewhere — the hint
-      expect((await getSetIntensity(full)).evidenceInSet).toEqual([two]);
-      expect(await match("intensity:5")).toEqual([tame, full].sort());
-
-      await setSetActExcluded(tame, two, true);
-      view = await getSetIntensity(tame);
-      expect(view.excluded).toEqual([two]);
+      // Act two's only photo is in the other release: not in this one; act one has no photo — in both
+      expect(view.notInSet).toEqual([two]);
+      expect((await getSetIntensity(full)).notInSet).toEqual([]);
       expect(await match("intensity:5")).toEqual([full]);
       expect(await match("intensity:3")).toEqual([tame]);
       const peaks = await setIntensityPeaks([tame, full], 10);
       expect(peaks.get(tame)).toBe(3);
       expect(peaks.get(full)).toBe(5);
 
-      await setSetActExcluded(tame, two, false);
+      // Linked to a photo of the first release too: in both
+      const second = (
+        await prisma.mediaItem.create({
+          data: { sessionId: s, mediaType: "PHOTO", filename: `${RUN}-split2.jpg`, mimeType: "image/jpeg", size: 1, originalWidth: 1, originalHeight: 1 },
+        })
+      ).id;
+      await prisma.setMediaItem.create({ data: { setId: tame, mediaItemId: second } });
+      await setActsEvidence([two], [second], true);
       expect((await setIntensityPeaks([tame], 10)).get(tame)).toBe(5);
-
-      const other = (await prisma.set.create({ data: { type: "photo", title: `${RUN} other` } })).id;
-      await expect(setSetActExcluded(other, two, true)).rejects.toThrow("not from a session of this set");
-      await prisma.set.delete({ where: { id: other } });
+      expect((await getSetIntensity(tame)).notInSet).toEqual([]);
     } finally {
-      await prisma.setActExclusion.deleteMany({ where: { setId: { in: [tame, full] } } });
-      await prisma.setMediaItem.deleteMany({ where: { setId: full } });
+      await prisma.setMediaItem.deleteMany({ where: { setId: { in: [tame, full] } } });
       await prisma.setSession.deleteMany({ where: { setId: { in: [tame, full] } } });
       await prisma.set.deleteMany({ where: { id: { in: [tame, full] } } });
     }

@@ -440,6 +440,9 @@ _Avoid_: preset (retired), combo
 **Evidence** (code model & DB table: `ContributionActMedia`):
 A photo of the session linked to a *ticked* act of one person there (ADR-0036, slice 3b). No evidence without a tick; it is not a tag (a person-less tag would drift from the ticks). Filtered with `act:` in the tag query.
 
+**In set** (2026-12-02, derived): an act of a session counts in one of its sets when its evidence includes a photo of that set — or when it has no evidence at all (it then counts in every set of the session, flagged *no photo*). Not stored; replaces the retired *not in set* switch (`SetActExclusion`).
+_Avoid_: excluded, left out
+
 ## Flagged ambiguities
 
 - **"Persona"** — In the wider domain a "persona" usually means a stage identity / working name. In Pulseboard it does **not**: stage names are **Aliases** (`PersonAlias`). The concept is an **Era** — a phase on the Person's development timeline. The legacy `Persona` Prisma model + DB table were renamed to `Era` in May 2026 — no Persona references remain in current code or docs. If you find one, it's either inside `prisma/migrations/` (historical) or it's drift worth fixing.

@@ -35,6 +35,8 @@ export type PhotoActPickerProps = {
   /** ← → page the viewer while the search is empty */
   onPrev?: () => void;
   onNext?: () => void;
+  /** The host names the photos in hand itself (the gallery panel) */
+  hideTarget?: boolean;
 };
 
 /** One line of the act list: an act — or an actlet found by its words, opening the card with it */
@@ -47,7 +49,7 @@ const nameOf = (label: string) => label.replace(/ \(.*\)$/, "");
 // was already set in this session on top (1–9), ③ its card when it has a
 // direction or refinements; ⏎ on an act without either sets it at once. Below,
 // what stands on the photo.
-export function PhotoActPicker({ intensity, items, dark, onPrev, onNext }: PhotoActPickerProps) {
+export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, hideTarget = false }: PhotoActPickerProps) {
   const first = items[0];
   const leads = useMemo(() => {
     const byPerson = new Map<string, PhotoLead>();
@@ -74,7 +76,7 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext }: Photo
   // Only then: choosing her with a letter must not move it (the next letter adds the next one).
   useEffect(() => {
     if (openCard) return;
-    (needWho ? whoRef.current : inputRef.current)?.focus();
+    (needWho ? whoRef.current : inputRef.current)?.focus({ preventScroll: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- on new photos only
   }, [handKey]);
 
@@ -248,7 +250,7 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext }: Photo
 
   return (
     <div className="space-y-2" data-testid="photo-act-picker">
-      {items.length > 1 && (
+      {items.length > 1 && !hideTarget && (
         <p className={cn("text-[11px]", muted)} data-testid="picker-target">
           {items.length} photos · {participants.women.map((w) => nameOf(leads.find((l) => l.personId === w)?.label ?? w)).join(", ") || "nobody chosen"}
         </p>

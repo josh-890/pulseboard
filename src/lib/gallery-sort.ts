@@ -1,4 +1,4 @@
-export type GallerySortMode = "user" | "alpha" | "newest" | "oldest" | "size";
+export type GallerySortMode = "user" | "alpha" | "newest" | "oldest" | "size" | "level";
 
 export const GALLERY_SORT_OPTIONS: { value: GallerySortMode; label: string }[] = [
   { value: "user", label: "User defined" },
@@ -6,6 +6,8 @@ export const GALLERY_SORT_OPTIONS: { value: GallerySortMode; label: string }[] =
   { value: "newest", label: "Newest first" },
   { value: "oldest", label: "Oldest first" },
   { value: "size", label: "Largest first" },
+  // Rated photos highest first, the unrated after (2026-12-02) — the gallery sorts by its intensity
+  { value: "level", label: "Level" },
 ];
 
 type SortableItem = {
@@ -16,7 +18,7 @@ type SortableItem = {
 };
 
 export function applyGallerySort<T extends SortableItem>(items: T[], mode: GallerySortMode): T[] {
-  if (mode === "user") return items;
+  if (mode === "user" || mode === "level") return items;
   return [...items].sort((a, b) => {
     switch (mode) {
       case "alpha":

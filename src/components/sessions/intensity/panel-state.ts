@@ -48,11 +48,7 @@ export type PanelChange =
   | { kind: "note"; contributionId: string; actId: string; notes: string | null }
   | { kind: "evidence"; contributionId: string; actId: string; mediaIds: string[] }
   | { kind: "actlet"; contributionId: string; actId: string; actletId: string; ticked: boolean }
-  | { kind: "restore"; items: RestoreItem[] }
-  | { kind: "copy"; fromId: string; toId: string }
-  | { kind: "preset"; presetId: string; entries: { contributionId: string; actIds: string[]; extraIds: string[] }[] }
-  | { kind: "lastTime"; entries: { contributionId: string; acts: { actId: string; overrides: ActExtraOverride[] }[]; extraIds: string[] }[] }
-  | { kind: "unpreset"; presetId: string | null; entries: { contributionId: string; actIds: string[]; extraIds: string[] }[] };
+  | { kind: "restore"; items: RestoreItem[] };
 
 export function initialPanelState(contributions: SessionIntensity): PanelState {
   return Object.fromEntries(
@@ -124,51 +120,6 @@ export function reducePanel(state: PanelState, change: PanelChange): PanelState 
               ...p.acts.filter((a) => a.actId !== it.actId),
               { id: null, actId: it.actId, presetId: null, notes: it.notes, overrides: it.overrides, mediaIds: it.mediaIds },
             ],
-          })),
-        state,
-      );
-    case "copy": {
-      const from = state[change.fromId];
-      if (!from) return state;
-      return withPerson(state, change.toId, (p) => {
-        const has = new Set(p.acts.map((a) => a.actId));
-        const added = from.acts
-          .filter((a) => !has.has(a.actId))
-          .map((a) => ({ id: null, actId: a.actId, presetId: null, notes: null, overrides: a.overrides, mediaIds: [] }));
-        return { ...p, extraIds: from.extraIds, acts: [...p.acts, ...added] };
-      });
-    }
-    case "preset":
-      return change.entries.reduce(
-        (s, e) =>
-          withPerson(s, e.contributionId, (p) => {
-            const has = new Set(p.acts.map((a) => a.actId));
-            const added = e.actIds
-              .filter((id) => !has.has(id))
-              .map((actId) => ({ id: null, actId, presetId: change.presetId, notes: null, overrides: [], mediaIds: [] }));
-            return { ...p, extraIds: e.extraIds, acts: [...p.acts, ...added] };
-          }),
-        state,
-      );
-    case "lastTime":
-      return change.entries.reduce(
-        (s, e) =>
-          withPerson(s, e.contributionId, (p) => {
-            const has = new Set(p.acts.map((a) => a.actId));
-            const added = e.acts
-              .filter((a) => !has.has(a.actId))
-              .map((a) => ({ id: null, actId: a.actId, presetId: null, notes: null, overrides: a.overrides, mediaIds: [] }));
-            return { ...p, extraIds: e.extraIds, acts: [...p.acts, ...added] };
-          }),
-        state,
-      );
-    case "unpreset":
-      return change.entries.reduce(
-        (s, e) =>
-          withPerson(s, e.contributionId, (p) => ({
-            ...p,
-            extraIds: e.extraIds,
-            acts: p.acts.filter((a) => !(a.presetId === change.presetId && e.actIds.includes(a.actId))),
           })),
         state,
       );

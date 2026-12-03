@@ -408,9 +408,14 @@ export function tickValuesSql(max: number): Prisma.Sql {
   return actValues(Prisma.sql`TRUE`, max, null, true);
 }
 
-/** An act set `set` leaves out — a split session's act that this release does not show */
+/**
+ * An act set `set` shows (2026-12-02, derived from the photos): linked to one of
+ * its photos — or to no photo at all (it counts everywhere, flagged "no photo")
+ */
 function notLeftOutBy(set: Prisma.Sql): Prisma.Sql {
-  return Prisma.sql` AND NOT EXISTS (SELECT 1 FROM "SetActExclusion" sx WHERE sx."setId" = ${set} AND sx."contributionActId" = ca.id)`;
+  return Prisma.sql` AND (NOT EXISTS (SELECT 1 FROM "ContributionActMedia" ev WHERE ev."contributionActId" = ca.id)
+    OR EXISTS (SELECT 1 FROM "ContributionActMedia" ev JOIN "SetMediaItem" sm ON sm."mediaItemId" = ev."mediaItemId"
+      WHERE ev."contributionActId" = ca.id AND sm."setId" = ${set}))`;
 }
 
 /**

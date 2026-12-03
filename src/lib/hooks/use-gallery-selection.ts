@@ -18,6 +18,12 @@ type UseGallerySelectionArgs = {
   onOpen: (id: string) => void;
   /** False while a lightbox or dialog owns the keyboard. */
   keyboardEnabled: boolean;
+  /**
+   * Pro mode (2026-12-02, while the intensity panel is open — Lightroom style):
+   * a click selects this one (replacing), Ctrl/Cmd adds, Shift a range; ←→ move
+   * the selection, Enter opens it. A double-click opens as always.
+   */
+  pro?: boolean;
 };
 
 /**
@@ -27,7 +33,7 @@ type UseGallerySelectionArgs = {
  * on the image selects instead of opening; Ctrl/Cmd+A selects every visible
  * image; Esc clears.
  */
-export function useGallerySelection({ visibleOrder, onOpen, keyboardEnabled }: UseGallerySelectionArgs) {
+export function useGallerySelection({ visibleOrder, onOpen, keyboardEnabled, pro = false }: UseGallerySelectionArgs) {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const anchorRef = useRef<SelectionAnchor | null>(null);
 
@@ -50,12 +56,36 @@ export function useGallerySelection({ visibleOrder, onOpen, keyboardEnabled }: U
     [visibleOrder, selectedIds],
   );
 
+  /** Select exactly these (pro mode's plain click, the panel's jump to a photo) */
+  const selectOnly = useCallback((ids: string[]) => {
+    anchorRef.current = ids[0] ? { id: ids[0], selected: true } : null;
+    setSelectedIds(new Set(ids));
+  }, []);
+
+  /** Move a single selection one step in the grid's order, bringing it into view */
+  const moveBy = useCallback(
+    (delta: number) => {
+      if (visibleOrder.length === 0) return;
+      const at = anchorRef.current ? visibleOrder.indexOf(anchorRef.current.id) : -1;
+      const next = visibleOrder[Math.max(0, Math.min(visibleOrder.length - 1, at + delta))]!;
+      selectOnly([next]);
+      document.querySelector(`[data-media-id="${CSS.escape(next)}"]`)?.scrollIntoView({ block: "nearest" });
+    },
+    [visibleOrder, selectOnly],
+  );
+
   const tileClick = useCallback(
     (id: string, e: React.MouseEvent) => {
+      if (pro) {
+        if (e.shiftKey && anchorRef.current) setSelectedIds((prev) => applyRange(prev, visibleOrder, { id: anchorRef.current!.id, selected: true }, id));
+        else if (e.metaKey || e.ctrlKey) toggle(id, e);
+        else selectOnly([id]);
+        return;
+      }
       if (selectedIds.size > 0 || e.shiftKey || e.metaKey || e.ctrlKey) toggle(id, e);
       else onOpen(id);
     },
-    [selectedIds.size, toggle, onOpen],
+    [pro, visibleOrder, selectedIds.size, toggle, selectOnly, onOpen],
   );
 
   const clear = useCallback(() => {
@@ -102,6 +132,15 @@ export function useGallerySelection({ visibleOrder, onOpen, keyboardEnabled }: U
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "a" && visibleOrder.length > 0) {
         e.preventDefault();
         selectAll();
+      } else if (pro && !e.metaKey && !e.ctrlKey && !e.altKey && (e.key === "ArrowRight" || e.key === "ArrowLeft") && visibleOrder.length > 0) {
+        // Pro mode: the arrows move the selection — only while focus is not in the panel
+        if (t?.closest("[data-rating-panel]")) return;
+        e.preventDefault();
+        moveBy(e.key === "ArrowRight" ? 1 : -1);
+      } else if (pro && e.key === "Enter" && anchorRef.current && selectedIds.has(anchorRef.current.id)) {
+        if (t?.closest("[data-rating-panel]") || t?.closest("[data-media-id]")) return;
+        e.preventDefault();
+        onOpen(anchorRef.current.id);
       } else if (e.key === "Escape" && selectedIds.size > 0) {
         // The browse nav bar listens on window and takes Esc as "back to the
         // list" — clearing a selection must not also leave the page.
@@ -112,11 +151,13 @@ export function useGallerySelection({ visibleOrder, onOpen, keyboardEnabled }: U
     }
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [keyboardEnabled, visibleOrder.length, selectedIds.size, selectAll, clear]);
+  }, [keyboardEnabled, visibleOrder, selectedIds, selectAll, clear, pro, moveBy, onOpen]);
 
   return {
     selectedIds,
     setSelectedIds,
+    selectOnly,
+    moveBy,
     toggle,
     tileClick,
     clear,

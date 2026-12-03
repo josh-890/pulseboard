@@ -11,7 +11,8 @@ export type SetIntensitySummaryProps = {
 };
 
 // In the set's sidebar while the panel is closed (2026-10-24): each person's
-// intensity in this release — its session's, minus the acts it leaves out.
+// intensity in this release — its session's acts shown on its photos, and those
+// with no photo at all (2026-12-02).
 export function SetIntensitySummary({ intensity, catalog }: SetIntensitySummaryProps) {
   if (intensity.sessions.length === 0) {
     return <p className="text-muted-foreground text-sm">No session linked — intensity is recorded on a session.</p>;
@@ -25,7 +26,7 @@ export function SetIntensitySummary({ intensity, catalog }: SetIntensitySummaryP
               {s.name}
             </Link>
           )}
-          <IntensitySummary contributions={s.contributions} catalog={catalog} excluded={intensity.excluded} />
+          <IntensitySummary contributions={s.contributions} catalog={catalog} excluded={intensity.notInSet} />
         </div>
       ))}
     </div>

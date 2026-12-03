@@ -2,10 +2,10 @@ import "dotenv/config";
 import { test, expect, type Page } from "@playwright/test";
 import { Client } from "pg";
 
-// Intensity on a session (ADR-0036, slice 2): the panel beside the photos —
-// people as chips over one editor. One person: tick, note, extras, own extras,
-// Max. Several: changes apply to all, a half tick names who has an act. Undo
-// after unticking an act with a note; "Same as …"; find an act and Enter.
+// Intensity on a session (ADR-0036; photo first 2026-12-02): the panel beside
+// the photos — each person's peak on top, the session's extras folded, and the
+// chosen person's acts: note, own extras, Max; unticking offers Undo. Acts are
+// rated from the photos (the picker) — here they stand ready in the fixture.
 
 const db = new Client({ connectionString: process.env.DATABASE_URL });
 const RUN = Date.now().toString(36);
@@ -72,103 +72,81 @@ async function openPanel(page: Page) {
   return panel;
 }
 
-const chip = (page: Page, p: typeof A) =>
-  page.getByRole("region", { name: "Intensity panel" }).getByRole("button", { name: new RegExp(`^${p.name} \\(`) });
+const peak = (page: Page, p: typeof A) =>
+  page.getByRole("region", { name: "Intensity panel" }).getByTestId("peak-row").filter({ hasText: p.name });
+const chooseOnly = (page: Page, p: typeof A) => peak(page, p).getByRole("button", { name: new RegExp(`^${p.name} \\(`) }).click();
+const tickAct = async (c: string, actId: string) =>
+  db.query(`INSERT INTO "ContributionAct" (id, "contributionId", "actId") VALUES ($1, $2, $3)`, [`${c}-${actId}`, c, actId]);
+async function unfoldExtras(page: Page) {
+  const fold = page.getByRole("region", { name: "Intensity panel" }).getByRole("button", { name: /^Session extras/ });
+  if ((await fold.getAttribute("aria-expanded")) !== "true") await fold.click();
+}
 
-test("one person: tick, note, session extras, own extras, Max — and it all comes back", async ({ page }) => {
+test("her acts: note, session extras, own extras, Max — her peak follows, and it all comes back", async ({ page }) => {
   const [publicName, firstName, maxName] = [await extraName("dset-public"), await extraName("ix-first-time"), await extraName("ix-max")];
+  await tickAct(A.c, ACT1.id);
   const panel = await openPanel(page);
-  await expect(panel.getByText(`Editing ${label(A)}`)).toBeVisible();
-  // Two women on camera: G-G is the suggestion; Solo opens by hand
-  await panel.getByRole("button", { name: /^Solo/ }).click();
+  await chooseOnly(page, A);
+  const hers = panel.getByTestId("her-acts");
+  await expect(hers.getByRole("checkbox", { name: ACT1.name })).toBeChecked();
+  await expect(peak(page, A).getByLabel("peak 3")).toBeVisible();
+  // An act without a photo is flagged
+  await expect(peak(page, A)).toContainText("no photo");
 
-  await panel.getByRole("checkbox", { name: ACT1.name }).check();
-  await expect(chip(page, A)).toContainText("3");
+  await hers.getByRole("button", { name: `Add a note to ${ACT1.name}` }).click();
+  await hers.getByRole("textbox", { name: `Note on ${ACT1.name}` }).fill("Test: hesitant at first");
+  await hers.getByRole("textbox", { name: `Note on ${ACT1.name}` }).press("Enter");
 
-  await panel.getByRole("button", { name: `Add a note to ${ACT1.name}` }).click();
-  await panel.getByRole("textbox", { name: `Note on ${ACT1.name}` }).fill("Test: hesitant at first");
-  await panel.getByRole("textbox", { name: `Note on ${ACT1.name}` }).press("Enter");
-
+  await unfoldExtras(page);
   await panel.getByRole("radiogroup", { name: new RegExp(`for ${A.name}`) }).getByRole("radio", { name: new RegExp(publicName) }).click();
   await panel.getByRole("button", { name: `${firstName} for ${label(A)}` }).click();
-  await expect(chip(page, A)).toContainText("6");
-
-  // The value explains itself on hover
-  await expect(async () => {
-    await page.mouse.move(0, 0);
-    await panel.getByLabel("Value 6").hover();
-    await expect(page.getByRole("tooltip")).toContainText(`${ACT1.name} 3 + ${publicName} 2 + ${firstName} 1 = 6`, { timeout: 1500 });
-  }).toPass({ timeout: 10_000 });
+  await expect(peak(page, A).getByLabel("peak 6")).toBeVisible();
 
   // This act alone without a location, then Max
-  await panel.getByRole("button", { name: `Extras of ${ACT1.name}` }).click();
-  await panel.getByRole("radiogroup", { name: new RegExp(`for ${ACT1.name}`) }).getByRole("radio", { name: "—" }).click();
-  await expect(chip(page, A)).toContainText("4");
-  await panel.getByRole("button", { name: `${maxName} for ${ACT1.name}` }).click();
-  await expect(chip(page, A)).toContainText("10");
+  await hers.getByRole("button", { name: `Extras of ${ACT1.name}` }).click();
+  await hers.getByRole("radiogroup", { name: new RegExp(`for ${ACT1.name}`) }).getByRole("radio", { name: "—" }).click();
+  await expect(peak(page, A).getByLabel("peak 4")).toBeVisible();
+  await hers.getByRole("button", { name: `${maxName} for ${ACT1.name}` }).click();
+  await expect(peak(page, A).getByLabel("peak 10")).toBeVisible();
 
   await expect.poll(async () => acts(A.c)).toEqual([{ name: ACT1.name, notes: "Test: hesitant at first" }]);
-  // Saved: no location and Max for this act (DROP + ADD)
   await expect
     .poll(async () => (await db.query(`SELECT e.mode FROM "ContributionActExtra" e JOIN "ContributionAct" a ON a.id = e."contributionActId" WHERE a."contributionId" = $1 ORDER BY 1`, [A.c])).rows.map((r) => r.mode))
     .toEqual(["ADD", "DROP"]);
   const reopened = await openPanel(page);
-  await expect(chip(page, A)).toContainText("10");
+  await expect(peak(page, A).getByLabel("peak 10")).toBeVisible();
   await expect(reopened.getByText("Test: hesitant at first")).toBeVisible();
 });
 
-test("several people: a change applies to all; a half tick names who has the act", async ({ page }) => {
+test("several chosen (⇧): the session's extras apply to all of them", async ({ page }) => {
   const publicName = await extraName("dset-public");
-  const panel = await openPanel(page);
-  await panel.getByRole("button", { name: /^Solo/ }).click();
-  await panel.getByRole("checkbox", { name: ACT1.name }).check(); // Anna only
-
-  await chip(page, B).click(); // both selected
-  await expect(panel.getByText("2 selected — every change applies to all of them")).toBeVisible();
-  await expect(panel.getByText(`only ${A.name}`)).toBeVisible();
-
-  await panel.getByRole("checkbox", { name: ACT2.name }).check();
-  await panel.getByRole("radiogroup", { name: /for 2 people/ }).getByRole("radio", { name: new RegExp(publicName) }).click();
-  await expect.poll(async () => (await acts(B.c)).map((a) => a.name)).toEqual([ACT2.name]);
+  await openPanel(page);
+  await chooseOnly(page, A);
+  await peak(page, B).getByRole("button", { name: new RegExp(`^${B.name} \\(`) }).click({ modifiers: ["Shift"] });
+  await unfoldExtras(page);
+  await page.getByRole("region", { name: "Intensity panel" }).getByRole("radiogroup", { name: /for 2 people/ }).getByRole("radio", { name: new RegExp(publicName) }).click();
   await expect.poll(async () => extras(B.c)).toEqual(["dset-public"]);
   await expect.poll(async () => extras(A.c)).toEqual(["dset-public"]);
-
-  // Ticking the half-ticked act gives it to everyone selected
-  await panel.getByRole("checkbox", { name: ACT1.name }).click();
-  await expect.poll(async () => (await acts(B.c)).map((a) => a.name)).toEqual([ACT1.name, ACT2.name]);
 });
 
-test("unticking an act with a note offers Undo; Same as copies; Enter in the search ticks", async ({ page }) => {
+test("unticking an act with a note offers Undo", async ({ page }) => {
+  await tickAct(A.c, ACT1.id);
+  await db.query(`UPDATE "ContributionAct" SET notes = 'Test: keep me' WHERE "contributionId" = $1`, [A.c]);
   const panel = await openPanel(page);
-  await panel.getByRole("button", { name: /^Solo/ }).click();
-  await panel.getByRole("checkbox", { name: ACT1.name }).check();
-  await panel.getByRole("button", { name: `Add a note to ${ACT1.name}` }).click();
-  await panel.getByRole("textbox", { name: `Note on ${ACT1.name}` }).fill("Test: keep me");
-  await panel.getByRole("textbox", { name: `Note on ${ACT1.name}` }).press("Enter");
-  await expect.poll(async () => acts(A.c)).toEqual([{ name: ACT1.name, notes: "Test: keep me" }]);
-
-  await panel.getByRole("checkbox", { name: ACT1.name }).uncheck();
+  await chooseOnly(page, A);
+  await panel.getByTestId("her-acts").getByRole("checkbox", { name: ACT1.name }).click(); // the row goes with it
   await expect.poll(async () => acts(A.c)).toEqual([]);
   await page.getByRole("button", { name: "Undo" }).click();
   await expect.poll(async () => acts(A.c)).toEqual([{ name: ACT1.name, notes: "Test: keep me" }]);
-
-  // Bea alone, then Same as Anna: her acts (not her notes) come over
-  await panel.getByRole("button", { name: `Only ${label(B)}` }).click();
-  await panel.getByRole("button", { name: "Same as…" }).click();
-  await page.getByRole("menuitem", { name: `Same as ${label(A)}` }).click();
-  await expect.poll(async () => acts(B.c)).toEqual([{ name: ACT1.name, notes: null }]);
-
-  // Find an act, Enter ticks it for Bea
-  await panel.getByRole("searchbox", { name: "Find an act" }).fill(`act two ${RUN}`);
-  await panel.getByRole("searchbox", { name: "Find an act" }).press("Enter");
-  await expect.poll(async () => (await acts(B.c)).map((a) => a.name)).toEqual([ACT1.name, ACT2.name]);
 });
 
 test("Max in a person's session extras makes them 10 without acts; the sidebar shows it with the panel closed", async ({ page }) => {
   const maxName = await extraName("ix-max");
   const panel = await openPanel(page);
+  await chooseOnly(page, A);
+  await unfoldExtras(page);
   await panel.getByRole("button", { name: `${maxName} for ${label(A)}` }).click();
-  await expect(chip(page, A)).toContainText("10");
+  await expect.poll(async () => extras(A.c)).toEqual(["ix-max"]);
   await panel.getByRole("button", { name: "Close the intensity panel" }).click();
   await expect(page.getByRole("region", { name: "Intensity panel" })).toHaveCount(0);
   await expect(page.getByRole("listitem").filter({ hasText: label(A) })).toContainText("10");

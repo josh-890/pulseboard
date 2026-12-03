@@ -39,8 +39,9 @@ import { ComposeEntryLink } from "@/components/composer/compose-entry-link";
 import { tallyTones, useToneFilter } from "@/lib/hooks/use-tone-filter";
 import { useGallerySelection } from "@/lib/hooks/use-gallery-selection";
 import { BulkActEvidence } from "@/components/intensity";
+import { useRating } from "@/components/intensity/rating-context";
+import { filterRated, RatedFilterControl, sortByLevel, useRatingAids, type RatedFilter } from "@/components/intensity/use-rating-aids";
 import { usePhotoIntensity } from "@/components/intensity/use-photo-intensity";
-import { PhotoIntensityBadge } from "@/components/intensity/photo-intensity-badge";
 import type { PhotoIntensityData } from "@/components/intensity/photo-intensity";
 import { usePeopleFilter } from "@/lib/hooks/use-people-filter";
 import type { PeopleFilter } from "@/lib/gallery-people-filter";
@@ -73,9 +74,11 @@ type SessionProductionGalleryProps = {
 const noSubscribe = () => () => {};
 
 export function SessionProductionGallery({ items: initialItems, sessionId, coverMediaItemId: initialCoverId, productionContext, cast, tagFilter, photoIntensity: photoIntensityData, initialPhotoId, composeHref }: SessionProductionGalleryProps) {
-  const photoIntensity = usePhotoIntensity(photoIntensityData, { cast: cast ?? [], sessionId });
+  // Beside the intensity panel the gallery shares the panel's copy (2026-12-02, U2)
+  const rating = useRating();
+  const ownIntensity = usePhotoIntensity(rating ? undefined : photoIntensityData, { cast: cast ?? [], sessionId });
+  const photoIntensity = rating?.intensity ?? ownIntensity;
   // A rated photo shows its level on the tile, its acts on hover (2026-11-28)
-  const intensityBadge = photoIntensity ? (it: GalleryItem) => <PhotoIntensityBadge intensity={photoIntensity} item={it} /> : undefined;
   const [localItems, setLocalItems] = useState(initialItems);
   const [coverId, setCoverId] = useState(initialCoverId ?? null);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
@@ -162,8 +165,15 @@ export function SessionProductionGallery({ items: initialItems, sessionId, cover
     () => applyGallerySort(tagMatchSet ? localItems.filter((it) => tagMatchSet.has(it.id)) : localItems, sortMode),
     [localItems, sortMode, tagMatchSet],
   );
+  // While rating (2026-12-02): only rated / unrated photos, and sorted by level
+  const aids = useRatingAids(photoIntensity);
+  const ratedFilter = aids.filter;
+  const ratedItems = useMemo(() => {
+    const kept = filterRated(baseItems, photoIntensity, ratedFilter);
+    return sortMode === "level" ? sortByLevel(kept, photoIntensity) : kept;
+  }, [baseItems, photoIntensity, ratedFilter, sortMode]);
   // Color / B&W (ADR-0041) narrows the base list the same way
-  const { tone, setTone, keep: keepTone, available: toneAvailable, items: displayItems } = useToneFilter(baseItems);
+  const { tone, setTone, keep: keepTone, available: toneAvailable, items: displayItems } = useToneFilter(ratedItems);
 
   const indexMap = useMemo(() => {
     const map = new Map<string, number>();
@@ -253,6 +263,8 @@ export function SessionProductionGallery({ items: initialItems, sessionId, cover
   );
   const {
     selectedIds,
+    selectOnly,
+    moveBy,
     toggle: handleToggleSelect,
     tileClick: handleTileClick,
     clear: clearSelection,
@@ -265,7 +277,23 @@ export function SessionProductionGallery({ items: initialItems, sessionId, cover
     visibleOrder,
     onOpen: openInLightbox,
     keyboardEnabled: openIndex === null && !deleteDialogOpen,
+    pro: !!rating?.active,
   });
+
+  // The panel beside rates what is selected here, and can select photos here
+  const publishRating = rating?.publish;
+  const registerRating = rating?.register;
+  useEffect(() => publishRating?.(localItems, selectedIds), [publishRating, localItems, selectedIds]);
+  useEffect(() => {
+    registerRating?.({
+      select: (ids) => {
+        selectOnly(ids);
+        if (ids[0]) document.querySelector(`[data-media-id="${CSS.escape(ids[0])}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" });
+      },
+      move: (delta) => moveBy(delta),
+    });
+    return () => registerRating?.(null);
+  }, [registerRating, selectOnly, moveBy]);
 
   // A filter change drops what it hides from the selection: a bulk action must
   // never reach an image you can no longer see.
@@ -367,6 +395,26 @@ export function SessionProductionGallery({ items: initialItems, sessionId, cover
 
   const hasSelection = selectedIds.size > 0;
 
+  // A filter change drops what it hides from the selection — the panel never rates what you cannot see
+  const changeRatedFilter = (f: RatedFilter) => {
+    aids.setFilter(f);
+    pruneToVisible(filterRated(baseItems, photoIntensity, f).map((it) => it.id));
+  };
+  const sortSelect = (
+    <Select value={sortMode} onValueChange={(v) => setSortMode(v as GallerySortMode)}>
+      <SelectTrigger className="h-7 w-[130px] text-xs gap-1">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {GALLERY_SORT_OPTIONS.filter((o) => o.value !== "user" && (o.value !== "level" || photoIntensity)).map((opt) => (
+          <SelectItem key={opt.value} value={opt.value} className="text-xs">
+            {opt.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+
   return (
     <div ref={containerRef} className="relative">
       {tagFilter && localItems.length > 0 && (
@@ -382,6 +430,8 @@ export function SessionProductionGallery({ items: initialItems, sessionId, cover
         <div className="mb-3 flex flex-wrap items-center gap-2">
           {hasSelection ? (
             <>
+              {aids.active && <RatedFilterControl value={aids.filter} onChange={changeRatedFilter} />}
+              {aids.active && sortSelect}
               <span className="text-sm text-muted-foreground" aria-live="polite">
                 {selectedIds.size} of {visibleOrder.length} selected
               </span>
@@ -417,7 +467,7 @@ export function SessionProductionGallery({ items: initialItems, sessionId, cover
                 onApplied={(change) => setLocalItems((prev) => applyTagChangeToItems(prev, change))}
                 hotkeysEnabled={openIndex === null && !deleteDialogOpen}
               />
-              {photoIntensity && <BulkActEvidence intensity={photoIntensity} items={displayItems.filter((it) => selectedIds.has(it.id))} />}
+              {photoIntensity && !rating?.active && <BulkActEvidence intensity={photoIntensity} items={displayItems.filter((it) => selectedIds.has(it.id))} />}
               {cast && cast.length > 0 && (
                 <BulkPeopleShownControl
                   cast={cast}
@@ -465,18 +515,8 @@ export function SessionProductionGallery({ items: initialItems, sessionId, cover
                   <Layers size={14} />
                 </button>
               )}
-              <Select value={sortMode} onValueChange={(v) => setSortMode(v as GallerySortMode)}>
-                <SelectTrigger className="h-7 w-[130px] text-xs gap-1">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {GALLERY_SORT_OPTIONS.filter((o) => o.value !== "user").map((opt) => (
-                    <SelectItem key={opt.value} value={opt.value} className="text-xs">
-                      {opt.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              {aids.active && <RatedFilterControl value={aids.filter} onChange={changeRatedFilter} />}
+              {sortSelect}
             </div>
           )}
         </div>
@@ -505,7 +545,8 @@ export function SessionProductionGallery({ items: initialItems, sessionId, cover
       ) : filterActive ? (
         filteredItems.length > 0 ? (
           <JustifiedGrid
-            tileBadge={intensityBadge}
+            tileBadge={aids.tileBadge}
+            tileDim={aids.tileDim}
             items={filteredItems}
             selectable
             selectedIds={selectedIds}
@@ -542,7 +583,8 @@ export function SessionProductionGallery({ items: initialItems, sessionId, cover
                 <span className="text-xs text-muted-foreground">{group.items.length}</span>
               </div>
               <JustifiedGrid
-                tileBadge={intensityBadge}
+                tileBadge={aids.tileBadge}
+            tileDim={aids.tileDim}
                 items={group.items}
                 selectable
                 selectedIds={selectedIds}
@@ -569,7 +611,8 @@ export function SessionProductionGallery({ items: initialItems, sessionId, cover
                 <span className="text-xs text-muted-foreground">{grouped.sessionOnly.length}</span>
               </div>
               <JustifiedGrid
-                tileBadge={intensityBadge}
+                tileBadge={aids.tileBadge}
+            tileDim={aids.tileDim}
                 items={grouped.sessionOnly}
                 selectable
                 selectedIds={selectedIds}
@@ -586,7 +629,8 @@ export function SessionProductionGallery({ items: initialItems, sessionId, cover
         </div>
       ) : (
         <JustifiedGrid
-          tileBadge={intensityBadge}
+          tileBadge={aids.tileBadge}
+            tileDim={aids.tileDim}
           items={displayItems}
           selectable
           selectedIds={selectedIds}
@@ -661,6 +705,7 @@ export function SessionProductionGallery({ items: initialItems, sessionId, cover
           collectionContext={collectionContext}
           cast={cast}
           photoIntensity={photoIntensity}
+          openRatePanel={!!rating?.active}
           onHiddenPersonsChange={(id, hidden) =>
             setLocalItems((prev) =>
               prev.map((it) => (it.id === id ? { ...it, hiddenPersonIds: hidden } : it)),

@@ -6,16 +6,16 @@ import { SessionIntensityPanel } from "./session-intensity-panel";
 import type { SessionIntensityCatalog } from "./types";
 
 export type SetIntensityPanelProps = {
-  setId: string;
   intensity: SetIntensity;
   catalog: SessionIntensityCatalog;
 };
 
 // The intensity panel on a set (2026-10-24): the session's panel — what is
-// ticked here is saved on the session, where the photos were made — in the
-// set's light: values count only the acts the set shows, and a split session's
-// acts can be left out of this set. A set from several sessions picks one.
-export function SetIntensityPanel({ setId, intensity, catalog }: SetIntensityPanelProps) {
+// rated here is saved on the session, where the photos were made — in the
+// set's light: values count only what the set's photos show (2026-12-02: an act
+// is in the set when linked to one of its photos, or to none at all). A set
+// from several sessions picks one.
+export function SetIntensityPanel({ intensity, catalog }: SetIntensityPanelProps) {
   const [sessionId, setSessionId] = useState(intensity.sessions[0]?.id ?? null);
   const session = intensity.sessions.find((s) => s.id === sessionId) ?? intensity.sessions[0];
   if (!session) {
@@ -45,8 +45,6 @@ export function SetIntensityPanel({ setId, intensity, catalog }: SetIntensityPan
         sessionId={session.id}
         contributions={session.contributions}
         catalog={catalog}
-        hints={session.hints}
-        release={{ setId, shared: session.shared, excluded: intensity.excluded, evidenceInSet: intensity.evidenceInSet }}
       />
     </div>
   );

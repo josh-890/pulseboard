@@ -130,11 +130,15 @@ test("the session panel ticks an actlet without a photo — the session's value 
   await expect.poll(() => actletState(PRECISE.id)).toEqual({ ticks: 1, photos: [PHOTOS[0]!.id] });
 
   await page.goto(`/sessions/${SESSION}`);
-  await page.getByRole("button", { name: /^Intensity/ }).first().click();
+  const region = page.getByRole("region", { name: "Intensity panel" });
+  await expect(async () => {
+    if (!(await region.isVisible())) await page.getByRole("button", { name: "Intensity", exact: true }).first().click();
+    await expect(region).toBeVisible({ timeout: 1500 });
+  }).toPass({ timeout: 15_000 });
   const panel = page.getByTestId("panel-actlets");
   await panel.getByRole("checkbox", { name: `${ACT.name} · ${BONUS.name}` }).check();
   await expect.poll(() => actletState(BONUS.id)).toEqual({ ticks: 1, photos: [] });
-  await expect(page.getByRole("button", { name: new RegExp(`${P.name}.*3\\.5`) }).first()).toBeVisible();
+  await expect(region.getByTestId("peak-row").filter({ hasText: P.name }).getByLabel("peak 3.5")).toBeVisible();
   // Unticking the precise one takes its mark off the photo too
   await panel.getByRole("checkbox", { name: `${ACT.name} · ${PRECISE.name}` }).uncheck();
   await expect.poll(() => actletState(PRECISE.id)).toEqual({ ticks: 0, photos: [] });

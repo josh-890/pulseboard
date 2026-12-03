@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { actValue, applySharedExtras, formatPoints, isPointsStep, intensityColor, intensityFilterOptions, intensityTextColor, withIntensityFilter, effectiveExtras, explainActValue, formatIntensity, intensityRows, isIntensityStep, overridesFor, sessionIntensity, suggestScenarioIds, presetAdditions, intensityReview, sessionReview, presetValue, pickLastTime, usualPreset, actletBonus, signPoints, sessionExtraIds } from "@/lib/intensity";
+import { actValue, applySharedExtras, formatPoints, isPointsStep, intensityColor, intensityFilterOptions, intensityTextColor, withIntensityFilter, effectiveExtras, explainActValue, formatIntensity, intensityRows, isIntensityStep, overridesFor, sessionIntensity, suggestScenarioIds, intensityReview, sessionReview, actletBonus, signPoints, sessionExtraIds } from "@/lib/intensity";
 
 const semi = { id: "semi", points: 1, groupId: "loc", isMax: false };
 const pub = { id: "pub", points: 2, groupId: "loc", isMax: false };
@@ -191,17 +191,7 @@ describe("negative points (2026-10-23)", () => {
   });
 });
 
-describe("presets and review (2026-10-24)", () => {
-  const groups: Record<string, string> = { semi: "where", pub: "where" };
-  const groupOf = (id: string) => groups[id] ?? null;
-
-  it("a preset adds the acts a person lacks and lays its extras over theirs", () => {
-    const add = presetAdditions({ actIds: ["a"], extraIds: ["semi", "first"] }, { actIds: ["a", "b"], extraIds: ["pub"] }, groupOf);
-    expect(add.actIds).toEqual(["b"]);
-    // public replaces semi in its group; first time stays
-    expect(add.extraIds.sort()).toEqual(["first", "pub"]);
-  });
-
+describe("review (2026-10-24)", () => {
   it("a person is rated by an act or the Max extra, not by extras alone; a session once one of them is", () => {
     expect(intensityReview({ acts: 0, max: false })).toBe("unrated");
     expect(intensityReview({ acts: 2, max: false })).toBe("rated");
@@ -209,53 +199,6 @@ describe("presets and review (2026-10-24)", () => {
     expect(sessionReview(["rated", "unrated"])).toBe("rated");
     expect(sessionReview(["unrated", "unrated"])).toBe("unrated");
     expect(sessionReview([])).toBe("unrated");
-  });
-});
-
-describe("presetValue", () => {
-  const pub = { id: "pub", points: 1, groupId: null, isMax: false };
-  const partner = { id: "partner", points: 2, groupId: null, isMax: false, offIn: ["solo"] };
-  it("is the highest act with the extras counting in its scenario", () => {
-    expect(presetValue([2, 5], [pub, partner], "solo", 10)).toBe(6);
-    expect(presetValue([2, 5], [pub, partner], "gb", 10)).toBe(8);
-  });
-  it("is null without acts, Max with a Max extra", () => {
-    expect(presetValue([], [pub], "solo", 10)).toBeNull();
-    expect(presetValue([], [{ id: "m", points: 0, groupId: null, isMax: true }], "solo", 10)).toBe(10);
-  });
-});
-
-describe("pickLastTime (2026-10-27)", () => {
-  const d = (s: string) => new Date(s);
-  const c = (id: string, date: string | null, channelId: string | null) => ({ id, date: date ? d(date) : null, channelId });
-  const all = [c("a-2019", "2019-05-01", "A"), c("b-2023", "2023-01-01", "B"), c("a-2025", "2025-01-01", "A"), c("undated", null, "A")];
-  it("prefers the same channel over a nearer session elsewhere", () => {
-    expect(pickLastTime({ date: d("2024-06-01"), channelId: "A" }, all)?.id).toBe("a-2019");
-  });
-  it("takes the nearest earlier one in any channel when the channel has none", () => {
-    expect(pickLastTime({ date: d("2024-06-01"), channelId: "C" }, all)?.id).toBe("b-2023");
-    expect(pickLastTime({ date: d("2024-06-01"), channelId: null }, all)?.id).toBe("b-2023");
-  });
-  it("never looks ahead, never takes an undated one; an undated session takes the latest", () => {
-    expect(pickLastTime({ date: d("2018-01-01"), channelId: "A" }, all)).toBeNull();
-    expect(pickLastTime({ date: null, channelId: "A" }, all)?.id).toBe("a-2025");
-    expect(pickLastTime({ date: d("2024-06-01"), channelId: "A" }, [c("undated", null, "A")])).toBeNull();
-  });
-  it("counts the same day as earlier", () => {
-    expect(pickLastTime({ date: d("2023-01-01"), channelId: "B" }, all)?.id).toBe("b-2023");
-  });
-});
-
-describe("usualPreset (2026-10-27)", () => {
-  it("counts models, not ticks; ties go to catalog order", () => {
-    const uses = [
-      { presetId: "p2", contributionId: "x" },
-      { presetId: "p2", contributionId: "x" },
-      { presetId: "p1", contributionId: "y" },
-    ];
-    expect(usualPreset(uses, ["p1", "p2"])).toEqual({ presetId: "p1", models: 1 });
-    expect(usualPreset([...uses, { presetId: "p2", contributionId: "z" }], ["p1", "p2"])).toEqual({ presetId: "p2", models: 2 });
-    expect(usualPreset([], ["p1"])).toBeNull();
   });
 });
 

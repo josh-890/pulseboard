@@ -7,9 +7,6 @@ import {
   applyActletToPhotos,
   setPhotoActState,
   undoSetPhotoActState,
-  applyIntensityPreset,
-  copyContributionIntensity,
-  copyIntensityLikeLastTime,
   getContributionActSessionId,
   getContributionActsSessionId,
   getContributionsSessionId,
@@ -20,13 +17,10 @@ import {
   setContributionActExtras,
   setContributionActExtrasByAct,
   setContributionActNote,
-  setActEvidence,
   setActsEvidence,
-  setSetActExcluded,
   setContributionActActlet,
   undoApplyActToPhotos,
   undoApplyActletToPhotos,
-  undoIntensityPreset,
   unlinkActFromPhotos,
   unmarkActletFromPhotos,
   removeEvidenceLinks,
@@ -44,7 +38,6 @@ import {
   type PhotoActletUndo,
   type PhotoStateEntry,
   type PhotoStateUndo,
-  type PresetUndo,
 } from "@/lib/services/intensity-service";
 import { prisma } from "@/lib/db";
 import { getIntensityCatalog } from "@/lib/services/intensity-catalog-service";
@@ -182,69 +175,11 @@ export async function restoreContributionActsAction(
   );
 }
 
-export async function copyContributionIntensityAction(fromId: string, toId: string) {
-  return run(
-    () => getContributionsSessionId([fromId, toId]),
-    () => copyContributionIntensity(fromId, toId),
-  );
-}
-
 export async function setActsEvidenceAction(contributionActIds: string[], mediaItemIds: string[], linked: boolean) {
   return run(
     () => getContributionActsSessionId(contributionActIds),
     () => setActsEvidence(contributionActIds, mediaItemIds, linked),
   );
-}
-
-export async function setActEvidenceAction(contributionActId: string, mediaItemIds: string[]) {
-  return run(
-    () => getContributionActSessionId(contributionActId),
-    () => setActEvidence(contributionActId, mediaItemIds),
-  );
-}
-
-/** Leave a ticked act out of a set, or take it back in (2026-10-24) */
-export async function setSetActExcludedAction(setId: string, contributionActId: string, excluded: boolean) {
-  return run(
-    () => getContributionActSessionId(contributionActId),
-    () => setSetActExcluded(setId, contributionActId, excluded),
-  );
-}
-
-/** Applies a preset to models of one session; returns what to take back for Undo (2026-10-24) */
-export async function applyIntensityPresetAction(
-  contributionIds: string[],
-  presetId: string,
-): Promise<SimpleActionResult & { undo?: PresetUndo }> {
-  let undo: PresetUndo | undefined;
-  const result = await run(
-    () => getContributionsSessionId(contributionIds),
-    async () => {
-      undo = await applyIntensityPreset(contributionIds, presetId);
-    },
-  );
-  return { ...result, undo };
-}
-
-export async function undoIntensityPresetAction(undo: PresetUndo) {
-  return run(
-    () => getContributionsSessionId(undo.people.map((p) => p.contributionId)),
-    () => undoIntensityPreset(undo),
-  );
-}
-
-/** "Like last time" (2026-10-27): each model's own earlier session with acts copied in; returns what to take back */
-export async function copyIntensityLikeLastTimeAction(
-  pairs: { fromId: string; toId: string }[],
-): Promise<SimpleActionResult & { undo?: PresetUndo }> {
-  let undo: PresetUndo | undefined;
-  const result = await run(
-    () => getContributionsSessionId(pairs.map((p) => p.toId)),
-    async () => {
-      undo = await copyIntensityLikeLastTime(pairs);
-    },
-  );
-  return { ...result, undo };
 }
 
 // ─── Actlets (2026-11-29) ────────────────────────────────────────────────────

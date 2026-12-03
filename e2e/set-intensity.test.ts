@@ -2,10 +2,10 @@ import "dotenv/config";
 import { test, expect, type Page } from "@playwright/test";
 import { Client } from "pg";
 
-// Intensity on a set (2026-10-24): the session's panel opens on the set and
-// saves on the session; the set shows its session's acts — and, for a session
-// split into two sets, can leave an act out ("not in set"), hinted at when the
-// act's evidence photos are all in the other set. The set card carries a heat pill.
+// Intensity on a set (2026-10-24; photo first 2026-12-02): the session's panel
+// opens on the set and saves on the session. A set shows the acts on its photos
+// and those with no photo at all — an act whose photos are all in the other
+// release of a split session is not in it. The set card carries a heat pill.
 
 const db = new Client({ connectionString: process.env.DATABASE_URL });
 const RUN = Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
@@ -37,20 +37,18 @@ test.beforeAll(async () => {
   }
   // The explicit photo is only in the full set
   await db.query(
-    `INSERT INTO "MediaItem" (id, "sessionId", "mediaType", filename, "mimeType", size, "originalWidth", "originalHeight", "updatedAt")
-     VALUES ($1, $2, 'PHOTO', $3, 'image/jpeg', 1, 1, 1, now())`,
+    `INSERT INTO "MediaItem" (id, "sessionId", "mediaType", filename, "mimeType", size, "originalWidth", "originalHeight", "fileRef", "updatedAt")
+     VALUES ($1, $2, 'PHOTO', $3, 'image/jpeg', 1, 1, 1, 'e2e/none.jpg', now())`,
     [PHOTO, SESSION, `${RUN}-sti.jpg`],
   );
   await db.query(`INSERT INTO "SetMediaItem" ("setId", "mediaItemId") VALUES ($1, $2)`, [FULL.id, PHOTO]);
 });
 
 test.beforeEach(async () => {
-  await db.query(`DELETE FROM "SetActExclusion" WHERE "setId" IN ($1, $2)`, [TAME.id, FULL.id]);
   await db.query(`DELETE FROM "ContributionAct" WHERE "contributionId" = $1`, [P.c]);
 });
 
 test.afterAll(async () => {
-  await db.query(`DELETE FROM "SetActExclusion" WHERE "setId" IN ($1, $2)`, [TAME.id, FULL.id]);
   await db.query(`DELETE FROM "SetMediaItem" WHERE "setId" IN ($1, $2)`, [TAME.id, FULL.id]);
   await db.query(`DELETE FROM "SetSession" WHERE "setId" IN ($1, $2)`, [TAME.id, FULL.id]);
   await db.query(`DELETE FROM "Set" WHERE id IN ($1, $2)`, [TAME.id, FULL.id]);
@@ -72,21 +70,10 @@ async function openPanel(page: Page, setId: string) {
   }).toPass({ timeout: 20_000 });
   return panel;
 }
-const ticked = async () =>
-  (await db.query<{ actId: string }>(`SELECT "actId" FROM "ContributionAct" WHERE "contributionId" = $1 ORDER BY 1`, [P.c])).rows.map(
-    (r) => r.actId,
-  );
 
-test("ticking on the set saves on the session; the session shows it", async ({ page }) => {
-  const panel = await openPanel(page, TAME.id);
-  await panel.getByRole("checkbox", { name: LOW.name }).check();
-  await expect.poll(ticked).toEqual([LOW.id]);
-  await page.goto(`/sessions/${SESSION}`);
-  await expect(page.getByText(P.name).first()).toBeVisible();
-  await expect.poll(ticked).toEqual([LOW.id]);
-});
+const peakRow = (page: Page) => page.getByRole("region", { name: "Intensity panel" }).getByTestId("peak-row").filter({ hasText: P.name });
 
-test("a split session: leave an act out of one set — hinted when its photo is elsewhere; values and the card follow", async ({ page }) => {
+test("a split session: an act whose photo is only in the other set does not count here; the cards follow", async ({ page }) => {
   await db.query(`INSERT INTO "ContributionAct" (id, "contributionId", "actId") VALUES ($1, $2, $3), ($4, $2, $5)`, [
     `e2e-ca-sti-low-${RUN}`,
     P.c,
@@ -96,17 +83,14 @@ test("a split session: leave an act out of one set — hinted when its photo is 
   ]);
   await db.query(`INSERT INTO "ContributionActMedia" ("contributionActId", "mediaItemId") VALUES ($1, $2)`, [`e2e-ca-sti-high-${RUN}`, PHOTO]);
 
-  const panel = await openPanel(page, TAME.id);
-  const chip = panel.getByRole("button", { name: new RegExp(P.name) }).first();
-  await expect(chip).toContainText("6");
-  // The high act's photo is only in the other set — the hint, then leave it out here
-  await expect(panel.getByText("no photo here")).toBeVisible();
-  await panel.getByRole("button", { name: `Leave ${HIGH.name} out of this set` }).click();
-  await expect
-    .poll(async () => (await db.query(`SELECT "contributionActId" FROM "SetActExclusion" WHERE "setId" = $1`, [TAME.id])).rows)
-    .toEqual([{ contributionActId: `e2e-ca-sti-high-${RUN}` }]);
-  await expect(chip).toContainText("2");
-  await expect(panel.getByRole("button", { name: `Show ${HIGH.name} in this set` })).toBeVisible();
+  // Tame: the high act's photo is elsewhere — the low act (no photo) is the peak, flagged
+  await openPanel(page, TAME.id);
+  await expect(peakRow(page).getByLabel("peak 2")).toBeVisible();
+  await expect(peakRow(page)).toContainText("no photo");
+  // Full: the high act on its photo
+  await openPanel(page, FULL.id);
+  await expect(peakRow(page).getByLabel("peak 6")).toBeVisible();
+  await expect(peakRow(page).getByRole("button", { name: new RegExp(`The peak photo of ${P.name}`) })).toBeVisible();
 
   // The cards: tame 2, full 6
   await page.goto(`/sets?type=all&q=${encodeURIComponent(RUN)}`);

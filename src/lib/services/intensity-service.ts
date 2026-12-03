@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
-import { actletBonus, overridesFor, pickLastTime, presetAdditions, sessionExtraIds, signPoints, suggestScenarioIds, usualPreset } from "@/lib/intensity";
+import { actletBonus, overridesFor, sessionExtraIds, signPoints, suggestScenarioIds } from "@/lib/intensity";
 import { summarizePersonIntensity } from "@/lib/intensity-person";
 import { LEAD_ROLE } from "@/lib/services/session-contributors";
 import { getIntensityMax } from "@/lib/services/intensity-catalog-service";
@@ -95,9 +95,9 @@ export type SessionIntensity = Awaited<ReturnType<typeof getSessionIntensity>>;
 
 /**
  * A set's intensity (2026-10-24): its sessions' — a set is a release of what
- * was shot — with each session's people and acts, the acts this set leaves out,
- * and which acts have an evidence photo in the set (a hint to leave one out).
- * `shared`: the session has other sets too, so leaving out makes sense.
+ * was shot — with each session's people and acts, and the acts it does not
+ * show. Derived from the photos (2026-12-02): an act linked to photos of which
+ * none is in this set is not in it; one linked to no photo counts everywhere.
  */
 export async function getSetIntensity(setId: string) {
   const links = await prisma.setSession.findMany({
@@ -107,7 +107,7 @@ export async function getSetIntensity(setId: string) {
       session: { select: { id: true, name: true, date: true, datePrecision: true, _count: { select: { setSessionLinks: true } } } },
     },
   });
-  const [sessions, excluded, evidence] = await Promise.all([
+  const [sessions, evidence] = await Promise.all([
     Promise.all(
       links.map(async ({ session }) => ({
         id: session.id,
@@ -116,46 +116,23 @@ export async function getSetIntensity(setId: string) {
         datePrecision: session.datePrecision,
         shared: session._count.setSessionLinks > 1,
         contributions: await getSessionIntensity(session.id),
-        hints: await getIntensityHints(session.id),
       })),
     ),
-    prisma.setActExclusion.findMany({ where: { setId }, select: { contributionActId: true } }),
     prisma.contributionActMedia.findMany({
       where: { mediaItem: { setMediaItems: { some: { setId } } } },
       distinct: ["contributionActId"],
       select: { contributionActId: true },
     }),
   ]);
+  const inSet = new Set(evidence.map((e) => e.contributionActId));
   return {
     sessions,
-    excluded: excluded.map((e) => e.contributionActId),
-    evidenceInSet: evidence.map((e) => e.contributionActId),
+    /** Ticked acts with photos, none of them in this set */
+    notInSet: sessions.flatMap((s) => s.contributions.flatMap((c) => c.acts.filter((a) => a.id && a.mediaIds.length > 0 && !inSet.has(a.id)).map((a) => a.id!))),
   };
 }
 
 export type SetIntensity = Awaited<ReturnType<typeof getSetIntensity>>;
-
-/** Leave a ticked act out of a set — or take it back in; only for an act of one of the set's sessions */
-export async function setSetActExcluded(setId: string, contributionActId: string, excluded: boolean) {
-  const act = await prisma.contributionAct.findUniqueOrThrow({
-    where: { id: contributionActId },
-    select: { contribution: { select: { sessionId: true } } },
-  });
-  const linked = await prisma.setSession.findUnique({
-    where: { setId_sessionId: { setId, sessionId: act.contribution.sessionId } },
-    select: { setId: true },
-  });
-  if (!linked) throw new Error("That act is not from a session of this set.");
-  if (excluded) {
-    await prisma.setActExclusion.upsert({
-      where: { setId_contributionActId: { setId, contributionActId } },
-      create: { setId, contributionActId },
-      update: {},
-    });
-  } else {
-    await prisma.setActExclusion.deleteMany({ where: { setId, contributionActId } });
-  }
-}
 
 /** At most one extra per group; returns the extras, all known */
 async function checkExtras(tx: TxClient, extraIds: string[]) {
@@ -252,16 +229,6 @@ export async function setActsEvidence(contributionActIds: string[], mediaItemIds
         where: { contributionActId: { in: contributionActIds }, mediaItemId: { in: mediaItemIds } },
       });
     }
-  });
-}
-
-/** The photos that show one act as this person did it — replaces what was there (the panel's picker) */
-export async function setActEvidence(contributionActId: string, mediaItemIds: string[]) {
-  await prisma.$transaction(async (tx) => {
-    await tx.contributionActMedia.deleteMany({
-      where: { contributionActId, mediaItemId: { notIn: mediaItemIds } },
-    });
-    if (mediaItemIds.length) await linkEvidence(tx, [contributionActId], mediaItemIds);
   });
 }
 
@@ -724,257 +691,6 @@ export async function getContributionActsSessionId(contributionActIds: string[])
   const sessions = new Set(rows.map((r) => r.contribution.sessionId));
   if (rows.length !== new Set(contributionActIds).size || sessions.size !== 1) throw new Error("Acts must share one session.");
   return [...sessions][0]!;
-}
-
-/**
- * "Same as …": gives a person in a session another person's extras, and the
- * acts the other has that they lack — with the other's departures, not notes.
- * Acts they already have stay as they are.
- */
-export async function copyContributionIntensity(fromId: string, toId: string) {
-  await prisma.$transaction(async (tx) => {
-    const [from, to] = await Promise.all([
-      tx.sessionContribution.findUniqueOrThrow({
-        where: { id: fromId },
-        select: {
-          sessionId: true,
-          intensityExtras: { select: { extraId: true } },
-          intensityActs: { select: { actId: true, extras: { select: { extraId: true, mode: true } }, actlets: { select: { actletId: true } } } },
-        },
-      }),
-      tx.sessionContribution.findUniqueOrThrow({
-        where: { id: toId },
-        select: { sessionId: true, intensityActs: { select: { actId: true } } },
-      }),
-    ]);
-    if (from.sessionId !== to.sessionId) throw new Error("Both must be in the same session.");
-    await tx.contributionExtra.deleteMany({ where: { contributionId: toId } });
-    if (from.intensityExtras.length) {
-      await tx.contributionExtra.createMany({ data: from.intensityExtras.map((e) => ({ contributionId: toId, extraId: e.extraId })) });
-    }
-    const has = new Set(to.intensityActs.map((a) => a.actId));
-    for (const a of from.intensityActs.filter((a) => !has.has(a.actId))) {
-      const row = await tx.contributionAct.create({ data: { contributionId: toId, actId: a.actId } });
-      if (a.extras.length) {
-        await tx.contributionActExtra.createMany({ data: a.extras.map((e) => ({ contributionActId: row.id, ...e })) });
-      }
-      // Its actlet ticks come along — marks belong to photos, which are not copied
-      if (a.actlets.length) {
-        await tx.contributionActActlet.createMany({ data: a.actlets.map((t) => ({ contributionActId: row.id, actletId: t.actletId })) });
-      }
-    }
-  });
-}
-
-// ─── Presets (2026-10-24) ─────────────────────────────────────────
-
-/** What applying a preset — or copying "like last time" (presetId null) — changed, per person: enough to take it back */
-export type PresetUndo = {
-  presetId: string | null;
-  people: { contributionId: string; actIds: string[]; extraIds: string[] }[];
-};
-
-/**
- * Applies a preset to models in one or more sessions: the acts each lacks are
- * ticked (marked as from the preset), its extras laid over theirs — a grouped
- * one replaces their choice in that group. Ticks they already have stay as
- * they are — a preset only adds, never removes. Leads only.
- */
-export async function applyIntensityPreset(contributionIds: string[], presetId: string): Promise<PresetUndo> {
-  const ids = [...new Set(contributionIds)];
-  return prisma.$transaction(async (tx) => {
-    const [preset, people, extras] = await Promise.all([
-      tx.intensityPreset.findUniqueOrThrow({
-        where: { id: presetId },
-        select: { acts: { select: { actId: true } }, extras: { select: { extraId: true } } },
-      }),
-      tx.sessionContribution.findMany({
-        where: { id: { in: ids }, roleDefinition: LEAD_ROLE },
-        select: {
-          id: true,
-          intensityExtras: { select: { extraId: true } },
-          intensityActs: { select: { actId: true } },
-        },
-      }),
-      tx.intensityExtra.findMany({ select: { id: true, groupId: true } }),
-    ]);
-    if (people.length !== ids.length) throw new Error("A preset is for the models — someone only appearing carries no intensity.");
-    const groups = new Map(extras.map((e) => [e.id, e.groupId]));
-    const groupOf = (id: string) => groups.get(id) ?? null;
-    const bundle = { actIds: preset.acts.map((a) => a.actId), extraIds: preset.extras.map((e) => e.extraId) };
-    const undo: PresetUndo["people"] = [];
-    for (const p of people) {
-      const before = p.intensityExtras.map((e) => e.extraId);
-      const add = presetAdditions({ actIds: p.intensityActs.map((a) => a.actId), extraIds: before }, bundle, groupOf);
-      if (add.actIds.length) {
-        await tx.contributionAct.createMany({ data: add.actIds.map((actId) => ({ contributionId: p.id, actId, presetId })) });
-      }
-      const next = await checkExtras(tx, add.extraIds);
-      await tx.contributionExtra.deleteMany({ where: { contributionId: p.id } });
-      if (next.length) await tx.contributionExtra.createMany({ data: next.map((extraId) => ({ contributionId: p.id, extraId })) });
-      undo.push({ contributionId: p.id, actIds: add.actIds, extraIds: before });
-    }
-    return { presetId, people: undo };
-  });
-}
-
-/** Takes a preset back: the acts it ticked go (if still from it), the extras return */
-export async function undoIntensityPreset(undo: PresetUndo) {
-  await prisma.$transaction(async (tx) => {
-    for (const p of undo.people) {
-      if (p.actIds.length) {
-        await tx.contributionAct.deleteMany({ where: { contributionId: p.contributionId, actId: { in: p.actIds }, presetId: undo.presetId } });
-      }
-      const ids = await checkExtras(tx, p.extraIds);
-      await tx.contributionExtra.deleteMany({ where: { contributionId: p.contributionId } });
-      if (ids.length) await tx.contributionExtra.createMany({ data: ids.map((extraId) => ({ contributionId: p.contributionId, extraId })) });
-    }
-  });
-}
-
-// ─── Like last time + the channel's usual preset (2026-10-27) ────────────────
-
-/** A session's channel: its primary set's, else its first released set's — as the rating queue orders */
-const CHANNEL_LINK = {
-  where: { set: { channelId: { not: null } } },
-  orderBy: [{ isPrimary: "desc" as const }, { set: { releaseDate: { sort: "asc" as const, nulls: "last" as const } } }, { setId: "asc" as const }],
-  take: 1,
-  select: { set: { select: { channel: { select: { id: true, name: true } } } } },
-};
-
-/**
- * What can speed up rating a session: per model, the session with acts "like
- * last time" would copy (the nearest one up to this date, same channel first —
- * with its acts and extras, to show its value and copy optimistically), and the
- * preset most models of this channel carry. Neither is applied by itself.
- */
-export async function getIntensityHints(sessionId: string) {
-  const session = await prisma.session.findUniqueOrThrow({
-    where: { id: sessionId },
-    select: {
-      date: true,
-      setSessionLinks: CHANNEL_LINK,
-      contributions: { where: { roleDefinition: LEAD_ROLE }, select: { id: true, personId: true } },
-    },
-  });
-  const channel = session.setSessionLinks[0]?.set.channel ?? null;
-  const here = { date: session.date, channelId: channel?.id ?? null };
-  const personIds = [...new Set(session.contributions.map((c) => c.personId))];
-
-  const [candidates, uses, presets] = await Promise.all([
-    personIds.length === 0
-      ? []
-      : prisma.sessionContribution.findMany({
-          where: {
-            personId: { in: personIds },
-            sessionId: { not: sessionId },
-            roleDefinition: LEAD_ROLE,
-            intensityActs: { some: {} },
-          },
-          select: {
-            id: true,
-            personId: true,
-            session: { select: { id: true, name: true, date: true, datePrecision: true, setSessionLinks: CHANNEL_LINK } },
-            intensityExtras: { select: { extraId: true } },
-            intensityActs: { select: { actId: true, extras: { select: { extraId: true, mode: true } } } },
-          },
-        }),
-    channel
-      ? prisma.contributionAct.findMany({
-          where: {
-            presetId: { not: null },
-            contribution: {
-              sessionId: { not: sessionId },
-              roleDefinition: LEAD_ROLE,
-              session: { setSessionLinks: { some: { set: { channelId: channel.id } } } },
-            },
-          },
-          distinct: ["contributionId", "presetId"],
-          select: { presetId: true, contributionId: true },
-        })
-      : [],
-    prisma.intensityPreset.findMany({ orderBy: [{ scenario: { sortOrder: "asc" } }, { sortOrder: "asc" }], select: { id: true } }),
-  ]);
-
-  const shaped = candidates.map((c) => {
-    const ch = c.session.setSessionLinks[0]?.set.channel ?? null;
-    return {
-      contributionId: c.id,
-      personId: c.personId,
-      sessionId: c.session.id,
-      sessionName: c.session.name,
-      date: c.session.date,
-      datePrecision: c.session.datePrecision,
-      channelId: ch?.id ?? null,
-      channel: ch?.name ?? null,
-      extraIds: c.intensityExtras.map((e) => e.extraId),
-      acts: c.intensityActs.map((a) => ({ actId: a.actId, overrides: a.extras })),
-    };
-  });
-  const lastTime: Record<string, (typeof shaped)[number] | null> = {};
-  for (const c of session.contributions) {
-    lastTime[c.id] = pickLastTime(here, shaped.filter((s) => s.personId === c.personId));
-  }
-  return {
-    channel,
-    usual: usualPreset(
-      uses.flatMap((u) => (u.presetId ? [{ presetId: u.presetId, contributionId: u.contributionId }] : [])),
-      presets.map((p) => p.id),
-    ),
-    lastTime,
-  };
-}
-
-export type IntensityHints = Awaited<ReturnType<typeof getIntensityHints>>;
-
-/**
- * "Like last time": gives each model the acts they lack from their own earlier
- * session with acts — with that session's departures, not notes or photos —
- * and lays its extras over theirs (a grouped one replaces their choice in that
- * group). Only adds. Returns what to take back (presetId null).
- */
-export async function copyIntensityLikeLastTime(pairs: { fromId: string; toId: string }[]): Promise<PresetUndo> {
-  return prisma.$transaction(async (tx) => {
-    const ids = [...new Set(pairs.flatMap((p) => [p.fromId, p.toId]))];
-    const [rows, extras] = await Promise.all([
-      tx.sessionContribution.findMany({
-        where: { id: { in: ids }, roleDefinition: LEAD_ROLE },
-        select: {
-          id: true,
-          personId: true,
-          sessionId: true,
-          intensityExtras: { select: { extraId: true } },
-          intensityActs: { select: { actId: true, extras: { select: { extraId: true, mode: true } } } },
-        },
-      }),
-      tx.intensityExtra.findMany({ select: { id: true, groupId: true } }),
-    ]);
-    const byId = new Map(rows.map((r) => [r.id, r]));
-    const groups = new Map(extras.map((e) => [e.id, e.groupId]));
-    const groupOf = (id: string) => groups.get(id) ?? null;
-    const undo: PresetUndo["people"] = [];
-    for (const { fromId, toId } of pairs) {
-      const from = byId.get(fromId);
-      const to = byId.get(toId);
-      if (!from || !to) throw new Error("Like last time is for the models — someone only appearing carries no intensity.");
-      if (from.personId !== to.personId || from.sessionId === to.sessionId) throw new Error("Last time must be the same person in another session.");
-      const before = to.intensityExtras.map((e) => e.extraId);
-      const add = presetAdditions(
-        { actIds: to.intensityActs.map((a) => a.actId), extraIds: before },
-        { actIds: from.intensityActs.map((a) => a.actId), extraIds: from.intensityExtras.map((e) => e.extraId) },
-        groupOf,
-      );
-      for (const a of from.intensityActs.filter((a) => add.actIds.includes(a.actId))) {
-        const row = await tx.contributionAct.create({ data: { contributionId: toId, actId: a.actId } });
-        if (a.extras.length) await tx.contributionActExtra.createMany({ data: a.extras.map((e) => ({ contributionActId: row.id, ...e })) });
-      }
-      const next = await checkExtras(tx, add.extraIds);
-      await tx.contributionExtra.deleteMany({ where: { contributionId: toId } });
-      if (next.length) await tx.contributionExtra.createMany({ data: next.map((extraId) => ({ contributionId: toId, extraId })) });
-      undo.push({ contributionId: toId, actIds: add.actIds, extraIds: before });
-    }
-    return { presetId: null, people: undo };
-  });
 }
 
 /** The one session these contributions share — refuses a mix */

@@ -126,6 +126,8 @@ type GalleryLightboxProps = {
   ) => Promise<{ ok: boolean; message: string; refSessionPersonId?: string }>;
   /** ADR-0036 (2026-11-28): a gallery with intensity — rate an act on the photo, ticked and linked in one step (A) */
   photoIntensity?: PhotoIntensity | null;
+  /** Open with the rating panel docked (2026-12-02: from a gallery beside the open intensity panel) */
+  openRatePanel?: boolean;
   /** Drawn over the image area for the current item (the Atlas's avatar of whose image it is) */
   imageOverlay?: (item: GalleryItem) => ReactNode;
 };
@@ -165,6 +167,7 @@ function SimpleLightbox({
   collectionContext,
   cast,
   photoIntensity,
+  openRatePanel: openRateAtStart = false,
   imageOverlay,
   onHiddenPersonsChange,
   onShownSupportChange,
@@ -189,7 +192,7 @@ function SimpleLightbox({
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [toolbarMenu, setToolbarMenu] = useState<"more" | "slots" | null>(null);
   // ADR-0036 (2026-11-28): the rating panel, docked left of the photo (A); bumped to refocus its search
-  const [ratePanel, setRatePanel] = useState(false);
+  const [ratePanel, setRatePanel] = useState(openRateAtStart && !!photoIntensity);
   const [rateFocus, setRateFocus] = useState(0);
   // One panel at a time: beside the photo on a wide screen, a bottom sheet on a phone
   const wide = useMediaQuery("(min-width: 1024px)");

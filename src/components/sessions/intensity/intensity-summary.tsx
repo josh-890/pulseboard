@@ -10,7 +10,7 @@ import type { SessionIntensityCatalog } from "./types";
 export type IntensitySummaryProps = {
   contributions: SessionIntensity;
   catalog: SessionIntensityCatalog;
-  /** On a set: ticked acts it leaves out — they don't count here (2026-10-24) */
+  /** On a set: ticked acts whose photos are all elsewhere — they don't count here (2026-12-02) */
   excluded?: string[];
 };
 

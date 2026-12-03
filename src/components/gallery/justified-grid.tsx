@@ -31,6 +31,8 @@ type JustifiedGridProps = {
   tileAction?: (item: GalleryItem) => ReactNode;
   /** A badge of the tile's own, bottom-left — see GalleryThumbnail */
   tileBadge?: (item: GalleryItem) => ReactNode;
+  /** Tiles to step back (2026-12-02: a person in focus — her photos with acts stay bright) */
+  tileDim?: (item: GalleryItem) => boolean;
   /**
    * Rows out of view skip layout and paint (content-visibility), for grids of
    * hundreds of photos side by side — the compare page (2026-10-20)
@@ -51,6 +53,7 @@ export function JustifiedGrid({
   markControls = true,
   tileAction,
   tileBadge,
+  tileDim,
   deferOffscreenRows = false,
 }: JustifiedGridProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -113,6 +116,7 @@ export function JustifiedGrid({
                 markControls={markControls}
                 tileAction={tileAction?.(item)}
                 tileBadge={tileBadge?.(item)}
+                dimmed={tileDim?.(item)}
               />
             );
           })}
