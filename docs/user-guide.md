@@ -828,6 +828,7 @@ Click **"Add Session"** to create a production session:
 - **By the photographer** — the hero's first line reads `date · label · by [mark] Name`: the session's sets'
   photographers (behind-camera *lead* roles; other crew stays in Contributors). A resolved artist links to their page;
   a credit not resolved yet is shown dimmed, without a link. The set hero shows the same next to the channel.
+- **Twins in the set's hero** (2026-12-03) — two people of the cast recorded as **Twin** in the Connections stand side by side in the hero's cast rail, joined by **⚢** (hover: *Twins*).
 - **Contributors** — list of persons with role badges (Model, Appearance, Photographer), the models first.
   **Model or Appearance** (ADR-0037): click the role pill of someone on camera to switch. *Appearance* is for
   someone who is in the shoot without it being about them — a guest, a partner in a few frames. They stay in the

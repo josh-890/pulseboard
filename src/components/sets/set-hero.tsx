@@ -34,6 +34,8 @@ type SetHeroProps = {
   set: SetData;
   coverPhoto: CoverPhotoData | null;
   headshotMap: Map<string, HeadshotData>;
+  /** Twins in the cast (2026-12-03): pairs of person ids — side by side in the rail, joined by ⚢ */
+  twins?: [string, string][];
   participantEraMap?: Record<string, SetParticipantEraInfo>;
   backdropEnabled: boolean;
   mediaCount: number;
@@ -55,6 +57,7 @@ export function SetHero({
   set,
   coverPhoto,
   headshotMap,
+  twins = [],
   participantEraMap,
   backdropEnabled,
   mediaCount,
@@ -210,7 +213,7 @@ export function SetHero({
 
         {/* Cast rail */}
         <TrailScope title={`${set.title} · Cast`}>
-          <SetCastRail cast={cast} />
+          <SetCastRail cast={cast} twins={twins} />
         </TrailScope>
         {participantCount === 0 && (
           <p className="text-xs text-muted-foreground/50 italic">No participants</p>

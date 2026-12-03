@@ -35,7 +35,26 @@ export type CastMember = {
  * chips overflow the width the rail scrolls; edge fades cue that there's more.
  * Support follows the models behind an "Appearing" label, in smaller chips.
  */
-export function SetCastRail({ cast }: { cast: CastMember[] }) {
+/**
+ * Twins side by side (2026-12-03): the second of a pair moves right after the
+ * first, where both are models or both only appearing
+ */
+export function withTwinsTogether(cast: CastMember[], twins: [string, string][]): CastMember[] {
+  const out = [...cast];
+  for (const [a, b] of twins) {
+    const i = out.findIndex((m) => m.personId === a);
+    const j = out.findIndex((m) => m.personId === b);
+    if (i < 0 || j < 0 || !!out[i]!.support !== !!out[j]!.support || Math.abs(i - j) === 1) continue;
+    const [moved] = out.splice(Math.max(i, j), 1);
+    out.splice(Math.min(i, j) + 1, 0, moved!);
+  }
+  return out;
+}
+
+export function SetCastRail({ cast: given, twins = [] }: { cast: CastMember[]; twins?: [string, string][] }) {
+  const cast = withTwinsTogether(given, twins);
+  const isTwin = (a?: CastMember, b?: CastMember) =>
+    !!a && !!b && twins.some(([x, y]) => (x === a.personId && y === b.personId) || (x === b.personId && y === a.personId));
   const scrollRef = useRef<HTMLDivElement>(null);
   const [fade, setFade] = useState({ left: false, right: false });
 
@@ -74,6 +93,26 @@ export function SetCastRail({ cast }: { cast: CastMember[] }) {
           const firstSupport = m.support && !cast[i - 1]?.support;
           return (
             <Fragment key={m.personId}>
+            {isTwin(cast[i - 1], m) && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span
+                    role="img"
+                    aria-label={`Twins: ${cast[i - 1]!.name} and ${m.name}`}
+                    data-testid="twin-bond"
+                    className={cn(
+                      "z-10 -mx-2 flex shrink-0 self-start text-xl leading-none text-pink-500/80 dark:text-pink-300/80",
+                      m.support ? "mt-[24px]" : "mt-[31px]",
+                    )}
+                  >
+                    ⚢
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent side="top" className="text-xs">
+                  Twins
+                </TooltipContent>
+              </Tooltip>
+            )}
             {firstSupport && (
               <div className="flex shrink-0 items-center self-stretch border-l border-white/10 pl-2">
                 <span className="text-[11px] uppercase tracking-wide text-muted-foreground/70 [writing-mode:vertical-rl] rotate-180">

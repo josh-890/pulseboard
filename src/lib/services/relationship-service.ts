@@ -709,3 +709,25 @@ async function joinCreditedSets(tx: TxClient, personId: string, credits: Contact
   for (const setId of joined) await rebuildSetParticipantsFromContributions(tx, setId);
   return joined.size;
 }
+
+/**
+ * Bonds among a cast shown in the hero (2026-12-03): twins — pairs of these
+ * people recorded as Twin in the Connections, each pair once.
+ */
+export async function getCastTwins(personIds: string[]): Promise<[string, string][]> {
+  if (personIds.length < 2) return [];
+  const rows = await prisma.personRelationship.findMany({
+    where: { personId: { in: personIds }, toPersonId: { in: personIds }, role: { slug: "twin" } },
+    select: { personId: true, toPersonId: true },
+  });
+  const seen = new Set<string>();
+  const out: [string, string][] = [];
+  for (const r of rows) {
+    if (!r.toPersonId || r.toPersonId === r.personId) continue;
+    const key = [r.personId, r.toPersonId].sort().join("|");
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push([r.personId, r.toPersonId]);
+  }
+  return out;
+}
