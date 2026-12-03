@@ -264,7 +264,8 @@ export function SessionIntensityPanel({ sessionId, contributions, catalog }: Ses
         {extrasOpen && (
           <div className="space-y-1 border-t border-white/10 p-2">
             <IntensityExtrasPicker
-              extras={catalog.extras}
+              // Relation comes from the people now (2026-12-03): the men's row and the Connections — an old one stays to be taken off
+              extras={catalog.extras.filter((e) => e.groupId !== relationGroup?.id || common.includes(e.id) || mixed.includes(e.id))}
               groups={catalog.groups}
               selected={common}
               mixed={mixed}

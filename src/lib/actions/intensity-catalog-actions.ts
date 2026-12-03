@@ -53,6 +53,7 @@ import {
   setIntensityActsLadder,
   previewFoldPair,
   foldPairIntoSides,
+  setRelationshipRoleIntensityExtra,
 } from "@/lib/services/intensity-catalog-service";
 import type { IntensityActPlace } from "@/lib/services/intensity-catalog-service";
 import {
@@ -336,4 +337,8 @@ export async function deleteIntensityLadderAction(id: string) {
 
 export async function setIntensityActsLadderAction(actIds: string[], ladderId: string | null) {
   return run(() => setIntensityActsLadder(actIds, ladderId));
+}
+
+export async function setRelationshipRoleIntensityExtraAction(roleId: string, extraId: string | null) {
+  return run(() => setRelationshipRoleIntensityExtra(roleId, extraId));
 }

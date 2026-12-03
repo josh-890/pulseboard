@@ -443,3 +443,10 @@ viewer — "it is obvious what happens here", marked now.
   **only for acts they do together** (both linked to the same partner act on the same photo). Men get a note and a
   relation each (M1 · "the blond one" · Life partner / Anonymous …), the picker records which man per photo act.
   The *Relation* extras retire with a work list.
+- **Relation round built (2026-12-03):** `SessionMan` (note + relation per man), `ContributionActMedia.men` (which men,
+  empty = all — every rating before), `RelationshipRole.intensityExtraId` (Twin, Sibling → Sibling / Twin; Parent,
+  Child, Relative → Family; Spouse, Partner → Life partner; Ex-partner, Friend, work roles → none; the time of the
+  relation is ignored). One relation per occurrence — the most points of the men in it and the women doing the same
+  act on the same photo; the same math in TS and SQL. Relation extras leave the session extras picker; the script
+  `intensity-relation-extras.ts` moves them to the men or drops them where the Connections say it, the rest is a
+  work list and keeps counting until done.

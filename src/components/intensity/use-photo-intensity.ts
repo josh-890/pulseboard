@@ -12,7 +12,7 @@ import {
   unlinkActFromPhotosAction,
 } from "@/lib/actions/intensity-actions";
 import { imageShownIds } from "@/lib/image-shown";
-import { menRelationPoints, overridesFor, SCENARIO_IDS, type ActExtraOverride } from "@/lib/intensity";
+import { menRelationCandidates, menRelationPoints, overridesFor, relationPoints, SCENARIO_IDS, type ActExtraOverride } from "@/lib/intensity";
 import {
   menOf as menOfChosen,
   distinctFinalStates,
@@ -196,9 +196,20 @@ export function usePhotoIntensity(
         return x?.isPartner && x.name === "Man";
       });
       const said = sessionId in menSaid ? menSaid[sessionId]! : (data?.men?.[sessionId] ?? null);
-      return menRelationPoints(withMan, evMen[mediaId]?.[actKey(contributionId, actId)], data?.menInfo?.[sessionId] ?? [], said ?? 0, (id) => extraById.get(id)?.points);
+      const pts = (id: string) => extraById.get(id)?.points;
+      // … or of the women doing it with her there, from the Connections (2026-12-03)
+      const leads = data?.sessions[sessionId] ?? [];
+      const me = leadByContribution.get(contributionId);
+      const women = (me?.related ?? [])
+        .filter((r) => {
+          const other = leads.find((l) => l.personId === r.personId);
+          return !!other && (evidence[mediaId] ?? []).includes(actKey(other.contributionId, actId));
+        })
+        .map((r) => pts(r.extraId))
+        .filter((x): x is number => x !== undefined);
+      return relationPoints([...menRelationCandidates(withMan, evMen[mediaId]?.[actKey(contributionId, actId)], data?.menInfo?.[sessionId] ?? [], said ?? 0, pts), ...women]);
     },
-    [leadByContribution, actletById, menSaid, data, evMen, extraById],
+    [leadByContribution, actletById, menSaid, data, evMen, extraById, evidence],
   );
 
   const linkedOn = useCallback(

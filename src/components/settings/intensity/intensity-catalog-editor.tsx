@@ -16,6 +16,7 @@ import { IntensityActCell } from "./intensity-act-cell";
 import { IntensityAddInput } from "./intensity-add-input";
 import { IntensityExtrasPanel } from "./intensity-extras-panel";
 import { IntensitySignsPanel } from "./intensity-signs-panel";
+import { IntensityRelationsPanel } from "./intensity-relations-panel";
 import { IntensityScaleCell } from "./intensity-scale-cell";
 import { IntensityScenarioHeader } from "./intensity-scenario-header";
 import { useCatalogCall } from "./use-catalog-call";
@@ -543,6 +544,19 @@ export function IntensityCatalogEditor({
           acts carries none. An actlet belongs to one act, an extra to the whole session; a sign to the photo.
         </p>
         <IntensitySignsPanel signs={catalog.signs} groups={catalog.signGroups} />
+      </div>
+
+      <div id="relations" className="scroll-mt-4 space-y-2">
+        <h2 className="text-base font-semibold">Relations</h2>
+        <p className="text-muted-foreground max-w-2xl text-sm">
+          Between two women the relation comes from their Connections and counts only in an act they do together — the
+          same act on the same photo. Here: what each kind of relation is worth. A man&apos;s relation is set per man in the
+          session&apos;s panel (Men on camera). On one photo the relation with the most points counts.
+        </p>
+        <IntensityRelationsPanel
+          roles={catalog.relationRoles}
+          relations={catalog.extras.filter((e) => catalog.groups.find((g) => g.id === e.groupId)?.name === "Relation")}
+        />
       </div>
 
     </div>

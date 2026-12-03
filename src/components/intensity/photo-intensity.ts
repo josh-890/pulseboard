@@ -18,6 +18,8 @@ export type PhotoLead = {
   acts: { actId: string; overrides: ActExtraOverride[]; actletIds: string[] }[];
   /** Their session extras, the person's standing ones included (2026-11-30) — every act inherits them */
   extraIds: string[];
+  /** Her relations to the other women of the session, from the Connections (2026-12-03) */
+  related?: { personId: string; extraId: string }[];
 };
 
 export type PhotoIntensityData = {
@@ -72,6 +74,7 @@ export function buildPhotoIntensity(
         label: `${c.person.name} (${c.person.icgId})`,
         sexAtBirth: c.person.sexAtBirth,
         acts: c.acts.map((a) => ({ actId: a.actId, overrides: a.overrides, actletIds: a.actletIds })),
+        related: c.related,
         extraIds: sessionExtraIds(
           c.extraIds,
           c.standing.map((x) => x.extraId),

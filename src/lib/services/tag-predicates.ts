@@ -353,21 +353,32 @@ const countsHere = Prisma.sql`(ie."isMax" OR NOT EXISTS (
  * or each actlet ticked but marked on no photo; 0 without any.
  */
 /**
- * The men's relation on an act occurrence (2026-12-03, as `menRelationPoints`):
- * where a man takes part — the act marked *Man* on the photo, or men named — the
- * relation of the men in it (named ones, else all of the session's), most points
+ * The relation on an act occurrence (2026-12-03, as `relationPoints`): of the
+ * men in it — where a man takes part (the act marked *Man* on the photo, or men
+ * named), the named ones, else all of the session's — and of the women doing it
+ * with her (the same act on the same photo), from the Connections. Most points;
+ * none: 0.
  */
-const menRelationSql = Prisma.sql`COALESCE((
-  SELECT max(rx.points) FROM "SessionMan" sm
-    JOIN "IntensityExtra" rx ON rx.id = sm."relationExtraId"
-    JOIN "SessionContribution" scm ON scm.id = ca."contributionId"
-  WHERE sm."sessionId" = scm."sessionId"
-    AND (cardinality(cam.men) = 0 OR sm.position = ANY(cam.men))
-    AND (cardinality(cam.men) > 0 OR EXISTS (
-      SELECT 1 FROM "ContributionActMediaActlet" mkm
-        JOIN "IntensityActlet" ilm ON ilm.id = mkm."actletId"
-        JOIN "IntensityActletGroup" gm ON gm.id = ilm."groupId"
-      WHERE mkm."contributionActId" = cam."contributionActId" AND mkm."mediaItemId" = cam."mediaItemId" AND gm."isPartner" AND ilm.name = 'Man'))
+const relationSql = Prisma.sql`COALESCE(GREATEST(
+  (SELECT max(rx.points) FROM "SessionMan" sm
+      JOIN "IntensityExtra" rx ON rx.id = sm."relationExtraId"
+      JOIN "SessionContribution" scm ON scm.id = ca."contributionId"
+    WHERE sm."sessionId" = scm."sessionId"
+      AND (cardinality(cam.men) = 0 OR sm.position = ANY(cam.men))
+      AND (cardinality(cam.men) > 0 OR EXISTS (
+        SELECT 1 FROM "ContributionActMediaActlet" mkm
+          JOIN "IntensityActlet" ilm ON ilm.id = mkm."actletId"
+          JOIN "IntensityActletGroup" gm ON gm.id = ilm."groupId"
+        WHERE mkm."contributionActId" = cam."contributionActId" AND mkm."mediaItemId" = cam."mediaItemId" AND gm."isPartner" AND ilm.name = 'Man'))),
+  (SELECT max(rw.points) FROM "ContributionActMedia" camw
+      JOIN "ContributionAct" caw ON caw.id = camw."contributionActId" AND caw."actId" = ca."actId" AND caw."contributionId" <> ca."contributionId"
+      JOIN "SessionContribution" scw ON scw.id = caw."contributionId"
+      JOIN "SessionContribution" scme ON scme.id = ca."contributionId" AND scme."sessionId" = scw."sessionId"
+      JOIN "PersonRelationship" prw ON (prw."personId" = scme."personId" AND prw."toPersonId" = scw."personId")
+                                    OR (prw."personId" = scw."personId" AND prw."toPersonId" = scme."personId")
+      JOIN "RelationshipRole" rrw ON rrw.id = prw."roleId"
+      JOIN "IntensityExtra" rw ON rw.id = rrw."intensityExtraId"
+    WHERE camw."mediaItemId" = cam."mediaItemId")
 ), 0)`;
 
 function actletBonusSql(photo: Prisma.Sql | null): Prisma.Sql {
@@ -382,7 +393,7 @@ function actletBonusSql(photo: Prisma.Sql | null): Prisma.Sql {
         WHERE mk."contributionActId" = cam."contributionActId" AND mk."mediaItemId" = cam."mediaItemId"), 0)
         + COALESCE((SELECT sum(sg.points) FROM "ContributionMediaSign" ms JOIN "IntensitySign" sg ON sg.id = ms."signId"
         WHERE ms."contributionId" = ca."contributionId" AND ms."mediaItemId" = cam."mediaItemId"), 0)
-        + ${menRelationSql} AS b
+        + ${relationSql} AS b
       FROM "ContributionActMedia" cam WHERE cam."contributionActId" = ca.id${onPhoto}${tickOnly}
     ) o), 0)`;
 }

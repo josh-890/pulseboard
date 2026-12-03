@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
-import { actletBonus, menRelationPoints, overridesFor, sessionExtraIds, signPoints, suggestScenarioIds } from "@/lib/intensity";
+import { actletBonus, menRelationCandidates, overridesFor, relationPoints, sessionExtraIds, signPoints, suggestScenarioIds } from "@/lib/intensity";
 import { summarizePersonIntensity } from "@/lib/intensity-person";
 import { LEAD_ROLE } from "@/lib/services/session-contributors";
 import { getIntensityMax } from "@/lib/services/intensity-catalog-service";
@@ -22,6 +22,31 @@ export async function setSessionMenOnCamera(sessionId: string, men: number | nul
     // Fewer men: the ones beyond go with their note (2026-12-03)
     prisma.sessionMan.deleteMany({ where: { sessionId, position: { gt: men ?? 0 } } }),
   ]);
+}
+
+/**
+ * The relations among these people that count in intensity (2026-12-03): from
+ * the Connections, whose role is worth a Relation extra — both ways. Person id
+ * → the others with the extra.
+ */
+export async function relationsAmong(personIds: string[]): Promise<Map<string, { personId: string; extraId: string }[]>> {
+  const out = new Map<string, { personId: string; extraId: string }[]>();
+  if (personIds.length < 2) return out;
+  const rows = await prisma.personRelationship.findMany({
+    where: { personId: { in: personIds }, toPersonId: { in: personIds }, role: { intensityExtraId: { not: null } } },
+    select: { personId: true, toPersonId: true, role: { select: { intensityExtraId: true } } },
+  });
+  const add = (a: string, b: string, extraId: string) => {
+    const list = out.get(a) ?? [];
+    if (!list.some((x) => x.personId === b && x.extraId === extraId)) list.push({ personId: b, extraId });
+    out.set(a, list);
+  };
+  for (const r of rows) {
+    if (!r.toPersonId || !r.role.intensityExtraId || r.toPersonId === r.personId) continue;
+    add(r.personId, r.toPersonId, r.role.intensityExtraId);
+    add(r.toPersonId, r.personId, r.role.intensityExtraId);
+  }
+  return out;
 }
 
 /** A man on camera (2026-12-03): a note to tell him apart and his relation — an extra of the Relation group */
@@ -80,6 +105,7 @@ export async function getSessionIntensity(sessionId: string) {
       },
     },
   });
+  const related = await relationsAmong(contributions.map((c) => c.person.id));
 
   return contributions.map((c) => {
     const others = new Map(
@@ -99,6 +125,8 @@ export async function getSessionIntensity(sessionId: string) {
       menOnCamera: c.session.menOnCamera,
       // Each man told apart (2026-12-03): note and relation
       men: c.session.men as SessionManInfo[],
+      // Her relations to the other women here, from the Connections (2026-12-03) — what each is worth
+      related: related.get(c.person.id) ?? [],
       extraIds: c.intensityExtras.map((e) => e.extraId),
       // The person's standing extras (2026-11-30): inherited here unless switched off
       standing: c.person.intensityStandingExtras.map((e) => ({ extraId: e.extraId, off: c.standingExtrasOff.some((o) => o.extraId === e.extraId) })),
@@ -928,6 +956,28 @@ export async function getPersonIntensity(personId: string) {
   const actletPoints = new Map(acts.flatMap((a) => a.actlets.map((x) => [x.id, x.points] as const)));
   const signPointsOf = new Map(signs.map((x) => [x.id, x.points] as const));
   const extraPoints = new Map(extras.map((e) => [e.id, e.points] as const));
+  // Her relations to other women (2026-12-03), and where they did the same act on the same photo
+  const rels = await prisma.personRelationship.findMany({
+    where: { OR: [{ personId }, { toPersonId: personId }], role: { intensityExtraId: { not: null } } },
+    select: { personId: true, toPersonId: true, role: { select: { intensityExtraId: true } } },
+  });
+  const relOf = new Map<string, string[]>();
+  for (const x of rels) {
+    const other = x.personId === personId ? x.toPersonId : x.personId;
+    if (other && other !== personId) relOf.set(other, [...(relOf.get(other) ?? []), x.role.intensityExtraId!]);
+  }
+  const herMedia = contributions.flatMap((c) => c.intensityActs.flatMap((a) => a.media.map((m) => m.mediaItemId)));
+  const together = new Map<string, string[]>();
+  if (relOf.size && herMedia.length) {
+    const rows = await prisma.contributionActMedia.findMany({
+      where: { mediaItemId: { in: herMedia }, contributionAct: { contribution: { personId: { in: [...relOf.keys()] }, roleDefinition: LEAD_ROLE } } },
+      select: { mediaItemId: true, contributionAct: { select: { actId: true, contribution: { select: { personId: true } } } } },
+    });
+    for (const x of rows) {
+      const key = `${x.contributionAct.actId}:${x.mediaItemId}`;
+      together.set(key, [...(together.get(key) ?? []), ...(relOf.get(x.contributionAct.contribution.personId) ?? [])]);
+    }
+  }
   const manActlets = new Set(acts.flatMap((a) => a.actlets.filter((x) => x.group?.isPartner && x.name === "Man").map((x) => x.id)));
   const standingIds = standing.map((x) => x.extraId);
   return summarizePersonIntensity(
@@ -956,13 +1006,16 @@ export async function getPersonIntensity(personId: string) {
             a.media.map(
               (m) =>
                 signPoints(c.intensitySigns.filter((x) => x.mediaItemId === m.mediaItemId).map((x) => x.signId), signPointsOf) +
-                menRelationPoints(
-                  m.actlets.some((x) => manActlets.has(x.actletId)),
-                  m.men,
-                  c.session.men,
-                  c.session.menOnCamera ?? 0,
-                  (id) => extraPoints.get(id),
-                ),
+                relationPoints([
+                  ...menRelationCandidates(
+                    m.actlets.some((x) => manActlets.has(x.actletId)),
+                    m.men,
+                    c.session.men,
+                    c.session.menOnCamera ?? 0,
+                    (id) => extraPoints.get(id),
+                  ),
+                  ...(together.get(`${a.actId}:${m.mediaItemId}`) ?? []).map((id) => extraPoints.get(id)).filter((x): x is number => x !== undefined),
+                ]),
             ),
           ),
         })),

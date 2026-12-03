@@ -114,11 +114,36 @@ export function actletBonus(
 }
 
 /**
- * The men's relation on one act occurrence (2026-12-03, Relation round): only
- * where a man takes part — the act marked *Man* there, or men named — the
- * relation of the men in it (named ones, else all of the session's), the one
- * with the most points; men without a relation add nothing.
+ * The men's relation candidates on one act occurrence (2026-12-03, Relation
+ * round): only where a man takes part — the act marked *Man* there, or men
+ * named — the relation points of the men in it (named ones, else all of the
+ * session's); men without a relation add nothing.
  */
+export function menRelationCandidates(
+  withMan: boolean,
+  named: number[] | undefined,
+  sessionMen: { position: number; relationExtraId: string | null }[],
+  menCount: number,
+  pointsOf: (extraId: string) => number | undefined,
+): number[] {
+  if (!withMan && !named?.length) return [];
+  const inIt = new Set(named?.length ? named : Array.from({ length: Math.max(menCount, 0) }, (_, i) => i + 1));
+  return sessionMen
+    .filter((m) => inIt.has(m.position) && m.relationExtraId)
+    .map((m) => pointsOf(m.relationExtraId!))
+    .filter((p): p is number => p !== undefined);
+}
+
+/**
+ * The relation on one act occurrence (2026-12-03): of the men in it and of the
+ * women doing it with her (from the Connections) — the one with the most points;
+ * none: nothing. One relation per occurrence, as one extra per group.
+ */
+export function relationPoints(candidates: number[]): number {
+  return candidates.length ? Math.max(...candidates) : 0;
+}
+
+/** The men's relation alone on an occurrence — `relationPoints` of `menRelationCandidates` */
 export function menRelationPoints(
   withMan: boolean,
   named: number[] | undefined,
@@ -126,13 +151,7 @@ export function menRelationPoints(
   menCount: number,
   pointsOf: (extraId: string) => number | undefined,
 ): number {
-  if (!withMan && !named?.length) return 0;
-  const inIt = new Set(named?.length ? named : Array.from({ length: Math.max(menCount, 0) }, (_, i) => i + 1));
-  const pts = sessionMen
-    .filter((m) => inIt.has(m.position) && m.relationExtraId)
-    .map((m) => pointsOf(m.relationExtraId!))
-    .filter((p): p is number => p !== undefined);
-  return pts.length ? Math.max(...pts) : 0;
+  return relationPoints(menRelationCandidates(withMan, named, sessionMen, menCount, pointsOf));
 }
 
 /**

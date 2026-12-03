@@ -607,6 +607,10 @@ model RelationshipRole {
   isSymmetric Boolean          @default(false)
   category    RelationshipType @default(other)
   sortOrder   Int              @default(0)
+  /// What this relation is worth between two women in an act they do together (2026-12-03) — an extra of the
+  /// intensity's Relation group; none: it does not count
+  intensityExtraId String?
+  intensityExtra   IntensityExtra? @relation(fields: [intensityExtraId], references: [id], onDelete: SetNull)
   createdAt   DateTime         @default(now())
 
   relationships PersonRelationship[]
@@ -2115,6 +2119,8 @@ model IntensityExtra {
   standingOff   ContributionStandingExtraOff[]
   /// Men on camera whose relation this is (2026-12-03)
   sessionMen    SessionMan[]
+  /// Relationship roles worth this between women (2026-12-03)
+  relationshipRoles RelationshipRole[]
   createdAt     DateTime                    @default(now())
 }
 

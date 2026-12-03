@@ -3,7 +3,8 @@ import {
   actValue,
   sessionExtraIds,
   signPoints,
-  menRelationPoints,
+  menRelationCandidates,
+  relationPoints,
   effectiveExtras,
   explainActValue,
   sessionIntensity,
@@ -28,6 +29,8 @@ export type PanelAct = {
   marks?: Record<string, string[]>;
   /** The men named per photo (2026-12-03) — absent: all of the session's */
   men?: Record<string, number[]>;
+  /** Per photo, the relations to the women doing it with her there (2026-12-03): extra ids, from the Connections */
+  withWomen?: Record<string, string[]>;
 };
 export type PersonState = {
   /** The extras set on the session */
@@ -55,12 +58,24 @@ export type PanelChange =
   | { kind: "restore"; items: RestoreItem[] };
 
 export function initialPanelState(contributions: SessionIntensity): PanelState {
+  const byPerson = new Map(contributions.map((c) => [c.person.id, c]));
   return Object.fromEntries(
     contributions.map((c) => [
       c.id,
       {
         extraIds: c.extraIds,
-        acts: c.acts.map((a) => ({ ...a })),
+        // A relation counts only in an act they do together: the other woman linked to the same act on the same photo
+        acts: c.acts.map((a) => ({
+          ...a,
+          withWomen: Object.fromEntries(
+            a.mediaIds.map((m) => [
+              m,
+              (c.related ?? [])
+                .filter((r) => byPerson.get(r.personId)?.acts.some((o) => o.actId === a.actId && o.mediaIds.includes(m)))
+                .map((r) => r.extraId),
+            ]),
+          ),
+        })),
         standingIds: c.standing.filter((x) => !x.off).map((x) => x.extraId),
         signs: c.signs,
         menCount: c.menOnCamera ?? 0,
@@ -159,7 +174,11 @@ export function personView(p: PersonState, catalog: SessionIntensityCatalog, act
         a.mediaIds.map(
           (m) =>
             signPoints(p.signs?.[m] ?? [], signPointsOf) +
-            menRelationPoints((a.marks?.[m] ?? []).some((id) => manActlets.has(id)), a.men?.[m], p.sessionMen ?? [], p.menCount ?? 0, (id) => byId.get(id)?.points),
+            // … the relation: of the men in it, or of the women doing it with her (2026-12-03) — the most points
+            relationPoints([
+              ...menRelationCandidates((a.marks?.[m] ?? []).some((id) => manActlets.has(id)), a.men?.[m], p.sessionMen ?? [], p.menCount ?? 0, (id) => byId.get(id)?.points),
+              ...(a.withWomen?.[m] ?? []).map((id) => byId.get(id)?.points).filter((x): x is number => x !== undefined),
+            ]),
         ),
       );
       return [

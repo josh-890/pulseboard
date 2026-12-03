@@ -306,7 +306,10 @@ TagGroup (domain · typicalLevel? · kind · isExclusive · color)
   ≤ `Session.menOnCamera`; fewer men drop the rows beyond), `note?` (≤60), `relationExtraId?` → an `IntensityExtra` of
   the *Relation* group (SetNull). Not a person. **ContributionActMedia.men** (`Int[]`, 2026-12-03) — the men taking part in
   the act on that photo by M-position; empty = all of the session's. Their relation (most points) lifts that occurrence
-  where a man takes part (`menRelationPoints` in TS, `menRelationSql` in `tag-predicates.ts`).
+  where a man takes part. **RelationshipRole.intensityExtraId?** (2026-12-03) — what a Connections role is worth between
+  two women in an act they do together (an extra of the Relation group; SetNull). The relation on one occurrence = the
+  most points of the men in it and the women doing the same act on the same photo (`relationPoints` /
+  `menRelationCandidates` in TS, `relationSql` in `tag-predicates.ts`).
 - **ContributionExtra** — an extra set for a person in a session (`SessionContribution`, cascade).
   **ContributionAct** — an act ticked for a person in a session, unique per (contribution, act) (`presetId` dropped
   2026-12-03).

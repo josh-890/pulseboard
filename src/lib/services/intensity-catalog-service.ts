@@ -76,7 +76,7 @@ export async function setIntensityMax(next: number) {
 }
 
 export async function getIntensityCatalog() {
-  const [max, scale, boundaries, scenarios, groupRows, extraRows, signGroups, signRows, ladders] = await Promise.all([
+  const [max, scale, boundaries, scenarios, groupRows, extraRows, signGroups, signRows, ladders, relationRoles] = await Promise.all([
     getIntensityMax(),
     prisma.intensityScaleStep.findMany({ orderBy: { value: "asc" }, select: { value: true, title: true, description: true } }),
     prisma.intensityBoundary.findMany({
@@ -152,6 +152,11 @@ export async function getIntensityCatalog() {
       orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
       select: { id: true, name: true, color: true, _count: { select: { acts: true } } },
     }),
+    // Relation from the people (2026-12-03): what each Connections role is worth between two women in an act together
+    prisma.relationshipRole.findMany({
+      orderBy: [{ category: "asc" }, { sortOrder: "asc" }],
+      select: { id: true, name: true, inverseName: true, category: true, intensityExtraId: true, _count: { select: { relationships: true } } },
+    }),
   ]);
   // Where each counts not (2026-10-23): a group for all its extras, an extra without a group on its own; Max always counts
   const groups = groupRows.map(({ scenariosOff, ...g }) => ({ ...g, offIn: scenariosOff.map((o) => o.scenarioId) }));
@@ -160,7 +165,7 @@ export async function getIntensityCatalog() {
     ...e,
     offIn: e.isMax ? [] : e.groupId ? (groupOff.get(e.groupId) ?? []) : scenariosOff.map((o) => o.scenarioId),
   }));
-  return { max, scale, boundaries, scenarios, groups, extras, signGroups, signs: signRows, ladders };
+  return { max, scale, boundaries, scenarios, groups, extras, signGroups, signs: signRows, ladders, relationRoles };
 }
 
 /** The scenarios an extra's group's extras do not count in — none: all of them */
@@ -1079,3 +1084,11 @@ export async function getSignsToPlace() {
   }));
 }
 
+/** What a Connections role is worth between two women in an act they do together (2026-12-03) — an extra of the Relation group, or none */
+export async function setRelationshipRoleIntensityExtra(roleId: string, extraId: string | null) {
+  if (extraId) {
+    const extra = await prisma.intensityExtra.findUnique({ where: { id: extraId }, select: { group: { select: { name: true } } } });
+    if (extra?.group?.name !== "Relation") throw new Error("A relation is worth an extra of the Relation group.");
+  }
+  await prisma.relationshipRole.update({ where: { id: roleId }, data: { intensityExtraId: extraId } });
+}
