@@ -45,7 +45,6 @@ export async function getSessionIntensity(sessionId: string) {
         select: {
           id: true,
           actId: true,
-          presetId: true,
           notes: true,
           extras: { select: { extraId: true, mode: true } },
           media: { orderBy: { createdAt: "asc" }, select: { mediaItemId: true, actlets: { select: { actletId: true } } } },
@@ -79,7 +78,6 @@ export async function getSessionIntensity(sessionId: string) {
       acts: c.intensityActs.map((a) => ({
         id: a.id,
         actId: a.actId,
-        presetId: a.presetId,
         notes: a.notes,
         overrides: a.extras,
         mediaIds: a.media.map((m) => m.mediaItemId),

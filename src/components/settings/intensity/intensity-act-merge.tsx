@@ -103,7 +103,6 @@ export function IntensityActMerge({ act, targets, onDone }: IntensityActMergePro
                     ? "Every value stays as it was."
                     : `Their values move by ${formatPoints(current.into.level - current.from.level)} (${formatIntensity(current.from.level)} → ${formatIntensity(current.into.level)}).`}
                 </li>
-                {current.presets > 0 && <li>{plural(current.presets, "preset")} hold the target instead.</li>}
               </ul>
             )}
           </div>

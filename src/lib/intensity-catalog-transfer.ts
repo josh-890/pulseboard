@@ -14,10 +14,9 @@ import {
 // unless sessions use it; then it stays and the preview says so.
 //
 // Rows are matched by their id column; a row without one is new. References
-// between sheets go by name (an act's scenario, an extra's group, a preset's
-// acts), so a rename in the file is followed everywhere in the same file.
+// between sheets go by name (an act's scenario, an extra's group), so a rename in the file is followed everywhere in the same file.
 
-/** Several names in one cell, e.g. a preset's acts */
+/** Several names in one cell, e.g. the scenarios an extra does not count in */
 export const LIST_SEPARATOR = ";";
 
 export const SHEETS = {
@@ -29,7 +28,6 @@ export const SHEETS = {
   acts: "Acts",
   groups: "Extra groups",
   extras: "Extras",
-  presets: "Presets",
 } as const;
 
 export type SheetName = (typeof SHEETS)[keyof typeof SHEETS];
@@ -66,15 +64,6 @@ export type CatalogSnapshot = {
     sortOrder: number;
     offIn: string[];
     used: number;
-  }[];
-  presets: {
-    id: string;
-    scenarioId: string;
-    name: string;
-    description: string | null;
-    sortOrder: number;
-    actIds: string[];
-    extraIds: string[];
   }[];
 };
 
@@ -122,15 +111,6 @@ export type CatalogFile = {
     isMax: boolean;
     order: number | null;
   })[];
-  presets: (Row & {
-    id: string | null;
-    scenario: string | null;
-    name: string | null;
-    description: string | null;
-    order: number | null;
-    acts: string[];
-    extras: string[];
-  })[];
 };
 
 export type ImportProblem = { sheet: SheetName; row?: number; message: string };
@@ -171,13 +151,6 @@ export type ImportPlan = {
     offIn: string[];
     isMax: boolean;
   }>[];
-  presets: Target<{
-    scenarioKey: string;
-    name: string;
-    description: string | null;
-    actKeys: string[];
-    extraKeys: string[];
-  }>[];
   /** Existing rows the file leaves out and nothing uses */
   remove: {
     boundaries: string[];
@@ -185,7 +158,6 @@ export type ImportPlan = {
     acts: string[];
     groups: string[];
     extras: string[];
-    presets: string[];
   };
   /** Every existing extra that ends up in a group, by group — the service checks no session holds two of one group */
   groupMembers: { extraId: string; groupKey: string }[];
@@ -821,151 +793,6 @@ export function planCatalogImport(
       "The catalog has no Max extra — reload the page.",
     );
 
-  // ── Presets ──
-  const presets: ImportPlan["presets"] = [];
-  const presetNames = new Set<string>();
-  const presetOrder = new Map<string, number>();
-  const currentActName = new Map(current.acts.map((a) => [a.id, a.name]));
-  const currentExtraName = new Map(current.extras.map((e) => [e.id, e.name]));
-  for (const { r, before } of match(
-    SHEETS.presets,
-    byOrder(file.presets),
-    current.presets,
-  )) {
-    const name = requireName(SHEETS.presets, r);
-    const scenarioKey = scenarioKeyOf(SHEETS.presets, r.row, r.scenario);
-    if (!name || !scenarioKey) continue;
-    if (presetNames.has(`${scenarioKey}\u0000${name}`)) {
-      problem(
-        SHEETS.presets,
-        r.row,
-        `Two presets called “${name}” in ${scenarioName.get(scenarioKey)}.`,
-      );
-      continue;
-    }
-    presetNames.add(`${scenarioKey}\u0000${name}`);
-    let ok = true;
-    const actKeys = [...new Set(r.acts)].flatMap((n) => {
-      const key = actByName.get(`${scenarioKey}\u0000${n}`);
-      if (!key) {
-        problem(
-          SHEETS.presets,
-          r.row,
-          `${scenarioName.get(scenarioKey)} has no act “${n}”.`,
-        );
-        ok = false;
-        return [];
-      }
-      return [key];
-    });
-    const extraKeys = [...new Set(r.extras)].flatMap((n) => {
-      const key = extraByName.get(n);
-      if (!key) {
-        problem(SHEETS.presets, r.row, `No extra is called “${n}”.`);
-        ok = false;
-        return [];
-      }
-      return [key];
-    });
-    const groupsUsed = extraKeys
-      .map((k) => extraGroup.get(k))
-      .filter((g): g is string => !!g);
-    if (new Set(groupsUsed).size !== groupsUsed.length) {
-      problem(SHEETS.presets, r.row, "Only one extra per group.");
-      ok = false;
-    }
-    const off = extraKeys.find((k) =>
-      (extraOffIn.get(k) ?? []).includes(scenarioKey),
-    );
-    if (off) {
-      problem(
-        SHEETS.presets,
-        r.row,
-        `${[...extraByName].find(([, k]) => k === off)?.[0]} does not count in ${scenarioName.get(scenarioKey)}.`,
-      );
-      ok = false;
-    }
-    if (!ok) continue;
-    const sortOrder = presetOrder.get(scenarioKey) ?? 0;
-    presetOrder.set(scenarioKey, sortOrder + 1);
-    const description = r.description?.trim() || null;
-    presets.push({
-      id: before?.id ?? null,
-      key: before?.id ?? `p${r.row}`,
-      sortOrder,
-      scenarioKey,
-      name,
-      description,
-      actKeys,
-      extraKeys,
-    });
-    const label = `${name} (${scenarioName.get(scenarioKey)})`;
-    if (!before)
-      change(SHEETS.presets, "add", label, [
-        plural(actKeys.length, "act"),
-        plural(extraKeys.length, "extra"),
-      ]);
-    else {
-      const names = (ids: string[], m: Map<string, string>) =>
-        ids
-          .map((i) => m.get(i) ?? "?")
-          .sort()
-          .join(", ") || "none";
-      const fileActNames = new Map(acts.map((a) => [a.key, a.name]));
-      for (const [id, n] of currentActName)
-        if (!fileActNames.has(id)) fileActNames.set(id, n);
-      const fileExtraNames = new Map(extras.map((e) => [e.key, e.name]));
-      for (const [id, n] of currentExtraName)
-        if (!fileExtraNames.has(id)) fileExtraNames.set(id, n);
-      const d = describe([
-        ["name", before.name, name],
-        [
-          "scenario",
-          currentScenarioName.get(before.scenarioId) ?? null,
-          before.scenarioId === scenarioKey
-            ? (currentScenarioName.get(before.scenarioId) ?? null)
-            : (scenarioName.get(scenarioKey) ?? null),
-        ],
-        ["description", before.description, description],
-        // The same acts and extras under new names are no change
-        ...(sameSet(before.actIds, actKeys)
-          ? []
-          : ([
-              [
-                "acts",
-                names(before.actIds, currentActName),
-                names(actKeys, fileActNames),
-              ],
-            ] as Field[])),
-        ...(sameSet(before.extraIds, extraKeys)
-          ? []
-          : ([
-              [
-                "extras",
-                names(before.extraIds, currentExtraName),
-                names(extraKeys, fileExtraNames),
-              ],
-            ] as Field[])),
-      ]);
-      if (d.length)
-        change(
-          SHEETS.presets,
-          "change",
-          `${before.name} (${currentScenarioName.get(before.scenarioId) ?? "?"})`,
-          d,
-        );
-    }
-  }
-  const filePresetIds = new Set(presets.map((p) => p.id));
-  const removePresets = current.presets.filter((p) => !filePresetIds.has(p.id));
-  for (const p of removePresets)
-    change(
-      SHEETS.presets,
-      "remove",
-      `${p.name} (${currentScenarioName.get(p.scenarioId) ?? "?"})`,
-      ["the ticks it made stay"],
-    );
-
   // Order: a reorder alone is not worth a line per row — one per sheet
   const reordered = (
     sheet: SheetName,
@@ -996,14 +823,12 @@ export function planCatalogImport(
     acts,
     groups,
     extras,
-    presets,
     remove: {
       boundaries: removeBoundaries.map((b) => b.id),
       scenarios: removeScenarios,
       acts: removeActs,
       groups: removeGroups.map((g) => g.id),
       extras: removeExtras,
-      presets: removePresets.map((p) => p.id),
     },
     groupMembers: [...extraGroup].flatMap(([key, groupKey]) =>
       groupKey && current.extras.some((e) => e.id === key)
@@ -1013,12 +838,6 @@ export function planCatalogImport(
     renames,
   };
 }
-
-type Field = [string, string | null, string | null];
-
-const sameSet = (a: string[], b: string[]) =>
-  a.length === b.length &&
-  [...a].sort().join("\u0000") === [...b].sort().join("\u0000");
 
 /** "level 2 → 3" for each field that differs */
 function describe(fields: [string, string | null, string | null][]): string[] {

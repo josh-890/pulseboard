@@ -82,7 +82,6 @@ export function IntensityFoldPair({ act, onDone }: IntensityFoldPairProps) {
                 {plural(p.giving.ticks, "tick")} and {plural(p.giving.photos, "photo")} of {p.base} (giving) move in, marked giving
                 {p.joins > 0 && ` — ${p.joins} join a receiving tick of the same person and session`}
               </li>
-              {p.presets > 0 && <li>{p.base} (giving) leaves {plural(p.presets, "preset")}.</li>}
               <li>Saved filters naming the receiving act follow; those naming the giving act need actlet:giving.</li>
             </ul>
           )}

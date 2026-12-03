@@ -76,7 +76,7 @@ export async function setIntensityMax(next: number) {
 }
 
 export async function getIntensityCatalog() {
-  const [max, scale, boundaries, scenarios, groupRows, extraRows, presets, signGroups, signRows, ladders] = await Promise.all([
+  const [max, scale, boundaries, scenarios, groupRows, extraRows, signGroups, signRows, ladders] = await Promise.all([
     getIntensityMax(),
     prisma.intensityScaleStep.findMany({ orderBy: { value: "asc" }, select: { value: true, title: true, description: true } }),
     prisma.intensityBoundary.findMany({
@@ -134,7 +134,6 @@ export async function getIntensityCatalog() {
         scenariosOff: { select: { scenarioId: true } },
       },
     }),
-    getIntensityPresets(),
     // Signs (2026-11-30): per photo and person, for every act there
     prisma.intensitySignGroup.findMany({ orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true } }),
     prisma.intensitySign.findMany({
@@ -161,23 +160,7 @@ export async function getIntensityCatalog() {
     ...e,
     offIn: e.isMax ? [] : e.groupId ? (groupOff.get(e.groupId) ?? []) : scenariosOff.map((o) => o.scenarioId),
   }));
-  return { max, scale, boundaries, scenarios, groups, extras, presets, signGroups, signs: signRows, ladders };
-}
-
-/**
- * A preset holds only extras that count in its scenario (2026-10-25): after a
- * change to where extras count, or an extra moved into a group, the others leave it.
- */
-async function prunePresetExtras(tx: Prisma.TransactionClient) {
-  await tx.$executeRaw`
-    DELETE FROM "IntensityPresetExtra" pe
-    USING "IntensityExtra" e, "IntensityPreset" p
-    WHERE e.id = pe."extraId" AND p.id = pe."presetId" AND NOT e."isMax" AND (
-      (e."groupId" IS NOT NULL AND EXISTS (
-        SELECT 1 FROM "IntensityExtraGroupScenarioOff" o WHERE o."groupId" = e."groupId" AND o."scenarioId" = p."scenarioId"))
-      OR (e."groupId" IS NULL AND EXISTS (
-        SELECT 1 FROM "IntensityExtraScenarioOff" o WHERE o."extraId" = e.id AND o."scenarioId" = p."scenarioId"))
-    )`;
+  return { max, scale, boundaries, scenarios, groups, extras, signGroups, signs: signRows, ladders };
 }
 
 /** The scenarios an extra's group's extras do not count in — none: all of them */
@@ -187,7 +170,6 @@ export async function setIntensityGroupScenariosOff(groupId: string, scenarioIds
     if (scenarioIds.length) {
       await tx.intensityExtraGroupScenarioOff.createMany({ data: [...new Set(scenarioIds)].map((scenarioId) => ({ groupId, scenarioId })) });
     }
-    await prunePresetExtras(tx);
   });
 }
 
@@ -201,7 +183,6 @@ export async function setIntensityExtraScenariosOff(extraId: string, scenarioIds
     if (scenarioIds.length) {
       await tx.intensityExtraScenarioOff.createMany({ data: [...new Set(scenarioIds)].map((scenarioId) => ({ extraId, scenarioId })) });
     }
-    await prunePresetExtras(tx);
   });
 }
 
@@ -400,8 +381,6 @@ export async function moveIntensityActs(ids: string[], to: IntensityActPlace) {
       orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
       select: { id: true },
     });
-    // An act in another scenario leaves the presets of its old one (2026-10-25)
-    await tx.intensityPresetAct.deleteMany({ where: { actId: { in: moving }, preset: { scenarioId: { not: to.scenarioId } } } });
     const order = stay.map((a) => a.id);
     const at = to.beforeId ? order.indexOf(to.beforeId) : -1;
     order.splice(at < 0 ? order.length : at, 0, ...moving);
@@ -636,10 +615,6 @@ export type ActToActletPreview = {
   photos: number;
   /** Ticks where the target act is ticked already — they join it (its own extras win) */
   joins: number;
-  /** Presets that hold the old act — it leaves them */
-  presets: number;
-  /** Sets that leave the old act out — kept only where the target act is new there */
-  exclusions: number;
 };
 
 async function checkActToActlet(fromActId: string, toActId: string) {
@@ -657,12 +632,10 @@ async function checkActToActlet(fromActId: string, toActId: string) {
 
 export async function previewActToActlet(fromActId: string, toActId: string): Promise<ActToActletPreview> {
   const { from, to } = await checkActToActlet(fromActId, toActId);
-  const [ticks, photos, joins, presets, exclusions] = await Promise.all([
+  const [ticks, photos, joins] = await Promise.all([
     prisma.contributionAct.count({ where: { actId: fromActId } }),
     prisma.contributionActMedia.count({ where: { contributionAct: { actId: fromActId } } }),
     prisma.contributionAct.count({ where: { actId: fromActId, contribution: { intensityActs: { some: { actId: toActId } } } } }),
-    prisma.intensityPresetAct.count({ where: { actId: fromActId } }),
-    prisma.setActExclusion.count({ where: { contributionAct: { actId: fromActId } } }),
   ]);
   return {
     from: { name: from.name, level: from.level, scenario: from.scenario.name },
@@ -671,8 +644,6 @@ export async function previewActToActlet(fromActId: string, toActId: string): Pr
     ticks,
     photos,
     joins,
-    presets,
-    exclusions,
   };
 }
 
@@ -689,8 +660,8 @@ export async function convertActToActlet(fromActId: string, toActId: string, nam
 
 /**
  * Every tick of `fromActId` becomes `actletId` ticked on `toActId` for the same
- * contribution (ticked there if missing — notes, extras and set exclusions come
- * along when it is new); its photos move along, marked with the actlet. Then
+ * contribution (ticked there if missing — notes and extras come along when it
+ * is new); its photos move along, marked with the actlet. Then
  * the old ticks and the old act go. Returns how many ticks moved.
  */
 async function moveActIntoActletInTx(tx: Prisma.TransactionClient, fromActId: string, toActId: string, actletId: string) {
@@ -701,20 +672,15 @@ async function moveActIntoActletInTx(tx: Prisma.TransactionClient, fromActId: st
         id: true,
         contributionId: true,
         notes: true,
-        presetId: true,
         extras: { select: { extraId: true, mode: true } },
         media: { select: { mediaItemId: true, isAnchor: true } },
-        setExclusions: { select: { setId: true } },
       },
     });
     for (const old of olds) {
       let target = await tx.contributionAct.findUnique({ where: { contributionId_actId: { contributionId: old.contributionId, actId: toActId } } });
       if (!target) {
-        target = await tx.contributionAct.create({ data: { contributionId: old.contributionId, actId: toActId, notes: old.notes, presetId: old.presetId } });
+        target = await tx.contributionAct.create({ data: { contributionId: old.contributionId, actId: toActId, notes: old.notes } });
         if (old.extras.length) await tx.contributionActExtra.createMany({ data: old.extras.map((e) => ({ contributionActId: target!.id, ...e })) });
-        if (old.setExclusions.length) {
-          await tx.setActExclusion.createMany({ data: old.setExclusions.map((x) => ({ setId: x.setId, contributionActId: target!.id })) });
-        }
       } else if (!target.notes && old.notes) {
         await tx.contributionAct.update({ where: { id: target.id }, data: { notes: old.notes } });
       }
@@ -736,8 +702,7 @@ async function moveActIntoActletInTx(tx: Prisma.TransactionClient, fromActId: st
 // ─── Merging one act into another (2026-11-30) ──────────────────────────────
 // The copies the dimensions remove ("same as Solo X" in G-G, "Self …") are the
 // same act as their target: every tick, photo, anchor, extra departure, note
-// and set exclusion moves to it, the presets follow, saved filters are
-// rewritten, and the old act goes. Its level is the target's from then on.
+// moves to it, saved filters are rewritten, and the old act goes. Its level is the target's from then on.
 
 export type ActMergePreview = {
   from: { name: string; level: number; scenario: string };
@@ -746,7 +711,6 @@ export type ActMergePreview = {
   photos: number;
   /** Ticks where the target is ticked already — they join it (its own extras win) */
   joins: number;
-  presets: number;
 };
 
 async function checkActMerge(fromActId: string, intoActId: string) {
@@ -764,11 +728,10 @@ async function checkActMerge(fromActId: string, intoActId: string) {
 
 export async function previewActMerge(fromActId: string, intoActId: string): Promise<ActMergePreview> {
   const { from, into } = await checkActMerge(fromActId, intoActId);
-  const [ticks, photos, joins, presets] = await Promise.all([
+  const [ticks, photos, joins] = await Promise.all([
     prisma.contributionAct.count({ where: { actId: fromActId } }),
     prisma.contributionActMedia.count({ where: { contributionAct: { actId: fromActId } } }),
     prisma.contributionAct.count({ where: { actId: fromActId, contribution: { intensityActs: { some: { actId: intoActId } } } } }),
-    prisma.intensityPresetAct.count({ where: { actId: fromActId } }),
   ]);
   return {
     from: { name: from.name, level: from.level, scenario: from.scenario.name },
@@ -776,7 +739,6 @@ export async function previewActMerge(fromActId: string, intoActId: string): Pro
     ticks,
     photos,
     joins,
-    presets,
   };
 }
 
@@ -788,20 +750,15 @@ export async function mergeIntensityActs(fromActId: string, intoActId: string) {
       select: {
         contributionId: true,
         notes: true,
-        presetId: true,
         extras: { select: { extraId: true, mode: true } },
         media: { select: { mediaItemId: true, isAnchor: true } },
-        setExclusions: { select: { setId: true } },
       },
     });
     for (const old of olds) {
       let target = await tx.contributionAct.findUnique({ where: { contributionId_actId: { contributionId: old.contributionId, actId: intoActId } } });
       if (!target) {
-        target = await tx.contributionAct.create({ data: { contributionId: old.contributionId, actId: intoActId, notes: old.notes, presetId: old.presetId } });
+        target = await tx.contributionAct.create({ data: { contributionId: old.contributionId, actId: intoActId, notes: old.notes } });
         if (old.extras.length) await tx.contributionActExtra.createMany({ data: old.extras.map((e) => ({ contributionActId: target!.id, ...e })) });
-        if (old.setExclusions.length) {
-          await tx.setActExclusion.createMany({ data: old.setExclusions.map((x) => ({ setId: x.setId, contributionActId: target!.id })) });
-        }
       } else if (!target.notes && old.notes) {
         await tx.contributionAct.update({ where: { id: target.id }, data: { notes: old.notes } });
       }
@@ -812,9 +769,6 @@ export async function mergeIntensityActs(fromActId: string, intoActId: string) {
         });
       }
     }
-    // Presets that held the old act hold the target now
-    const presetIds = (await tx.intensityPresetAct.findMany({ where: { actId: fromActId }, select: { presetId: true } })).map((p) => p.presetId);
-    if (presetIds.length) await tx.intensityPresetAct.createMany({ data: presetIds.map((presetId) => ({ presetId, actId: intoActId })), skipDuplicates: true });
     await tx.contributionAct.deleteMany({ where: { actId: fromActId } });
     await tx.intensityAct.delete({ where: { id: fromActId } });
     if (from.name.toLowerCase() !== into.name.toLowerCase()) {
@@ -840,8 +794,6 @@ export type FoldPairPreview = {
   givingPoints: number;
   /** Ticks of giving whose person has receiving ticked in the same session — they join it */
   joins: number;
-  /** Presets that hold the giving act — it leaves them */
-  presets: number;
 };
 
 async function findPair(actId: string) {
@@ -870,11 +822,10 @@ export async function previewFoldPair(actId: string): Promise<FoldPairPreview> {
   const { base, receiving, giving } = await findPair(actId);
   const count = (id: string) =>
     Promise.all([prisma.contributionAct.count({ where: { actId: id } }), prisma.contributionActMedia.count({ where: { contributionAct: { actId: id } } })]);
-  const [[rt, rp], [gt, gp], joins, presets] = await Promise.all([
+  const [[rt, rp], [gt, gp], joins] = await Promise.all([
     count(receiving.id),
     count(giving.id),
     prisma.contributionAct.count({ where: { actId: giving.id, contribution: { intensityActs: { some: { actId: receiving.id } } } } }),
-    prisma.intensityPresetAct.count({ where: { actId: giving.id } }),
   ]);
   return {
     base,
@@ -882,7 +833,6 @@ export async function previewFoldPair(actId: string): Promise<FoldPairPreview> {
     giving: { id: giving.id, level: giving.level, ticks: gt, photos: gp },
     givingPoints: giving.level - receiving.level,
     joins,
-    presets,
   };
 }
 
@@ -1024,7 +974,6 @@ export async function updateIntensityExtra(
         ...(data.placeAsSignId !== undefined && { placeAsSignId: data.placeAsSignId }),
       },
     });
-    if (data.groupId !== undefined) await prunePresetExtras(tx);
     return updated;
   });
 }
@@ -1130,108 +1079,3 @@ export async function getSignsToPlace() {
   }));
 }
 
-// ─── Presets (2026-10-24; one scenario each, 2026-10-25) ─────────────────────
-// A bundle of acts and session extras for a kind of session, for one scenario:
-// its acts are that scenario's, its extras those that count there. Applied on a
-// session it ticks them for the selected models (intensity-service). The panel
-// offers those of the cast's scenario first, numbered 1–9 in this order.
-
-export async function getIntensityPresets() {
-  const rows = await prisma.intensityPreset.findMany({
-    orderBy: [{ scenario: { sortOrder: "asc" } }, { sortOrder: "asc" }, { name: "asc" }],
-    select: {
-      id: true,
-      scenarioId: true,
-      name: true,
-      description: true,
-      acts: { select: { actId: true } },
-      extras: { select: { extraId: true } },
-      _count: { select: { ticks: true } },
-    },
-  });
-  return rows.map(({ acts, extras, _count, ...p }) => ({
-    ...p,
-    actIds: acts.map((a) => a.actId),
-    extraIds: extras.map((e) => e.extraId),
-    ticks: _count.ticks,
-  }));
-}
-
-export type IntensityPresetRow = Awaited<ReturnType<typeof getIntensityPresets>>[number];
-
-/** Returns the new preset's id */
-export async function createIntensityPreset(scenarioId: string, name: string): Promise<string> {
-  const sortOrder = await nextSortOrder(prisma.intensityPreset.aggregate({ where: { scenarioId }, _max: { sortOrder: true } }));
-  return (await prisma.intensityPreset.create({ data: { scenarioId, name: cleanName(name), sortOrder } })).id;
-}
-
-export async function updateIntensityPreset(id: string, data: { name?: string; description?: string }) {
-  await prisma.intensityPreset.update({
-    where: { id },
-    data: {
-      ...(data.name !== undefined && { name: cleanName(data.name) }),
-      ...(data.description !== undefined && { description: data.description.trim() || null }),
-    },
-  });
-}
-
-/** Only acts of the preset's scenario */
-export async function setIntensityPresetActs(id: string, actIds: string[]) {
-  const unique = [...new Set(actIds)];
-  const preset = await prisma.intensityPreset.findUniqueOrThrow({ where: { id }, select: { scenarioId: true, scenario: { select: { name: true } } } });
-  const acts = await prisma.intensityAct.findMany({ where: { id: { in: unique } }, select: { name: true, scenarioId: true } });
-  if (acts.length !== unique.length) throw new Error("Unknown act.");
-  const stray = acts.find((a) => a.scenarioId !== preset.scenarioId);
-  if (stray) throw new Error(`“${stray.name}” is not an act of ${preset.scenario.name}.`);
-  await prisma.$transaction(async (tx) => {
-    await tx.intensityPresetAct.deleteMany({ where: { presetId: id } });
-    if (unique.length) await tx.intensityPresetAct.createMany({ data: unique.map((actId) => ({ presetId: id, actId })) });
-  });
-}
-
-/** At most one extra per group, as on a session, and only extras that count in the preset's scenario */
-export async function setIntensityPresetExtras(id: string, extraIds: string[]) {
-  const unique = [...new Set(extraIds)];
-  const preset = await prisma.intensityPreset.findUniqueOrThrow({ where: { id }, select: { scenarioId: true, scenario: { select: { name: true } } } });
-  const extras = await prisma.intensityExtra.findMany({
-    where: { id: { in: unique } },
-    select: {
-      name: true,
-      groupId: true,
-      isMax: true,
-      scenariosOff: { select: { scenarioId: true } },
-      group: { select: { scenariosOff: { select: { scenarioId: true } } } },
-    },
-  });
-  if (extras.length !== unique.length) throw new Error("Unknown extra.");
-  const groups = extras.map((e) => e.groupId).filter((g): g is string => g !== null);
-  if (new Set(groups).size !== groups.length) throw new Error("Only one extra per group.");
-  const off = extras.find(
-    (e) => !e.isMax && (e.group ?? { scenariosOff: e.scenariosOff }).scenariosOff.some((o) => o.scenarioId === preset.scenarioId),
-  );
-  if (off) throw new Error(`${off.name} does not count in ${preset.scenario.name}.`);
-  await prisma.$transaction(async (tx) => {
-    await tx.intensityPresetExtra.deleteMany({ where: { presetId: id } });
-    if (unique.length) await tx.intensityPresetExtra.createMany({ data: unique.map((extraId) => ({ presetId: id, extraId })) });
-  });
-}
-
-/** Up or down among the presets of its scenario */
-export async function moveIntensityPreset(id: string, direction: -1 | 1) {
-  await prisma.$transaction(async (tx) => {
-    const { scenarioId } = await tx.intensityPreset.findUniqueOrThrow({ where: { id }, select: { scenarioId: true } });
-    const all = await tx.intensityPreset.findMany({ where: { scenarioId }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true } });
-    const i = all.findIndex((p) => p.id === id);
-    const j = i + direction;
-    if (i < 0 || j < 0 || j >= all.length) return;
-    [all[i], all[j]] = [all[j]!, all[i]!];
-    for (const [sortOrder, p] of all.entries()) {
-      await tx.intensityPreset.update({ where: { id: p.id }, data: { sortOrder } });
-    }
-  });
-}
-
-/** The ticks it made stay — they only forget where they came from */
-export async function deleteIntensityPreset(id: string) {
-  await prisma.intensityPreset.delete({ where: { id } });
-}

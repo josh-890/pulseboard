@@ -432,6 +432,8 @@ viewer — "it is obvious what happens here", marked now.
   every act are gone — one picker everywhere.
 - **"In set" derived from the photos (2026-12-03):** an act counts in a set when linked to one of its photos, or to
   no photo at all (then everywhere, flagged "no photo"). The manual *in set / not in set* switch is retired; the
-  `SetActExclusion` rows are reported and dropped with the preset tables (U2c).
+  `SetActExclusion` rows were reported (none on either tenant) and dropped with the preset tables (U2c, 2026-12-03,
+  migration `20261203090000_intensity_drop_presets_and_set_exclusions`; the catalog file has no Presets sheet any
+  more, an old one is ignored).
 - Decided for U3: Men on camera moves into the cast as an anonymous count; the info panel's intensity section shows
   only.

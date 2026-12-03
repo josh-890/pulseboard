@@ -1277,7 +1277,6 @@ model Set {
   labelEvidence     SetLabelEvidence[]
   sessionLinks      SetSession[]
   /// Acts of its session(s) this set does not show (2026-10-24) — a split session's other release
-  actExclusions     SetActExclusion[]
   setTags           SetTag[]
   stagingMatches    StagingSet[]            @relation("StagingSetMatch")
   stagingPromotions StagingSet[]            @relation("StagingSetPromoted")
@@ -2020,7 +2019,6 @@ model IntensityScenario {
   name           String                           @unique
   sortOrder      Int                              @default(0)
   acts           IntensityAct[]
-  presets        IntensityPreset[]
   extrasOff      IntensityExtraScenarioOff[]
   extraGroupsOff IntensityExtraGroupScenarioOff[]
   createdAt      DateTime                         @default(now())
@@ -2037,7 +2035,6 @@ model IntensityAct {
   /// Manual order within its cell (scenario × level), from 0
   sortOrder     Int                    @default(0)
   contributions ContributionAct[]
-  presets       IntensityPresetAct[]
   /// Its actlets (2026-11-29): refinements and bonuses that belong to this act alone
   actlets       IntensityActlet[]
   actletGroups  IntensityActletGroup[]
@@ -2108,7 +2105,6 @@ model IntensityExtra {
   actOverrides  ContributionActExtra[]
   /// Scenarios it does not count in, while it has no group (2026-10-23)
   scenariosOff  IntensityExtraScenarioOff[]
-  presets       IntensityPresetExtra[]
   /// Retired into this sign (2026-11-30): still counts where set, but is no longer chosen — placing the sign on a photo of the session takes it off
   placeAsSignId String?
   placeAsSign   IntensitySign?              @relation(fields: [placeAsSignId], references: [id], onDelete: SetNull)
@@ -2289,10 +2285,6 @@ model ContributionAct {
   extras         ContributionActExtra[]
   media          ContributionActMedia[]
   actlets        ContributionActActlet[]
-  setExclusions  SetActExclusion[]
-  /// Ticked by this preset (provenance, 2026-10-24) — null: by hand
-  presetId       String?
-  preset         IntensityPreset?        @relation(fields: [presetId], references: [id], onDelete: SetNull)
   createdAt      DateTime                @default(now())
 
   @@unique([contributionId, actId])
@@ -2315,19 +2307,6 @@ model ContributionActExtra {
 
   @@id([contributionActId, extraId])
   @@index([extraId])
-}
-
-/// A ticked act of one person that a set of the session does not show (2026-10-24): the set
-/// inherits its session's acts, minus these — for a session split into several releases
-model SetActExclusion {
-  setId             String
-  set               Set             @relation(fields: [setId], references: [id], onDelete: Cascade)
-  contributionActId String
-  contributionAct   ContributionAct @relation(fields: [contributionActId], references: [id], onDelete: Cascade)
-  createdAt         DateTime        @default(now())
-
-  @@id([setId, contributionActId])
-  @@index([contributionActId])
 }
 
 /// A photo of the session as evidence for a ticked act of one person (slice 3b)
@@ -3672,45 +3651,6 @@ model AgentRun {
 
   @@index([agent, finishedAt])
   @@map("agent_run")
-}
-
-/// A bundle of acts and session extras for a kind of session (2026-10-24): applying it ticks them for the
-/// selected models, who stay "to review" until confirmed. A copy — editing it later changes no session.
-model IntensityPreset {
-  id          String                 @id @default(cuid())
-  /// The scenario it is for (2026-10-25) — its acts are that scenario's, its extras those counting there
-  scenarioId  String
-  scenario    IntensityScenario      @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
-  name        String
-  description String?
-  sortOrder   Int                    @default(0)
-  acts        IntensityPresetAct[]
-  extras      IntensityPresetExtra[]
-  ticks       ContributionAct[]
-  createdAt   DateTime               @default(now())
-
-  @@unique([scenarioId, name])
-  @@index([scenarioId])
-}
-
-model IntensityPresetAct {
-  presetId String
-  preset   IntensityPreset @relation(fields: [presetId], references: [id], onDelete: Cascade)
-  actId    String
-  act      IntensityAct    @relation(fields: [actId], references: [id], onDelete: Cascade)
-
-  @@id([presetId, actId])
-  @@index([actId])
-}
-
-model IntensityPresetExtra {
-  presetId String
-  preset   IntensityPreset @relation(fields: [presetId], references: [id], onDelete: Cascade)
-  extraId  String
-  extra    IntensityExtra  @relation(fields: [extraId], references: [id], onDelete: Cascade)
-
-  @@id([presetId, extraId])
-  @@index([extraId])
 }
 
 /// A staged set wants its cover from the catalogue (ADR-0038 S7) — recorded on

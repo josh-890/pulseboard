@@ -19,8 +19,6 @@ import type { SessionIntensityCatalog } from "./types";
 export type PanelAct = {
   id: string | null;
   actId: string;
-  /** Ticked by this preset (2026-10-24) — null: by hand */
-  presetId: string | null;
   notes: string | null;
   overrides: ActExtraOverride[];
   mediaIds: string[];
@@ -78,7 +76,7 @@ export function reducePanel(state: PanelState, change: PanelChange): PanelState 
         (s, id) =>
           withPerson(s, id, (p) => {
             const has = p.acts.some((a) => a.actId === change.actId);
-            if (change.ticked) return has ? p : { ...p, acts: [...p.acts, { id: null, actId: change.actId, presetId: null, notes: null, overrides: [], mediaIds: [] }] };
+            if (change.ticked) return has ? p : { ...p, acts: [...p.acts, { id: null, actId: change.actId, notes: null, overrides: [], mediaIds: [] }] };
             return { ...p, acts: p.acts.filter((a) => a.actId !== change.actId) };
           }),
         state,
@@ -118,7 +116,7 @@ export function reducePanel(state: PanelState, change: PanelChange): PanelState 
             ...p,
             acts: [
               ...p.acts.filter((a) => a.actId !== it.actId),
-              { id: null, actId: it.actId, presetId: null, notes: it.notes, overrides: it.overrides, mediaIds: it.mediaIds },
+              { id: null, actId: it.actId, notes: it.notes, overrides: it.overrides, mediaIds: it.mediaIds },
             ],
           })),
         state,

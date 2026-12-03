@@ -162,11 +162,9 @@ async function moveAct(tx: Tx, from: Act | null, to: Act | null, opts: { actlets
       id: true,
       contributionId: true,
       notes: true,
-      presetId: true,
       extras: { select: { extraId: true, mode: true } },
       media: { select: { mediaItemId: true, isAnchor: true, actlets: { select: { actletId: true } } } },
       actlets: { select: { actletId: true } },
-      setExclusions: { select: { setId: true } },
     },
   });
   let joins = 0;
@@ -179,9 +177,8 @@ async function moveAct(tx: Tx, from: Act | null, to: Act | null, opts: { actlets
     }
     let tick = await tx.contributionAct.findUnique({ where: { contributionId_actId: { contributionId: old.contributionId, actId: to.id } } });
     if (!tick) {
-      tick = await tx.contributionAct.create({ data: { contributionId: old.contributionId, actId: to.id, notes: old.notes, presetId: old.presetId } });
+      tick = await tx.contributionAct.create({ data: { contributionId: old.contributionId, actId: to.id, notes: old.notes } });
       if (old.extras.length) await tx.contributionActExtra.createMany({ data: old.extras.map((e) => ({ contributionActId: tick!.id, ...e })) });
-      if (old.setExclusions.length) await tx.setActExclusion.createMany({ data: old.setExclusions.map((x) => ({ setId: x.setId, contributionActId: tick!.id })) });
     } else {
       joins++;
       if (!tick.notes && old.notes) await tx.contributionAct.update({ where: { id: tick.id }, data: { notes: old.notes } });
@@ -203,8 +200,6 @@ async function moveAct(tx: Tx, from: Act | null, to: Act | null, opts: { actlets
     }
     if (extraId) await tx.contributionActExtra.createMany({ data: [{ contributionActId: tick.id, extraId, mode: "ADD" }], skipDuplicates: true });
   }
-  const presetIds = (await tx.intensityPresetAct.findMany({ where: { actId: from.id }, select: { presetId: true } })).map((p) => p.presetId);
-  if (presetIds.length) await tx.intensityPresetAct.createMany({ data: presetIds.map((presetId) => ({ presetId, actId: to.id })), skipDuplicates: true });
   await tx.contributionAct.deleteMany({ where: { actId: from.id } });
   await tx.intensityAct.delete({ where: { id: from.id } });
   if (from.name.toLowerCase() !== to.name.toLowerCase() || from.scenarioId !== to.scenarioId) {
@@ -218,7 +213,7 @@ async function moveAct(tx: Tx, from: Act | null, to: Act | null, opts: { actlets
   log(
     `- **${from.scenario} · ${from.name}** (${fmt(from.level)}) → **${to.scenario} · ${to.name}${suffix.length ? " · " + suffix.join(" · ") : ""}** (${fmt(nominal)}${shift ? `, ${signed(shift)}` : ""}): ` +
       `${olds.length} tick${olds.length === 1 ? "" : "s"}, ${photos} photo${photos === 1 ? "" : "s"}${joins ? `, ${joins} joined` : ""}` +
-      `${presetIds.length ? `, ${presetIds.length} preset${presetIds.length === 1 ? "" : "s"}` : ""}${opts.why ? ` — ${opts.why}` : ""}`,
+      `${opts.why ? ` — ${opts.why}` : ""}`,
   );
   return olds.length;
 }

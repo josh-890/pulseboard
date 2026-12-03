@@ -28,7 +28,7 @@ import {
 // ─── Snapshot ────────────────────────────────────────────────────────────────
 
 export async function getCatalogSnapshot(): Promise<CatalogSnapshot> {
-  const [max, scale, boundaries, scenarios, acts, groups, extras, presets] =
+  const [max, scale, boundaries, scenarios, acts, groups, extras] =
     await Promise.all([
       getIntensityMax(),
       prisma.intensityScaleStep.findMany({
@@ -82,22 +82,6 @@ export async function getCatalogSnapshot(): Promise<CatalogSnapshot> {
           _count: { select: { contributions: true, actOverrides: true } },
         },
       }),
-      prisma.intensityPreset.findMany({
-        orderBy: [
-          { scenario: { sortOrder: "asc" } },
-          { sortOrder: "asc" },
-          { name: "asc" },
-        ],
-        select: {
-          id: true,
-          scenarioId: true,
-          name: true,
-          description: true,
-          sortOrder: true,
-          acts: { select: { actId: true }, orderBy: { actId: "asc" } },
-          extras: { select: { extraId: true }, orderBy: { extraId: "asc" } },
-        },
-      }),
     ]);
   return {
     max,
@@ -119,11 +103,6 @@ export async function getCatalogSnapshot(): Promise<CatalogSnapshot> {
       ...e,
       offIn: scenariosOff.map((o) => o.scenarioId).sort(),
       used: _count.contributions + _count.actOverrides,
-    })),
-    presets: presets.map(({ acts: a, extras: x, ...p }) => ({
-      ...p,
-      actIds: a.map((r) => r.actId),
-      extraIds: x.map((r) => r.extraId),
     })),
   };
 }
@@ -180,15 +159,6 @@ const COLUMNS = {
     { header: "Max", key: "isMax", width: 6 },
     { header: "Order", key: "order", width: 8 },
   ],
-  presets: [
-    { header: "Id", key: "id", width: 12 },
-    { header: "Scenario", key: "scenario", width: 18 },
-    { header: "Name", key: "name", width: 24 },
-    { header: "Description", key: "description", width: 40 },
-    { header: "Order", key: "order", width: 8 },
-    { header: "Acts", key: "acts", width: 60 },
-    { header: "Extras", key: "extras", width: 40 },
-  ],
 } satisfies Record<string, Column[]>;
 
 const README = [
@@ -196,7 +166,7 @@ const README = [
   "",
   "• Each sheet is one part of the catalog. Change cells, add rows, delete rows.",
   "• Id: leave it as it is — it ties a row to its entry, so a rename stays the same entry. A row without an id is new.",
-  "• Names tie the sheets together: an act's Scenario, an extra's Group, a preset's Acts and Extras are names from the other sheets.",
+  "• Names tie the sheets together: an act's Scenario, an extra's Group are names from the other sheets.",
   `• Several names in one cell are separated by “${LIST_SEPARATOR}”, e.g. “Topless${LIST_SEPARATOR} Full nude”.`,
   "• Order: smaller comes first; empty keeps the row's place in the sheet. Acts are ordered within their scenario and level.",
   "• Levels and points go in steps of 0.5. Levels reach half a step below Max; only the Max extra reaches Max.",
@@ -209,8 +179,6 @@ export async function exportCatalogWorkbook(): Promise<Buffer> {
   const snap = await getCatalogSnapshot();
   const scenarioName = new Map(snap.scenarios.map((s) => [s.id, s.name]));
   const groupName = new Map(snap.groups.map((g) => [g.id, g.name]));
-  const actName = new Map(snap.acts.map((a) => [a.id, a.name]));
-  const extraName = new Map(snap.extras.map((e) => [e.id, e.name]));
   const list = (ids: string[], names: Map<string, string>) =>
     ids
       .map((id) => names.get(id) ?? "")
@@ -324,21 +292,7 @@ export async function exportCatalogWorkbook(): Promise<Buffer> {
         order: i + 1,
       })),
   );
-  const presetsWs = sheet(
-    SHEETS.presets,
-    COLUMNS.presets,
-    snap.presets.map((p, i) => ({
-      id: p.id,
-      scenario: scenarioName.get(p.scenarioId),
-      name: p.name,
-      description: p.description ?? "",
-      order: i + 1,
-      acts: list(p.actIds, actName),
-      extras: list(p.extraIds, extraName),
-    })),
-  );
-
-  // Pick lists: an act's or preset's scenario, an extra's group
+  // Pick lists: an act's scenario, an extra's group
   const pick = (
     ws: ExcelJS.Worksheet,
     col: number,
@@ -358,7 +312,6 @@ export async function exportCatalogWorkbook(): Promise<Buffer> {
     }
   };
   pick(actsWs, 2, SHEETS.scenarios, snap.scenarios.length);
-  pick(presetsWs, 2, SHEETS.scenarios, snap.scenarios.length);
   pick(extrasWs, 4, SHEETS.groups, snap.groups.length);
 
   return Buffer.from(await wb.xlsx.writeBuffer());
@@ -438,7 +391,6 @@ export async function readCatalogWorkbook(
     acts: [],
     groups: [],
     extras: [],
-    presets: [],
   };
   const wb = new ExcelJS.Workbook();
   try {
@@ -557,17 +509,6 @@ export async function readCatalogWorkbook(
         order: order(get("Order")),
       };
     }) ?? [];
-  file.presets =
-    rows(SHEETS.presets, headers(COLUMNS.presets))?.map(({ row, get }) => ({
-      row,
-      id: text(get("Id")),
-      scenario: text(get("Scenario")),
-      name: text(get("Name")),
-      description: text(get("Description")),
-      order: order(get("Order")),
-      acts: splitList(text(get("Acts"))),
-      extras: splitList(text(get("Extras"))),
-    })) ?? [];
   // NaN marks a cell that is not a number — the planner names it
   for (const r of file.scale) if (Number.isNaN(r.value)) r.value = null;
   for (const r of file.boundaries) if (Number.isNaN(r.value)) r.value = null;
@@ -717,12 +658,6 @@ export async function applyCatalogImport(
             where: { id: a.id },
             data: { name: tmp(a.id) },
           });
-      for (const p of plan.presets)
-        if (p.id)
-          await tx.intensityPreset.update({
-            where: { id: p.id },
-            data: { name: tmp(p.id) },
-          });
 
       for (const s of plan.scenarios) {
         const data = { name: s.name, sortOrder: s.sortOrder };
@@ -776,31 +711,8 @@ export async function applyCatalogImport(
         if (a.id) await tx.intensityAct.update({ where: { id: a.id }, data });
         else ids.set(a.key, (await tx.intensityAct.create({ data })).id);
       }
-      for (const p of plan.presets) {
-        const data = {
-          scenarioId: idOf(p.scenarioKey),
-          name: p.name,
-          description: p.description,
-          sortOrder: p.sortOrder,
-        };
-        const id = p.id ?? (await tx.intensityPreset.create({ data })).id;
-        if (p.id) await tx.intensityPreset.update({ where: { id }, data });
-        await tx.intensityPresetAct.deleteMany({ where: { presetId: id } });
-        await tx.intensityPresetExtra.deleteMany({ where: { presetId: id } });
-        if (p.actKeys.length)
-          await tx.intensityPresetAct.createMany({
-            data: p.actKeys.map((k) => ({ presetId: id, actId: idOf(k) })),
-          });
-        if (p.extraKeys.length)
-          await tx.intensityPresetExtra.createMany({
-            data: p.extraKeys.map((k) => ({ presetId: id, extraId: idOf(k) })),
-          });
-      }
 
       // What the file leaves out and nothing uses
-      await tx.intensityPreset.deleteMany({
-        where: { id: { in: plan.remove.presets } },
-      });
       await tx.intensityAct.deleteMany({
         where: { id: { in: plan.remove.acts } },
       });

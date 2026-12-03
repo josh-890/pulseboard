@@ -86,7 +86,6 @@ describe.skipIf(!available)(
       await p.contributionRoleDefinition.deleteMany({});
       await p.contributionRoleGroup.deleteMany({});
       await p.savedFilter.deleteMany({});
-      await p.intensityPreset.deleteMany({});
       await p.intensityExtra.deleteMany({});
       await p.intensityExtraGroup.deleteMany({});
       await p.intensityAct.deleteMany({});
@@ -96,7 +95,7 @@ describe.skipIf(!available)(
       await p.setting.deleteMany({});
     }
 
-    /** Solo (Topless 2, Full nude 3), Duo (Kiss 1); Place: Outdoor 1, Beach 1.5; preset Art; Max 10 */
+    /** Solo (Topless 2, Full nude 3), Duo (Kiss 1); Place: Outdoor 1, Beach 1.5; Max 10 */
     async function seed() {
       const p = s.prisma;
       await p.setting.create({ data: { key: "intensity-max", value: "10" } });
@@ -126,14 +125,6 @@ describe.skipIf(!available)(
       });
       const beach = await p.intensityExtra.create({
         data: { name: "Beach", points: 1.5, groupId: place.id, sortOrder: 2 },
-      });
-      await p.intensityPreset.create({
-        data: {
-          scenarioId: solo.id,
-          name: "Art",
-          acts: { create: [{ actId: topless.id }] },
-          extras: { create: [{ extraId: outdoor.id }] },
-        },
       });
       await p.savedFilter.create({
         data: {
@@ -265,25 +256,18 @@ describe.skipIf(!available)(
           "Name",
           "Alone",
         );
-        for (const sheet of ["Acts", "Presets"]) {
+        for (const sheet of ["Acts"]) {
           const ws = wb.getWorksheet(sheet)!;
           const c = colOf(ws, "Scenario");
           for (let r = 2; r <= ws.rowCount; r++)
             if (ws.getRow(r).getCell(c).value === "Solo")
               ws.getRow(r).getCell(c).value = "Alone";
         }
-        // Two acts trade names: the same entries, so the preset keeps its act
+        // Two acts trade names: the same entries
         const topless = row(wb, "Acts", "Name", "Topless");
         const nude = row(wb, "Acts", "Name", "Full nude");
         set(wb, "Acts", topless, "Name", "Full nude");
         set(wb, "Acts", nude, "Name", "Topless");
-        set(
-          wb,
-          "Presets",
-          row(wb, "Presets", "Name", "Art"),
-          "Acts",
-          "Full nude",
-        );
         // Kiss goes, Hug comes
         wb.getWorksheet("Acts")!.spliceRows(
           row(wb, "Acts", "Name", "Kiss").number,
@@ -293,7 +277,6 @@ describe.skipIf(!available)(
         // A new group takes Beach
         add(wb, "Extra groups", { Name: "Light", "Not counted in": "Duo" });
         set(wb, "Extras", row(wb, "Extras", "Name", "Beach"), "Group", "Light");
-        add(wb, "Presets", { Scenario: "Duo", Name: "Pair", Acts: "Hug" });
       });
 
       const preview = await importFile(file);
@@ -341,18 +324,6 @@ describe.skipIf(!available)(
           where: { name: "Hug" },
         });
         expect(hug).toMatchObject({ scenarioId: seeded.duo.id, level: 0.5 });
-        const art = await p.intensityPreset.findFirstOrThrow({
-          where: { name: "Art" },
-          include: { acts: true, extras: true },
-        });
-        expect(art.acts.map((a) => a.actId)).toEqual([seeded.topless.id]);
-        expect(art.extras.map((e) => e.extraId)).toEqual([seeded.outdoor.id]);
-        const pair = await p.intensityPreset.findFirstOrThrow({
-          where: { name: "Pair" },
-          include: { acts: true },
-        });
-        expect(pair).toMatchObject({ scenarioId: seeded.duo.id });
-        expect(pair.acts.map((a) => a.actId)).toEqual([hug.id]);
         const light = await p.intensityExtraGroup.findFirstOrThrow({
           where: { name: "Light" },
           include: { scenariosOff: true },
@@ -390,7 +361,7 @@ describe.skipIf(!available)(
       const seeded = await inTenant(() => seed());
       await inTenant(() => tick(seeded.topless.id, [seeded.outdoor.id]));
       const file = await edited((wb) => {
-        for (const sheet of ["Acts", "Presets", "Scenarios"])
+        for (const sheet of ["Acts", "Scenarios"])
           clearRows(wb.getWorksheet(sheet)!);
         const extras = wb.getWorksheet("Extras")!;
         extras.spliceRows(row(wb, "Extras", "Name", "Beach").number, 1);
@@ -422,7 +393,6 @@ describe.skipIf(!available)(
             })
           ).map((x) => x.name),
         ).toEqual(["Max", "Outdoor"]);
-        expect(await p.intensityPreset.count()).toBe(0);
       });
     });
 

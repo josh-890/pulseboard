@@ -290,7 +290,7 @@ export async function previewActMergeAction(fromActId: string, intoActId: string
     }
   });
 }
-/** Merges an act into another — ticks, photos, anchors and presets move along, the act goes */
+/** Merges an act into another — ticks, photos and anchors move along, the act goes */
 export async function mergeIntensityActsAction(fromActId: string, intoActId: string) {
   return run(() => mergeIntensityActs(fromActId, intoActId));
 }

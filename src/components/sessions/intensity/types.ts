@@ -58,7 +58,6 @@ export type SessionIntensityCatalog = {
   /** Ladders (2026-12-01), in order — families of acts, a colour each */
   ladders?: { id: string; name: string; color: string }[];
   /** Bundles of acts and extras, in order — the panel's digits 1–9 (2026-10-24) */
-  presets: { id: string; scenarioId: string; name: string; description: string | null; actIds: string[]; extraIds: string[] }[];
 };
 
 /** Remembers whether the intensity panel is open — read by the page, so it renders as left */

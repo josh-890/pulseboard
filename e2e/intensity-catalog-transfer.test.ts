@@ -27,7 +27,6 @@ test("Export downloads the workbook; importing it unchanged shows nothing to cha
     "Acts",
     "Extra groups",
     "Extras",
-    "Presets",
   ]);
 
   await page.getByLabel("Choose a catalog workbook to import").setInputFiles(path);

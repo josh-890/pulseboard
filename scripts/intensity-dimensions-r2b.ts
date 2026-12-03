@@ -222,8 +222,6 @@ async function steps(tx: Tx) {
   if (g && partner) {
     const rest = await tx.intensityAct.findMany({ where: { scenarioId: g.id }, select: { name: true } });
     for (const a of rest) await moveToScenario(tx, await gb(a.name), "Partner");
-    const presets = await tx.intensityPreset.updateMany({ where: { scenarioId: g.id }, data: { scenarioId: partner.id } });
-    if (presets.count) log(`- ${presets.count} Presets von G-B gehören jetzt zu Partner`);
     const { rewriteSavedQueries } = await import("../src/lib/services/intensity-catalog-service");
     await rewriteSavedQueries(tx, { kind: "scenario", from: "G-B", to: "Partner" });
     await tx.intensityScenario.delete({ where: { id: g.id } });

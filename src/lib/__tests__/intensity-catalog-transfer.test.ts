@@ -80,17 +80,6 @@ const current: CatalogSnapshot = {
       used: 0,
     },
   ],
-  presets: [
-    {
-      id: "p1",
-      scenarioId: "solo",
-      name: "Art",
-      description: null,
-      sortOrder: 0,
-      actIds: ["topless"],
-      extraIds: ["outdoor"],
-    },
-  ],
 };
 
 /** The current catalog, as an untouched export reads */
@@ -139,16 +128,6 @@ function fileOf(c: CatalogSnapshot): CatalogFile {
       isMax: e.isMax,
       order: i + 1,
     })),
-    presets: c.presets.map((p, i) => ({
-      row: r(),
-      id: p.id,
-      scenario: name.get(p.scenarioId)!,
-      name: p.name,
-      description: p.description,
-      order: i + 1,
-      acts: p.actIds.map((a) => name.get(a)!),
-      extras: p.extraIds.map((e) => name.get(e)!),
-    })),
   };
 }
 
@@ -174,9 +153,7 @@ describe("planCatalogImport", () => {
     f.acts
       .filter((a) => a.scenario === "Solo")
       .forEach((a) => (a.scenario = "Alone"));
-    f.presets[0]!.scenario = "Alone";
     f.acts[0]!.name = "Topless outdoors";
-    f.presets[0]!.acts = ["Topless outdoors"];
     const plan = planCatalogImport(current, f);
     expect(plan.problems).toEqual([]);
     expect(labels(plan, "change")).toEqual([
@@ -187,8 +164,6 @@ describe("planCatalogImport", () => {
       scenarios: [{ id: "solo", from: "Solo", to: "Alone" }],
       acts: [{ id: "topless", scenario: "Solo", from: "Topless", to: "Topless outdoors" }],
     });
-    // The preset's acts are the same act under its new name: no change
-    expect(plan.changes.some((c) => c.sheet === SHEETS.presets)).toBe(false);
   });
 
   it("adds rows without an id and names the changed fields", () => {
@@ -222,14 +197,12 @@ describe("planCatalogImport", () => {
       (a) => a.name !== "Topless" && a.name !== "Full nude",
     );
     f.extras = f.extras.filter((e) => e.isMax);
-    f.presets = [];
     f.scenarios = f.scenarios.filter((s) => s.name !== "Solo");
     const plan = planCatalogImport(current, f);
     expect(plan.problems).toEqual([]);
     expect(plan.remove).toMatchObject({
       acts: ["nude"],
       extras: ["beach"],
-      presets: ["p1"],
       scenarios: [],
     });
     expect(
@@ -296,8 +269,6 @@ describe("planCatalogImport", () => {
       order: null,
     });
     f.extras[2]!.notIn = ["Duo"];
-    f.presets[0]!.acts = ["Topless", "Kiss"];
-    f.presets[0]!.extras = ["Outdoor", "Beach"];
     f.boundaries[0]!.value = 11;
     const problems = planCatalogImport(current, f).problems.map(
       (p) => `${p.sheet}${p.row ? `:${p.row}` : ""} ${p.message}`,
@@ -313,25 +284,11 @@ describe("planCatalogImport", () => {
         expect.stringContaining(
           "An extra in a group counts where its group does",
         ),
-        expect.stringContaining("Solo has no act “Kiss”."),
         `${SHEETS.boundaries}:${f.boundaries[0]!.row} A boundary lies on a seam from 0.5 up to 10, in half steps.`,
       ]),
     );
   });
 
-  it("holds a preset to one extra per group and to extras that count in its scenario", () => {
-    const f = fileOf(current);
-    f.presets[0]!.extras = ["Outdoor", "Beach"];
-    expect(
-      planCatalogImport(current, f).problems.map((p) => p.message),
-    ).toContain("Only one extra per group.");
-
-    const g = fileOf(current);
-    g.groups[0]!.notIn = ["Solo"];
-    expect(
-      planCatalogImport(current, g).problems.map((p) => p.message),
-    ).toContain("Outdoor does not count in Solo.");
-  });
 
   it("refuses a lower Max while a used act sits above it", () => {
     const busy = {

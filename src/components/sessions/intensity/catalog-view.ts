@@ -46,7 +46,6 @@ export function sessionIntensityCatalog(full: IntensityCatalog | null): SessionI
       })),
     })),
     max: full.max,
-    presets: full.presets.map((p) => ({ id: p.id, scenarioId: p.scenarioId, name: p.name, description: p.description, actIds: p.actIds, extraIds: p.extraIds })),
     groups: full.groups.map((g) => ({ id: g.id, name: g.name })),
     extras: full.extras.map((e) => ({
       id: e.id,

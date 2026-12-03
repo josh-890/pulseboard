@@ -131,7 +131,6 @@ export function IntensityActToActlet({ act, targets, onDone }: IntensityActToAct
                   {formatPoints(current.keepPoints)})
                   {points !== null && points !== current.keepPoints && ` — with ${formatPoints(points)} values move by ${formatPoints(points - current.keepPoints)}`}
                 </li>
-                {current.presets > 0 && <li>It leaves {plural(current.presets, "preset")}.</li>}
                 <li>Saved filters naming act:{act.name} will find nothing — use actlet: instead.</li>
               </ul>
             )}
