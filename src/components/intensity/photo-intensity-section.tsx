@@ -1,11 +1,12 @@
 "use client";
 
-import { Camera, X } from "lucide-react";
-import { formatIntensity, formatPoints } from "@/lib/intensity";
+import { Camera, Star } from "lucide-react";
+import { formatIntensity } from "@/lib/intensity";
 import type { GalleryItem } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { IntensityValue } from "./intensity-value";
+import { useRating } from "./rating-context";
 import type { PhotoIntensity } from "./use-photo-intensity";
-import { MenOnCameraField } from "./men-on-camera-field";
 
 export type PhotoIntensitySectionProps = {
   intensity: PhotoIntensity;
@@ -14,15 +15,18 @@ export type PhotoIntensitySectionProps = {
   onRate?: () => void;
 };
 
-// Intensity beside the photo (2026-11-28), in the viewer's info panel: per
-// lead on it, the acts ticked in its session — highest first, those this photo
-// is evidence for marked, with × to take the photo back (the tick stays).
+// Intensity beside the photo (2026-11-28; to look up only since 2026-12-03,
+// grilling round 3 — U3): per lead on it her peak — value, act, and ★ when this
+// is the photo it stands on — her session extras, and her acts at their real
+// value (level + actlets + signs + extras on their best photo), those this photo
+// is evidence for marked. Changing anything is the picker's (A): taking the photo
+// back, signs, the men; the session's extras are the panel's beside the gallery.
 export function PhotoIntensitySection({ intensity, item, onRate }: PhotoIntensitySectionProps) {
-  const { leads, others, sessionId } = intensity.peopleOn(item);
-  const men = intensity.menOn(sessionId);
+  const rating = useRating();
+  const { leads, others } = intensity.peopleOn(item);
   const linked = new Set(intensity.linkedOn(item).map((l) => l.key));
-  // Signs (2026-11-30): marked per lead on this photo; they lift every act of hers here
-  const signs = intensity.catalog.signs ?? [];
+  const max = intensity.catalog.max;
+  const extraName = new Map(intensity.catalog.extras.map((e) => [e.id, e.name]));
   if (leads.length === 0) {
     return (
       <p className="px-1 pb-2 text-xs text-white/45">
@@ -32,21 +36,33 @@ export function PhotoIntensitySection({ intensity, item, onRate }: PhotoIntensit
   }
   return (
     <div className="space-y-2.5 px-1 pb-3" data-testid="photo-intensity-section">
-      {/* Men are not recorded as people: the session says how many there are (2026-12-01) */}
-      {sessionId && <MenOnCameraField dark value={men.said} assumed={men.men} onChange={(n) => intensity.setMen(sessionId, n)} />}
       {leads.map((l) => {
-        const acts = intensity.actsOf(l.contributionId);
-        const top = acts[0]?.level;
+        // The peak as the gallery's panel shows it (on a set: its photos only)
+        const peak = rating?.intensity === intensity ? rating.peakOf(l.contributionId) : intensity.peakFor(l);
+        const acts = intensity
+          .actsOf(l.contributionId)
+          .map((a) => ({ ...a, value: intensity.peakFor(l, { actId: a.id })?.value ?? a.level }))
+          .sort((a, b) => b.value - a.value || a.name.localeCompare(b.name));
+        const peakHere = !!peak && peak.mediaId === item.id;
+        const extras = l.extraIds.map((id) => extraName.get(id)).filter(Boolean);
         return (
-          <div key={l.contributionId}>
-            <p className="flex items-baseline justify-between gap-2 text-xs font-medium text-white/80">
+          <div key={l.contributionId} data-testid="photo-intensity-lead">
+            <p className="flex items-center justify-between gap-2 text-xs font-medium text-white/80">
               <span className="truncate">{l.label}</span>
-              {top !== undefined && (
-                <span className="shrink-0 tabular-nums text-white/50" title="Highest act ticked in this session (without extras)">
-                  top {formatIntensity(top)}
+              {peak && (
+                <span className="flex shrink-0 items-center gap-1" aria-label={`peak ${formatIntensity(peak.value)}${peakHere ? " — this photo" : ""}`}>
+                  {peakHere && <Star size={11} className="fill-amber-400 text-amber-400" aria-hidden />}
+                  <IntensityValue value={peak.value} max={max} className="text-[11px] leading-4" />
                 </span>
               )}
             </p>
+            {peak && (
+              <p className="truncate text-[11px] text-white/50">
+                Peak: {intensity.actById.get(peak.actId)?.name ?? "?"}
+                {peakHere ? " — this photo" : peak.mediaId ? "" : " — no photo"}
+              </p>
+            )}
+            {extras.length > 0 && <p className="truncate text-[11px] text-white/45" title="The session's extras — set in the panel beside the gallery">Extras: {extras.join(" · ")}</p>}
             {acts.length === 0 ? (
               <p className="text-[11px] text-white/40">No act yet.</p>
             ) : (
@@ -55,55 +71,18 @@ export function PhotoIntensitySection({ intensity, item, onRate }: PhotoIntensit
                   const here = linked.has(`${l.contributionId}:${a.id}`);
                   return (
                     <li key={a.id} className={cn("flex items-center gap-1.5 text-[12px]", here ? "text-white" : "text-white/55")}>
-                      <span className="w-6 shrink-0 text-right tabular-nums text-white/40">{formatIntensity(a.level)}</span>
-                      <span className="min-w-0 flex-1 truncate" title={`${a.scenarioName}${a.description ? ` — ${a.description}` : ""}`}>
+                      <IntensityValue value={a.value} max={max} className="w-8 shrink-0 text-center text-[10px] leading-4" />
+                      <span
+                        className="min-w-0 flex-1 truncate"
+                        title={`${a.scenarioName} · level ${formatIntensity(a.level)}${a.value !== a.level ? ` → ${formatIntensity(a.value)} with its actlets, signs and extras at its best` : ""}${a.description ? ` — ${a.description}` : ""}`}
+                      >
                         {a.name}
                       </span>
-                      {here && (
-                        <>
-                          <Camera size={12} className="shrink-0 text-primary" aria-label="this photo is evidence" />
-                          <button
-                            type="button"
-                            onClick={() => intensity.unlink([item], [l.personId], a.id)}
-                            aria-label={`Take this photo back from ${a.name} — ${l.label}`}
-                            className="rounded p-0.5 text-white/40 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
-                          >
-                            <X size={11} aria-hidden="true" />
-                          </button>
-                        </>
-                      )}
+                      {here && <Camera size={12} className="shrink-0 text-primary" aria-label="this photo is evidence" />}
                     </li>
                   );
                 })}
               </ul>
-            )}
-            {signs.length > 0 && (
-              <div className="mt-1 flex flex-wrap items-center gap-1" role="group" aria-label={`Signs on this photo — ${l.label}`} data-testid="photo-signs">
-                {signs.map((x) => {
-                  const on = intensity.signsOn(item, l.contributionId).some((y) => y.id === x.id);
-                  const can = on || intensity.hasActOn(item, l.contributionId);
-                  return (
-                    <button
-                      key={x.id}
-                      type="button"
-                      aria-pressed={on}
-                      disabled={!can}
-                      onClick={() => intensity.setSign([item], [l.personId], x.id, !on)}
-                      title={
-                        !can
-                          ? "Rate an act on this photo first — a sign lifts the acts on it"
-                          : `${x.description ?? x.name} — ${formatPoints(x.points)} on every act of hers on this photo`
-                      }
-                      className={cn(
-                        "rounded px-1.5 py-0.5 text-[10px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 disabled:opacity-35",
-                        on ? "bg-amber-500/90 text-black" : "bg-white/10 text-white/65 hover:bg-white/15 hover:text-white",
-                      )}
-                    >
-                      {x.name} <span className="tabular-nums opacity-75">{formatPoints(x.points)}</span>
-                    </button>
-                  );
-                })}
-              </div>
             )}
           </div>
         );
@@ -114,7 +93,7 @@ export function PhotoIntensitySection({ intensity, item, onRate }: PhotoIntensit
           onClick={onRate}
           className="rounded-md bg-white/10 px-2 py-1 text-[11px] font-medium text-white/80 hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
         >
-          Rate an act on this photo <kbd className="ml-1 font-mono text-[10px] text-white/50">A</kbd>
+          Rate or change on this photo <kbd className="ml-1 font-mono text-[10px] text-white/50">A</kbd>
         </button>
       )}
     </div>

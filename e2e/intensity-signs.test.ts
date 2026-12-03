@@ -88,11 +88,6 @@ async function openViewer(page: Page) {
 
 test("the picker finds an actlet by a word of its tags; a sign on the photo lifts the act there", async ({ page }) => {
   await openViewer(page);
-  // The info panel (I): a sign needs an act on the photo first
-  await page.keyboard.press("i");
-  const signs = page.getByTestId("photo-intensity-section").getByTestId("photo-signs");
-  await expect(signs.getByRole("button", { name: new RegExp(SIGN.name) })).toBeDisabled();
-
   await page.keyboard.press("a");
   const picker = page.getByTestId("photo-act-picker");
   await picker.getByLabel("Find an act").fill(TAGS.spagat);
@@ -105,15 +100,24 @@ test("the picker finds an actlet by a word of its tags; a sign on the photo lift
   await expect
     .poll(async () => (await db.query(`SELECT 1 FROM "ContributionActMediaActlet" WHERE "actletId" = $1 AND "mediaItemId" = $2`, [EXTREME.id, PHOTO.id])).rowCount)
     .toBe(1);
-  await page.keyboard.press("Escape");
 
-  // The sign: 2 + 1 (Extreme) + 0.5
-  await signs.getByRole("button", { name: new RegExp(SIGN.name) }).click();
+  // The sign, from the act's card (2026-12-03: signs are the picker's): reopen it from "On this photo"
+  await picker.getByTestId("on-this-photo").getByTitle("Open to correct it").first().click();
+  const card = picker.getByTestId("act-detail-card");
+  await card.getByRole("checkbox", { name: `Signs ${SIGN.name}` }).click();
+  await page.keyboard.press("Enter");
   await expect
     .poll(async () => (await db.query(`SELECT 1 FROM "ContributionMediaSign" WHERE "signId" = $1 AND "mediaItemId" = $2`, [SIGN.id, PHOTO.id])).rowCount)
     .toBe(1);
-  await expect(signs.getByRole("button", { name: new RegExp(SIGN.name) })).toHaveAttribute("aria-pressed", "true");
+  // 2 + 1 (Extreme) + 0.5 — the tile's pill, and the info panel (I) shows it, to look up only
   await expect(page.getByTestId("photo-intensity").last()).toHaveAttribute("aria-label", /^Intensity 3\.5 /);
+  // The picker closed (its pill), the info panel opened
+  await page.getByRole("button", { name: /rate an act/i }).first().click();
+  await expect(picker).toHaveCount(0);
+  await page.getByRole("button", { name: /^Info panel/ }).first().click();
+  const info = page.getByTestId("photo-intensity-section");
+  await expect(info.getByLabel(/^peak 3\.5 — this photo/).first()).toBeVisible();
+  await expect(info.getByRole("button", { name: /^Take this photo back/ })).toHaveCount(0);
 });
 
 test("an extra stands for the person in every session — set on her Intensity tab", async ({ page }) => {

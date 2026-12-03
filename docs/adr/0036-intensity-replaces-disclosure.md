@@ -435,5 +435,11 @@ viewer — "it is obvious what happens here", marked now.
   `SetActExclusion` rows were reported (none on either tenant) and dropped with the preset tables (U2c, 2026-12-03,
   migration `20261203090000_intensity_drop_presets_and_set_exclusions`; the catalog file has no Presets sheet any
   more, an old one is ignored).
-- Decided for U3: Men on camera moves into the cast as an anonymous count; the info panel's intensity section shows
-  only.
+- **U3 (2026-12-03), revised:** Men on camera stays in the panel (and *+ Man* in the picker) — the men matter only
+  for rating, the cast/credits list people. The info panel's intensity section shows only: each woman's peak with
+  ★ this photo, her extras, her acts at their real value; changing is the picker's (one place to edit).
+- **Next round (decided 2026-12-03): Relation from the people, not session extras.** Between women the relation
+  comes from the Connections (a role → Sibling/Twin, Family, Life partner mapping on the relationship role) and counts
+  **only for acts they do together** (both linked to the same partner act on the same photo). Men get a note and a
+  relation each (M1 · "the blond one" · Life partner / Anonymous …), the picker records which man per photo act.
+  The *Relation* extras retire with a work list.

@@ -240,7 +240,7 @@ export function usePhotoIntensity(
    * an act counts there when linked to one of them, or to no photo at all.
    */
   const peakFor = useCallback(
-    (lead: PhotoLead, only?: { photos?: Set<string> }): Peak | null => {
+    (lead: PhotoLead, only?: { photos?: Set<string>; actId?: string }): Peak | null => {
       const prefix = `${lead.contributionId}:`;
       const strip = (keys: string[] | undefined) => (keys ?? []).filter((k) => k.startsWith(prefix)).map((k) => k.slice(prefix.length));
       const byPhoto = (src: Record<string, string[]>, inSet = true) =>
@@ -260,6 +260,7 @@ export function usePhotoIntensity(
       const acts = [...ticks]
         .filter((k) => k.startsWith(prefix))
         .map((k) => k.slice(prefix.length))
+        .filter((actId) => !only?.actId || actId === only.actId)
         .filter(counts)
         .map((actId) => ({
           actId,
