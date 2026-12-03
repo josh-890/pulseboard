@@ -14,6 +14,9 @@ const PUBLIC_PREFIXES = [
   "/_next/",
   "/favicon.ico",
   "/flags/",
+  // Static icons used as CSS masks (2026-12-03: mother & daughter in the hero) — fetched without the session in
+  // some contexts; behind the login they come back as the login page and the sign stays invisible
+  "/icons/",
   "/api/archive/",
   "/api/catalogue/",
 ];
