@@ -37,10 +37,11 @@ export type CastMember = {
  * Support follows the models behind an "Appearing" label, in smaller chips.
  */
 /** How each family bond shows between two chips (2026-12-03) — a sign, its colour, its words */
-const BOND_LOOK: Record<CastBondKind, { sign: string; tone: string; words: (women: boolean) => string }> = {
+const BOND_LOOK: Record<CastBondKind, { sign: string; tone: string; words: (women: boolean) => string; womenMask?: string }> = {
   twin: { sign: "⚢", tone: "text-pink-500/80 dark:text-pink-300/80", words: () => "Twins" },
   sibling: { sign: "♀♀", tone: "text-violet-500/80 dark:text-violet-300/80 tracking-[-0.25em]", words: (w) => (w ? "Sisters" : "Siblings") },
-  parent: { sign: "↕", tone: "text-amber-600/80 dark:text-amber-300/80", words: (w) => (w ? "Mother & daughter" : "Parent & child") },
+  // Mother and daughter (2026-12-03): two profiles, the user's silhouette as a mask taking the colour; others ↕
+  parent: { sign: "↕", tone: "text-amber-600/80 dark:text-amber-300/80", words: (w) => (w ? "Mother & daughter" : "Parent & child"), womenMask: "mother-daughter" },
   relative: { sign: "∿", tone: "text-sky-600/80 dark:text-sky-300/80", words: () => "Relatives" },
 };
 
@@ -117,12 +118,20 @@ export function SetCastRail({ cast: given, bonds = [] }: { cast: CastMember[]; b
                       data-testid="cast-bond"
                       data-bond={bond.kind}
                       className={cn(
-                        "z-10 -mx-2 flex shrink-0 self-start text-xl leading-none",
+                        "z-10 flex shrink-0 self-start text-xl leading-none",
+                        look.womenMask && bond.women ? "-mx-0.5" : "-mx-2",
                         look.tone,
                         m.support ? "mt-[24px]" : "mt-[31px]",
                       )}
                     >
-                      {look.sign}
+                      {look.womenMask && bond.women ? (
+                        <span
+                          aria-hidden
+                          className="-mt-0.5 inline-block h-6 w-8 bg-current [-webkit-mask-image:url(/icons/mother-daughter.png)] [-webkit-mask-position:center] [-webkit-mask-repeat:no-repeat] [-webkit-mask-size:contain] [mask-image:url(/icons/mother-daughter.png)] [mask-position:center] [mask-repeat:no-repeat] [mask-size:contain]"
+                        />
+                      ) : (
+                        look.sign
+                      )}
                     </span>
                   </TooltipTrigger>
                   <TooltipContent side="top" className="text-xs">

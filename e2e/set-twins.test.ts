@@ -4,7 +4,7 @@ import { Client } from "pg";
 
 // Family in the set's hero (2026-12-03): people recorded in the Connections as
 // Twin, Sibling or Parent / Child stand side by side in the cast rail, joined by
-// a sign — ⚢ twins, ♀♀ sisters, ↕ mother & daughter (the words on hover).
+// a sign — ⚢ twins, ♀♀ sisters, two profiles for mother & daughter (the words on hover).
 
 const db = new Client({ connectionString: process.env.DATABASE_URL });
 const RUN = Date.now().toString(36);
