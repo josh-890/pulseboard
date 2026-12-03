@@ -127,7 +127,7 @@ export function SetCastRail({ cast: given, bonds = [] }: { cast: CastMember[]; b
                       {look.womenMask && bond.women ? (
                         <span
                           aria-hidden
-                          className="-mt-0.5 inline-block h-6 w-8 bg-current [-webkit-mask-image:url(/icons/mother-daughter.png)] [-webkit-mask-position:center] [-webkit-mask-repeat:no-repeat] [-webkit-mask-size:contain] [mask-image:url(/icons/mother-daughter.png)] [mask-position:center] [mask-repeat:no-repeat] [mask-size:contain]"
+                          className="mask-mother-daughter -mt-0.5 inline-block h-6 w-8 bg-current"
                         />
                       ) : (
                         look.sign
