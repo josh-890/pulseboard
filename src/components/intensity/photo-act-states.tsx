@@ -1,5 +1,7 @@
 "use client";
 
+import { formatPoints } from "@/lib/intensity";
+
 import { X } from "lucide-react";
 import { IntensityValue } from "./intensity-value";
 import { finalStateLabel, type FinalState } from "@/lib/intensity-participants";
@@ -37,7 +39,10 @@ export function PhotoActStates({ intensity, item, onOpen, dark }: PhotoActStates
           const act = intensity.actById.get(s.actId);
           if (!act) return null;
           const label = finalStateLabel(s, act.name, nameOf, (id) => intensity.actletById.get(id));
-          const value = Math.max(...linked.filter((l) => l.act.id === s.actId).map((l) => l.value), act.level);
+          const here = linked.filter((l) => l.act.id === s.actId);
+          const value = Math.max(...here.map((l) => l.value), act.level);
+          // The relation on it, named (2026-12-03)
+          const relation = here.map((l) => l.relation).find((r) => r) ?? null;
           return (
             <li key={s.actId} className="flex items-center gap-1.5">
               <button
@@ -48,7 +53,15 @@ export function PhotoActStates({ intensity, item, onOpen, dark }: PhotoActStates
                 className={cn("flex min-w-0 flex-1 items-center gap-1.5 rounded px-1 py-0.5 text-left text-xs", dark ? "hover:bg-white/10" : "hover:bg-muted")}
               >
                 <IntensityValue value={value} max={intensity.catalog.max} className="text-[10px] leading-4" />
-                <span className="min-w-0 truncate">{label}</span>
+                <span className="min-w-0 truncate">
+                  {label}
+                  {relation && (
+                    <span className={muted} data-testid="relation-note">
+                      {" "}
+                      · {relation.label} {formatPoints(relation.points)}
+                    </span>
+                  )}
+                </span>
               </button>
               <button
                 type="button"

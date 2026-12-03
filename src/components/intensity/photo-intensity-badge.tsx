@@ -2,7 +2,7 @@
 
 import { IntensityValue } from "@/components/intensity/intensity-value";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { formatIntensity } from "@/lib/intensity";
+import { formatIntensity, formatPoints } from "@/lib/intensity";
 import type { GalleryItem } from "@/lib/types";
 import type { PhotoIntensity } from "./use-photo-intensity";
 
@@ -22,7 +22,9 @@ export function PhotoIntensityBadge({ intensity, item, size = "sm" }: PhotoInten
   const linked = intensity.linkedOn(item).sort((x, y) => y.value - x.value || x.act.name.localeCompare(y.act.name));
   if (linked.length === 0) return null;
   const top = linked[0]!.value;
-  const named = (l: (typeof linked)[number]) => [l.act.name, ...l.actlets.map((x) => x.name)].join(" · ");
+  // … and the relation on it, named with its points (2026-12-03) — "Twin with Jana +1.5"
+  const named = (l: (typeof linked)[number]) =>
+    [l.act.name, ...l.actlets.map((x) => x.name), ...(l.relation ? [`${l.relation.label} ${formatPoints(l.relation.points)}`] : [])].join(" · ");
   const label = `Intensity ${formatIntensity(top)} — ${linked.map((l) => `${named(l)} (${formatIntensity(l.value)}), ${l.lead.label}`).join("; ")}`;
   return (
     <TooltipProvider delayDuration={150}>

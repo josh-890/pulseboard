@@ -21,7 +21,7 @@ import {
   setSessionManAction,
   setStandingExtraOffAction,
 } from "@/lib/actions/intensity-actions";
-import { applySharedExtras, countsIn, formatIntensity, overridesFor } from "@/lib/intensity";
+import { applySharedExtras, countsIn, formatIntensity, formatPoints, overridesFor } from "@/lib/intensity";
 import type { SessionIntensity } from "@/lib/services/intensity-service";
 import type { GalleryItem, SimpleActionResult } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -171,7 +171,16 @@ export function SessionIntensityPanel({ sessionId, contributions, catalog }: Ses
                 className="min-w-0 flex-1 truncate text-left text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
               >
                 <span className="font-medium">{c.person.name}</span> <span className="text-muted-foreground">({c.person.icgId})</span>
-                {peak && <span className="block truncate text-[11px] text-muted-foreground">{acts.get(peak.actId)?.name ?? "?"}</span>}
+                {peak && (
+                  <span className="block truncate text-[11px] text-muted-foreground">
+                    {acts.get(peak.actId)?.name ?? "?"}
+                    {/* The relation on her peak, named (2026-12-03) */}
+                    {peak.mediaId && rating && (() => {
+                      const r = rating.intensity.relationFor(peak.mediaId, c.id, peak.actId);
+                      return r ? <span data-testid="peak-relation"> · {r.label} {formatPoints(r.points)}</span> : null;
+                    })()}
+                  </span>
+                )}
               </button>
               <IntensityHoverText side="bottom" text={v.totalExplain} className="shrink-0">
                 <span aria-label={(peak?.value ?? v.total) !== null ? `peak ${formatIntensity((peak?.value ?? v.total)!)}` : "no value"}>
@@ -390,7 +399,15 @@ function HerActs({
               holders={null}
               value={{ min: t.value, max: t.value }}
               scaleMax={catalog.max}
-              explain={t.explain}
+              explain={(() => {
+                // The relation on its photos, named (2026-12-03): where the points come from
+                const best = rating
+                  ? photos
+                      .map((m) => rating.intensity.relationFor(m, person.id, a.id))
+                      .reduce<{ points: number; label: string } | null>((b, r) => (r && (!b || r.points > b.points) ? r : b), null)
+                  : null;
+                return best ? `${t.explain}\nwith ${best.label} ${formatPoints(best.points)} on a photo of it` : t.explain;
+              })()}
               single
               effective={t.effective}
               inherited={state[person.id]!.extraIds}

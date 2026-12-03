@@ -19,7 +19,7 @@ export type PhotoLead = {
   /** Their session extras, the person's standing ones included (2026-11-30) — every act inherits them */
   extraIds: string[];
   /** Her relations to the other women of the session, from the Connections (2026-12-03) */
-  related?: { personId: string; extraId: string }[];
+  related?: { personId: string; extraId: string; role: string }[];
 };
 
 export type PhotoIntensityData = {

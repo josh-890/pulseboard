@@ -1,7 +1,7 @@
 "use client";
 
 import { Camera, Star } from "lucide-react";
-import { formatIntensity } from "@/lib/intensity";
+import { formatIntensity, formatPoints } from "@/lib/intensity";
 import type { GalleryItem } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { IntensityValue } from "./intensity-value";
@@ -44,6 +44,8 @@ export function PhotoIntensitySection({ intensity, item, onRate }: PhotoIntensit
           .map((a) => ({ ...a, value: intensity.peakFor(l, { actId: a.id })?.value ?? a.level }))
           .sort((a, b) => b.value - a.value || a.name.localeCompare(b.name));
         const peakHere = !!peak && peak.mediaId === item.id;
+        // The relation on her peak, named (2026-12-03)
+        const peakRelation = peak?.mediaId ? intensity.relationFor(peak.mediaId, l.contributionId, peak.actId) : null;
         const extras = l.extraIds.map((id) => extraName.get(id)).filter(Boolean);
         return (
           <div key={l.contributionId} data-testid="photo-intensity-lead">
@@ -59,6 +61,7 @@ export function PhotoIntensitySection({ intensity, item, onRate }: PhotoIntensit
             {peak && (
               <p className="truncate text-[11px] text-white/50">
                 Peak: {intensity.actById.get(peak.actId)?.name ?? "?"}
+                {peakRelation && ` · ${peakRelation.label} ${formatPoints(peakRelation.points)}`}
                 {peakHere ? " — this photo" : peak.mediaId ? "" : " — no photo"}
               </p>
             )}

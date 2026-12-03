@@ -29,22 +29,24 @@ export async function setSessionMenOnCamera(sessionId: string, men: number | nul
  * the Connections, whose role is worth a Relation extra — both ways. Person id
  * → the others with the extra.
  */
-export async function relationsAmong(personIds: string[]): Promise<Map<string, { personId: string; extraId: string }[]>> {
-  const out = new Map<string, { personId: string; extraId: string }[]>();
+export async function relationsAmong(personIds: string[]): Promise<Map<string, { personId: string; extraId: string; role: string }[]>> {
+  const out = new Map<string, { personId: string; extraId: string; role: string }[]>();
   if (personIds.length < 2) return out;
   const rows = await prisma.personRelationship.findMany({
     where: { personId: { in: personIds }, toPersonId: { in: personIds }, role: { intensityExtraId: { not: null } } },
-    select: { personId: true, toPersonId: true, role: { select: { intensityExtraId: true } } },
+    select: { personId: true, toPersonId: true, role: { select: { intensityExtraId: true, name: true, inverseName: true } } },
   });
-  const add = (a: string, b: string, extraId: string) => {
+  // The role named both ways where it has two sides ("Parent / Child") — which side is whose is not for intensity to say
+  const add = (a: string, b: string, extraId: string, role: string) => {
     const list = out.get(a) ?? [];
-    if (!list.some((x) => x.personId === b && x.extraId === extraId)) list.push({ personId: b, extraId });
+    if (!list.some((x) => x.personId === b && x.extraId === extraId)) list.push({ personId: b, extraId, role });
     out.set(a, list);
   };
   for (const r of rows) {
     if (!r.toPersonId || !r.role.intensityExtraId || r.toPersonId === r.personId) continue;
-    add(r.personId, r.toPersonId, r.role.intensityExtraId);
-    add(r.toPersonId, r.personId, r.role.intensityExtraId);
+    const role = r.role.name === r.role.inverseName ? r.role.name : `${r.role.name} / ${r.role.inverseName}`;
+    add(r.personId, r.toPersonId, r.role.intensityExtraId, role);
+    add(r.toPersonId, r.personId, r.role.intensityExtraId, role);
   }
   return out;
 }

@@ -216,3 +216,30 @@ test("men on camera unfold: a note and a relation per man; the picker's chip sho
     }
   }
 });
+
+test("a relation from the Connections is named where the value is explained — the tile's hover, the peak strip", async ({ page }) => {
+  const extra = `e2e-x-twin-${RUN}`;
+  const role = `e2e-role-twin-${RUN}`;
+  await db.query(`INSERT INTO "IntensityExtra" (id, name, points) VALUES ($1, $2, 1.5)`, [extra, `Twin bonus ${RUN}`]);
+  await db.query(`INSERT INTO "RelationshipRole" (id, name, slug, "inverseName", "isSymmetric", "intensityExtraId") VALUES ($1, $2, $3, $2, true, $4)`, [
+    role,
+    `Twin ${RUN}`,
+    `twin-${RUN}`,
+    extra,
+  ]);
+  await db.query(`INSERT INTO "PersonRelationship" (id, "personId", "toPersonId", "roleId") VALUES ($1, $2, $3, $4)`, [`${role}-r`, A.id, B.id, role]);
+  try {
+    // Both do the low act (2) on photo 1: twins, +1.5 → 3.5
+    await link(A.c, LOW.id, [0]);
+    await link(B.c, LOW.id, [0]);
+    const panel = await openSet(page);
+    await expect(tile(page, 0).getByTestId("photo-intensity")).toHaveAttribute("aria-label", new RegExp(`Intensity 3\\.5 — .*Twin ${RUN} with Bel ${RUN} \\+1\\.5`));
+    const rowOf = (p: typeof A) => panel.getByTestId("peak-row").filter({ has: page.getByRole("button", { name: new RegExp(`^${p.name} \\(`) }) });
+    await expect(rowOf(A).getByTestId("peak-relation")).toContainText(`Twin ${RUN} with Bel ${RUN} +1.5`);
+    await expect(rowOf(B).getByTestId("peak-relation")).toContainText(`Twin ${RUN} with Ada ${RUN} +1.5`);
+  } finally {
+    await db.query(`DELETE FROM "PersonRelationship" WHERE "roleId" = $1`, [role]);
+    await db.query(`DELETE FROM "RelationshipRole" WHERE id = $1`, [role]);
+    await db.query(`DELETE FROM "IntensityExtra" WHERE id = $1`, [extra]);
+  }
+});

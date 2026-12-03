@@ -12,7 +12,7 @@ import {
   unlinkActFromPhotosAction,
 } from "@/lib/actions/intensity-actions";
 import { imageShownIds } from "@/lib/image-shown";
-import { menRelationCandidates, menRelationPoints, overridesFor, relationPoints, SCENARIO_IDS, type ActExtraOverride } from "@/lib/intensity";
+import { menRelationPoints, overridesFor, SCENARIO_IDS, type ActExtraOverride } from "@/lib/intensity";
 import {
   menOf as menOfChosen,
   distinctFinalStates,
@@ -184,32 +184,44 @@ export function usePhotoIntensity(
 
   /** The acts a photo is evidence for, with whose they are and the value they reach there */
   /**
-   * The men's relation on a lead's act on a photo (2026-12-03): where a man takes
-   * part (the act marked *Man* there, or men named), the relation of the men in it
+   * The relation on a lead's act on a photo (2026-12-03): of the men in it (where
+   * a man takes part — the act marked *Man* there, or men named) and of the women
+   * doing the same act there with her (the Connections). The one with the most
+   * points, named — "Twin with Jana", "Life partner · M1 the blond one"; none: null.
    */
-  const relationAt = useCallback(
-    (mediaId: string, contributionId: string, actId: string, markedActletIds: string[]) => {
+  const relationOn = useCallback(
+    (mediaId: string, contributionId: string, actId: string, markedActletIds: string[]): { points: number; label: string } | null => {
       const sessionId = leadByContribution.get(contributionId)?.sessionId;
-      if (!sessionId) return 0;
+      if (!sessionId) return null;
       const withMan = markedActletIds.some((id) => {
         const x = actletById.get(id);
         return x?.isPartner && x.name === "Man";
       });
       const said = sessionId in menSaid ? menSaid[sessionId]! : (data?.men?.[sessionId] ?? null);
-      const pts = (id: string) => extraById.get(id)?.points;
-      // … or of the women doing it with her there, from the Connections (2026-12-03)
+      const named = evMen[mediaId]?.[actKey(contributionId, actId)];
+      const found: { points: number; label: string }[] = [];
+      if (withMan || named?.length) {
+        const inIt = new Set(named?.length ? named : Array.from({ length: Math.max(said ?? 0, 0) }, (_, i) => i + 1));
+        for (const m of data?.menInfo?.[sessionId] ?? []) {
+          const x = m.relationExtraId ? extraById.get(m.relationExtraId) : undefined;
+          if (inIt.has(m.position) && x) found.push({ points: x.points, label: `${x.name} · M${m.position}${m.note ? ` ${m.note}` : ""}` });
+        }
+      }
       const leads = data?.sessions[sessionId] ?? [];
-      const me = leadByContribution.get(contributionId);
-      const women = (me?.related ?? [])
-        .filter((r) => {
-          const other = leads.find((l) => l.personId === r.personId);
-          return !!other && (evidence[mediaId] ?? []).includes(actKey(other.contributionId, actId));
-        })
-        .map((r) => pts(r.extraId))
-        .filter((x): x is number => x !== undefined);
-      return relationPoints([...menRelationCandidates(withMan, evMen[mediaId]?.[actKey(contributionId, actId)], data?.menInfo?.[sessionId] ?? [], said ?? 0, pts), ...women]);
+      for (const r of leadByContribution.get(contributionId)?.related ?? []) {
+        const other = leads.find((l) => l.personId === r.personId);
+        const x = extraById.get(r.extraId);
+        if (other && x && (evidence[mediaId] ?? []).includes(actKey(other.contributionId, actId))) {
+          found.push({ points: x.points, label: `${r.role} with ${other.label.replace(/ \(.*\)$/, "")}` });
+        }
+      }
+      return found.reduce<{ points: number; label: string } | null>((best, f) => (best === null || f.points > best.points ? f : best), null);
     },
     [leadByContribution, actletById, menSaid, data, evMen, extraById, evidence],
+  );
+  const relationAt = useCallback(
+    (mediaId: string, contributionId: string, actId: string, markedActletIds: string[]) => relationOn(mediaId, contributionId, actId, markedActletIds)?.points ?? 0,
+    [relationOn],
   );
 
   const linkedOn = useCallback(
@@ -229,11 +241,12 @@ export function usePhotoIntensity(
         const lifted = (signs[item.id] ?? [])
           .filter((k) => k.startsWith(`${contributionId}:`))
           .reduce((sum, k) => sum + (signById.get(k.slice(contributionId.length + 1))?.points ?? 0), 0);
-        const related = relationAt(item.id, contributionId, actId, actlets.map((x) => x.id));
-        return [{ key, lead, act, actlets, value: act.level + actlets.reduce((sum, x) => sum + x.points, 0) + lifted + related }];
+        // The relation on it (2026-12-03), named — the hover says where points come from
+        const relation = relationOn(item.id, contributionId, actId, actlets.map((x) => x.id));
+        return [{ key, lead, act, actlets, relation, value: act.level + actlets.reduce((sum, x) => sum + x.points, 0) + lifted + (relation?.points ?? 0) }];
       });
     },
-    [evidence, marks, signs, signById, peopleOn, actById, actletById, relationAt],
+    [evidence, marks, signs, signById, peopleOn, actById, actletById, relationOn],
   );
 
   /** The links on photos as (photo, person, act, actlets) rows — for final states */
@@ -536,6 +549,14 @@ export function usePhotoIntensity(
     catalog: data.catalog,
     /** Each man of a session told apart (2026-12-03): note and relation by M-position */
     menInfoOf: (sessionId: string | null) => (sessionId ? (data.menInfo?.[sessionId] ?? []) : []),
+    /** The relation on a lead's act on a photo, named (2026-12-03) — the marks there looked up */
+    relationFor: (mediaId: string, contributionId: string, actId: string) =>
+      relationOn(
+        mediaId,
+        contributionId,
+        actId,
+        (marks[mediaId] ?? []).filter((k) => k.startsWith(`${contributionId}:`)).map((k) => k.slice(contributionId.length + 1)),
+      ),
     /** What the chosen men's relation adds on a photo of the session (2026-12-03) — the card's preview */
     menRelation: (sessionId: string | null, named: number[]) => {
       if (!sessionId || named.length === 0) return 0;
