@@ -278,6 +278,7 @@ export function SessionProductionGallery({ items: initialItems, sessionId, cover
     onOpen: openInLightbox,
     keyboardEnabled: openIndex === null && !deleteDialogOpen,
     pro: !!rating?.active,
+    onEscape: rating?.active ? rating.closePanel : undefined,
   });
 
   // The panel beside rates what is selected here, and can select photos here

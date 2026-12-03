@@ -434,6 +434,17 @@ function PanelFrame({ onClose, children }: { onClose: () => void; children: Reac
     <section
       aria-label="Intensity panel"
       data-rating-panel
+      onKeyDown={(e) => {
+        // Keys typed in the panel never page through the list or leave the page (2026-12-03);
+        // an Esc nothing inside took (the card, the search) closes the panel
+        if (e.key === "Escape") {
+          e.stopPropagation();
+          if (!e.defaultPrevented) {
+            e.preventDefault();
+            onClose();
+          }
+        } else if (e.key === "ArrowLeft" || e.key === "ArrowRight") e.stopPropagation();
+      }}
       className="space-y-3 rounded-2xl border border-white/20 bg-card/80 p-3 shadow-md backdrop-blur-md dark:border-white/10"
     >
       <header className="flex items-center justify-between">

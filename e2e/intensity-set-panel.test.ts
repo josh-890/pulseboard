@@ -156,3 +156,27 @@ test("a click opens the viewer with the picker docked, as with the panel closed;
   await tile(page, 1).click();
   await expect(page.getByTestId("lightbox-rate-panel")).toBeVisible({ timeout: 15_000 });
 });
+
+test("Esc closes the panel first, the next Esc goes back to the list; keys in the panel stay in it", async ({ page }) => {
+  // Reached from the list, so Esc on the set means "back to the list"
+  await page.goto(`/sets?type=all&q=${encodeURIComponent(RUN)}`);
+  await page.getByRole("heading", { name: `Sp set ${RUN}`, exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/sets/${SET}`));
+  const panel = page.getByRole("region", { name: "Intensity panel" });
+  await expect(panel).toBeVisible({ timeout: 20_000 });
+
+  // ← in the picker's participant row does not page to another set
+  await tile(page, 0).click({ modifiers: ["Control"] });
+  await expect(panel.getByTestId("picker-participants")).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect(page).toHaveURL(new RegExp(`/sets/${SET}`));
+
+  // Esc in the panel closes it; the selection's Esc clears, then Esc closes from the page too
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp(`/sets/${SET}`));
+  await page.keyboard.press("Escape"); // the selection
+  await page.locator("body").click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL(/\/sets(\?|$)/);
+});

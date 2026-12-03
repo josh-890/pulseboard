@@ -480,6 +480,7 @@ export function SetDetailGallery({
     keyboardEnabled:
       openIndex === null && !deleteDialogOpen && !splitDialogOpen && !pickerOpen && !isReordering,
     pro: !!rating?.active && !isReordering,
+    onEscape: rating?.active ? rating.closePanel : undefined,
   });
   const {
     selectedIds,

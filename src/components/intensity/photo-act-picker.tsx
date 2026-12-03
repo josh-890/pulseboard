@@ -230,6 +230,11 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, hideTar
       e.preventDefault();
       const s = quick[Number(e.key) - 1];
       if (s) applyQuick(s);
+    } else if (e.key === "Escape" && query) {
+      // Esc clears the search first; empty, it is the host's (the gallery panel closes)
+      e.preventDefault();
+      e.stopPropagation();
+      setQuery("");
     } else if (!query && e.key === "ArrowLeft" && onPrev) {
       e.preventDefault();
       onPrev();

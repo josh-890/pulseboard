@@ -25,6 +25,8 @@ type UseGallerySelectionArgs = {
    * Enter opens it.
    */
   pro?: boolean;
+  /** Esc with nothing selected (2026-12-03: closes the intensity panel before the page is left) */
+  onEscape?: () => void;
 };
 
 /**
@@ -34,7 +36,7 @@ type UseGallerySelectionArgs = {
  * on the image selects instead of opening; Ctrl/Cmd+A selects every visible
  * image; Esc clears.
  */
-export function useGallerySelection({ visibleOrder, onOpen, keyboardEnabled, pro = false }: UseGallerySelectionArgs) {
+export function useGallerySelection({ visibleOrder, onOpen, keyboardEnabled, pro = false, onEscape }: UseGallerySelectionArgs) {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const anchorRef = useRef<SelectionAnchor | null>(null);
 
@@ -137,7 +139,10 @@ export function useGallerySelection({ visibleOrder, onOpen, keyboardEnabled, pro
       } else if (pro && !e.metaKey && !e.ctrlKey && !e.altKey && (e.key === "ArrowRight" || e.key === "ArrowLeft") && visibleOrder.length > 0) {
         // Pro mode: the arrows move the selection — only while focus is not in the panel
         if (t?.closest("[data-rating-panel]")) return;
+        // Only when something is selected — otherwise ←/→ page through the list as always
+        if (selectedIds.size === 0) return;
         e.preventDefault();
+        e.stopPropagation();
         moveBy(e.key === "ArrowRight" ? 1 : -1);
       } else if (pro && e.key === "Enter" && anchorRef.current && selectedIds.has(anchorRef.current.id)) {
         if (t?.closest("[data-rating-panel]") || t?.closest("[data-media-id]")) return;
@@ -149,11 +154,16 @@ export function useGallerySelection({ visibleOrder, onOpen, keyboardEnabled, pro
         e.preventDefault();
         e.stopPropagation();
         clear();
+      } else if (e.key === "Escape" && onEscape) {
+        // Esc closes the panel first; the next one leaves the page as always
+        e.preventDefault();
+        e.stopPropagation();
+        onEscape();
       }
     }
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [keyboardEnabled, visibleOrder, selectedIds, selectAll, clear, pro, moveBy, onOpen]);
+  }, [keyboardEnabled, visibleOrder, selectedIds, selectAll, clear, pro, moveBy, onOpen, onEscape]);
 
   return {
     selectedIds,

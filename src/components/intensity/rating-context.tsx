@@ -37,6 +37,8 @@ type RatingContextValue = {
   register: (commands: GalleryCommands | null) => void;
   /** Called by the panel */
   selectPhotos: (ids: string[]) => void;
+  /** Esc in the gallery closes the panel first (2026-12-03) */
+  closePanel: () => void;
   movePhoto: (delta: number) => void;
 };
 
@@ -58,7 +60,7 @@ export type RatingProviderProps = {
 // rates them with the same picker as the viewer, and can select photos (a
 // person's peak, an act's evidence) in the gallery.
 export function RatingProvider({ data, cast, sessionId, setScoped = false, children }: RatingProviderProps) {
-  const { open } = useIntensityPanel();
+  const { open, setOpen } = useIntensityPanel();
   const intensity = usePhotoIntensity(data, { cast, sessionId });
   const [items, setItems] = useState<GalleryItem[]>([]);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -74,6 +76,7 @@ export function RatingProvider({ data, cast, sessionId, setScoped = false, child
   }, []);
   const selectPhotos = useCallback((ids: string[]) => commands.current?.select(ids), []);
   const movePhoto = useCallback((delta: number) => commands.current?.move(delta), []);
+  const closePanel = useCallback(() => setOpen(false), [setOpen]);
 
   const photoById = useMemo(() => new Map(items.map((it) => [it.id, it])), [items]);
   const selection = useMemo(() => items.filter((it) => selectedIds.has(it.id)), [items, selectedIds]);
@@ -96,7 +99,7 @@ export function RatingProvider({ data, cast, sessionId, setScoped = false, child
   if (!intensity) return <>{children}</>;
   return (
     <RatingContext.Provider
-      value={{ intensity, active: open, selection, photoById, peakOf, peakTiles, focusPersonId, setFocusPersonId, publish, register, selectPhotos, movePhoto }}
+      value={{ intensity, active: open, selection, photoById, peakOf, peakTiles, focusPersonId, setFocusPersonId, publish, register, selectPhotos, movePhoto, closePanel }}
     >
       {children}
     </RatingContext.Provider>
