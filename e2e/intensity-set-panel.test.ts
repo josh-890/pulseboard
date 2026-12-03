@@ -3,8 +3,8 @@ import { test, expect, type Page } from "@playwright/test";
 import { Client } from "pg";
 
 // Rating from the gallery (2026-12-02, grilling round 3 — U2): with the panel
-// open the set's gallery is a pro tool — a click selects, the panel's picker
-// rates the selection, a double-click opens the viewer with the picker docked.
+// open a click opens the viewer with the picker docked (as always, 2026-12-03);
+// Ctrl-click or the checkbox selects, and the panel's picker rates the selection.
 // Each person's peak sits on top with its photo; the peak tile wears a crown;
 // the gallery shows all · rated · unrated, sorts by level, focuses a person.
 
@@ -91,9 +91,9 @@ const tile = (page: Page, n: number) => page.locator(`[data-media-id="${PHOTOS[n
 const order = async (page: Page) =>
   (await page.locator("[data-media-id]").evaluateAll((els) => els.map((e) => e.getAttribute("data-media-id")))).map((id) => PHOTOS.findIndex((p) => p.id === id));
 
-test("a click selects (no viewer); the panel's picker rates it; the crown and the peak photo follow", async ({ page }) => {
+test("Ctrl-click selects (no viewer); the panel's picker rates it; the crown and the peak photo follow", async ({ page }) => {
   const panel = await openSet(page);
-  await tile(page, 0).click();
+  await tile(page, 0).click({ modifiers: ["Control"] });
   await expect(page.getByRole("button", { name: "Rate an act on this photo" })).toHaveCount(0);
   await expect(panel.getByTestId("picker-target")).toContainText("1 photo");
   const picker = panel.getByTestId("photo-act-picker");
@@ -109,7 +109,7 @@ test("a click selects (no viewer); the panel's picker rates it; the crown and th
   const row = panel.getByTestId("peak-row").filter({ hasText: A.name });
   await expect(row.getByLabel("peak 4")).toBeVisible();
   // Another photo selected, then the peak photo brings the selection back to it
-  await tile(page, 2).click();
+  await tile(page, 2).click({ modifiers: ["Control"] });
   await expect(tile(page, 2)).toHaveClass(/ring-2/);
   await row.getByRole("button", { name: new RegExp(`The peak photo of ${A.name}`) }).click();
   await expect(tile(page, 0)).toHaveClass(/ring-2/);
@@ -120,7 +120,7 @@ test("all · rated · unrated, and sorted by level", async ({ page }) => {
   await link(A.c, LOW.id, [0]);
   await link(A.c, HIGH.id, [1]);
   await openSet(page);
-  await tile(page, 0).click();
+  await tile(page, 0).click({ modifiers: ["Control"] });
   const filter = page.getByTestId("rated-filter").first();
   await filter.getByRole("radio", { name: "Unrated", exact: true }).click();
   await expect.poll(() => order(page)).toEqual([2]);
@@ -148,11 +148,11 @@ test("focus on a person: her photos with acts stay bright, the others dim", asyn
   await expect(tile(page, 1)).not.toHaveAttribute("data-dimmed");
 });
 
-test("a double-click opens the viewer with the picker docked; her acts show their photos", async ({ page }) => {
+test("a click opens the viewer with the picker docked, as with the panel closed; her acts show their photos", async ({ page }) => {
   await link(A.c, LOW.id, [0, 2]);
   const panel = await openSet(page);
   // Nothing selected: Ada's acts, with their photos
   await expect(panel.getByTestId("her-acts").getByTestId("act-thumbs").getByRole("button")).toHaveCount(2);
-  await tile(page, 1).dblclick();
+  await tile(page, 1).click();
   await expect(page.getByTestId("lightbox-rate-panel")).toBeVisible({ timeout: 15_000 });
 });

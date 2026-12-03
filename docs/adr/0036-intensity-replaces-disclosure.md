@@ -425,9 +425,9 @@ viewer — "it is obvious what happens here", marked now.
   rebuild (U2); the preset tables are dropped after that.
 - **U2 built (2026-12-03):** the panel beside the gallery is photo first — on top each person's peak (value, act,
   the photo it is on, "no photo"), Men on camera, the session's extras folded; below, the viewer's picker for the
-  photos selected in the gallery, or the chosen person's acts with their photos. While it is open the gallery is a
-  pro tool (click selects, Ctrl adds, ⇧ range, ←→ move, ⏎ / double-click opens the viewer with A docked; research:
-  Lightroom, Capture One, Photo Mechanic). Peak finding: a crown on each person's peak tile, sort *Level*, a person
+  photos selected in the gallery, or the chosen person's acts with their photos. While it is open a click opens the
+  viewer with A docked — first built Lightroom style (click selects), changed 2026-12-03 because the same click
+  doing two things by panel state confused (the "active vs selected" pitfall); selecting is the checkbox, Ctrl or ⇧. Peak finding: a crown on each person's peak tile, sort *Level*, a person
   focus (others dimmed), All · Rated · Unrated. The act's photo picker (`ActEvidencePicker`) and the tick list of
   every act are gone — one picker everywhere.
 - **"In set" derived from the photos (2026-12-03):** an act counts in a set when linked to one of its photos, or to

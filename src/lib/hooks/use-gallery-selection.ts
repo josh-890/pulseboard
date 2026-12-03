@@ -19,9 +19,10 @@ type UseGallerySelectionArgs = {
   /** False while a lightbox or dialog owns the keyboard. */
   keyboardEnabled: boolean;
   /**
-   * Pro mode (2026-12-02, while the intensity panel is open — Lightroom style):
-   * a click selects this one (replacing), Ctrl/Cmd adds, Shift a range; ←→ move
-   * the selection, Enter opens it. A double-click opens as always.
+   * Rating mode (2026-12-02, while the intensity panel is open): a click opens
+   * the viewer (with the picker docked) — always, even with photos selected;
+   * Ctrl/Cmd or the checkbox adds one, Shift a range; ←→ move a selection,
+   * Enter opens it.
    */
   pro?: boolean;
 };
@@ -77,15 +78,16 @@ export function useGallerySelection({ visibleOrder, onOpen, keyboardEnabled, pro
   const tileClick = useCallback(
     (id: string, e: React.MouseEvent) => {
       if (pro) {
+        // A plain click opens the viewer, as with the panel closed (2026-12-03) — selecting is Ctrl / ⇧ / the checkbox
         if (e.shiftKey && anchorRef.current) setSelectedIds((prev) => applyRange(prev, visibleOrder, { id: anchorRef.current!.id, selected: true }, id));
-        else if (e.metaKey || e.ctrlKey) toggle(id, e);
-        else selectOnly([id]);
+        else if (e.metaKey || e.ctrlKey || e.shiftKey) toggle(id, e);
+        else onOpen(id);
         return;
       }
       if (selectedIds.size > 0 || e.shiftKey || e.metaKey || e.ctrlKey) toggle(id, e);
       else onOpen(id);
     },
-    [pro, visibleOrder, selectedIds.size, toggle, selectOnly, onOpen],
+    [pro, visibleOrder, selectedIds.size, toggle, onOpen],
   );
 
   const clear = useCallback(() => {
