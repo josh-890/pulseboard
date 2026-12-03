@@ -237,6 +237,9 @@ test("a relation from the Connections is named where the value is explained — 
     const rowOf = (p: typeof A) => panel.getByTestId("peak-row").filter({ has: page.getByRole("button", { name: new RegExp(`^${p.name} \\(`) }) });
     await expect(rowOf(A).getByTestId("peak-relation")).toContainText(`Twin ${RUN} with Bel ${RUN} +1.5`);
     await expect(rowOf(B).getByTestId("peak-relation")).toContainText(`Twin ${RUN} with Ada ${RUN} +1.5`);
+    // Panel closed: the sidebar's intensity box names it too
+    await panel.getByRole("button", { name: "Close the intensity panel" }).click();
+    await expect(page.getByTestId("summary-relation").first()).toContainText(`${LOW.name} · Twin ${RUN} with`);
   } finally {
     await db.query(`DELETE FROM "PersonRelationship" WHERE "roleId" = $1`, [role]);
     await db.query(`DELETE FROM "RelationshipRole" WHERE id = $1`, [role]);

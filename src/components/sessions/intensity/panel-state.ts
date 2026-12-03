@@ -31,6 +31,8 @@ export type PanelAct = {
   men?: Record<string, number[]>;
   /** Per photo, the relations to the women doing it with her there (2026-12-03): extra ids, from the Connections */
   withWomen?: Record<string, string[]>;
+  /** The same, named — "Twin with Jana" (2026-12-03) */
+  withWomenNamed?: Record<string, { extraId: string; label: string }[]>;
 };
 export type PersonState = {
   /** The extras set on the session */
@@ -42,7 +44,7 @@ export type PersonState = {
   signs?: Record<string, string[]>;
   /** The session's men on camera and each one's relation (2026-12-03) */
   menCount?: number;
-  sessionMen?: { position: number; relationExtraId: string | null }[];
+  sessionMen?: { position: number; relationExtraId: string | null; note?: string | null }[];
 };
 export type PanelState = Record<string, PersonState>;
 
@@ -73,6 +75,14 @@ export function initialPanelState(contributions: SessionIntensity): PanelState {
               (c.related ?? [])
                 .filter((r) => byPerson.get(r.personId)?.acts.some((o) => o.actId === a.actId && o.mediaIds.includes(m)))
                 .map((r) => r.extraId),
+            ]),
+          ),
+          withWomenNamed: Object.fromEntries(
+            a.mediaIds.map((m) => [
+              m,
+              (c.related ?? [])
+                .filter((r) => byPerson.get(r.personId)?.acts.some((o) => o.actId === a.actId && o.mediaIds.includes(m)))
+                .map((r) => ({ extraId: r.extraId, label: `${r.role} with ${byPerson.get(r.personId)!.person.name}` })),
             ]),
           ),
         })),
@@ -209,4 +219,30 @@ export function personView(p: PersonState, catalog: SessionIntensityCatalog, act
       ? `Highest act: ${top.explain}`
       : "No acts ticked";
   return { ticked, total, totalExplain };
+}
+
+/**
+ * The relation that lifts an act of hers, named (2026-12-03) — the most points
+ * on any of its photos: of the men in it or the women doing it with her. Null:
+ * none. For the hovers where the value is explained.
+ */
+export function relationLabelOf(p: PersonState, act: PanelAct, catalog: SessionIntensityCatalog): { label: string; points: number } | null {
+  const byId = new Map(catalog.extras.map((e) => [e.id, e]));
+  const manActlets = new Set(catalog.scenarios.flatMap((s) => s.acts.flatMap((a) => (a.actlets ?? []).filter((x) => x.isPartner && x.name === "Man").map((x) => x.id))));
+  let best: { label: string; points: number } | null = null;
+  const consider = (label: string, extraId: string | null | undefined) => {
+    const x = extraId ? byId.get(extraId) : undefined;
+    if (x && (best === null || x.points > best.points)) best = { label, points: x.points };
+  };
+  for (const m of act.mediaIds) {
+    const named = act.men?.[m];
+    if ((act.marks?.[m] ?? []).some((id) => manActlets.has(id)) || named?.length) {
+      const inIt = new Set(named?.length ? named : Array.from({ length: p.menCount ?? 0 }, (_, i) => i + 1));
+      for (const man of p.sessionMen ?? []) {
+        if (inIt.has(man.position)) consider(`${byId.get(man.relationExtraId ?? "")?.name ?? ""} · M${man.position}${man.note ? ` ${man.note}` : ""}`, man.relationExtraId);
+      }
+    }
+    for (const w of act.withWomenNamed?.[m] ?? []) consider(w.label, w.extraId);
+  }
+  return best;
 }
