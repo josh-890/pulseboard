@@ -1,5 +1,5 @@
 import { sessionExtraIds, type ActExtraOverride } from "@/lib/intensity";
-import type { SessionIntensity } from "@/lib/services/intensity-service";
+import type { SessionIntensity, SessionManInfo } from "@/lib/services/intensity-service";
 import type { SessionIntensityCatalog } from "@/components/sessions/intensity/types";
 
 // Intensity where a photo is in hand (2026-11-28): the viewer and a gallery
@@ -32,6 +32,8 @@ export type PhotoIntensityData = {
   signs: Record<string, string[]>;
   /** Session id → men on camera (2026-12-01): men are not recorded as people — null: not said */
   men: Record<string, number | null>;
+  /** Session id → each man told apart (2026-12-03): M-position → note and relation */
+  menInfo?: Record<string, SessionManInfo[]>;
 };
 
 /** The key of one act of one lead */
@@ -50,8 +52,10 @@ export function buildPhotoIntensity(
   const signs: Record<string, string[]> = {};
   const bySession: Record<string, PhotoLead[]> = {};
   const men: Record<string, number | null> = {};
+  const menInfo: Record<string, SessionManInfo[]> = {};
   for (const s of sessions) {
     men[s.id] = s.contributions[0]?.menOnCamera ?? null;
+    menInfo[s.id] = s.contributions[0]?.men ?? [];
     bySession[s.id] = s.contributions.map((c) => {
       for (const a of c.acts) {
         for (const m of a.mediaIds) (evidence[m] ??= []).push(actKey(c.id, a.actId));
@@ -72,5 +76,5 @@ export function buildPhotoIntensity(
       };
     });
   }
-  return { catalog, sessions: bySession, evidence, marks, signs, men };
+  return { catalog, sessions: bySession, evidence, marks, signs, men, menInfo };
 }

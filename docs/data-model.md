@@ -302,6 +302,9 @@ TagGroup (domain · typicalLevel? · kind · isExclusive · color)
 - *SetActExclusion* and *IntensityPreset* / *IntensityPresetAct* / *IntensityPresetExtra* — dropped 2026-12-03
   (migration `20261203090000_intensity_drop_presets_and_set_exclusions`): "in set" is derived from the photos (an act
   counts in a set when linked to one of its photos, or to none), presets are retired (rating starts from the photo).
+- **SessionMan** (2026-12-03) — a man on camera told apart: `sessionId` (cascade), `position` (1 = M1, unique per session,
+  ≤ `Session.menOnCamera`; fewer men drop the rows beyond), `note?` (≤60), `relationExtraId?` → an `IntensityExtra` of
+  the *Relation* group (SetNull). Not a person.
 - **ContributionExtra** — an extra set for a person in a session (`SessionContribution`, cascade).
   **ContributionAct** — an act ticked for a person in a session, unique per (contribution, act) (`presetId` dropped
   2026-12-03).

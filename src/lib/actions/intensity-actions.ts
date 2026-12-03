@@ -32,6 +32,7 @@ import {
   setPersonStandingExtras,
   setStandingExtraOff,
   setSessionMenOnCamera,
+  setSessionMan,
   type EvidenceUndo,
   type PhotoSignUndo,
   type PhotoActUndo,
@@ -292,6 +293,14 @@ export async function setSessionMenOnCameraAction(sessionId: string, men: number
   return run(
     async () => sessionId,
     () => setSessionMenOnCamera(sessionId, men),
+  );
+}
+
+/** A man on camera told apart (2026-12-03): his note and relation */
+export async function setSessionManAction(sessionId: string, position: number, data: { note?: string | null; relationExtraId?: string | null }) {
+  return run(
+    async () => sessionId,
+    () => setSessionMan(sessionId, position, data),
   );
 }
 

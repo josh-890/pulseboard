@@ -13,6 +13,8 @@ export type PickerParticipantsProps = {
   others: { id: string; label: string }[];
   /** Men on camera in the session — one chip each */
   men: number;
+  /** A man's note by M-position (2026-12-03): "the blond one" — told apart on his chip */
+  manNotes?: Record<number, string | null>;
   value: Participants;
   onChange: (next: Participants) => void;
   /** One man more on camera — offered while the session has none */
@@ -43,7 +45,7 @@ export function participantKeys(leads: PhotoLead[]): Map<string, string> {
 // A letter toggles a woman, ⇧letter chooses her alone; a digit toggles a man.
 // The choice decides the column and whom a partner act is with.
 export const PickerParticipants = forwardRef<HTMLDivElement, PickerParticipantsProps>(function PickerParticipants(
-  { leads, others, men, value, onChange, onAddMan, avatarOf, onDone, focusTarget, dark },
+  { leads, others, men, manNotes, value, onChange, onAddMan, avatarOf, onDone, focusTarget, dark },
   ref,
 ) {
   const keys = participantKeys(leads);
@@ -127,10 +129,11 @@ export const PickerParticipants = forwardRef<HTMLDivElement, PickerParticipantsP
           tabIndex={-1}
           aria-pressed={value.men >= n}
           onClick={() => toggleMan(n)}
-          title={`A man on camera — ${n} toggles`}
+          title={`${manNotes?.[n] ? `${manNotes[n]} — ` : ""}a man on camera — ${n} toggles`}
           className={cn(chip(value.men >= n), "pl-2")}
         >
           M{n}
+          {manNotes?.[n] && <span className="max-w-24 truncate font-normal opacity-80">{manNotes[n]}</span>}
           <kbd className={kbd}>{n}</kbd>
         </button>
       ))}

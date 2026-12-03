@@ -180,3 +180,39 @@ test("Esc closes the panel first, the next Esc goes back to the list; keys in th
   await page.keyboard.press("Escape");
   await expect(page).toHaveURL(/\/sets(\?|$)/);
 });
+
+test("men on camera unfold: a note and a relation per man; the picker's chip shows the note", async ({ page }) => {
+  // A Relation group of our own while dev has none
+  const group = `e2e-xg-rel-${RUN}`;
+  const partner = `e2e-x-relpartner-${RUN}`;
+  const had = (await db.query(`SELECT 1 FROM "IntensityExtraGroup" WHERE name = 'Relation'`)).rowCount;
+  if (!had) {
+    await db.query(`INSERT INTO "IntensityExtraGroup" (id, name) VALUES ($1, 'Relation')`, [group]);
+    await db.query(`INSERT INTO "IntensityExtra" (id, name, points, "groupId") VALUES ($1, $2, -0.5, $3)`, [partner, `Life partner ${RUN}`, group]);
+  }
+  await db.query(`UPDATE "Session" SET "menOnCamera" = 1 WHERE id = $1`, [SESSION]);
+  try {
+    const panel = await openSet(page);
+    const men = panel.getByTestId("men-on-camera");
+    await men.getByRole("button", { name: "Men on camera — notes and relation" }).click();
+    await men.getByLabel("Note on M1").fill("the blond one");
+    await men.getByLabel("Note on M1").press("Enter");
+    if (!had) await men.getByRole("radio", { name: `M1 Life partner ${RUN}` }).click();
+    await expect
+      .poll(async () => (await db.query(`SELECT note, "relationExtraId" AS r FROM "SessionMan" WHERE "sessionId" = $1`, [SESSION])).rows)
+      .toEqual([{ note: "the blond one", r: had ? null : partner }]);
+    // The picker: M1 the blond one
+    await tile(page, 0).click({ modifiers: ["Control"] });
+    await expect(panel.getByTestId("picker-participants").getByRole("button", { name: /M1\s*the blond one/ })).toBeVisible();
+    // One man fewer: he goes with his note
+    await men.getByRole("button", { name: "One man fewer" }).click();
+    await expect.poll(async () => (await db.query(`SELECT 1 FROM "SessionMan" WHERE "sessionId" = $1`, [SESSION])).rowCount).toBe(0);
+  } finally {
+    await db.query(`DELETE FROM "SessionMan" WHERE "sessionId" = $1`, [SESSION]);
+    await db.query(`UPDATE "Session" SET "menOnCamera" = NULL WHERE id = $1`, [SESSION]);
+    if (!had) {
+      await db.query(`DELETE FROM "IntensityExtra" WHERE id = $1`, [partner]);
+      await db.query(`DELETE FROM "IntensityExtraGroup" WHERE id = $1`, [group]);
+    }
+  }
+});

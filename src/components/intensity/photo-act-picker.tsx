@@ -265,6 +265,7 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, hideTar
         leads={leads}
         others={on?.others ?? []}
         men={men}
+        manNotes={Object.fromEntries(intensity.menInfoOf(sessionId).map((m) => [m.position, m.note]))}
         value={participants}
         onChange={setParticipants}
         onAddMan={

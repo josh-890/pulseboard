@@ -18,6 +18,7 @@ import {
   setContributionsActAction,
   setContributionsExtrasAction,
   setSessionMenOnCameraAction,
+  setSessionManAction,
   setStandingExtraOffAction,
 } from "@/lib/actions/intensity-actions";
 import { applySharedExtras, countsIn, formatIntensity, overridesFor } from "@/lib/intensity";
@@ -58,6 +59,16 @@ export function SessionIntensityPanel({ sessionId, contributions, catalog }: Ses
     setSeenMen(said);
     setMen(said);
   }
+  // Each man told apart (2026-12-03): note and relation — follows the server's copy
+  const saidMen = contributions[0]?.men;
+  const [menInfo, setMenInfo] = useState(saidMen ?? []);
+  const [seenMenInfo, setSeenMenInfo] = useState(saidMen);
+  if (saidMen !== seenMenInfo) {
+    setSeenMenInfo(saidMen);
+    setMenInfo(saidMen ?? []);
+  }
+  const relationGroup = catalog.groups.find((g) => g.name === "Relation");
+  const relations = relationGroup ? catalog.extras.filter((e) => e.groupId === relationGroup.id) : [];
   const [, startTransition] = useTransition();
   const [selected, setSelected] = useState<string[]>(() => (contributions[0] ? [contributions[0].id] : []));
   const [extrasOpen, setExtrasOpen] = useState(false);
@@ -212,6 +223,22 @@ export function SessionIntensityPanel({ sessionId, contributions, catalog }: Ses
             if (!r.success) {
               toast.error(r.error ?? "Could not save");
               setMen(before);
+            }
+          });
+        }}
+        men={menInfo}
+        relations={relations}
+        onMan={(position, patch) => {
+          const before = menInfo;
+          setMenInfo((prev) => {
+            const m = prev.find((x) => x.position === position) ?? { position, note: null, relationExtraId: null };
+            return [...prev.filter((x) => x.position !== position), { ...m, ...patch }].sort((a, b) => a.position - b.position);
+          });
+          startTransition(async () => {
+            const r = await setSessionManAction(sessionId, position, patch);
+            if (!r.success) {
+              toast.error(r.error ?? "Could not save");
+              setMenInfo(before);
             }
           });
         }}

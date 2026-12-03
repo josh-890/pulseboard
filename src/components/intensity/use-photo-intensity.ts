@@ -485,6 +485,8 @@ export function usePhotoIntensity(
   if (!data) return null;
   return {
     catalog: data.catalog,
+    /** Each man of a session told apart (2026-12-03): note and relation by M-position */
+    menInfoOf: (sessionId: string | null) => (sessionId ? (data.menInfo?.[sessionId] ?? []) : []),
     /** A lead by its contribution */
     leadOf: (contributionId: string) => leadByContribution.get(contributionId) ?? null,
     photosOf,

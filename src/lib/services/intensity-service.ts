@@ -17,7 +17,29 @@ type TxClient = Prisma.TransactionClient;
 /** How many men are on camera in a session (2026-12-01) — null: not said */
 export async function setSessionMenOnCamera(sessionId: string, men: number | null) {
   if (men !== null && (!Number.isInteger(men) || men < 0 || men > 99)) throw new Error("Men on camera is a whole number from 0.");
-  await prisma.session.update({ where: { id: sessionId }, data: { menOnCamera: men } });
+  await prisma.$transaction([
+    prisma.session.update({ where: { id: sessionId }, data: { menOnCamera: men } }),
+    // Fewer men: the ones beyond go with their note (2026-12-03)
+    prisma.sessionMan.deleteMany({ where: { sessionId, position: { gt: men ?? 0 } } }),
+  ]);
+}
+
+/** A man on camera (2026-12-03): a note to tell him apart and his relation — an extra of the Relation group */
+export type SessionManInfo = { position: number; note: string | null; relationExtraId: string | null };
+
+export async function setSessionMan(sessionId: string, position: number, data: { note?: string | null; relationExtraId?: string | null }) {
+  const session = await prisma.session.findUniqueOrThrow({ where: { id: sessionId }, select: { menOnCamera: true } });
+  if (!Number.isInteger(position) || position < 1 || position > (session.menOnCamera ?? 0)) throw new Error("Count the man on camera first.");
+  if (data.relationExtraId) {
+    const extra = await prisma.intensityExtra.findUnique({ where: { id: data.relationExtraId }, select: { group: { select: { name: true } } } });
+    if (extra?.group?.name !== "Relation") throw new Error("A man's relation is an extra of the Relation group.");
+  }
+  const note = data.note === undefined ? undefined : data.note?.trim().slice(0, 60) || null;
+  await prisma.sessionMan.upsert({
+    where: { sessionId_position: { sessionId, position } },
+    create: { sessionId, position, note: note ?? null, relationExtraId: data.relationExtraId ?? null },
+    update: { ...(note !== undefined && { note }), ...(data.relationExtraId !== undefined && { relationExtraId: data.relationExtraId }) },
+  });
 }
 
 export async function getSessionIntensity(sessionId: string) {
@@ -27,7 +49,12 @@ export async function getSessionIntensity(sessionId: string) {
     select: {
       id: true,
       roleDefinition: { select: { name: true } },
-      session: { select: { menOnCamera: true } },
+      session: {
+        select: {
+          menOnCamera: true,
+          men: { orderBy: { position: "asc" }, select: { position: true, note: true, relationExtraId: true } },
+        },
+      },
       person: {
         select: {
           id: true,
@@ -70,6 +97,8 @@ export async function getSessionIntensity(sessionId: string) {
       suggestedScenarioIds: suggestScenarioIds(c.person.sexAtBirth, [...others.values()], c.session.menOnCamera ?? 0),
       // Men on camera in the session (2026-12-01) — not recorded as people; null: not said
       menOnCamera: c.session.menOnCamera,
+      // Each man told apart (2026-12-03): note and relation
+      men: c.session.men as SessionManInfo[],
       extraIds: c.intensityExtras.map((e) => e.extraId),
       // The person's standing extras (2026-11-30): inherited here unless switched off
       standing: c.person.intensityStandingExtras.map((e) => ({ extraId: e.extraId, off: c.standingExtrasOff.some((o) => o.extraId === e.extraId) })),
