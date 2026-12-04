@@ -101,6 +101,17 @@ test("the card sets Region, Exposure and Details in one ⏎ — stored checked, 
   await expect(card.getByRole("radio", { name: "Details XL" })).toHaveAttribute("data-suggested", "true");
   await expect(card.getByRole("radio", { name: "Details XXS" })).toHaveAttribute("title", "XXS — The subject a detail of a wide scene — the figure small in the frame");
 
+  // One click chooses on a line not yet active — the options do not shift under the pointer
+  const m = card.getByRole("radio", { name: "Details M" });
+  const before = await m.boundingBox();
+  await page.mouse.move(before!.x + before!.width / 2, before!.y + before!.height / 2);
+  await page.mouse.down();
+  expect(await m.boundingBox()).toEqual(before);
+  await page.mouse.up();
+  await expect(m).toHaveAttribute("aria-checked", "true");
+  await card.focus();
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowUp");
   // Delta (digit 3) ticks Pussy and Anus too; then Exposure Emphasised (digit 3), Details XL (digit 6)
   await page.keyboard.press("3");
   await expect(card.getByRole("checkbox", { name: "Region Anus" })).toHaveAttribute("aria-checked", "true");

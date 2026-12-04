@@ -442,7 +442,8 @@ export function ActDetailCard({ intensity, items, participants, actId, start, pe
                   className={optionClass(on, o.suggested)}
                   data-suggested={o.suggested || undefined}
                 >
-                  {i === at && digit <= 9 && <kbd className={cn("font-mono text-[9px]", muted)}>{digit}</kbd>}
+                  {/* Always laid out, shown on the active line only — a digit appearing on mousedown shifted the options, so the first click missed (2026-12-04) */}
+                  {digit <= 9 && <kbd aria-hidden className={cn("font-mono text-[9px]", muted, i !== at && "invisible")}>{digit}</kbd>}
                   {o.icon}
                   {o.label}
                   {o.points !== undefined && o.points !== 0 && <span className={cn("text-[10px] tabular-nums", muted)}>{formatPoints(o.points)}</span>}
