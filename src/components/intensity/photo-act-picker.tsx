@@ -28,6 +28,7 @@ import type { PhotoLead } from "./photo-intensity";
 import { ActDetailCard, type CardStart } from "./act-detail-card";
 import { PhotoActStates } from "./photo-act-states";
 import { PickerParticipants } from "./picker-participants";
+import { ActAnchorPreview } from "./act-anchor-preview";
 
 export type PhotoActPickerProps = {
   intensity: PhotoIntensity;
@@ -76,6 +77,27 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, hideTar
   const whoRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const needWho = participants.women.length === 0;
+
+  // S4 (2026-12-04): resting on an act — the pointer, or ↑↓ — shows its anchors beside the list
+  const [peek, setPeek] = useState<{ actId: string; rect: { top: number; left: number; right: number } } | null>(null);
+  const peekTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  function unpeek() {
+    if (peekTimer.current) clearTimeout(peekTimer.current);
+    peekTimer.current = null;
+    setPeek(null);
+  }
+  function peekAt(i: number, actId: string, delay: number) {
+    if (peekTimer.current) clearTimeout(peekTimer.current);
+    peekTimer.current = setTimeout(() => {
+      const el = listRef.current?.querySelector<HTMLElement>(`[data-row="${i}"] button`);
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      setPeek({ actId, rect: { top: r.top, left: r.left, right: r.right } });
+    }, delay);
+  }
+  useEffect(() => () => {
+    if (peekTimer.current) clearTimeout(peekTimer.current);
+  }, []);
 
   // New photos in hand (opening, paging): the focus where it is needed — on ① while nobody is chosen.
   // Only then: choosing her with a letter must not move it (the next letter adds the next one).
@@ -185,6 +207,7 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, hideTar
   }
 
   function choose(row: Row, forceCard = false) {
+    unpeek();
     if (participants.women.length === 0) {
       toast.message("Who takes part? Choose her first");
       whoRef.current?.focus();
@@ -227,6 +250,7 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, hideTar
   }
 
   function openState(s: FinalState) {
+    unpeek();
     const man = s.parts.some((p) => p.actletIds.some((id) => intensity.actletById.get(id)?.isPartner && intensity.actletById.get(id)?.name === "Man"));
     const p: Participants = { women: s.parts.map((x) => x.personId), men: man ? Math.max(1, participants.men) : 0 };
     setParticipants(p);
@@ -236,11 +260,19 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, hideTar
   function onKey(e: React.KeyboardEvent<HTMLInputElement>) {
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      setActive(Math.min(at + 1, rows.length - 1));
+      const next = Math.min(at + 1, rows.length - 1);
+      setActive(next);
+      if (rows[next]) peekAt(next, rows[next]!.actId, peek ? 150 : 600);
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
-      if (at === 0 && !q) whoRef.current?.focus();
-      else setActive(Math.max(at - 1, 0));
+      if (at === 0 && !q) {
+        unpeek();
+        whoRef.current?.focus();
+      } else {
+        const next = Math.max(at - 1, 0);
+        setActive(next);
+        if (rows[next]) peekAt(next, rows[next]!.actId, peek ? 150 : 600);
+      }
     } else if (e.key === "Enter") {
       e.preventDefault();
       const row = rows[at];
@@ -343,7 +375,9 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, hideTar
               onChange={(e) => {
                 setQuery(e.target.value);
                 setActive(0);
+                unpeek();
               }}
+              onBlur={unpeek}
               onKeyDown={onKey}
               placeholder={needWho ? "Who takes part? (letters above)" : "Find an act…"}
               aria-label="Find an act"
@@ -390,7 +424,7 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, hideTar
             </section>
           )}
 
-          <ul id="photo-act-rows" ref={listRef} role="listbox" aria-label="Acts" className="max-h-80 space-y-px overflow-y-auto">
+          <ul id="photo-act-rows" ref={listRef} role="listbox" aria-label="Acts" className="max-h-80 space-y-px overflow-y-auto" onMouseLeave={unpeek} onScroll={unpeek}>
             {q && rows.length === 0 && <li className={cn("px-1 py-2 text-xs", muted)}>No act matches “{query}”.</li>}
             {!q && needWho && <li className={cn("px-1 py-2 text-xs", muted)}>Choose who takes part — the column follows.</li>}
             {rows.map((row, i) => {
@@ -415,6 +449,7 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, hideTar
                     type="button"
                     tabIndex={-1}
                     onMouseMove={() => setActive(i)}
+                    onMouseEnter={() => peekAt(i, row.actId, peek ? 150 : 400)}
                     onClick={() => choose(row)}
                     aria-label={`${act.name}${row.via ? ` · ${row.via.label}` : ""}`}
                     title={act.description ?? undefined}
@@ -448,6 +483,10 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, hideTar
             {quick.length ? "1–9 as before · " : ""}⏎ set · ⇧⏎ card · ↑ who · ← → photo · Esc
           </p>
         </>
+      )}
+
+      {peek && !openCard && intensity.actById.get(peek.actId) && (
+        <ActAnchorPreview actId={peek.actId} actName={intensity.actById.get(peek.actId)!.name} rect={peek.rect} max={intensity.catalog.max} />
       )}
 
       {first && items.length === 1 && <PhotoActStates intensity={intensity} item={first} onOpen={openState} dark={dark} />}

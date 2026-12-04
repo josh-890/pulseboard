@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { atlasBands, atlasByPerson, comboKey, orderBands, type AtlasLink } from "@/lib/intensity-atlas";
+import { atlasBands, atlasByPerson, comboKey, orderBands, pickerAnchors, type AtlasLink } from "@/lib/intensity-atlas";
 
 const act = { name: "Pose", level: 3 };
 const actlets = [
@@ -54,5 +54,32 @@ describe("atlasByPerson", () => {
       ["Ann", ["m1@", "m2@b"]],
       ["Zoe", ["m1@"]],
     ]);
+  });
+});
+
+describe("pickerAnchors", () => {
+  it("shows the anchors of every band, rising, at most max", () => {
+    const links = [link("m1", "p", ["g"], true), link("m2", "p"), link("m3", "q", [], true), link("m4", "q", ["b"], true)];
+    expect(pickerAnchors(act, actlets, links).map((a) => [a.mediaItemId, a.actletNames, a.level, a.sample])).toEqual([
+      ["m3", [], 3, false],
+      ["m4", ["Arched"], 3.5, false],
+      ["m1", ["giving"], 4, false],
+    ]);
+    expect(pickerAnchors(act, actlets, links, 2).map((a) => a.mediaItemId)).toEqual(["m3", "m4"]);
+  });
+
+  it("without an anchor: up to three recent photos as samples, each once", () => {
+    const links = [link("m1", "p", ["g"]), link("m1", "q", ["g"]), link("m2", "p"), link("m3", "p", ["a"]), link("m4", "p")];
+    const got = pickerAnchors(act, actlets, links);
+    expect(got.map((a) => [a.mediaItemId, a.sample])).toEqual([
+      ["m1", true],
+      ["m2", true],
+      ["m3", true],
+    ]);
+    expect(got[0]!.personIds).toEqual(["p", "q"]);
+  });
+
+  it("nothing rated: nothing to show", () => {
+    expect(pickerAnchors(act, actlets, [])).toEqual([]);
   });
 });

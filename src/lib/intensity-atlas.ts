@@ -128,3 +128,49 @@ export function atlasByPerson(
     .map(([personId, tiles]) => ({ personId, name: nameOf(personId), tiles }))
     .sort((x, y) => x.name.localeCompare(y.name));
 }
+
+/** A photo the act picker shows on hover (S4, 2026-12-04): a band's anchor, or a recent sample */
+export type PickerAnchor = {
+  mediaItemId: string;
+  personIds: string[];
+  /** The band's actlets, without the act — empty for the act alone */
+  actletNames: string[];
+  level: number;
+  /** No anchor set for the act yet: a recent photo stands in */
+  sample: boolean;
+};
+
+/**
+ * What the act picker shows on hover: the anchors of every band, by rising
+ * level, at most `max`; without any anchor up to three recent photos as samples
+ * (links come newest first — the Level wall does the same).
+ */
+export function pickerAnchors(
+  act: { name: string; level: number },
+  actlets: { id: string; name: string; points: number; group?: { isRegion: boolean } | null }[],
+  links: AtlasLink[],
+  max = 6,
+): PickerAnchor[] {
+  const bands = atlasBands(act, actlets, links);
+  const bandOf = new Map(bands.map((b) => [b.key, b]));
+  const pick = (t: AtlasTile, band: AtlasBand, sample: boolean): PickerAnchor => ({
+    mediaItemId: t.mediaItemId,
+    personIds: t.personIds,
+    actletNames: band.actletNames,
+    level: band.level,
+    sample,
+  });
+  const anchors = bands.flatMap((b) => b.tiles.filter((t) => t.isAnchor).map((t) => pick(t, b, false)));
+  if (anchors.length) return anchors.slice(0, max);
+  const seen = new Set<string>();
+  const samples: PickerAnchor[] = [];
+  for (const l of links) {
+    if (samples.length >= 3) break;
+    const band = bandOf.get(comboKey(l.actletIds));
+    const tile = band?.tiles.find((t) => t.mediaItemId === l.mediaItemId);
+    if (!band || !tile || seen.has(tile.mediaItemId)) continue;
+    seen.add(tile.mediaItemId);
+    samples.push(pick(tile, band, true));
+  }
+  return samples;
+}

@@ -42,6 +42,7 @@ import {
   type PhotoStateUndo,
 } from "@/lib/services/intensity-service";
 import { prisma } from "@/lib/db";
+import { getActAnchors, type ActAnchorPhoto } from "@/lib/services/intensity-atlas-service";
 import { getIntensityCatalog } from "@/lib/services/intensity-catalog-service";
 import { sessionIntensityCatalog } from "@/components/sessions/intensity/catalog-view";
 import { buildPhotoIntensity, type PhotoIntensityData } from "@/components/intensity/photo-intensity";
@@ -409,6 +410,18 @@ export async function confirmExposureAction(links: { contributionActId: string; 
     } catch (err) {
       console.error("intensity", err);
       return { success: false, error: err instanceof Error ? err.message : "Unexpected error" };
+    }
+  });
+}
+
+/** The act picker's hover preview (S4): the act's anchors, or recent samples */
+export async function getActAnchorsAction(actId: string): Promise<ActAnchorPhoto[]> {
+  return withTenantFromHeaders(async () => {
+    try {
+      return await getActAnchors(actId);
+    } catch (err) {
+      console.error("intensity", err);
+      return [];
     }
   });
 }
