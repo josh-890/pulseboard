@@ -15,6 +15,7 @@ import {
   type ActExtraOverride,
   type IntensityExtraRef,
 } from "@/lib/intensity";
+import { presentationLabel } from "@/lib/intensity-presentation";
 
 export type Participants = {
   /** The chosen women, by person id */
@@ -95,8 +96,8 @@ export function sideActletIds(side: Side, sides: { giving: string; receiving: st
   return side === "both" ? [sides.giving, sides.receiving] : [sides[side]];
 }
 
-/** One person's part in a final state: who, and the actlets marked for the act on the photo */
-export type StatePart = { personId: string; actletIds: string[] };
+/** One person's part in a final state: who, the actlets marked for the act on the photo, and its presentation there (2026-12-04) */
+export type StatePart = { personId: string; actletIds: string[]; exposure?: number | null; details?: number | null };
 
 /** An act as it stands on a photo: the act, and each participant's actlets — what the tile's hover names */
 export type FinalState = { actId: string; parts: StatePart[] };
@@ -105,7 +106,7 @@ export type FinalState = { actId: string; parts: StatePart[] };
 export function finalStateKey(s: FinalState): string {
   const parts = [...s.parts]
     .sort((a, b) => a.personId.localeCompare(b.personId))
-    .map((p) => `${p.personId}=${[...p.actletIds].sort().join("+")}`);
+    .map((p) => `${p.personId}=${[...p.actletIds].sort().join("+")}${p.exposure != null || p.details != null ? `@${p.exposure ?? ""},${p.details ?? ""}` : ""}`);
   return `${s.actId}|${parts.join(",")}`;
 }
 
@@ -113,12 +114,15 @@ export function finalStateKey(s: FinalState): string {
  * The final states on photos: per photo, each act with everyone linked to it
  * there and their marks. `links` are (photo, person, act, actlets) rows.
  */
-export function finalStatesOf(links: { mediaId: string; personId: string; actId: string; actletIds: string[] }[]): Map<string, FinalState[]> {
+export function finalStatesOf(
+  links: { mediaId: string; personId: string; actId: string; actletIds: string[]; exposure?: number | null; details?: number | null }[],
+): Map<string, FinalState[]> {
   const byPhoto = new Map<string, Map<string, FinalState>>();
   for (const l of links) {
     const acts = byPhoto.get(l.mediaId) ?? new Map<string, FinalState>();
     const s = acts.get(l.actId) ?? { actId: l.actId, parts: [] };
-    if (!s.parts.some((p) => p.personId === l.personId)) s.parts.push({ personId: l.personId, actletIds: [...l.actletIds] });
+    if (!s.parts.some((p) => p.personId === l.personId))
+      s.parts.push({ personId: l.personId, actletIds: [...l.actletIds], ...(l.exposure != null || l.details != null ? { exposure: l.exposure ?? null, details: l.details ?? null } : {}) });
     acts.set(l.actId, s);
     byPhoto.set(l.mediaId, acts);
   }
@@ -173,6 +177,9 @@ export function finalStateLabel(
     who = parts.map((p) => p.name).join(", ") + (man ? " + Man" : "");
   }
   const rest = [...new Map(parts.flatMap((p) => p.rest).map((x) => [x.id, x.name])).values()];
+  // The presentation (2026-12-04): "Emphasised · XL", as the first part with one says it
+  const shown = presentationLabel(s.parts.find((p) => p.exposure != null || p.details != null));
+  if (shown) rest.push(shown);
   return `${who} ${actName}${rest.length ? ` · ${rest.join(" · ")}` : ""}`;
 }
 

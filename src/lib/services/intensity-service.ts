@@ -1,4 +1,4 @@
-import { parseMatrix, presentationPoints, type Presentation } from "@/lib/intensity-presentation";
+import { clampGrade, DETAILS_SIZES, EXPOSURE_GRADES, parseMatrix, presentationPoints, type Presentation } from "@/lib/intensity-presentation";
 import { prisma } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
 import { actletBonus, menRelationCandidates, overridesFor, relationPoints, sessionExtraIds, signPoints, suggestScenarioIds } from "@/lib/intensity";
@@ -418,7 +418,11 @@ export async function applyActletToPhotos(personIds: string[], actletId: string,
 
 /** One person's part: the act, and exactly the actlets of it to carry on the photos */
 /** `men`: the men taking part by M-position (2026-12-03) — empty or absent: all of the session's */
-export type PhotoStateEntry = { personId: string; actId: string; actletIds: string[]; men?: number[] };
+/**
+ * `exposure` / `details` (2026-12-04): the presentation on the photos — absent:
+ * left as it is; null: not said. Setting it marks it checked.
+ */
+export type PhotoStateEntry = { personId: string; actId: string; actletIds: string[]; men?: number[]; exposure?: number | null; details?: number | null };
 
 /** What setting a final state changed — enough to take it back */
 export type PhotoStateUndo = {
@@ -427,6 +431,8 @@ export type PhotoStateUndo = {
   added: { contributionActId: string; mediaItemId: string; actletId: string }[];
   /** The men an evidence photo named before (2026-12-03) */
   men?: { contributionActId: string; mediaItemId: string; men: number[] }[];
+  /** The presentation an evidence photo had before (2026-12-04) */
+  shown?: { contributionActId: string; mediaItemId: string; exposure: number | null; details: number | null; exposureChecked: boolean }[];
   removed: { contributionActId: string; mediaItemId: string; actletId: string }[];
 };
 
@@ -439,7 +445,7 @@ export type PhotoStateUndo = {
  */
 export async function setPhotoActState(entries: PhotoStateEntry[], mediaItemIds: string[]) {
   return prisma.$transaction(async (tx) => {
-    const undo: PhotoStateUndo = { acts: [], ticks: [], added: [], removed: [], men: [] };
+    const undo: PhotoStateUndo = { acts: [], ticks: [], added: [], removed: [], men: [], shown: [] };
     const sessionIds = new Set<string>();
     for (const e of entries) {
       const r = await applyActToPhotosInTx(tx, [e.personId], e.actId, mediaItemIds);
@@ -455,12 +461,26 @@ export async function setPhotoActState(entries: PhotoStateEntry[], mediaItemIds:
             undo.ticks.push({ contributionActId, actletId });
           }
         }
-        const evidence = await tx.contributionActMedia.findMany({ where: { contributionActId, mediaItemId: { in: mediaItemIds } }, select: { mediaItemId: true, men: true } });
+        const evidence = await tx.contributionActMedia.findMany({
+          where: { contributionActId, mediaItemId: { in: mediaItemIds } },
+          select: { mediaItemId: true, men: true, exposure: true, details: true, exposureChecked: true },
+        });
         const men = [...new Set(e.men ?? [])].filter((n) => Number.isInteger(n) && n > 0).sort((a, b) => a - b);
-        for (const { mediaItemId, men: before } of evidence) {
+        const said = e.exposure !== undefined || e.details !== undefined;
+        const exposure = e.exposure === undefined ? undefined : clampGrade(e.exposure, EXPOSURE_GRADES.length);
+        const details = e.details === undefined ? undefined : clampGrade(e.details, DETAILS_SIZES.length);
+        for (const { mediaItemId, men: before, ...was } of evidence) {
           if (before.join() !== men.join()) {
             await tx.contributionActMedia.update({ where: { contributionActId_mediaItemId: { contributionActId, mediaItemId } }, data: { men } });
             undo.men!.push({ contributionActId, mediaItemId, men: before });
+          }
+          // The presentation as said — and looked at (2026-12-04)
+          if (said) {
+            const next = { exposure: exposure === undefined ? was.exposure : exposure, details: details === undefined ? was.details : details, exposureChecked: true };
+            if (next.exposure !== was.exposure || next.details !== was.details || !was.exposureChecked) {
+              await tx.contributionActMedia.update({ where: { contributionActId_mediaItemId: { contributionActId, mediaItemId } }, data: next });
+              undo.shown!.push({ contributionActId, mediaItemId, ...was });
+            }
           }
           const marks = await tx.contributionActMediaActlet.findMany({ where: { contributionActId, mediaItemId }, select: { actletId: true } });
           const had = new Set(marks.map((m) => m.actletId));
@@ -488,6 +508,7 @@ export async function undoSetPhotoActState(undo: PhotoStateUndo) {
     if (undo.removed.length) await tx.contributionActMediaActlet.createMany({ data: undo.removed, skipDuplicates: true });
     for (const t of undo.ticks) await tx.contributionActActlet.deleteMany({ where: t });
     for (const m of undo.men ?? []) await tx.contributionActMedia.updateMany({ where: { contributionActId: m.contributionActId, mediaItemId: m.mediaItemId }, data: { men: m.men } });
+    for (const { contributionActId, mediaItemId, ...was } of undo.shown ?? []) await tx.contributionActMedia.updateMany({ where: { contributionActId, mediaItemId }, data: was });
   });
   for (const a of [...undo.acts].reverse()) await undoApplyActToPhotos(a);
 }

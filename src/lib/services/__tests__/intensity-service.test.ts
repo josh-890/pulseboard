@@ -40,7 +40,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  const persons = [ids.anna, ids.bea, ids.carl, ids.dora, ids.erin, ids.fay, ids.gina, ids.hana, ids.ines, ids.jana].filter(Boolean) as string[];
+  const persons = [ids.anna, ids.bea, ids.carl, ids.dora, ids.erin, ids.fay, ids.gina, ids.hana, ids.ines, ids.jana, ids.kim].filter(Boolean) as string[];
   await prisma.sessionContribution.deleteMany({ where: { personId: { in: persons } } });
   await prisma.mediaItem.deleteMany({ where: { filename: { startsWith: RUN } } });
   await prisma.session.deleteMany({ where: { name: { startsWith: RUN } } });
@@ -559,6 +559,38 @@ describe("presentation (2026-12-04, round 4)", () => {
       await prisma.contributionAct.deleteMany({ where: { contributionId: c } });
       await prisma.intensityAct.deleteMany({ where: { id: { in: [showing, stim] } } });
       await prisma.intensityLadder.deleteMany({ where: { id: { in: [ladder, weak] } } });
+    }
+  });
+});
+
+describe("presentation set from the card (2026-12-04)", () => {
+  it("stores Exposure and Details checked, leaves them when not said, and the undo puts them back", async () => {
+    const { setPhotoActState, undoSetPhotoActState } = await import("@/lib/services/intensity-service");
+    await person("kim", "female");
+    const s = (await prisma.session.create({ data: { name: `${RUN} card` } })).id;
+    const c = (await prisma.sessionContribution.create({ data: { sessionId: s, personId: ids.kim!, roleDefinitionId: "crd_model" } })).id;
+    const act = (await prisma.intensityAct.create({ data: { scenarioId: ids.scenario!, name: "card act", level: 2 } })).id;
+    const photo = (
+      await prisma.mediaItem.create({ data: { sessionId: s, mediaType: "PHOTO", filename: `${RUN}-card.jpg`, mimeType: "image/jpeg", size: 1, originalWidth: 1, originalHeight: 1 } })
+    ).id;
+    const row = async () =>
+      prisma.contributionActMedia.findFirstOrThrow({ where: { mediaItemId: photo, contributionAct: { contributionId: c } }, select: { exposure: true, details: true, exposureChecked: true, contributionActId: true } });
+    try {
+      await setPhotoActState([{ personId: ids.kim!, actId: act, actletIds: [] }], [photo]);
+      const { contributionActId } = await row();
+      // As the migration leaves it: provisional, unchecked
+      await prisma.contributionActMedia.update({ where: { contributionActId_mediaItemId: { contributionActId, mediaItemId: photo } }, data: { exposure: 3, exposureChecked: false } });
+      // Not said: left as it is
+      await setPhotoActState([{ personId: ids.kim!, actId: act, actletIds: [] }], [photo]);
+      expect(await row()).toMatchObject({ exposure: 3, details: null, exposureChecked: false });
+      // Said: stored and checked
+      const r = await setPhotoActState([{ personId: ids.kim!, actId: act, actletIds: [], exposure: 2, details: 5 }], [photo]);
+      expect(await row()).toMatchObject({ exposure: 2, details: 5, exposureChecked: true });
+      await undoSetPhotoActState(r.undo);
+      expect(await row()).toMatchObject({ exposure: 3, details: null, exposureChecked: false });
+    } finally {
+      await prisma.contributionAct.deleteMany({ where: { contributionId: c } });
+      await prisma.intensityAct.delete({ where: { id: act } });
     }
   });
 });

@@ -21,6 +21,7 @@ import {
 import { ladderColor } from "@/lib/intensity-ladders";
 import type { GalleryItem } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { presentationPoints } from "@/lib/intensity-presentation";
 import type { PhotoIntensity, StateEntry } from "./use-photo-intensity";
 import type { PhotoLead } from "./photo-intensity";
 import { ActDetailCard, type CardStart } from "./act-detail-card";
@@ -131,7 +132,15 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, hideTar
   const stateValue = (s: FinalState) => {
     const act = intensity.actById.get(s.actId);
     if (!act) return 0;
-    return act.level + Math.max(0, ...s.parts.map((p) => p.actletIds.reduce((sum, id) => sum + (intensity.actletById.get(id)?.points ?? 0), 0)));
+    return (
+      act.level +
+      Math.max(
+        0,
+        ...s.parts.map(
+          (p) => p.actletIds.reduce((sum, id) => sum + (intensity.actletById.get(id)?.points ?? 0), 0) + presentationPoints(act.presentation?.matrix, p.exposure, p.details),
+        ),
+      )
+    );
   };
   const labelOf = (s: FinalState) =>
     finalStateLabel(s, intensity.actById.get(s.actId)?.name ?? "?", (id) => nameOf(leads.find((l) => l.personId === id)?.label ?? id), (id) => intensity.actletById.get(id));
@@ -142,7 +151,12 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, hideTar
   const onPhoto = new Set(first ? intensity.statesOn(first).map(finalStateKey) : []);
 
   function applyQuick(s: FinalState) {
-    intensity.commit(items, s.parts.map((p) => ({ personId: p.personId, actId: s.actId, actletIds: p.actletIds, men: menNow })), labelOf(s));
+    intensity.commit(
+      items,
+      // … with its presentation (2026-12-04)
+      s.parts.map((p) => ({ personId: p.personId, actId: s.actId, actletIds: p.actletIds, men: menNow, exposure: p.exposure ?? null, details: p.details ?? null })),
+      labelOf(s),
+    );
   }
 
   /** The card's start for an act: what stands on the photo for these women, else the actlet the search found */

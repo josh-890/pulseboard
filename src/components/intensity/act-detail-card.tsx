@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, Check } from "lucide-react";
 import { IntensityValue } from "./intensity-value";
+import { DetailsSizeIcon } from "./details-size-icon";
+import { DETAILS_SIZES, EXPOSURE_CLEAR, EXPOSURE_GRADES, presentationLabel, presentationPoints } from "@/lib/intensity-presentation";
 import { actValue, effectiveExtras, extrasForScenario, formatPoints } from "@/lib/intensity";
 import {
   directionMode,
@@ -39,12 +41,15 @@ export type ActDetailCardProps = {
   dark?: boolean;
 };
 
-type Option = { id: string | null; label: string; points?: number; suggested?: boolean };
+type Option = { id: string | null; label: string; points?: number; suggested?: boolean; icon?: ReactNode; title?: string };
 type Line =
-  | { key: string; kind: "radio"; label: string; options: Option[]; value: string | null; required?: boolean; set: (v: string | null) => void }
+  | { key: string; kind: "radio"; label: string; options: Option[]; value: string | null; required?: boolean; hint?: string; set: (v: string | null) => void }
   | { key: string; kind: "multi"; label: string; options: Option[]; value: Set<string>; set: (v: Set<string>) => void };
 
 const nameOf = (label: string) => label.replace(/ \(.*\)$/, "");
+
+/** A Composer camera tag on the photo suggests a Details size (2026-12-04) */
+const DETAILS_BY_TAG: Record<string, number> = { "full-body": 1, "close-up": 5, macro: 6 };
 
 // ③ The act's detail card (2026-12-02, grilling round 3): in place of the list,
 // one fixed line per dimension — the direction first (when the act has sides),
@@ -90,6 +95,16 @@ export function ActDetailCard({ intensity, items, participants, actId, start, pe
     signsNow.set(w, new Set(first && lead ? intensity.signsOn(first, lead.contributionId).map((x) => x.id) : []));
   }
   const [signPick, setSignPick] = useState<Map<string, Set<string>>>(() => new Map(signsNow));
+  // Presentation (2026-12-04): Exposure and Details, as on the first photo for the first woman
+  const shown = act.presentation ?? null;
+  const firstLead = leads.find((l) => l.personId === women[0]);
+  const shownNow = first && firstLead ? intensity.shownOn(first.id, firstLead.contributionId, actId) : null;
+  const [exposure, setExposure] = useState<number>(shownNow?.exposure ?? EXPOSURE_CLEAR);
+  const [details, setDetails] = useState<number | null>(shownNow?.details ?? null);
+  const detailsSuggested = (() => {
+    const sizes = items.map((it) => Math.max(-1, ...(it.tags ?? []).map((t) => DETAILS_BY_TAG[t.name] ?? -1)));
+    return sizes.length > 0 && sizes.every((x) => x === sizes[0]) && sizes[0]! >= 0 ? sizes[0]! : null;
+  })();
   const [at, setAt] = useState(0);
   const [missing, setMissing] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -135,12 +150,41 @@ export function ActDetailCard({ intensity, items, participants, actId, start, pe
       });
     }
   }
+  const presentationLines = (): Line[] =>
+    shown
+      ? [
+          {
+            key: "exposure",
+            kind: "radio",
+            label: "Exposure",
+            options: EXPOSURE_GRADES.map((g, i) => ({ id: `e${i}`, label: g, title: shown.anchors?.[i] })),
+            value: `e${exposure}`,
+            hint: shown.anchors?.[exposure],
+            set: (v) => setExposure(v ? Number(v.slice(1)) : EXPOSURE_CLEAR),
+          },
+          {
+            key: "details",
+            kind: "radio",
+            label: "Details",
+            options: [
+              { id: null, label: "—", title: "Not said — counts as M" },
+              ...DETAILS_SIZES.map((d, i) => ({ id: `d${i}`, label: d, icon: <DetailsSizeIcon size={i} />, suggested: detailsSuggested === i && details === null, title: d })),
+            ],
+            value: details === null ? null : `d${details}`,
+            set: (v) => setDetails(v ? Number(v.slice(1)) : null),
+          },
+        ]
+      : [];
+  // Exposure and Details follow the Region, or come first among the refinements
+  if (!groups.some(([, g]) => g.name === "Region")) lines.push(...presentationLines());
   for (const [gid, g] of groups) {
+    const region = g.name === "Region";
     lines.push({
       key: `group:${gid}`,
       kind: "radio",
       label: g.name,
-      options: [{ id: null, label: "—" }, ...g.actlets.map((x) => ({ id: x.id, label: x.name, points: x.points, suggested: suggestedOf(x) }))],
+      // The Region's unmarked default is Pussy (2026-12-04)
+      options: [{ id: null, label: region ? "Pussy" : "—" }, ...g.actlets.map((x) => ({ id: x.id, label: x.name, points: x.points, suggested: suggestedOf(x) }))],
       value: g.actlets.find((x) => chosen.has(x.id))?.id ?? null,
       set: (v) =>
         setChosen((prev) => {
@@ -149,6 +193,7 @@ export function ActDetailCard({ intensity, items, participants, actId, start, pe
           return next;
         }),
     });
+    if (region) lines.push(...presentationLines());
   }
   for (const x of loose) {
     lines.push({
@@ -233,7 +278,9 @@ export function ActDetailCard({ intensity, items, participants, actId, start, pe
     const own = ex.selected.filter((id) => !lead.extraIds.includes(id)).map((extraId) => ({ extraId, mode: "ADD" as const }));
     const drop = lead.extraIds.filter((id) => !ex.selected.includes(id)).map((extraId) => ({ extraId, mode: "DROP" as const }));
     const { counted } = extrasForScenario(effectiveExtras(inherited, [...own, ...drop], byId), act.scenarioId);
-    return actValue(act.level + pts + signPts, counted, intensity.catalog.max);
+    // … and the presentation through the ladder's matrix (2026-12-04)
+    const shownPts = presentationPoints(shown?.matrix, exposure, details);
+    return actValue(act.level + pts + signPts + shownPts, counted, intensity.catalog.max);
   };
 
   function commit() {
@@ -242,7 +289,8 @@ export function ActDetailCard({ intensity, items, participants, actId, start, pe
       setAt(0);
       return;
     }
-    const entries: StateEntry[] = women.map((w) => ({ personId: w, actId, actletIds: actletIdsOf(w) }));
+    const said = shown ? { exposure: exposure === EXPOSURE_CLEAR ? null : exposure, details } : {};
+    const entries: StateEntry[] = women.map((w) => ({ personId: w, actId, actletIds: actletIdsOf(w), ...said }));
     if (cnd) {
       const to = women.filter((w) => sideOf(w) !== "giving");
       for (const w of to.length ? to : women) entries.push({ personId: w, actId: cnd, actletIds: [] });
@@ -254,6 +302,8 @@ export function ActDetailCard({ intensity, items, participants, actId, start, pe
     });
     const who = mode === "sentence" && sentence ? lines[0]!.options.find((o) => o.id === sentence)!.label : women.map((w) => nameById.get(w)).join(", ") + (participants.men ? " + Man" : "");
     const extras = [...chosen].map((id) => intensity.actletById.get(id)?.name).filter(Boolean);
+    const presented = shown ? presentationLabel({ exposure, details }) : "";
+    if (presented) extras.push(presented);
     onCommit(entries, signChanges, `${who} ${act.name}${extras.length ? ` · ${extras.join(" · ")}` : ""}`);
   }
 
@@ -346,17 +396,23 @@ export function ActDetailCard({ intensity, items, participants, actId, start, pe
                     else if (o.id) toggleSign(line, o.id);
                     ref.current?.focus();
                   }}
-                  title={o.suggested ? "Suggested — the photo carries its tags" : undefined}
+                  title={o.suggested ? "Suggested — the photo carries its tags" : o.title}
                   className={optionClass(on, o.suggested)}
                   data-suggested={o.suggested || undefined}
                 >
                   {i === at && digit <= 9 && <kbd className={cn("font-mono text-[9px]", muted)}>{digit}</kbd>}
+                  {o.icon}
                   {o.label}
                   {o.points !== undefined && o.points !== 0 && <span className={cn("text-[10px] tabular-nums", muted)}>{formatPoints(o.points)}</span>}
                   {on && o.id !== null && <Check size={10} aria-hidden className="text-primary" />}
                 </button>
               );
             })}
+            {line.kind === "radio" && line.hint && (
+              <span data-testid="card-hint" className={cn("w-full pl-24 text-[10px] italic", muted)}>
+                {line.hint}
+              </span>
+            )}
           </li>
         ))}
       </ul>

@@ -24,7 +24,13 @@ export function PhotoIntensityBadge({ intensity, item, size = "sm" }: PhotoInten
   const top = linked[0]!.value;
   // … and the relation on it, named with its points (2026-12-03) — "Twin with Jana +1.5"
   const named = (l: (typeof linked)[number]) =>
-    [l.act.name, ...l.actlets.map((x) => x.name), ...(l.relation ? [`${l.relation.label} ${formatPoints(l.relation.points)}`] : [])].join(" · ");
+    [
+      l.act.name,
+      ...l.actlets.map((x) => x.name),
+      // … its presentation (2026-12-04), with the points where it adds any
+      ...(l.shown.label ? [`${l.shown.label}${l.shown.points ? ` ${formatPoints(l.shown.points)}` : ""}`] : []),
+      ...(l.relation ? [`${l.relation.label} ${formatPoints(l.relation.points)}`] : []),
+    ].join(" · ");
   const label = `Intensity ${formatIntensity(top)} — ${linked.map((l) => `${named(l)} (${formatIntensity(l.value)}), ${l.lead.label}`).join("; ")}`;
   return (
     <TooltipProvider delayDuration={150}>

@@ -12,7 +12,7 @@ import {
   unlinkActFromPhotosAction,
 } from "@/lib/actions/intensity-actions";
 import { imageShownIds } from "@/lib/image-shown";
-import { presentationPoints, type Presentation } from "@/lib/intensity-presentation";
+import { presentationLabel, presentationPoints, type Presentation } from "@/lib/intensity-presentation";
 import { menRelationPoints, overridesFor, SCENARIO_IDS, type ActExtraOverride } from "@/lib/intensity";
 import {
   menOf as menOfChosen,
@@ -38,8 +38,11 @@ export type PeopleOnPhoto = {
 };
 
 /** One person's part of what the picker sets: the act and exactly these actlets of it */
-/** `men`: the men taking part by M-position (2026-12-03) — empty: all of the session's */
-export type StateEntry = { personId: string; actId: string; actletIds: string[]; men?: number[] };
+/**
+ * `men`: the men taking part by M-position (2026-12-03) — empty: all of the session's.
+ * `exposure` / `details` (2026-12-04): the presentation — absent: left as it is; null: not said.
+ */
+export type StateEntry = { personId: string; actId: string; actletIds: string[]; men?: number[]; exposure?: number | null; details?: number | null };
 
 // The intensity of the photos in hand (2026-11-28; rebuilt 2026-12-02 for
 // rating from the photo — who, what, which direction): shown at once, saved
@@ -259,10 +262,23 @@ export function usePhotoIntensity(
           .reduce((sum, k) => sum + (signById.get(k.slice(contributionId.length + 1))?.points ?? 0), 0);
         // The relation on it (2026-12-03), named — the hover says where points come from
         const relation = relationOn(item.id, contributionId, actId, actlets.map((x) => x.id));
-        return [{ key, lead, act, actlets, relation, value: act.level + actlets.reduce((sum, x) => sum + x.points, 0) + lifted + (relation?.points ?? 0) }];
+        // Its presentation (2026-12-04): "Emphasised · XL" and the matrix points
+        const said = shownOn(item.id, contributionId, actId);
+        const shown = { label: presentationLabel(said), points: presentationAt(item.id, contributionId, actId) };
+        return [
+          {
+            key,
+            lead,
+            act,
+            actlets,
+            relation,
+            shown,
+            value: act.level + actlets.reduce((sum, x) => sum + x.points, 0) + lifted + (relation?.points ?? 0) + shown.points,
+          },
+        ];
       });
     },
-    [evidence, marks, signs, signById, peopleOn, actById, actletById, relationOn],
+    [evidence, marks, signs, signById, peopleOn, actById, actletById, relationOn, shownOn, presentationAt],
   );
 
   /** The links on photos as (photo, person, act, actlets) rows — for final states */
@@ -277,10 +293,11 @@ export function usePhotoIntensity(
             .filter((k) => k.startsWith(`${contributionId}:`))
             .map((k) => k.slice(contributionId.length + 1))
             .filter((id) => actletById.get(id)?.actId === actId);
-          return [{ mediaId: m, personId: lead.personId, actId, actletIds }];
+          const shown = evShown[m]?.[key];
+          return [{ mediaId: m, personId: lead.personId, actId, actletIds, exposure: shown?.exposure ?? null, details: shown?.details ?? null }];
         }),
       ),
-    [evidence, marks, leadByContribution, actletById],
+    [evidence, marks, leadByContribution, actletById, evShown],
   );
 
   /** What stands on a photo: each act with everyone linked to it there and their actlets */
@@ -384,6 +401,21 @@ export function usePhotoIntensity(
           const key = actKey(p.lead.contributionId, p.e.actId);
           if (p.e.men?.length) row[key] = p.e.men;
           else delete row[key];
+          next[p.item.id] = row;
+        }
+        return next;
+      });
+      setEvShown((prev) => {
+        const next = { ...prev };
+        for (const p of pairs) {
+          if (p.e.exposure === undefined && p.e.details === undefined) continue;
+          const row = { ...(next[p.item.id] ?? {}) };
+          const key = actKey(p.lead.contributionId, p.e.actId);
+          const was = row[key];
+          row[key] = {
+            exposure: p.e.exposure === undefined ? (was?.exposure ?? null) : p.e.exposure,
+            details: p.e.details === undefined ? (was?.details ?? null) : p.e.details,
+          };
           next[p.item.id] = row;
         }
         return next;
