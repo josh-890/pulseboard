@@ -40,7 +40,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  const persons = [ids.anna, ids.bea, ids.carl, ids.dora, ids.erin, ids.fay, ids.gina, ids.ines, ids.jana].filter(Boolean) as string[];
+  const persons = [ids.anna, ids.bea, ids.carl, ids.dora, ids.erin, ids.fay, ids.gina, ids.hana, ids.ines, ids.jana].filter(Boolean) as string[];
   await prisma.sessionContribution.deleteMany({ where: { personId: { in: persons } } });
   await prisma.mediaItem.deleteMany({ where: { filename: { startsWith: RUN } } });
   await prisma.session.deleteMany({ where: { name: { startsWith: RUN } } });
@@ -497,6 +497,68 @@ describe("the women's relation from the Connections (2026-12-03)", () => {
       await prisma.intensityAct.delete({ where: { id: act } });
       await prisma.intensityExtra.deleteMany({ where: { groupId: rel } });
       await prisma.intensityExtraGroup.delete({ where: { id: rel } });
+    }
+  });
+});
+
+describe("presentation (2026-12-04, round 4)", () => {
+  it("adds its ladder matrix's cell per photo act — unmarked Clear · M; the same in SQL, the panel and the person", async () => {
+    const { tickValuesSql } = await import("@/lib/services/tag-predicates");
+    const { personView, initialPanelState } = await import("@/components/sessions/intensity/panel-state");
+    const { getIntensityMax, getIntensityCatalog } = await import("@/lib/services/intensity-catalog-service");
+    const { getPersonIntensity } = await import("@/lib/services/intensity-service");
+    const { sessionIntensityCatalog } = await import("@/components/sessions/intensity/catalog-view");
+    const { DISPLAY_MATRIX, scaledMatrix } = await import("@/lib/intensity-presentation");
+    await person("hana", "female");
+    const s = (await prisma.session.create({ data: { name: `${RUN} shown` } })).id;
+    const c = (await prisma.sessionContribution.create({ data: { sessionId: s, personId: ids.hana!, roleDefinitionId: "crd_model" } })).id;
+    const ladder = (await prisma.intensityLadder.create({ data: { name: `${RUN} display`, presentation: true, presentationMatrix: DISPLAY_MATRIX } })).id;
+    const weak = (await prisma.intensityLadder.create({ data: { name: `${RUN} action`, presentation: true, presentationMatrix: scaledMatrix(DISPLAY_MATRIX, 0.5) } })).id;
+    const showing = (await prisma.intensityAct.create({ data: { scenarioId: ids.scenario!, name: "showing", level: 2, ladderId: ladder } })).id;
+    const stim = (await prisma.intensityAct.create({ data: { scenarioId: ids.scenario!, name: "stim", level: 4, ladderId: weak } })).id;
+    const photo = (
+      await prisma.mediaItem.create({ data: { sessionId: s, mediaType: "PHOTO", filename: `${RUN}-shown.jpg`, mimeType: "image/jpeg", size: 1, originalWidth: 1, originalHeight: 1 } })
+    ).id;
+    const ca = (await prisma.contributionAct.create({ data: { contributionId: c, actId: showing } })).id;
+    const cb = (await prisma.contributionAct.create({ data: { contributionId: c, actId: stim } })).id;
+    await prisma.contributionActMedia.createMany({ data: [{ contributionActId: ca, mediaItemId: photo }, { contributionActId: cb, mediaItemId: photo }] });
+    const max = await getIntensityMax();
+    const sql = async (id: string) => (await prisma.$queryRaw<{ contributionActId: string; value: number }[]>(tickValuesSql(max))).find((r) => r.contributionActId === id)!.value;
+    const panel = async (actId: string) => {
+      const view = sessionIntensityCatalog(await getIntensityCatalog())!;
+      const acts = new Map(view.scenarios.flatMap((sc) => sc.acts.map((a) => [a.id, { level: a.level, name: a.name, scenarioId: sc.id, scenario: sc.name }] as const)));
+      return personView(initialPanelState(await getSessionIntensity(s))[c]!, view, acts).ticked.get(actId)!.value;
+    };
+    const set = (id: string, exposure: number | null, details: number | null) =>
+      prisma.contributionActMedia.update({ where: { contributionActId_mediaItemId: { contributionActId: id, mediaItemId: photo } }, data: { exposure, details } });
+    try {
+      // Nothing said: Clear · M = ±0
+      expect(await sql(ca)).toBe(2);
+      expect(await panel(showing)).toBe(2);
+      // Maximal · XXL: +2
+      await set(ca, 3, 6);
+      expect(await sql(ca)).toBe(4);
+      expect(await panel(showing)).toBe(4);
+      // Restrained · XXS: −1
+      await set(ca, 0, 0);
+      expect(await sql(ca)).toBe(1);
+      expect(await panel(showing)).toBe(1);
+      // The weaker ladder: Emphasised · XXL = 1.5 × 0.5 → +1 on the 0.5 grid
+      await set(cb, 2, 6);
+      expect(await sql(cb)).toBe(5);
+      expect(await panel(stim)).toBe(5);
+      // Only XL said, Exposure unmarked: Clear · XL = +0.5
+      await set(cb, null, 5);
+      expect(await sql(cb)).toBe(4.5);
+      expect((await getPersonIntensity(ids.hana!)).peak?.value).toBe(4.5);
+      // Without presentation on the ladder: nothing
+      await prisma.intensityLadder.update({ where: { id: weak }, data: { presentation: false } });
+      expect(await sql(cb)).toBe(4);
+      expect(await panel(stim)).toBe(4);
+    } finally {
+      await prisma.contributionAct.deleteMany({ where: { contributionId: c } });
+      await prisma.intensityAct.deleteMany({ where: { id: { in: [showing, stim] } } });
+      await prisma.intensityLadder.deleteMany({ where: { id: { in: [ladder, weak] } } });
     }
   });
 });

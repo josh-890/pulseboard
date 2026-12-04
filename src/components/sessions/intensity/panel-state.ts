@@ -11,6 +11,7 @@ import {
   type ActExtraOverride,
   extrasForScenario,
 } from "@/lib/intensity";
+import { presentationPoints, type Presentation } from "@/lib/intensity-presentation";
 import type { SessionIntensity } from "@/lib/services/intensity-service";
 import type { SessionIntensityCatalog } from "./types";
 
@@ -33,6 +34,8 @@ export type PanelAct = {
   withWomen?: Record<string, string[]>;
   /** The same, named — "Twin with Jana" (2026-12-03) */
   withWomenNamed?: Record<string, { extraId: string; label: string }[]>;
+  /** Presentation per photo (2026-12-04): Exposure grade and Details size, where said */
+  shown?: Record<string, Presentation>;
 };
 export type PersonState = {
   /** The extras set on the session */
@@ -165,6 +168,7 @@ export function personView(p: PersonState, catalog: SessionIntensityCatalog, act
   const actletPoints = new Map(catalog.scenarios.flatMap((s) => s.acts.flatMap((a) => (a.actlets ?? []).map((x) => [x.id, x.points] as const))));
   const signPointsOf = new Map((catalog.signs ?? []).map((x) => [x.id, x.points] as const));
   const manActlets = new Set(catalog.scenarios.flatMap((s) => s.acts.flatMap((a) => (a.actlets ?? []).filter((x) => x.isPartner && x.name === "Man").map((x) => x.id))));
+  const presentationOf = new Map(catalog.scenarios.flatMap((s) => s.acts.map((a) => [a.id, a.presentation?.matrix ?? null] as const)));
   const inherited = sessionExtraIds(p.extraIds, p.standingIds ?? [], [])
     .map((id) => byId.get(id))
     .filter((e) => e !== undefined);
@@ -188,7 +192,9 @@ export function personView(p: PersonState, catalog: SessionIntensityCatalog, act
             relationPoints([
               ...menRelationCandidates((a.marks?.[m] ?? []).some((id) => manActlets.has(id)), a.men?.[m], p.sessionMen ?? [], p.menCount ?? 0, (id) => byId.get(id)?.points),
               ...(a.withWomen?.[m] ?? []).map((id) => byId.get(id)?.points).filter((x): x is number => x !== undefined),
-            ]),
+            ]) +
+            // … and its presentation there, through the ladder's matrix (2026-12-04)
+            presentationPoints(presentationOf.get(a.actId), a.shown?.[m]?.exposure, a.shown?.[m]?.details),
         ),
       );
       return [

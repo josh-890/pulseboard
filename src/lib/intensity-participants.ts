@@ -210,6 +210,8 @@ export function peakOf<E extends IntensityExtraRef>(
   max: number,
   /** The men's relation on an occurrence (2026-12-03) — the photo, the act, the actlets marked there */
   relationAt?: (mediaId: string, actId: string, marked: string[]) => number,
+  /** Its presentation on an occurrence (2026-12-04) — the ladder matrix's cell for the photo act */
+  presentationAt?: (mediaId: string, actId: string) => number,
 ): Peak | null {
   const inherited = input.extraIds.map((id) => extras.get(id)).filter((e): e is E => !!e);
   let best: Peak | null = null;
@@ -229,7 +231,8 @@ export function peakOf<E extends IntensityExtraRef>(
       const bonus =
         mine.reduce((s, id) => s + (actletOf(id)?.points ?? 0), 0) +
         (input.signs[m] ?? []).reduce((s, id) => s + signPointsOf(id), 0) +
-        (relationAt?.(m, a.actId, mine) ?? 0);
+        (relationAt?.(m, a.actId, mine) ?? 0) +
+        (presentationAt?.(m, a.actId) ?? 0);
       consider(value(bonus), a.actId, m);
     }
     const loose = a.actletIds.filter((id) => !marked.has(id) && actletOf(id));

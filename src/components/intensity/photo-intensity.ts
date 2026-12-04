@@ -1,6 +1,7 @@
 import { sessionExtraIds, type ActExtraOverride } from "@/lib/intensity";
 import type { SessionIntensity, SessionManInfo } from "@/lib/services/intensity-service";
 import type { SessionIntensityCatalog } from "@/components/sessions/intensity/types";
+import type { Presentation } from "@/lib/intensity-presentation";
 
 // Intensity where a photo is in hand (2026-11-28): the viewer and a gallery
 // selection tick an act and link the photo in one step. This is what they
@@ -38,6 +39,8 @@ export type PhotoIntensityData = {
   menInfo?: Record<string, SessionManInfo[]>;
   /** Photo id → `contributionId:actId` → the men named there (2026-12-03); absent: all of the session's */
   evidenceMen?: Record<string, Record<string, number[]>>;
+  /** Photo id → `contributionId:actId` → its presentation there (2026-12-04): Exposure grade, Details size */
+  evidenceShown?: Record<string, Record<string, Presentation>>;
 };
 
 /** The key of one act of one lead */
@@ -58,6 +61,7 @@ export function buildPhotoIntensity(
   const men: Record<string, number | null> = {};
   const menInfo: Record<string, SessionManInfo[]> = {};
   const evidenceMen: Record<string, Record<string, number[]>> = {};
+  const evidenceShown: Record<string, Record<string, Presentation>> = {};
   for (const s of sessions) {
     men[s.id] = s.contributions[0]?.menOnCamera ?? null;
     menInfo[s.id] = s.contributions[0]?.men ?? [];
@@ -65,6 +69,7 @@ export function buildPhotoIntensity(
       for (const a of c.acts) {
         for (const m of a.mediaIds) (evidence[m] ??= []).push(actKey(c.id, a.actId));
         for (const [m, named] of Object.entries(a.men ?? {})) (evidenceMen[m] ??= {})[actKey(c.id, a.actId)] = named;
+        for (const [m, p] of Object.entries(a.shown ?? {})) (evidenceShown[m] ??= {})[actKey(c.id, a.actId)] = p;
         for (const [m, ids] of Object.entries(a.marks)) for (const id of ids) (marks[m] ??= []).push(actletKey(c.id, id));
       }
       for (const [m, ids] of Object.entries(c.signs)) for (const id of ids) (signs[m] ??= []).push(signKey(c.id, id));
@@ -83,5 +88,5 @@ export function buildPhotoIntensity(
       };
     });
   }
-  return { catalog, sessions: bySession, evidence, marks, signs, men, menInfo, evidenceMen };
+  return { catalog, sessions: bySession, evidence, marks, signs, men, menInfo, evidenceMen, evidenceShown };
 }

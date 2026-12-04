@@ -373,15 +373,15 @@ model Person {
   backgroundInMedia        MediaItemBackgroundPerson[]
   aliasPromotionDismissals AliasPromotionDismissal[]
 
-  createdAt            DateTime             @default(now())
+  createdAt               DateTime               @default(now())
   /// Photo tags that describe this person (ADR-0043)
-  mediaTagAttributions MediaItemTagPerson[]
+  mediaTagAttributions    MediaItemTagPerson[]
+  /// Extras that stand for this person in every session (2026-11-30): e.g. a cultural taboo
+  intensityStandingExtras PersonIntensityExtra[]
 
   @@index([status])
   @@index([watching])
   @@index([isFavorite])
-  /// Extras that stand for this person in every session (2026-11-30): e.g. a cultural taboo
-  intensityStandingExtras PersonIntensityExtra[]
 }
 
 model PersonAlias {
@@ -600,18 +600,18 @@ model PersonRelationship {
 // Controlled vocabulary of relationship roles, with the inverse label shown on
 // the counterpart's page and a symmetry flag (Sibling vs Parent/Child).
 model RelationshipRole {
-  id          String           @id @default(cuid())
-  name        String
-  slug        String           @unique
-  inverseName String
-  isSymmetric Boolean          @default(false)
-  category    RelationshipType @default(other)
-  sortOrder   Int              @default(0)
+  id               String           @id @default(cuid())
+  name             String
+  slug             String           @unique
+  inverseName      String
+  isSymmetric      Boolean          @default(false)
+  category         RelationshipType @default(other)
+  sortOrder        Int              @default(0)
   /// What this relation is worth between two women in an act they do together (2026-12-03) — an extra of the
   /// intensity's Relation group; none: it does not count
   intensityExtraId String?
-  intensityExtra   IntensityExtra? @relation(fields: [intensityExtraId], references: [id], onDelete: SetNull)
-  createdAt   DateTime         @default(now())
+  intensityExtra   IntensityExtra?  @relation(fields: [intensityExtraId], references: [id], onDelete: SetNull)
+  createdAt        DateTime         @default(now())
 
   relationships PersonRelationship[]
 
@@ -1493,10 +1493,10 @@ model SessionContribution {
   eraId              String?
   era                Era?                       @relation(fields: [eraId], references: [id], onDelete: SetNull)
 
-  intensityExtras ContributionExtra[]
-  intensityActs   ContributionAct[]
+  intensityExtras   ContributionExtra[]
+  intensityActs     ContributionAct[]
   /// Signs marked on its photos (2026-11-30)
-  intensitySigns  ContributionMediaSign[]
+  intensitySigns    ContributionMediaSign[]
   /// The person's standing extras switched off for this session
   standingExtrasOff ContributionStandingExtraOff[]
 
@@ -2031,23 +2031,25 @@ model IntensityScenario {
 }
 
 model IntensityAct {
-  id            String                 @id @default(cuid())
-  scenarioId    String
-  scenario      IntensityScenario      @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
-  name          String
-  description   String?
+  id              String                 @id @default(cuid())
+  scenarioId      String
+  scenario        IntensityScenario      @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+  name            String
+  description     String?
   /// In 0.5 steps
-  level         Float
+  level           Float
   /// Manual order within its cell (scenario × level), from 0
-  sortOrder     Int                    @default(0)
-  contributions ContributionAct[]
+  sortOrder       Int                    @default(0)
+  contributions   ContributionAct[]
   /// Its actlets (2026-11-29): refinements and bonuses that belong to this act alone
-  actlets       IntensityActlet[]
-  actletGroups  IntensityActletGroup[]
+  actlets         IntensityActlet[]
+  actletGroups    IntensityActletGroup[]
   /// Its ladder (2026-12-01): the family of acts it rises in — a colour on the board
-  ladderId      String?
-  ladder        IntensityLadder?       @relation(fields: [ladderId], references: [id], onDelete: SetNull)
-  createdAt     DateTime               @default(now())
+  ladderId        String?
+  ladder          IntensityLadder?       @relation(fields: [ladderId], references: [id], onDelete: SetNull)
+  /// Its own Exposure anchors (2026-12-04, round 4) — 4 texts, Restrained … Maximal; null: the ladder's
+  exposureAnchors Json?
+  createdAt       DateTime               @default(now())
 
   @@unique([scenarioId, name])
   @@index([scenarioId])
@@ -2058,13 +2060,19 @@ model IntensityAct {
 /// columns — Display, Hand, Stimulation, Body limit … Its colour tints its acts
 /// on the catalog board, and the legend lights one up.
 model IntensityLadder {
-  id        String         @id @default(cuid())
-  name      String         @unique
+  id                 String         @id @default(cuid())
+  name               String         @unique
   /// A key of the palette in src/lib/intensity-ladders.ts
-  color     String         @default("slate")
-  sortOrder Int            @default(0)
-  acts      IntensityAct[]
-  createdAt DateTime       @default(now())
+  color              String         @default("slate")
+  sortOrder          Int            @default(0)
+  /// Presentation (2026-12-04, round 4): its acts carry Exposure × Details on each photo
+  presentation       Boolean        @default(false)
+  /// The points per Exposure grade (4 rows: Restrained, Clear, Emphasised, Maximal) × Details size (7 columns: XXS … XXL)
+  presentationMatrix Json?
+  /// What each Exposure grade means on this ladder — 4 texts
+  exposureAnchors    Json?
+  acts               IntensityAct[]
+  createdAt          DateTime       @default(now())
 }
 
 model IntensityExtraGroup {
@@ -2098,30 +2106,30 @@ model IntensityExtraScenarioOff {
 }
 
 model IntensityExtra {
-  id            String                      @id @default(cuid())
-  name          String                      @unique
+  id                String                         @id @default(cuid())
+  name              String                         @unique
   /// Added to the act's level, in 0.5 steps
-  points        Float                       @default(0)
-  groupId       String?
-  group         IntensityExtraGroup?        @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  points            Float                          @default(0)
+  groupId           String?
+  group             IntensityExtraGroup?           @relation(fields: [groupId], references: [id], onDelete: SetNull)
   /// The one extra that sets the value to 10 — renamable, never deleted
-  isMax         Boolean                     @default(false)
-  sortOrder     Int                         @default(0)
-  contributions ContributionExtra[]
-  actOverrides  ContributionActExtra[]
+  isMax             Boolean                        @default(false)
+  sortOrder         Int                            @default(0)
+  contributions     ContributionExtra[]
+  actOverrides      ContributionActExtra[]
   /// Scenarios it does not count in, while it has no group (2026-10-23)
-  scenariosOff  IntensityExtraScenarioOff[]
+  scenariosOff      IntensityExtraScenarioOff[]
   /// Retired into this sign (2026-11-30): still counts where set, but is no longer chosen — placing the sign on a photo of the session takes it off
-  placeAsSignId String?
-  placeAsSign   IntensitySign?              @relation(fields: [placeAsSignId], references: [id], onDelete: SetNull)
+  placeAsSignId     String?
+  placeAsSign       IntensitySign?                 @relation(fields: [placeAsSignId], references: [id], onDelete: SetNull)
   /// People it stands for in every session
-  standingFor   PersonIntensityExtra[]
-  standingOff   ContributionStandingExtraOff[]
+  standingFor       PersonIntensityExtra[]
+  standingOff       ContributionStandingExtraOff[]
   /// Men on camera whose relation this is (2026-12-03)
-  sessionMen    SessionMan[]
+  sessionMen        SessionMan[]
   /// Relationship roles worth this between women (2026-12-03)
   relationshipRoles RelationshipRole[]
-  createdAt     DateTime                    @default(now())
+  createdAt         DateTime                       @default(now())
 }
 
 /// A sign (2026-11-30, ADR-0036 amendment "dimensions"): something visible on a photo of one person that lifts every
@@ -2331,6 +2339,12 @@ model ContributionActMedia {
   isAnchor          Boolean                      @default(false)
   /// The men on camera taking part here, by M-position (2026-12-03) — empty: all of the session's
   men               Int[]                        @default([])
+  /// Presentation (2026-12-04, round 4): Exposure grade 0–3 (Restrained, Clear, Emphasised, Maximal; null: Clear)
+  exposure          Int?
+  /// Details size 0–6 (XXS … XXL; null: not said — counts as M)
+  details           Int?
+  /// False where Exposure was carried over from a Pose actlet and not looked at yet
+  exposureChecked   Boolean                      @default(true)
   createdAt         DateTime                     @default(now())
 
   @@id([contributionActId, mediaItemId])
@@ -3691,15 +3705,15 @@ model CatalogueCoverRequest {
 /// person, only told apart — M1, M2 … by `position`, a short `note` ("the blond
 /// one"), and his relation to the women (an extra of the Relation group).
 model SessionMan {
-  id               String          @id @default(cuid())
-  sessionId        String
-  session          Session         @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  id              String          @id @default(cuid())
+  sessionId       String
+  session         Session         @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   /// 1 = M1 …; at most the session's men on camera
-  position         Int
-  note             String?
-  relationExtraId  String?
-  relationExtra    IntensityExtra? @relation(fields: [relationExtraId], references: [id], onDelete: SetNull)
-  createdAt        DateTime        @default(now())
+  position        Int
+  note            String?
+  relationExtraId String?
+  relationExtra   IntensityExtra? @relation(fields: [relationExtraId], references: [id], onDelete: SetNull)
+  createdAt       DateTime        @default(now())
 
   @@unique([sessionId, position])
   @@index([relationExtraId])

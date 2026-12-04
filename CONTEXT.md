@@ -406,8 +406,24 @@ A family of acts that rises over the levels, across the columns — Display, Han
 **Rule A** (2026-12-01):
 A step-up of the same action is an **actlet**, unless it crosses a boundary; a different action is an **act**.
 
-**Exhibiting** (2026-11-30, was "Flaunting"):
-The presentation step above Showing: she is *into it* — delight in being seen, shown by behaviour and expression, never by how wide the pose is (that is the Pose actlet).
+**Exhibiting** (2026-11-30, was "Flaunting"; 2026-12-04):
+The presentation step above Showing: she is *into it* — visible engagement in being seen (delight, but not only), shown by behaviour and expression, never by how wide the pose is.
+
+**Subject** (2026-12-04):
+What the camera is about in an act, per ladder: a region (Display), the opening (Hand, Body limit), the action or its result (Stimulation, Partner sex, Disgust, Finish). Ladders without one carry no presentation.
+
+**Presentation** (2026-12-04):
+How an act's subject is shown on a photo — **Exposure** and **Details**, marked per act on the photo and counted through the ladder's matrix (the cell is added to the act's value there). Replaces the Pose and Framing actlets; posture is a Composer tag.
+_Avoid_: "pose" (the means, not the outcome), "framing" (the camera tag)
+
+**Exposure** (`ContributionActMedia.exposure`, 2026-12-04):
+How exposed the subject is — Restrained · Clear (unmarked) · Emphasised · Maximal, anchored per ladder and per Display step. Within a step, not across: the step says her stance. On action ladders it means explicitness. Never in anatomy words (opening is the Hand ladder) nor posture words.
+
+**Details** (`ContributionActMedia.details`, 2026-12-04):
+The subject's size relative to the whole frame — XXS (a small figure in a scene) … XXL (the subject beyond the frame); unmarked counts as M.
+
+**Region** (an actlet group, 2026-12-04):
+Which region a Display, Hand or Body limit act is about — Pussy (unmarked) · Anus · Both · Delta (pussy–perineum–anus as one view). Says which boundary; Exposure says how much. Replaces the Anal actlet on those ladders.
 
 **Actlet** (code model & DB table: `IntensityActlet`, 2026-11-29):
 A refinement (0 points) or a bonus that belongs to **one act** alone — e.g. Vaginal Sex · Unusual position +0.5, Flaunting Pussy · Close-up ±0. Chosen only on its act; act + actlet counts as an act of its own. Ticked under the act's tick (`ContributionActActlet`) and marked per evidence photo (`ContributionActMediaActlet`); an optional **actlet group** allows one per photo. It implies tags for search, never writes them. Not an extra: extras are global and inherited per session.

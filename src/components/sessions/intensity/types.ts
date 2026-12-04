@@ -46,6 +46,8 @@ export type SessionIntensityCatalog = {
       ladderId?: string | null;
       /** Its actlets (2026-11-29) — refinements and bonuses of this act alone */
       actlets?: SessionActlet[];
+      /** Presentation (2026-12-04): its ladder's Exposure × Details matrix and the Exposure anchors (its own or the ladder's); null: none */
+      presentation?: { matrix: number[][]; anchors: string[] | null } | null;
     }[];
   }[];
   groups: PickerGroup[];

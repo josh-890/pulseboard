@@ -1,4 +1,5 @@
 import type { IntensityCatalog } from "@/lib/services/intensity-catalog-service";
+import { parseAnchors, parseMatrix } from "@/lib/intensity-presentation";
 import type { SessionIntensityCatalog } from "./types";
 
 /**
@@ -7,6 +8,13 @@ import type { SessionIntensityCatalog } from "./types";
  */
 export function sessionIntensityCatalog(full: IntensityCatalog | null): SessionIntensityCatalog | null {
   if (!full || !full.scenarios.some((s) => s.acts.length > 0)) return null;
+  // Presentation (2026-12-04): per ladder with it, the matrix and its anchors
+  const shown = new Map(
+    full.ladders.flatMap((l) => {
+      const matrix = l.presentation ? parseMatrix(l.presentationMatrix) : null;
+      return matrix ? [[l.id, { matrix, anchors: parseAnchors(l.exposureAnchors) }] as const] : [];
+    }),
+  );
   return {
     scenarios: full.scenarios.map((s) => ({
       id: s.id,
@@ -17,6 +25,7 @@ export function sessionIntensityCatalog(full: IntensityCatalog | null): SessionI
         description: a.description,
         level: a.level,
         ladderId: a.ladderId,
+        presentation: a.ladderId && shown.has(a.ladderId) ? { ...shown.get(a.ladderId)!, anchors: parseAnchors(a.exposureAnchors) ?? shown.get(a.ladderId)!.anchors } : null,
         actlets: a.actlets.map((x) => ({
           id: x.id,
           name: x.name,

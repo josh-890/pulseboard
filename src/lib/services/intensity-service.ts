@@ -1,3 +1,4 @@
+import { parseMatrix, presentationPoints, type Presentation } from "@/lib/intensity-presentation";
 import { prisma } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
 import { actletBonus, menRelationCandidates, overridesFor, relationPoints, sessionExtraIds, signPoints, suggestScenarioIds } from "@/lib/intensity";
@@ -101,7 +102,7 @@ export async function getSessionIntensity(sessionId: string) {
           actId: true,
           notes: true,
           extras: { select: { extraId: true, mode: true } },
-          media: { orderBy: { createdAt: "asc" }, select: { mediaItemId: true, men: true, actlets: { select: { actletId: true } } } },
+          media: { orderBy: { createdAt: "asc" }, select: { mediaItemId: true, men: true, exposure: true, details: true, actlets: { select: { actletId: true } } } },
           actlets: { select: { actletId: true } },
         },
       },
@@ -145,6 +146,10 @@ export async function getSessionIntensity(sessionId: string) {
         marks: Object.fromEntries(a.media.filter((m) => m.actlets.length).map((m) => [m.mediaItemId, m.actlets.map((x) => x.actletId)])),
         // The men named per photo (2026-12-03) — absent: all of the session's
         men: Object.fromEntries(a.media.filter((m) => m.men.length).map((m) => [m.mediaItemId, m.men])) as Record<string, number[]>,
+        // Presentation per photo (2026-12-04): Exposure grade and Details size, where said
+        shown: Object.fromEntries(
+          a.media.filter((m) => m.exposure !== null || m.details !== null).map((m) => [m.mediaItemId, { exposure: m.exposure, details: m.details }]),
+        ) as Record<string, Presentation>,
       })),
     };
   });
@@ -641,7 +646,19 @@ export async function unlinkActFromPhotos(personIds: string[], actId: string, me
 }
 
 /** Evidence links taken off, as they were — with their actlet marks — so they can be put back */
-export type EvidenceUndo = { links: { contributionActId: string; mediaItemId: string; actletIds: string[]; isAnchor: boolean }[] };
+/** `exposure` / `details` / `men` (2026-12-04): what the link said, put back with it */
+export type EvidenceUndo = {
+  links: {
+    contributionActId: string;
+    mediaItemId: string;
+    actletIds: string[];
+    isAnchor: boolean;
+    exposure?: number | null;
+    details?: number | null;
+    exposureChecked?: boolean;
+    men?: number[];
+  }[];
+};
 
 /**
  * Takes exact evidence links off (the Intensity Atlas, 2026-11-29): a photo
@@ -655,12 +672,21 @@ export async function removeEvidenceLinks(links: { contributionActId: string; me
     const where = { OR: links.map((l) => ({ contributionActId: l.contributionActId, mediaItemId: l.mediaItemId })) };
     const rows = await tx.contributionActMedia.findMany({
       where,
-      select: { contributionActId: true, mediaItemId: true, isAnchor: true, actlets: { select: { actletId: true } }, mediaItem: { select: { sessionId: true } } },
+      select: { contributionActId: true, mediaItemId: true, isAnchor: true, exposure: true, details: true, exposureChecked: true, men: true, actlets: { select: { actletId: true } }, mediaItem: { select: { sessionId: true } } },
     });
     await tx.contributionActMedia.deleteMany({ where });
     return {
       undo: {
-        links: rows.map((r) => ({ contributionActId: r.contributionActId, mediaItemId: r.mediaItemId, actletIds: r.actlets.map((x) => x.actletId), isAnchor: r.isAnchor })),
+        links: rows.map((r) => ({
+          contributionActId: r.contributionActId,
+          mediaItemId: r.mediaItemId,
+          actletIds: r.actlets.map((x) => x.actletId),
+          isAnchor: r.isAnchor,
+          exposure: r.exposure,
+          details: r.details,
+          exposureChecked: r.exposureChecked,
+          men: r.men,
+        })),
       },
       sessionIds: [...new Set(rows.map((r) => r.mediaItem.sessionId))],
     };
@@ -676,7 +702,15 @@ export async function restoreEvidenceLinks(undo: EvidenceUndo): Promise<{ sessio
     );
     const links = undo.links.filter((l) => ticks.has(l.contributionActId));
     await tx.contributionActMedia.createMany({
-      data: links.map((l) => ({ contributionActId: l.contributionActId, mediaItemId: l.mediaItemId, isAnchor: l.isAnchor })),
+      data: links.map((l) => ({
+        contributionActId: l.contributionActId,
+        mediaItemId: l.mediaItemId,
+        isAnchor: l.isAnchor,
+        exposure: l.exposure ?? null,
+        details: l.details ?? null,
+        exposureChecked: l.exposureChecked ?? true,
+        men: l.men ?? [],
+      })),
       skipDuplicates: true,
     });
     const actlets = new Set(
@@ -859,10 +893,10 @@ export async function mergeContributionIntensityInTx(tx: TxClient, fromId: strin
     }
     if (!there.notes && a.notes) await tx.contributionAct.update({ where: { id: there.id }, data: { notes: a.notes } });
     // Its photos join the act that stays
-    const photos = await tx.contributionActMedia.findMany({ where: { contributionActId: a.id }, select: { mediaItemId: true, isAnchor: true } });
+    const photos = await tx.contributionActMedia.findMany({ where: { contributionActId: a.id }, select: { mediaItemId: true, isAnchor: true, exposure: true, details: true, exposureChecked: true, men: true } });
     if (photos.length) {
       await tx.contributionActMedia.createMany({
-        data: photos.map((p) => ({ contributionActId: there.id, mediaItemId: p.mediaItemId, isAnchor: p.isAnchor })),
+        data: photos.map((p) => ({ contributionActId: there.id, mediaItemId: p.mediaItemId, isAnchor: p.isAnchor, exposure: p.exposure, details: p.details, exposureChecked: p.exposureChecked, men: p.men })),
         skipDuplicates: true,
       });
     }
@@ -933,13 +967,19 @@ export async function getPersonIntensity(personId: string) {
             actId: true,
             extras: { select: { extraId: true, mode: true } },
             actlets: { select: { actletId: true } },
-            media: { select: { mediaItemId: true, men: true, actlets: { select: { actletId: true } } } },
+            media: { select: { mediaItemId: true, men: true, exposure: true, details: true, actlets: { select: { actletId: true } } } },
           },
         },
       },
     }),
     prisma.intensityAct.findMany({
-      select: { id: true, level: true, scenarioId: true, actlets: { select: { id: true, points: true, name: true, group: { select: { isPartner: true } } } } },
+      select: {
+        id: true,
+        level: true,
+        scenarioId: true,
+        actlets: { select: { id: true, points: true, name: true, group: { select: { isPartner: true } } } },
+        ladder: { select: { presentation: true, presentationMatrix: true } },
+      },
     }),
     prisma.intensityExtra.findMany({
       select: {
@@ -958,6 +998,8 @@ export async function getPersonIntensity(personId: string) {
   const actletPoints = new Map(acts.flatMap((a) => a.actlets.map((x) => [x.id, x.points] as const)));
   const signPointsOf = new Map(signs.map((x) => [x.id, x.points] as const));
   const extraPoints = new Map(extras.map((e) => [e.id, e.points] as const));
+  // Each act's presentation matrix (2026-12-04): its ladder's, where the ladder has presentation
+  const matrixOf = new Map(acts.map((a) => [a.id, a.ladder?.presentation ? parseMatrix(a.ladder.presentationMatrix) : null] as const));
   // Her relations to other women (2026-12-03), and where they did the same act on the same photo
   const rels = await prisma.personRelationship.findMany({
     where: { OR: [{ personId }, { toPersonId: personId }], role: { intensityExtraId: { not: null } } },
@@ -1017,7 +1059,9 @@ export async function getPersonIntensity(personId: string) {
                     (id) => extraPoints.get(id),
                   ),
                   ...(together.get(`${a.actId}:${m.mediaItemId}`) ?? []).map((id) => extraPoints.get(id)).filter((x): x is number => x !== undefined),
-                ]),
+                ]) +
+                // … and its presentation there: Exposure × Details through the ladder's matrix (2026-12-04)
+                presentationPoints(matrixOf.get(a.actId), m.exposure, m.details),
             ),
           ),
         })),

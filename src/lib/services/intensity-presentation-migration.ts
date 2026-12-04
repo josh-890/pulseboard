@@ -1,0 +1,229 @@
+import type { Prisma, PrismaClient } from "@/generated/prisma/client";
+import { DISPLAY_MATRIX, scaledMatrix } from "@/lib/intensity-presentation";
+import { getIntensityMax } from "@/lib/services/intensity-catalog-service";
+import { tickValuesSql } from "@/lib/services/tag-predicates";
+
+// Presentation (2026-12-04, intensity round 4) — the catalogue and the marks
+// taken over: the ladders get their Exposure × Details matrix and anchors,
+// Display / Hand / Body limit a Region group (the Anal actlet becomes Anus, with
+// Both and Delta at the same points), Framing marks become Details sizes, Pose
+// marks a provisional Exposure grade (unchecked) and their tags on the photo;
+// then the Pose and Framing groups go. Run by scripts/intensity-presentation.ts,
+// tested on fixtures. Idempotent: a ladder or act with anchors / a matrix keeps them.
+
+type Tx = Prisma.TransactionClient | PrismaClient;
+
+const OPENING = [
+  "Act in frame, the opening partly covered (hand, angle, shadow)",
+  "Opening free, towards the camera",
+  "Opening presented to the camera, the centre",
+  "Everything aimed at the opening, nothing covered",
+];
+const ACTION = [
+  "Implied — recognisable, the decisive part covered",
+  "Visible — the act can be seen",
+  "Explicit — contact, penetration or result clearly in frame, the centre",
+  "Everything aimed at the act, nothing covered",
+];
+const DISPLAY = [
+  "Partly exposed — at the edge, partly covered (shadow, hair, fabric)",
+  "Free in view",
+  "Pushed forward, made the centre",
+  "Everything aimed at it, nothing held back",
+];
+
+/** The ladders with presentation: start weight on the Display matrix, the anchors, whether a Region group comes */
+export const PRESENTATION_LADDERS: Record<string, { weight: number; anchors: string[]; region: boolean }> = {
+  Display: { weight: 1, anchors: DISPLAY, region: true },
+  Hand: { weight: 1, anchors: OPENING, region: true },
+  "Body limit": { weight: 1, anchors: OPENING, region: true },
+  Stimulation: { weight: 0.5, anchors: ACTION, region: false },
+  "Partner sex": { weight: 0.5, anchors: ACTION, region: false },
+  Disgust: { weight: 0.5, anchors: ACTION, region: false },
+  Finish: { weight: 0.5, anchors: ACTION, region: false },
+};
+
+/** Acts with anchors of their own (the Display steps), by name */
+export const ACT_ANCHORS: Record<string, string[]> = {
+  "Crotch Shot": [
+    "Crotch incidentally in frame, fabric loose",
+    "Crotch free in view, fabric close",
+    "Crotch pushed forward, the fabric traces the form",
+    "Everything aimed at the crotch, the fabric hides hardly anything",
+  ],
+  Visible: [
+    "Only incidentally recognisable — at the edge, partly covered (shadow, hair, a fabric edge)",
+    "Uncovered in frame, but not the subject",
+    "Conspicuous and free, without her presenting it",
+    "Fully exposed though she does not present it — angle or situation deliver everything",
+  ],
+  Showing: [
+    "Turned towards the camera, but partly covered or softened",
+    "Free and towards the camera",
+    "Pushed forward, made the centre",
+    "Everything aimed at the feature, nothing held back",
+  ],
+  Exhibiting: [
+    "Engagement visible, but little revealed (teasing)",
+    "Freely presented, with visible engagement",
+    "Offensively presented, the feature the centre",
+    "Uninhibited — everything aimed at the greatest possible display",
+  ],
+};
+
+/** No Region on these (the clothed crotch) */
+const NO_REGION = new Set(["Crotch Shot"]);
+/** Pose actlet → Exposure grade (provisional), by name before and after the R2b rename */
+const POSE_GRADE: Record<string, number> = { Open: 1, Spread: 1, Wide: 2, "Wide spread": 2, Extreme: 3, "Extreme spread": 3 };
+/** Framing actlet → Details size */
+const FRAMING_SIZE: Record<string, number> = { "Close-up": 5, Macro: 6 };
+
+export type PresentationReport = {
+  ladders: string[];
+  acts: string[];
+  regions: string[];
+  details: number;
+  exposure: number;
+  tags: number;
+  loose: string[];
+  groupsDropped: number;
+  changes: string[];
+};
+
+export async function migratePresentation(
+  tx: Tx,
+  /** The ladders by name (tests pass their own) */
+  config: Record<string, { weight: number; anchors: string[]; region: boolean }> = PRESENTATION_LADDERS,
+): Promise<PresentationReport> {
+  const r: PresentationReport = { ladders: [], acts: [], regions: [], details: 0, exposure: 0, tags: 0, loose: [], groupsDropped: 0, changes: [] };
+  const max = await getIntensityMax();
+  const valuesNow = async () =>
+    new Map((await tx.$queryRaw<{ contributionActId: string; value: number }[]>(tickValuesSql(max))).map((x) => [x.contributionActId, Number(x.value)]));
+  const before = await valuesNow();
+
+  // 1. Ladders: matrix + anchors where none yet
+  const ladders = await tx.intensityLadder.findMany({ select: { id: true, name: true, presentationMatrix: true, exposureAnchors: true } });
+  for (const l of ladders) {
+    const conf = config[l.name];
+    if (!conf) continue;
+    await tx.intensityLadder.update({
+      where: { id: l.id },
+      data: {
+        presentation: true,
+        ...(l.presentationMatrix === null ? { presentationMatrix: scaledMatrix(DISPLAY_MATRIX, conf.weight) } : {}),
+        ...(l.exposureAnchors === null ? { exposureAnchors: conf.anchors } : {}),
+      },
+    });
+    r.ladders.push(`${l.name} ×${conf.weight}${l.presentationMatrix === null ? "" : " (matrix kept)"}`);
+  }
+
+  // 2. Acts with anchors of their own
+  const acts = await tx.intensityAct.findMany({
+    select: { id: true, name: true, exposureAnchors: true, scenario: { select: { name: true } }, ladder: { select: { name: true } } },
+  });
+  for (const a of acts) {
+    const anchors = ACT_ANCHORS[a.name];
+    if (!anchors || !a.ladder || !config[a.ladder.name] || a.exposureAnchors !== null) continue;
+    await tx.intensityAct.update({ where: { id: a.id }, data: { exposureAnchors: anchors } });
+    r.acts.push(`${a.scenario.name} · ${a.name}`);
+  }
+
+  // 3. Region on the region ladders: Anal → Anus, Both and Delta at its points
+  for (const a of acts) {
+    if (!a.ladder || !config[a.ladder.name]?.region || NO_REGION.has(a.name)) continue;
+    const group =
+      (await tx.intensityActletGroup.findFirst({ where: { actId: a.id, name: "Region" }, select: { id: true } })) ??
+      (await tx.intensityActletGroup.create({ data: { actId: a.id, name: "Region", sortOrder: -1 }, select: { id: true } }));
+    const anal = await tx.intensityActlet.findFirst({ where: { actId: a.id, name: "Anal" }, select: { id: true, points: true } });
+    const anus = await tx.intensityActlet.findFirst({ where: { actId: a.id, name: "Anus" }, select: { id: true, points: true } });
+    const points = anal?.points ?? anus?.points ?? 0;
+    if (anal && !anus) await tx.intensityActlet.update({ where: { id: anal.id }, data: { name: "Anus", groupId: group.id, sortOrder: 0 } });
+    else if (!anus) await tx.intensityActlet.create({ data: { actId: a.id, name: "Anus", points, groupId: group.id, sortOrder: 0 } });
+    for (const [i, name] of ["Both", "Delta"].entries()) {
+      const had = await tx.intensityActlet.findFirst({ where: { actId: a.id, name }, select: { id: true } });
+      if (!had) await tx.intensityActlet.create({ data: { actId: a.id, name, points, groupId: group.id, sortOrder: i + 1 } });
+    }
+    r.regions.push(`${a.scenario.name} · ${a.name} — Anus / Both / Delta ${points >= 0 ? "+" : ""}${points}${anal ? " (from Anal)" : ""}`);
+  }
+
+  // 4. Framing marks → Details; Pose marks → Exposure (unchecked) + their tags on the photo
+  const ours = acts.filter((a) => a.ladder && config[a.ladder.name]).map((a) => a.id);
+  const dropGroups = await tx.intensityActletGroup.findMany({ where: { name: { in: ["Pose", "Framing"] }, actId: { in: ours } }, select: { id: true, name: true } });
+  const marks = await tx.contributionActMediaActlet.findMany({
+    where: { actlet: { groupId: { in: dropGroups.map((g) => g.id) } } },
+    select: {
+      contributionActId: true,
+      mediaItemId: true,
+      actlet: { select: { name: true, group: { select: { name: true } }, tags: { select: { tagDefinitionId: true } } } },
+      evidence: { select: { exposure: true, details: true, contributionAct: { select: { contribution: { select: { personId: true } } } } } },
+    },
+  });
+  for (const m of marks) {
+    const where = { contributionActId_mediaItemId: { contributionActId: m.contributionActId, mediaItemId: m.mediaItemId } };
+    if (m.actlet.group?.name === "Framing" && FRAMING_SIZE[m.actlet.name] !== undefined) {
+      const size = Math.max(FRAMING_SIZE[m.actlet.name]!, m.evidence.details ?? -1);
+      await tx.contributionActMedia.update({ where, data: { details: size } });
+      r.details++;
+    }
+    if (m.actlet.group?.name === "Pose" && POSE_GRADE[m.actlet.name] !== undefined) {
+      const grade = Math.max(POSE_GRADE[m.actlet.name]!, m.evidence.exposure ?? -1);
+      await tx.contributionActMedia.update({ where, data: { exposure: grade, exposureChecked: false } });
+      r.exposure++;
+      const personId = m.evidence.contributionAct.contribution.personId;
+      const tagIds = m.actlet.tags.map((t) => t.tagDefinitionId);
+      if (tagIds.length) {
+        await tx.mediaItemTag.createMany({ data: tagIds.map((tagDefinitionId) => ({ mediaItemId: m.mediaItemId, tagDefinitionId, source: "MANUAL" as const })), skipDuplicates: true });
+        await tx.mediaItemTagPerson.createMany({ data: tagIds.map((tagDefinitionId) => ({ mediaItemId: m.mediaItemId, tagDefinitionId, personId })), skipDuplicates: true });
+        r.tags += tagIds.length;
+      }
+    }
+  }
+
+  // Ticked without a photo: nothing to carry the presentation — listed, they go with the groups
+  const markedPairs = new Set(
+    (
+      await tx.contributionActMediaActlet.findMany({
+        where: { actlet: { groupId: { in: dropGroups.map((g) => g.id) } } },
+        select: { contributionActId: true, actletId: true },
+      })
+    ).map((x) => `${x.contributionActId}:${x.actletId}`),
+  );
+  const ticks = await tx.contributionActActlet.findMany({
+    where: { actlet: { groupId: { in: dropGroups.map((g) => g.id) } } },
+    select: {
+      contributionActId: true,
+      actletId: true,
+      actlet: { select: { name: true, act: { select: { name: true } } } },
+      contributionAct: { select: { contribution: { select: { session: { select: { name: true } }, person: { select: { icgId: true, aliases: { where: { isCommon: true }, take: 1, select: { name: true } } } } } } } },
+    },
+  });
+  for (const x of ticks.filter((t) => !markedPairs.has(`${t.contributionActId}:${t.actletId}`))) {
+    const c = x.contributionAct.contribution;
+    r.loose.push(`${c.session.name} · ${c.person.aliases[0]?.name ?? "?"} (${c.person.icgId}) · ${x.actlet.act.name} · ${x.actlet.name}`);
+  }
+
+  // 5. The Pose and Framing groups go, with their actlets, ticks and marks
+  await tx.intensityActlet.deleteMany({ where: { groupId: { in: dropGroups.map((g) => g.id) } } });
+  await tx.intensityActletGroup.deleteMany({ where: { id: { in: dropGroups.map((g) => g.id) } } });
+  r.groupsDropped = dropGroups.length;
+
+  // 6. What changed in value
+  const after = await valuesNow();
+  const changed = [...after].filter(([id, v]) => before.has(id) && before.get(id) !== v);
+  if (changed.length) {
+    const rows = await tx.contributionAct.findMany({
+      where: { id: { in: changed.map(([id]) => id) } },
+      select: {
+        id: true,
+        act: { select: { name: true } },
+        contribution: { select: { session: { select: { name: true } }, person: { select: { icgId: true, aliases: { where: { isCommon: true }, take: 1, select: { name: true } } } } } },
+      },
+    });
+    for (const x of rows) {
+      const c = x.contribution;
+      r.changes.push(`${c.session.name} · ${c.person.aliases[0]?.name ?? "?"} (${c.person.icgId}) · ${x.act.name}: ${before.get(x.id)} → ${after.get(x.id)}`);
+    }
+    r.changes.sort();
+  }
+  return r;
+}

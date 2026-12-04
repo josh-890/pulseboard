@@ -450,3 +450,38 @@ viewer — "it is obvious what happens here", marked now.
   act on the same photo; the same math in TS and SQL. Relation extras leave the session extras picker; the script
   `intensity-relation-extras.ts` moves them to the men or drops them where the Connections say it, the rest is a
   work list and keeps counting until done.
+
+## Amendment 2026-12-04 — presentation: Exposure, Details, Region (grilling round 4)
+The Pose actlets (Spread · Wide spread · Extreme spread) tried to quantify *exposure* through posture: an extreme
+spread turned away exposes nothing, a push-out view from behind exposes everything without spread legs. Framing
+(Close-up · Macro) sat on two acts only, though how close the camera is matters for every genital act — extreme
+exposure at the edge of a scenic shot crosses far fewer boundaries than a close-up from a few cm. And pose points
+shrank by hand as the act rose (Visible .5/1/1.5, Showing 0/0/.5): compensation for measuring the means, not the
+outcome. Compared: TNM / Gleason (components carried, the grade derived), BBFC / IARC (strongest issue +
+descriptors), Kids-in-Mind / SafeSearch (separate axes), NudeNet / Rekognition (exposure per region), Danbooru
+(coarse rating, everything descriptive as tags), film shot sizes, risk matrices, BARS.
+
+1. **The act stays the whole judgment of her stance** (Visible / Showing / Exhibiting are ratable as such). Rejected:
+   splitting Display into Exposure × Engagement with the step derived (FACS-like) — the same information within the
+   plausible band, at the cost of every tick. **Exhibiting** = visible *engagement* in being seen (not only joy).
+2. **Every ladder has a subject** — a region (Display), the opening (Hand, Body limit), the action or its result
+   (Stimulation, Partner sex, Disgust, Finish: Exposure means *explicitness*, cf. implied / simulated / explicit);
+   none on Nudity, Closeness, Several at once, Control & Dignity.
+3. **Presentation, marked per act on the photo:** **Exposure** — how exposed the subject is, 4 grades Restrained ·
+   **Clear** (±0, unmarked) · Emphasised · Maximal (rare extremes), anchored per ladder and per Display step, never in
+   anatomy words (the Hand ladder) nor posture words; **Details** — the subject's size relative to the frame, 7 sizes
+   XXS … XXL judged against the user's icons (film-like anchors as orientation only), unmarked "—" counts as M.
+4. **One Exposure × Details matrix per ladder**, the cell added to the act's value on that photo; each starts as the
+   Display matrix × a weight (Hand, Body limit ×1; the action ladders ×0.5) and is calibrated on the Level wall. No
+   cap per ladder (the matrices are the control; the global Max stays). Display start values (rows Restrained → Maximal,
+   columns XXS → XXL): −1 −.5 −.5 −.5 0 0 0 · −.5 −.5 0 0 .5 .5 1 · −.5 0 .5 .5 1 1 1.5 · −.5 0 .5 1 1.5 1.5 2.
+5. **Region** on Display, Hand and Body limit, replacing the Anal actlet there: Pussy ±0 (unmarked) · Anus · Both ·
+   Delta (pussy–perineum–anus as one view), the three at the act's old Anal points — the region says *which*
+   boundary, Exposure *how much*. Crotch Shot (clothed) has Exposure and Details with its own anchors, no Region.
+6. **Posture goes to the Composer** (tags on the photo); the Pose and Framing actlet groups are retired.
+7. **Migration** (`scripts/intensity-presentation.ts`, dry run rolls back): Close-up → XL, Macro → XXL; Pose →
+   provisional Exposure (Spread → Clear, Wide → Emphasised, Extreme → Maximal, flagged unchecked for an Atlas work
+   list) and its tags on the photo; Anal → Region Anus; every value change reported.
+Schema: `IntensityLadder.presentation / presentationMatrix / exposureAnchors`, `IntensityAct.exposureAnchors`,
+`ContributionActMedia.exposure / details / exposureChecked` (migration `20261204090000_intensity_presentation`). The
+same math in TS (`presentationPoints`, lib/intensity-presentation.ts) and SQL (`presentationSql` in tag-predicates).

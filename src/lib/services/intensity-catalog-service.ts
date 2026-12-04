@@ -150,7 +150,7 @@ export async function getIntensityCatalog() {
     // Ladders (2026-12-01): families of acts, a colour each
     prisma.intensityLadder.findMany({
       orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-      select: { id: true, name: true, color: true, _count: { select: { acts: true } } },
+      select: { id: true, name: true, color: true, presentation: true, presentationMatrix: true, exposureAnchors: true, _count: { select: { acts: true } } },
     }),
     // Relation from the people (2026-12-03): what each Connections role is worth between two women in an act together
     prisma.relationshipRole.findMany({
@@ -678,7 +678,7 @@ async function moveActIntoActletInTx(tx: Prisma.TransactionClient, fromActId: st
         contributionId: true,
         notes: true,
         extras: { select: { extraId: true, mode: true } },
-        media: { select: { mediaItemId: true, isAnchor: true } },
+        media: { select: { mediaItemId: true, isAnchor: true, exposure: true, details: true, exposureChecked: true, men: true } },
       },
     });
     for (const old of olds) {
@@ -693,7 +693,7 @@ async function moveActIntoActletInTx(tx: Prisma.TransactionClient, fromActId: st
       if (old.media.length) {
         const data = old.media.map((m) => ({ contributionActId: target!.id, mediaItemId: m.mediaItemId }));
         // An anchor stays one — now of the act · actlet band
-        await tx.contributionActMedia.createMany({ data: old.media.map((m, i) => ({ ...data[i]!, isAnchor: m.isAnchor })), skipDuplicates: true });
+        await tx.contributionActMedia.createMany({ data: old.media.map((m, i) => ({ ...data[i]!, isAnchor: m.isAnchor, exposure: m.exposure, details: m.details, exposureChecked: m.exposureChecked, men: m.men })), skipDuplicates: true });
         await tx.contributionActMediaActlet.createMany({ data: data.map((d) => ({ ...d, actletId })), skipDuplicates: true });
       }
     }
@@ -756,7 +756,7 @@ export async function mergeIntensityActs(fromActId: string, intoActId: string) {
         contributionId: true,
         notes: true,
         extras: { select: { extraId: true, mode: true } },
-        media: { select: { mediaItemId: true, isAnchor: true } },
+        media: { select: { mediaItemId: true, isAnchor: true, exposure: true, details: true, exposureChecked: true, men: true } },
       },
     });
     for (const old of olds) {
@@ -769,7 +769,7 @@ export async function mergeIntensityActs(fromActId: string, intoActId: string) {
       }
       if (old.media.length) {
         await tx.contributionActMedia.createMany({
-          data: old.media.map((m) => ({ contributionActId: target!.id, mediaItemId: m.mediaItemId, isAnchor: m.isAnchor })),
+          data: old.media.map((m) => ({ contributionActId: target!.id, mediaItemId: m.mediaItemId, isAnchor: m.isAnchor, exposure: m.exposure, details: m.details, exposureChecked: m.exposureChecked, men: m.men })),
           skipDuplicates: true,
         });
       }

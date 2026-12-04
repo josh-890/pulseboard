@@ -12,6 +12,7 @@ import {
   unlinkActFromPhotosAction,
 } from "@/lib/actions/intensity-actions";
 import { imageShownIds } from "@/lib/image-shown";
+import { presentationPoints, type Presentation } from "@/lib/intensity-presentation";
 import { menRelationPoints, overridesFor, SCENARIO_IDS, type ActExtraOverride } from "@/lib/intensity";
 import {
   menOf as menOfChosen,
@@ -58,6 +59,8 @@ export function usePhotoIntensity(
   const [signs, setSigns] = useState<Record<string, string[]>>(data?.signs ?? {});
   // The men named per photo act (2026-12-03): photo → `contributionId:actId` → M-positions
   const [evMen, setEvMen] = useState<Record<string, Record<string, number[]>>>(data?.evidenceMen ?? {});
+  // Presentation per photo act (2026-12-04): photo → `contributionId:actId` → Exposure grade, Details size
+  const [evShown, setEvShown] = useState<Record<string, Record<string, Presentation>>>(data?.evidenceShown ?? {});
   // An act's own departures from the session extras, by `contributionId:actId`
   const [overrides, setOverrides] = useState<Record<string, ActExtraOverride[]>>(() => overridesOf(data));
   // The participants last chosen — kept while paging, where they are on the photo (2026-12-02)
@@ -74,6 +77,7 @@ export function usePhotoIntensity(
     setMarks(data?.marks ?? {});
     setSigns(data?.signs ?? {});
     setEvMen(data?.evidenceMen ?? {});
+    setEvShown(data?.evidenceShown ?? {});
     setMenSaid({});
   }
 
@@ -219,6 +223,18 @@ export function usePhotoIntensity(
     },
     [leadByContribution, actletById, menSaid, data, evMen, extraById, evidence],
   );
+  /** The presentation on a photo act (2026-12-04): as said there, and the points of its ladder's matrix */
+  const shownOn = useCallback(
+    (mediaId: string, contributionId: string, actId: string): Presentation | null => evShown[mediaId]?.[actKey(contributionId, actId)] ?? null,
+    [evShown],
+  );
+  const presentationAt = useCallback(
+    (mediaId: string, contributionId: string, actId: string) => {
+      const p = shownOn(mediaId, contributionId, actId);
+      return presentationPoints(actById.get(actId)?.presentation?.matrix, p?.exposure, p?.details);
+    },
+    [shownOn, actById],
+  );
   const relationAt = useCallback(
     (mediaId: string, contributionId: string, actId: string, markedActletIds: string[]) => relationOn(mediaId, contributionId, actId, markedActletIds)?.points ?? 0,
     [relationOn],
@@ -324,9 +340,10 @@ export function usePhotoIntensity(
         extraById,
         data?.catalog.max ?? 10,
         (mediaId, actId, marked) => relationAt(mediaId, lead.contributionId, actId, marked),
+        (mediaId, actId) => presentationAt(mediaId, lead.contributionId, actId),
       );
     },
-    [ticks, actletTicks, overrides, evidence, marks, signs, actById, actletById, signById, extraById, data, relationAt],
+    [ticks, actletTicks, overrides, evidence, marks, signs, actById, actletById, signById, extraById, data, relationAt, presentationAt],
   );
 
   const restore = useCallback(() => {
@@ -336,6 +353,7 @@ export function usePhotoIntensity(
     setMarks(data?.marks ?? {});
     setSigns(data?.signs ?? {});
     setEvMen(data?.evidenceMen ?? {});
+    setEvShown(data?.evidenceShown ?? {});
   }, [data]);
 
   /**
@@ -547,6 +565,8 @@ export function usePhotoIntensity(
   if (!data) return null;
   return {
     catalog: data.catalog,
+    /** A lead's presentation on a photo act (2026-12-04): Exposure grade and Details size as said there */
+    shownOn,
     /** Each man of a session told apart (2026-12-03): note and relation by M-position */
     menInfoOf: (sessionId: string | null) => (sessionId ? (data.menInfo?.[sessionId] ?? []) : []),
     /** The relation on a lead's act on a photo, named (2026-12-03) — the marks there looked up */

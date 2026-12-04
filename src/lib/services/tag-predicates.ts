@@ -381,6 +381,15 @@ const relationSql = Prisma.sql`COALESCE(GREATEST(
     WHERE camw."mediaItemId" = cam."mediaItemId")
 ), 0)`;
 
+/**
+ * Presentation on an occurrence `cam` of act `a` (2026-12-04, round 4): the cell
+ * of its ladder's matrix — Exposure row (unmarked: Clear, 1), Details column
+ * (unmarked: M, 3); a ladder without presentation adds nothing. Mirrors
+ * `presentationPoints` in lib/intensity-presentation.ts.
+ */
+const presentationSql = Prisma.sql`COALESCE((SELECT (lp."presentationMatrix" -> COALESCE(cam.exposure, 1) ->> COALESCE(cam.details, 3))::float8
+    FROM "IntensityLadder" lp WHERE lp.id = a."ladderId" AND lp.presentation), 0)`;
+
 function actletBonusSql(photo: Prisma.Sql | null): Prisma.Sql {
   const onPhoto = photo ? Prisma.sql` AND cam."mediaItemId" = ${photo}` : Prisma.empty;
   const tickOnly = photo
@@ -393,7 +402,8 @@ function actletBonusSql(photo: Prisma.Sql | null): Prisma.Sql {
         WHERE mk."contributionActId" = cam."contributionActId" AND mk."mediaItemId" = cam."mediaItemId"), 0)
         + COALESCE((SELECT sum(sg.points) FROM "ContributionMediaSign" ms JOIN "IntensitySign" sg ON sg.id = ms."signId"
         WHERE ms."contributionId" = ca."contributionId" AND ms."mediaItemId" = cam."mediaItemId"), 0)
-        + ${relationSql} AS b
+        + ${relationSql}
+        + ${presentationSql} AS b
       FROM "ContributionActMedia" cam WHERE cam."contributionActId" = ca.id${onPhoto}${tickOnly}
     ) o), 0)`;
 }
@@ -426,7 +436,7 @@ function actValues(where: Prisma.Sql, max: number, photo: Prisma.Sql | null = nu
       WHERE o."contributionActId" = ca.id AND o.mode = 'ADD' AND ${countsHere}
     ) ivx ON TRUE
     WHERE ${where}
-    GROUP BY ca.id, a.level`;
+    GROUP BY ca.id, a.level, a."ladderId"`;
 }
 
 /**
