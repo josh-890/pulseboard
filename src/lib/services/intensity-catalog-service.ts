@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
-import type { Prisma } from "@/generated/prisma/client";
+import { Prisma } from "@/generated/prisma/client";
+import { EXPOSURE_GRADES, parseMatrix } from "@/lib/intensity-presentation";
 import {
   DEFAULT_INTENSITY_MAX,
   formatIntensity,
@@ -883,12 +884,43 @@ export async function createIntensityLadder(name: string, color: string) {
   return prisma.intensityLadder.create({ data: { name: cleanName(name), color, sortOrder } });
 }
 
-export async function updateIntensityLadder(id: string, data: { name?: string; color?: string }) {
+export async function updateIntensityLadder(
+  id: string,
+  data: { name?: string; color?: string; presentation?: boolean; presentationMatrix?: number[][] | null; exposureAnchors?: string[] | null },
+) {
   if (data.color !== undefined) checkLadderColor(data.color);
+  if (data.presentationMatrix != null) checkMatrix(data.presentationMatrix);
+  const anchors = data.exposureAnchors === undefined ? undefined : cleanAnchors(data.exposureAnchors);
   return prisma.intensityLadder.update({
     where: { id },
-    data: { ...(data.name !== undefined && { name: cleanName(data.name) }), ...(data.color !== undefined && { color: data.color }) },
+    data: {
+      ...(data.name !== undefined && { name: cleanName(data.name) }),
+      ...(data.color !== undefined && { color: data.color }),
+      ...(data.presentation !== undefined && { presentation: data.presentation }),
+      ...(data.presentationMatrix !== undefined && { presentationMatrix: data.presentationMatrix ?? Prisma.DbNull }),
+      ...(anchors !== undefined && { exposureAnchors: anchors ?? Prisma.DbNull }),
+    },
   });
+}
+
+/** A presentation matrix (2026-12-04): 4 Exposure rows × 7 Details columns, 0.5 steps within ±5 */
+function checkMatrix(m: number[][]) {
+  if (!parseMatrix(m)) throw new Error("The table needs 4 rows of 7 numbers.");
+  if (m.flat().some((x) => Math.abs(x) > 5 || Math.round(x * 2) !== x * 2)) throw new Error("Each cell goes in 0.5 steps, between −5 and +5.");
+}
+
+/** Exposure anchors: 4 texts, trimmed; all empty → none (null) */
+function cleanAnchors(a: string[] | null): string[] | null {
+  if (a === null) return null;
+  if (a.length !== EXPOSURE_GRADES.length) throw new Error("Exposure has 4 grades — give 4 texts.");
+  const t = a.map((x) => x.trim());
+  return t.every((x) => x === "") ? null : t;
+}
+
+/** An act's own Exposure anchors (2026-12-04) — null: its ladder's */
+export async function setIntensityActExposureAnchors(id: string, anchors: string[] | null) {
+  const clean = cleanAnchors(anchors);
+  return prisma.intensityAct.update({ where: { id }, data: { exposureAnchors: clean ?? Prisma.DbNull } });
 }
 
 export async function moveIntensityLadder(id: string, direction: -1 | 1) {

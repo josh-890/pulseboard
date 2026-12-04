@@ -1,4 +1,4 @@
-import { clampGrade, DETAILS_SIZES, EXPOSURE_GRADES, parseMatrix, presentationPoints, type Presentation } from "@/lib/intensity-presentation";
+import { clampGrade, DETAILS_SIZES, EXPOSURE_GRADES, parseAnchors, parseMatrix, presentationPoints, type Presentation } from "@/lib/intensity-presentation";
 import { prisma } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
 import { actletBonus, menRelationCandidates, overridesFor, relationPoints, sessionExtraIds, signPoints, suggestScenarioIds } from "@/lib/intensity";
@@ -1156,3 +1156,62 @@ export async function getPersonActEvidence(personId: string) {
 }
 
 export type PersonActEvidence = Awaited<ReturnType<typeof getPersonActEvidence>>;
+
+/**
+ * Exposure to check (2026-12-04, round 4): photo acts whose Exposure was carried
+ * over from a Pose actlet and not looked at yet — the Atlas work list. Setting it
+ * in the card, or confirming here, checks it.
+ */
+export async function getExposureToCheck() {
+  const rows = await prisma.contributionActMedia.findMany({
+    where: { exposureChecked: false },
+    orderBy: [{ contributionAct: { contribution: { session: { date: "desc" } } } }, { createdAt: "asc" }],
+    select: {
+      contributionActId: true,
+      mediaItemId: true,
+      exposure: true,
+      details: true,
+      mediaItem: { select: { variants: true, fileRef: true, focalX: true, focalY: true } },
+      contributionAct: {
+        select: {
+          act: { select: { name: true, exposureAnchors: true, ladder: { select: { exposureAnchors: true } } } },
+          contribution: {
+            select: {
+              session: { select: { id: true, name: true, date: true, datePrecision: true } },
+              person: { select: { id: true, icgId: true, aliases: { where: { isCommon: true }, take: 1, select: { name: true } } } },
+            },
+          },
+        },
+      },
+    },
+  });
+  return rows.map((r) => {
+    const urls = buildPhotoUrls((r.mediaItem.variants ?? {}) as PhotoVariants, r.mediaItem.fileRef);
+    const { act, contribution: c } = r.contributionAct;
+    const anchors = parseAnchors(act.exposureAnchors) ?? parseAnchors(act.ladder?.exposureAnchors);
+    return {
+      contributionActId: r.contributionActId,
+      mediaItemId: r.mediaItemId,
+      thumbUrl: urls.gallery_512 ?? urls.profile_256 ?? urls.original,
+      focalX: r.mediaItem.focalX,
+      focalY: r.mediaItem.focalY,
+      exposure: r.exposure,
+      details: r.details,
+      anchor: r.exposure !== null ? (anchors?.[r.exposure] ?? null) : null,
+      act: act.name,
+      personId: c.person.id,
+      person: `${c.person.aliases[0]?.name ?? c.person.icgId} (${c.person.icgId})`,
+      sessionId: c.session.id,
+      sessionName: c.session.name,
+      date: c.session.date,
+      datePrecision: c.session.datePrecision,
+    };
+  });
+}
+
+export type ExposureToCheck = Awaited<ReturnType<typeof getExposureToCheck>>;
+
+/** Confirms the carried-over Exposure as it is (2026-12-04) */
+export async function confirmExposure(links: { contributionActId: string; mediaItemId: string }[]) {
+  for (const l of links) await prisma.contributionActMedia.updateMany({ where: l, data: { exposureChecked: true } });
+}

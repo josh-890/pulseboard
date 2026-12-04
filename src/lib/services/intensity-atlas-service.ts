@@ -45,11 +45,13 @@ export type IntensityAtlasIndex = {
   photos: number;
   /** Sessions holding an extra retired into a sign — the work list (2026-11-30) */
   signsToPlace: number;
+  /** Photo acts whose Exposure was carried over and not checked (2026-12-04) */
+  exposureToCheck: number;
 };
 
 /** The acts with evidence photos, per scenario, highest first — with counts and a few recent thumbs */
 export async function getIntensityAtlasIndex(): Promise<IntensityAtlasIndex> {
-  const [max, scenarios, links, signsToPlace] = await Promise.all([
+  const [max, scenarios, links, signsToPlace, exposureToCheck] = await Promise.all([
     getIntensityMax(),
     prisma.intensityScenario.findMany({
       orderBy: { sortOrder: "asc" },
@@ -74,6 +76,7 @@ export async function getIntensityAtlasIndex(): Promise<IntensityAtlasIndex> {
       orderBy: { createdAt: "desc" },
     }),
     prisma.contributionExtra.count({ where: { extra: { placeAsSignId: { not: null } } } }),
+    prisma.contributionActMedia.count({ where: { exposureChecked: false } }),
   ]);
 
   const byAct = new Map<
@@ -111,6 +114,7 @@ export async function getIntensityAtlasIndex(): Promise<IntensityAtlasIndex> {
     max,
     photos: all.size,
     signsToPlace,
+    exposureToCheck,
     scenarios: scenarios
       .map((s) => ({
         id: s.id,

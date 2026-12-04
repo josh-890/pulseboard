@@ -1,6 +1,7 @@
 "use client";
 
-import { ChevronDown, ChevronUp, Trash2 } from "lucide-react";
+import { Fragment, useState } from "react";
+import { ChevronDown, ChevronUp, Table2, Trash2 } from "lucide-react";
 import { InlineEditable } from "@/components/shared/inline-editable";
 import {
   createIntensityLadderAction,
@@ -13,6 +14,7 @@ import type { IntensityCatalog } from "@/lib/services/intensity-catalog-service"
 import { cn } from "@/lib/utils";
 import { IntensityAddInput } from "./intensity-add-input";
 import { useCatalogCall } from "./use-catalog-call";
+import { IntensityPresentationEditor } from "./intensity-presentation-editor";
 
 export type IntensityLaddersPanelProps = {
   ladders: IntensityCatalog["ladders"];
@@ -28,18 +30,34 @@ export function IntensityLaddersPanel({ ladders }: IntensityLaddersPanelProps) {
   // The next ladder takes the first colour no ladder has yet
   const used = new Set(ladders.map((l) => l.color));
   const nextColor = (Object.keys(LADDER_COLORS) as LadderColor[]).find((c) => !used.has(c)) ?? "slate";
+  // The presentation table open (2026-12-04), one ladder at a time
+  const [open, setOpen] = useState<string | null>(null);
   return (
     <div className="space-y-2 rounded-2xl border border-white/20 bg-card/70 p-3 shadow-sm backdrop-blur-md dark:border-white/10" data-testid="intensity-ladders">
       {ladders.length === 0 && <p className="text-muted-foreground px-1 text-xs italic">No ladders yet.</p>}
       <ul className="space-y-1">
         {ladders.map((l, i) => (
-          <li key={l.id} className="flex items-center gap-2 rounded-md px-1 py-0.5">
+          <Fragment key={l.id}>
+          <li className="flex items-center gap-2 rounded-md px-1 py-0.5">
             <span className={cn("rounded-md border px-2 py-0.5 text-xs font-medium", ladderColor(l.color).card)}>
               <InlineEditable value={l.name} onSave={(name) => call(() => updateIntensityLadderAction(l.id, { name }))}>
                 <span>{l.name}</span>
               </InlineEditable>
             </span>
             <span className="text-muted-foreground text-[11px] tabular-nums">{l._count.acts} acts</span>
+            <button
+              type="button"
+              aria-expanded={open === l.id}
+              aria-label={`Presentation of ${l.name}`}
+              title="Exposure × Details: on or off, the points table, what each grade means"
+              onClick={() => setOpen(open === l.id ? null : l.id)}
+              className={cn(
+                "inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                l.presentation ? "border-amber-500/40 text-amber-700 dark:text-amber-300" : "border-white/15 text-muted-foreground",
+              )}
+            >
+              <Table2 size={12} aria-hidden /> {l.presentation ? "Presentation" : "No presentation"}
+            </button>
             <span className="ml-auto flex flex-wrap items-center gap-0.5" role="radiogroup" aria-label={`Colour of ${l.name}`}>
               {(Object.keys(LADDER_COLORS) as LadderColor[]).map((c) => (
                 <button
@@ -68,6 +86,12 @@ export function IntensityLaddersPanel({ ladders }: IntensityLaddersPanelProps) {
               <Trash2 size={13} aria-hidden />
             </button>
           </li>
+          {open === l.id && (
+            <li className="px-1 pb-1">
+              <IntensityPresentationEditor ladder={l} />
+            </li>
+          )}
+          </Fragment>
         ))}
       </ul>
       <IntensityAddInput placeholder="New ladder…" label="Add a ladder" onAdd={(name) => call(() => createIntensityLadderAction(name, nextColor))} />

@@ -22,6 +22,7 @@ import {
   moveIntensityActsAction,
   updateIntensityActAction,
   setIntensityActsLadderAction,
+  setIntensityActExposureAnchorsAction,
 } from "@/lib/actions/intensity-catalog-actions";
 import { formatIntensity, intensityCap } from "@/lib/intensity";
 import type {
@@ -36,6 +37,7 @@ import { IntensityActletsSection } from "./intensity-actlets-section";
 import { IntensityActToActlet } from "./intensity-act-to-actlet";
 import { IntensityActMerge } from "./intensity-act-merge";
 import { IntensityFoldPair } from "./intensity-fold-pair";
+import { EXPOSURE_GRADES, parseAnchors } from "@/lib/intensity-presentation";
 
 export type IntensityActPanelProps = {
   act: IntensityCatalog["scenarios"][number]["acts"][number];
@@ -44,7 +46,7 @@ export type IntensityActPanelProps = {
   max: number;
   scenarios: { id: string; name: string }[];
   /** The ladders it can be put on (2026-12-01) */
-  ladders: { id: string; name: string }[];
+  ladders: { id: string; name: string; presentation?: boolean; exposureAnchors?: unknown }[];
   /** Every other act — where this one can become an actlet (2026-11-29) */
   targets: { id: string; name: string; level: number; scenarioName: string }[];
   onClose: () => void;
@@ -172,6 +174,37 @@ export function IntensityActPanel({
           ))}
         </select>
       </label>
+
+      {(() => {
+        // Its own Exposure anchors (2026-12-04), where its ladder has presentation — empty: the ladder's
+        const ladder = ladders.find((l) => l.id === act.ladderId);
+        if (!ladder?.presentation) return null;
+        const theirs = parseAnchors(ladder.exposureAnchors) ?? ["", "", "", ""];
+        const own = parseAnchors(act.exposureAnchors) ?? ["", "", "", ""];
+        return (
+          <div className="space-y-1" data-testid="act-exposure-anchors">
+            <span className={LABEL}>Exposure — what each grade means for this act</span>
+            {EXPOSURE_GRADES.map((g, e) => (
+              <label key={`${act.id}:${g}`} className="flex items-center gap-2 text-xs">
+                <span className="text-muted-foreground w-20 shrink-0">{g}</span>
+                <input
+                  defaultValue={own[e]}
+                  placeholder={theirs[e] || "as the ladder says"}
+                  aria-label={`${act.name}: what ${g} means`}
+                  onBlur={(ev) => {
+                    const next = own.map((a, i) => (i === e ? ev.target.value : a));
+                    if (next[e]!.trim() === own[e]!.trim()) return;
+                    // Grades left empty fall back to the ladder's words
+                    const filled = next.map((a, i) => a.trim() || theirs[i]!);
+                    void call(() => setIntensityActExposureAnchorsAction(act.id, next.every((a) => !a.trim()) ? null : filled));
+                  }}
+                  className="bg-muted/30 focus:ring-ring min-w-0 flex-1 rounded-md border border-white/15 px-1.5 py-0.5 focus:ring-1 focus:outline-none"
+                />
+              </label>
+            ))}
+          </div>
+        );
+      })()}
 
       <div className="space-y-1">
         <span className={LABEL}>Description</span>

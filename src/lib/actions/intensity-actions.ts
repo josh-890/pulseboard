@@ -3,6 +3,7 @@
 import { withTenantFromHeaders } from "@/lib/tenant-context";
 import { revalidatePath } from "next/cache";
 import {
+  confirmExposure,
   applyActToPhotos,
   applyActletToPhotos,
   setPhotoActState,
@@ -224,6 +225,8 @@ export async function setPhotoActStateAction(
     try {
       const r = await setPhotoActState(entries, mediaItemIds);
       await revalidateSessions(r.sessionIds);
+      // The card checks a carried-over Exposure — the Atlas work list shrinks (2026-12-04)
+      revalidatePath("/atlas", "layout");
       return { success: true, undo: r.undo };
     } catch (err) {
       console.error("intensity", err);
@@ -387,6 +390,20 @@ export async function setEvidenceAnchorAction(links: { contributionActId: string
     try {
       const r = await setEvidenceAnchor(links, on);
       await revalidateSessions(r.sessionIds);
+      revalidatePath("/atlas", "layout");
+      return { success: true };
+    } catch (err) {
+      console.error("intensity", err);
+      return { success: false, error: err instanceof Error ? err.message : "Unexpected error" };
+    }
+  });
+}
+
+/** Confirms carried-over Exposure grades as they are (2026-12-04, the Atlas work list) */
+export async function confirmExposureAction(links: { contributionActId: string; mediaItemId: string }[]): Promise<SimpleActionResult> {
+  return withTenantFromHeaders(async () => {
+    try {
+      await confirmExposure(links);
       revalidatePath("/atlas", "layout");
       return { success: true };
     } catch (err) {

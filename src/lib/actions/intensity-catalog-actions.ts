@@ -48,6 +48,7 @@ import {
   setIntensityActletGroupPartner,
   createIntensityLadder,
   updateIntensityLadder,
+  setIntensityActExposureAnchors,
   moveIntensityLadder,
   deleteIntensityLadder,
   setIntensityActsLadder,
@@ -323,8 +324,16 @@ export async function createIntensityLadderAction(name: string, color: string) {
   return run(() => createIntensityLadder(name, color));
 }
 
-export async function updateIntensityLadderAction(id: string, data: { name?: string; color?: string }) {
+export async function updateIntensityLadderAction(
+  id: string,
+  data: { name?: string; color?: string; presentation?: boolean; presentationMatrix?: number[][] | null; exposureAnchors?: string[] | null },
+) {
   return run(() => updateIntensityLadder(id, data));
+}
+
+/** An act's own Exposure anchors (2026-12-04) — null: its ladder's */
+export async function setIntensityActExposureAnchorsAction(id: string, anchors: string[] | null) {
+  return run(() => setIntensityActExposureAnchors(id, anchors));
 }
 
 export async function moveIntensityLadderAction(id: string, direction: -1 | 1) {
