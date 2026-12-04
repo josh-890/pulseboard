@@ -149,3 +149,48 @@ test("the stage adds any entry with + Add and removes one with ✕; the wall's t
   await expect(page.getByTestId("compare-tray")).toContainText(KISS.name);
   await page.getByTestId("compare-tray").getByRole("button", { name: "Clear" }).click();
 });
+
+test("blind mode: lettered and shuffled, no names or levels; you order, tie and reveal — mismatches named", async ({ page }) => {
+  // Pose 2 · Pose + Arched 2.5 · Kiss 2.5
+  await page.goto(`/atlas/intensity/compare?e=${POSE.id}:,${POSE.id}:${ARCH.id},${KISS.id}:`);
+  const cols = page.getByTestId("compare-column");
+  await expect(cols).toHaveCount(3);
+  await page.getByTestId("blind-toggle").click();
+  await expect(cols.first().getByTestId("blind-letter")).toBeVisible();
+  await expect(page.getByTestId("compare-stage")).not.toContainText(POSE.name);
+  await expect(page.getByTestId("compare-stage")).not.toContainText(KISS.name);
+
+  const keys = async () => cols.evaluateAll((els) => els.map((e) => e.getAttribute("data-key")));
+  const posAt = async () => (await keys()).indexOf(`${POSE.id}:`) + 1;
+
+  // Pose to the far left, the two others tied: the ladder's order
+  await page.keyboard.press(String(await posAt()));
+  await page.keyboard.press("[");
+  await page.keyboard.press("[");
+  await expect.poll(posAt).toBe(1);
+  await page.keyboard.press("3");
+  await page.keyboard.press("=");
+  await expect(cols.nth(2).getByTestId("blind-tie")).toBeVisible();
+  await page.screenshot({ path: `test-results/compare-blind-${RUN}.png` });
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("blind-result")).toHaveText("Your order matches the ladder");
+  await expect(cols.first()).toContainText(POSE.name);
+
+  // A new round: pose to the far right, the others parted — 3 pairs differ
+  await page.keyboard.press("n");
+  await expect(page.getByTestId("compare-stage")).not.toContainText(POSE.name);
+  await page.keyboard.press(String(await posAt()));
+  await page.keyboard.press("]");
+  await page.keyboard.press("]");
+  await expect.poll(posAt).toBe(3);
+  await page.getByRole("button", { name: "Reveal ⏎" }).click();
+  await expect(page.getByTestId("blind-result")).toHaveText("3 pairs differ from the ladder");
+  await expect(cols.nth(2).getByTestId("blind-issues")).toContainText("the ladder puts it below");
+  await expect(cols.nth(0).getByTestId("blind-issues")).toContainText("the ladder holds it equal to");
+  await page.screenshot({ path: `test-results/compare-blind-revealed-${RUN}.png` });
+
+  // B leaves: sorted by level again, names and pins back
+  await page.keyboard.press("b");
+  await expect(cols.first()).toContainText(POSE.name);
+  await expect(cols.first().getByTestId("blind-letter")).toHaveCount(0);
+});

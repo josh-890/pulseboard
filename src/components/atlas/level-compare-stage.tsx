@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, Layers, Link2 } from "lucide-react";
+import { ChevronLeft, EyeOff, Layers, Link2, Shuffle } from "lucide-react";
 import { toast } from "sonner";
 import { CompareAddPicker } from "@/components/atlas/compare-add-picker";
 import { LevelCompareColumn } from "@/components/atlas/level-compare-column";
@@ -14,6 +14,7 @@ import { setEvidenceAnchorAction } from "@/lib/actions/intensity-actions";
 import { useStoredValue } from "@/lib/hooks/use-stored-value";
 import type { LevelOrder } from "@/lib/intensity-atlas";
 import { compareHref } from "@/lib/intensity-level-wall";
+import { blindIssues, blindLetters, blindVerdict, moveInOrder, placeAfter, placeBefore, shuffleOrder, toggleTie, type BlindOrder } from "@/lib/intensity-blind";
 import { cn } from "@/lib/utils";
 import type { CompareCandidate, CompareColumn, IntensityCompare } from "@/lib/services/intensity-atlas-service";
 
@@ -53,6 +54,9 @@ export function LevelCompareStage({ data, candidates }: LevelCompareStageProps) 
   const [shown, setShown] = useState<Record<string, string>>({});
   const [view, setView] = useState<ZoomView>(ZOOM_FIT);
   const [changing, startChange] = useTransition();
+  // Blind mode (C2, 2026-12-05): shuffled, lettered, ordered by you, then revealed
+  const [blind, setBlind] = useState<{ order: BlindOrder; letters: Record<string, string>; revealed: boolean } | null>(null);
+  const [dragKey, setDragKey] = useState<string | null>(null);
 
   // Adding and removing rewrites the link — Back, a bookmark and a reload keep it
   const keys = data.columns.map((c) => c.key);
@@ -66,11 +70,37 @@ export function LevelCompareStage({ data, candidates }: LevelCompareStageProps) 
     setKeys(keys.filter((k) => k !== key));
   };
 
+  const startBlind = () => {
+    const order = shuffleOrder(data.columns.map((c) => c.key));
+    setBlind({ order, letters: blindLetters(order), revealed: false });
+    setPinned(null);
+    setFocusKey(order[0]?.[0] ?? null);
+  };
+  const reorder = (f: (o: BlindOrder) => BlindOrder) => setBlind((b) => (b && !b.revealed ? { ...b, order: f(b.order) } : b));
+  // Columns that left the stage drop out of the order (an anchor's refresh keeps them all)
+  const blindOrder = useMemo(() => {
+    if (!blind) return null;
+    const known = new Set(data.columns.map((c) => c.key));
+    return blind.order.map((g) => g.filter((k) => known.has(k))).filter((g) => g.length > 0);
+  }, [blind, data.columns]);
+  const levelOf = useMemo(() => new Map(data.columns.map((c) => [c.key, c.level] as const)), [data.columns]);
+  const mismatches = useMemo(() => (blind?.revealed && blindOrder ? blindVerdict(blindOrder, (k) => levelOf.get(k) ?? 0) : []), [blind, blindOrder, levelOf]);
+  const issues = useMemo(() => (blind ? blindIssues(mismatches, blind.letters) : {}), [blind, mismatches]);
+  const tiedTo = (key: string) => {
+    const g = blindOrder?.find((x) => x.includes(key));
+    const i = g ? g.indexOf(key) : -1;
+    return g && i > 0 ? (blind?.letters[g[i - 1]!] ?? null) : null;
+  };
+
   const columns = useMemo(() => {
+    if (blindOrder) {
+      const byKey = new Map(data.columns.map((c) => [c.key, c]));
+      return blindOrder.flat().flatMap((k) => byKey.get(k) ?? []);
+    }
     const sorted = [...data.columns].sort((x, y) => (order === "asc" ? x.level - y.level : y.level - x.level) || x.name.localeCompare(y.name));
     const pin = sorted.find((c) => c.key === pinned);
     return pin ? [pin, ...sorted.filter((c) => c !== pin)] : sorted;
-  }, [data.columns, order, pinned]);
+  }, [data.columns, order, pinned, blindOrder]);
 
   const indexOf = (c: CompareColumn) => Math.max(0, c.photos.findIndex((p) => p.mediaItemId === shown[c.key]));
   const page = (c: CompareColumn, to: number) => {
@@ -82,7 +112,11 @@ export function LevelCompareStage({ data, candidates }: LevelCompareStageProps) 
   const anchor = async (c: CompareColumn, photo: CompareColumn["photos"][number]) => {
     const r = await setEvidenceAnchorAction(photo.links, !photo.isAnchor);
     if (!r.success) toast.error(r.error ?? "Could not save");
-    else toast.success(photo.isAnchor ? `No longer an anchor of ${c.name}` : `Anchor of ${c.name}`);
+    else {
+      // While blind the toast must not name the act
+      const name = blind && !blind.revealed ? `column ${blind.letters[c.key] ?? "?"}` : c.name;
+      toast.success(photo.isAnchor ? `No longer an anchor of ${name}` : `Anchor of ${name}`);
+    }
     router.refresh();
   };
 
@@ -113,8 +147,20 @@ export function LevelCompareStage({ data, candidates }: LevelCompareStageProps) 
         setView(ZOOM_FIT);
       } else if (e.key === "s" || e.key === "S") {
         setStackMode(stacked ? "off" : "on");
+      } else if (e.key === "b" || e.key === "B") {
+        if (blind) setBlind(null);
+        else if (data.columns.length >= 2) startBlind();
+      } else if (blind && !blind.revealed && focused && (e.key === "[" || e.key === "]")) {
+        reorder((o) => moveInOrder(o, focused.key, e.key === "[" ? -1 : 1));
+      } else if (blind && !blind.revealed && focused && e.key === "=") {
+        reorder((o) => toggleTie(o, focused.key));
+      } else if (blind && !blind.revealed && e.key === "Enter") {
+        setBlind({ ...blind, revealed: true });
+      } else if (blind?.revealed && (e.key === "n" || e.key === "N")) {
+        startBlind();
       } else if (e.key === "Escape") {
-        router.back();
+        if (blind) setBlind(null);
+        else router.back();
       } else return;
       e.preventDefault();
     };
@@ -134,7 +180,7 @@ export function LevelCompareStage({ data, candidates }: LevelCompareStageProps) 
             <ChevronLeft size={15} aria-hidden="true" /> Back
           </button>
           <h1 className="mr-2 text-lg font-semibold">Compare</h1>
-          <LevelOrderToggle order={order} onChange={setOrder} />
+          {!blind && <LevelOrderToggle order={order} onChange={setOrder} />}
           <div className="hidden items-center overflow-hidden rounded-lg border border-white/15 bg-background/60 text-xs sm:flex" role="group" aria-label="Columns shown">
             {(["2", "3", "4"] as const).map((n, i) => (
               <button key={n} type="button" aria-pressed={cols === n} onClick={() => setCols(n)} className={cn(SEGMENT, i > 0 && "border-l border-white/10", cols === n ? ON : OFF)}>
@@ -163,9 +209,41 @@ export function LevelCompareStage({ data, candidates }: LevelCompareStageProps) 
           >
             <Layers size={13} aria-hidden="true" /> Anchors stacked
           </button>
-          <CompareAddPicker candidates={candidates} chosen={keys} max={data.max} onAdd={add} disabled={changing} />
+          <button
+            type="button"
+            aria-pressed={!!blind}
+            onClick={() => (blind ? setBlind(null) : startBlind())}
+            disabled={!blind && data.columns.length < 2}
+            title={blind ? "Leave blind mode — the columns sort by level again (B)" : "Order the columns without names or levels, then reveal (B)"}
+            className={cn("flex items-center gap-1.5 rounded-lg border border-white/15 bg-background/60 text-xs disabled:opacity-40", SEGMENT, blind ? ON : OFF)}
+            data-testid="blind-toggle"
+          >
+            <EyeOff size={13} aria-hidden="true" /> {blind?.revealed ? "Sort by level" : "Blind"}
+          </button>
+          {blind && !blind.revealed && (
+            <button
+              type="button"
+              onClick={() => setBlind({ ...blind, revealed: true })}
+              className="rounded-lg bg-rose-500 px-2.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              Reveal ⏎
+            </button>
+          )}
+          {blind?.revealed && (
+            <>
+              <span className={cn("text-xs", mismatches.length ? "text-amber-700 dark:text-amber-300" : "text-emerald-600 dark:text-emerald-400")} data-testid="blind-result" role="status">
+                {mismatches.length ? `${mismatches.length} pair${mismatches.length === 1 ? "" : "s"} differ from the ladder` : "Your order matches the ladder"}
+              </span>
+              <button type="button" onClick={startBlind} title="Shuffle again (N)" className={cn("flex items-center gap-1.5 rounded-lg border border-white/15 bg-background/60 text-xs", SEGMENT, OFF)}>
+                <Shuffle size={13} aria-hidden="true" /> New round
+              </button>
+            </>
+          )}
+          {!blind && <CompareAddPicker candidates={candidates} chosen={keys} max={data.max} onAdd={add} disabled={changing} />}
           <span className="ml-auto hidden text-[11px] text-muted-foreground lg:inline">
-            1–4 column · ←/→ photo · Shift+←/→ all but the pinned · A anchor · double-click zoom
+            {blind && !blind.revealed
+              ? "low → high · 1–4 column · [ ] move · = tie · drag a header · ⏎ reveal · Esc leave"
+              : "1–4 column · ←/→ photo · Shift+←/→ all but the pinned · A anchor · B blind · double-click zoom"}
           </span>
         </div>
 
@@ -196,6 +274,21 @@ export function LevelCompareStage({ data, candidates }: LevelCompareStageProps) 
                   view={linked ? view : undefined}
                   onViewChange={linked ? setView : undefined}
                   hotkey={i < 4 ? i + 1 : null}
+                  blind={
+                    blind
+                      ? {
+                          letter: blind.letters[c.key] ?? "?",
+                          tiedTo: tiedTo(c.key),
+                          revealed: blind.revealed,
+                          issues: issues[c.key] ?? [],
+                          onDragStart: () => setDragKey(c.key),
+                          onDrop: (after) => {
+                            if (dragKey) reorder((o) => (after ? placeAfter : placeBefore)(o, dragKey, c.key));
+                            setDragKey(null);
+                          },
+                        }
+                      : undefined
+                  }
                 />
               </div>
             ))}
