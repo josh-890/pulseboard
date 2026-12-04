@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/db";
 import { DISPLAY_MATRIX } from "@/lib/intensity-presentation";
-import { ACT_ANCHORS, migratePresentation } from "@/lib/services/intensity-presentation-migration";
+import { ACT_ANCHORS, migratePresentation, neutralGrade } from "@/lib/services/intensity-presentation-migration";
 import { tickValuesSql } from "@/lib/services/tag-predicates";
 import { getIntensityMax } from "@/lib/services/intensity-catalog-service";
 
@@ -63,22 +63,25 @@ describe("the presentation migration (2026-12-04)", () => {
         expect(r.ladders).toEqual([`${RUN} display ×1`]);
         expect(r.acts).toEqual([`${RUN} solo · Showing`]);
         expect(r.regions).toEqual([`${RUN} solo · Showing — Anus / Both / Delta +1.5 (from Anal)`]);
-        expect([r.details, r.exposure, r.tags, r.groupsDropped]).toEqual([1, 1, 1, 2]);
+        // Its own tag and spread-legs
+        expect([r.details, r.exposure, r.tags, r.groupsDropped]).toEqual([1, 1, 2, 2]);
         expect(r.loose).toEqual([`${RUN} s · ${RUN} ada (${`${RUN}-p`.toUpperCase()}) · Showing · Wide spread`]);
 
         const ladder = await tx.intensityLadder.findUniqueOrThrow({ where: { id: ids.ladder } });
         expect([ladder.presentation, ladder.presentationMatrix, ladder.exposureAnchors]).toEqual([true, DISPLAY_MATRIX, ["a", "b", "c", "d"]]);
         expect((await tx.intensityAct.findUniqueOrThrow({ where: { id: ids.act } })).exposureAnchors).toEqual(ACT_ANCHORS.Showing);
         const ev = await tx.contributionActMedia.findUniqueOrThrow({ where: { contributionActId_mediaItemId: { contributionActId: ids.ca!, mediaItemId: ids.photo! } } });
-        expect([ev.exposure, ev.details, ev.exposureChecked]).toEqual([3, 6, false]);
+        // Extreme spread +0.5 on Showing → Emphasised (M cell +0.5): value-neutral
+        expect([ev.exposure, ev.details, ev.exposureChecked]).toEqual([2, 6, false]);
         const region = await tx.intensityActlet.findMany({ where: { actId: ids.act }, orderBy: { sortOrder: "asc" }, select: { name: true, points: true, group: { select: { name: true } } } });
         expect(region).toEqual(["Anus", "Both", "Delta"].map((name) => ({ name, points: 1.5, group: { name: "Region" } })));
         // The Anal mark is the Anus mark now
         expect(await tx.contributionActMediaActlet.count({ where: { contributionActId: ids.ca, actletId: ids.anal } })).toBe(1);
         expect(await tx.mediaItemTagPerson.count({ where: { mediaItemId: ids.photo, tagDefinitionId: ids.tag, personId: ids.person } })).toBe(1);
-        // Showing 2 + Anus 1.5 + Maximal · XXL 2 = 5.5 (was 5)
-        expect(await value(tx as typeof prisma)).toBe(5.5);
-        expect(r.changes).toEqual([`${RUN} s · ${RUN} ada (${`${RUN}-p`.toUpperCase()}) · Showing: 5 → 5.5`]);
+        expect(await tx.mediaItemTagPerson.count({ where: { mediaItemId: ids.photo, tagDefinition: { slug: "spread-legs" }, personId: ids.person } })).toBe(1);
+        // Showing 2 + Anus 1.5 + Emphasised · XXL 1.5 = 5 — as before (Extreme .5 + Macro 1)
+        expect(await value(tx as typeof prisma)).toBe(5);
+        expect(r.changes).toEqual([]);
         // A second run changes nothing more
         const again = await migratePresentation(tx, { [`${RUN} display`]: { weight: 1, anchors: ["x", "x", "x", "x"], region: true } });
         expect([again.acts, again.groupsDropped, again.changes]).toEqual([[], 0, []]);
@@ -88,5 +91,14 @@ describe("the presentation migration (2026-12-04)", () => {
     // Rolled back: all as before
     expect(await value(prisma)).toBe(5);
     expect(await prisma.intensityActletGroup.count({ where: { actId: ids.act } })).toBe(2);
+  });
+});
+
+describe("the value-neutral Exposure grade", () => {
+  it("is the grade whose M cell is nearest the old pose points", () => {
+    // Showing / Exhibiting 0 / 0 / .5 · Visible .5 / 1 / 1.5 · Crotch Shot 0 / .5 / 1
+    expect([0, 0, 0.5].map((p) => neutralGrade(DISPLAY_MATRIX, p))).toEqual([1, 1, 2]);
+    expect([0.5, 1, 1.5].map((p) => neutralGrade(DISPLAY_MATRIX, p))).toEqual([2, 3, 3]);
+    expect([0, 0.5, 1].map((p) => neutralGrade(DISPLAY_MATRIX, p))).toEqual([1, 2, 3]);
   });
 });

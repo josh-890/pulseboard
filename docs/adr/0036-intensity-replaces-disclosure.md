@@ -480,8 +480,11 @@ descriptors), Kids-in-Mind / SafeSearch (separate axes), NudeNet / Rekognition (
    boundary, Exposure *how much*. Crotch Shot (clothed) has Exposure and Details with its own anchors, no Region.
 6. **Posture goes to the Composer** (tags on the photo); the Pose and Framing actlet groups are retired.
 7. **Migration** (`scripts/intensity-presentation.ts`, dry run rolls back): Close-up → XL, Macro → XXL; Pose →
-   provisional Exposure (Spread → Clear, Wide → Emphasised, Extreme → Maximal, flagged unchecked for an Atlas work
-   list) and its tags on the photo; Anal → Region Anus; every value change reported.
+   provisional Exposure, **value-neutral** (the grade whose M cell in the act's matrix is nearest the old pose points —
+   Showing / Exhibiting: Spread, Wide → Clear, Extreme → Emphasised; Visible: Emphasised, Maximal, Maximal; decided
+   after the xpulse dry run showed 34 values moving on a guess), flagged unchecked for an Atlas work list, plus the
+   Composer tag *spread-legs* on the photo for the person (the Pose actlets carried no tags); Anal → Region Anus;
+   every value change reported. The real changes come when the photos are looked at.
 Schema: `IntensityLadder.presentation / presentationMatrix / exposureAnchors`, `IntensityAct.exposureAnchors`,
 `ContributionActMedia.exposure / details / exposureChecked` (migration `20261204090000_intensity_presentation`). The
 same math in TS (`presentationPoints`, lib/intensity-presentation.ts) and SQL (`presentationSql` in tag-predicates).

@@ -2,9 +2,9 @@
  * Presentation (2026-12-04, intensity round 4): the ladders get their Exposure ×
  * Details matrix and anchors, Display / Hand / Body limit a Region group (Anal →
  * Anus, Both and Delta at the same points), Framing marks become Details sizes
- * (Close-up → XL, Macro → XXL), Pose marks a provisional Exposure grade (Spread →
- * Clear, Wide → Emphasised, Extreme → Maximal; unchecked, for the Atlas list) and
- * their tags on the photo; then the Pose and Framing groups go.
+ * (Close-up → XL, Macro → XXL), Pose marks a provisional, value-neutral Exposure
+ * grade (the one whose M cell is nearest the old pose points; unchecked, for the
+ * Atlas list) and the tag spread-legs on the photo; then the Pose and Framing groups go.
  *
  * The dry run does everything inside a transaction and rolls it back, so its
  * report — every act whose value changes — is exactly what --apply will do.

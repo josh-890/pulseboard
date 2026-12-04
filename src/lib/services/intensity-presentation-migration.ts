@@ -1,5 +1,5 @@
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
-import { DISPLAY_MATRIX, scaledMatrix } from "@/lib/intensity-presentation";
+import { DETAILS_UNSAID, DISPLAY_MATRIX, EXPOSURE_CLEAR, parseMatrix, scaledMatrix } from "@/lib/intensity-presentation";
 import { getIntensityMax } from "@/lib/services/intensity-catalog-service";
 import { tickValuesSql } from "@/lib/services/tag-predicates";
 
@@ -73,8 +73,23 @@ export const ACT_ANCHORS: Record<string, string[]> = {
 
 /** No Region on these (the clothed crotch) */
 const NO_REGION = new Set(["Crotch Shot"]);
-/** Pose actlet → Exposure grade (provisional), by name before and after the R2b rename */
-const POSE_GRADE: Record<string, number> = { Open: 1, Spread: 1, Wide: 2, "Wide spread": 2, Extreme: 3, "Extreme spread": 3 };
+/** The Composer tag every Pose mark leaves on its photo, for the person (the Pose actlets carried none) */
+const POSE_TAG = "spread-legs";
+
+/**
+ * A Pose actlet's provisional Exposure grade, value-neutral (user, 2026-12-04): the
+ * grade whose M-column cell in the act's matrix is nearest its old points — so the
+ * value stays until the photo is looked at; on a tie the lower grade.
+ */
+export function neutralGrade(matrix: number[][], oldPoints: number): number {
+  let best = EXPOSURE_CLEAR;
+  for (let e = 0; e < matrix.length; e++) {
+    const d = Math.abs((matrix[e]?.[DETAILS_UNSAID] ?? 0) - oldPoints);
+    const had = Math.abs((matrix[best]?.[DETAILS_UNSAID] ?? 0) - oldPoints);
+    if (d < had || (d === had && e < best)) best = e;
+  }
+  return best;
+}
 /** Framing actlet → Details size */
 const FRAMING_SIZE: Record<string, number> = { "Close-up": 5, Macro: 6 };
 
@@ -154,10 +169,20 @@ export async function migratePresentation(
     select: {
       contributionActId: true,
       mediaItemId: true,
-      actlet: { select: { name: true, group: { select: { name: true } }, tags: { select: { tagDefinitionId: true } } } },
+      actlet: {
+        select: {
+          name: true,
+          points: true,
+          group: { select: { name: true } },
+          tags: { select: { tagDefinitionId: true } },
+          act: { select: { ladder: { select: { presentationMatrix: true } } } },
+        },
+      },
       evidence: { select: { exposure: true, details: true, contributionAct: { select: { contribution: { select: { personId: true } } } } } },
     },
   });
+  const poseTag = await tx.tagDefinition.findFirst({ where: { slug: POSE_TAG }, select: { id: true } });
+  if (!poseTag && marks.some((m) => m.actlet.group?.name === "Pose")) r.loose.push(`(no tag "${POSE_TAG}" — Pose marks leave no tag)`);
   for (const m of marks) {
     const where = { contributionActId_mediaItemId: { contributionActId: m.contributionActId, mediaItemId: m.mediaItemId } };
     if (m.actlet.group?.name === "Framing" && FRAMING_SIZE[m.actlet.name] !== undefined) {
@@ -165,12 +190,13 @@ export async function migratePresentation(
       await tx.contributionActMedia.update({ where, data: { details: size } });
       r.details++;
     }
-    if (m.actlet.group?.name === "Pose" && POSE_GRADE[m.actlet.name] !== undefined) {
-      const grade = Math.max(POSE_GRADE[m.actlet.name]!, m.evidence.exposure ?? -1);
+    const matrix = parseMatrix(m.actlet.act.ladder?.presentationMatrix);
+    if (m.actlet.group?.name === "Pose" && matrix) {
+      const grade = Math.max(neutralGrade(matrix, m.actlet.points), m.evidence.exposure ?? -1);
       await tx.contributionActMedia.update({ where, data: { exposure: grade, exposureChecked: false } });
       r.exposure++;
       const personId = m.evidence.contributionAct.contribution.personId;
-      const tagIds = m.actlet.tags.map((t) => t.tagDefinitionId);
+      const tagIds = [...new Set([...m.actlet.tags.map((t) => t.tagDefinitionId), ...(poseTag ? [poseTag.id] : [])])];
       if (tagIds.length) {
         await tx.mediaItemTag.createMany({ data: tagIds.map((tagDefinitionId) => ({ mediaItemId: m.mediaItemId, tagDefinitionId, source: "MANUAL" as const })), skipDuplicates: true });
         await tx.mediaItemTagPerson.createMany({ data: tagIds.map((tagDefinitionId) => ({ mediaItemId: m.mediaItemId, tagDefinitionId, personId })), skipDuplicates: true });
