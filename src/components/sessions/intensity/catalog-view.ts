@@ -50,6 +50,7 @@ export function sessionIntensityCatalog(full: IntensityCatalog | null): SessionI
           }),
           isSide: a.actletGroups.some((g) => g.id === x.groupId && g.isSide),
           isPartner: a.actletGroups.some((g) => g.id === x.groupId && g.isPartner),
+          isRegion: a.actletGroups.some((g) => g.id === x.groupId && g.isRegion),
           notWithMan: x.notWithMan,
         })),
       })),

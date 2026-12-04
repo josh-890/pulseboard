@@ -1,5 +1,6 @@
 "use client";
 
+import { labelActlets } from "@/lib/intensity-participants";
 import { IntensityValue } from "@/components/intensity/intensity-value";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatIntensity, formatPoints } from "@/lib/intensity";
@@ -26,7 +27,7 @@ export function PhotoIntensityBadge({ intensity, item, size = "sm" }: PhotoInten
   const named = (l: (typeof linked)[number]) =>
     [
       l.act.name,
-      ...l.actlets.map((x) => x.name),
+      ...labelActlets(l.actlets).map((x) => x.name),
       // … its presentation (2026-12-04), with the points where it adds any
       ...(l.shown.label ? [`${l.shown.label}${l.shown.points ? ` ${formatPoints(l.shown.points)}` : ""}`] : []),
       ...(l.relation ? [`${l.relation.label} ${formatPoints(l.relation.points)}`] : []),

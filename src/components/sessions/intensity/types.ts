@@ -19,6 +19,8 @@ export type SessionActlet = {
   isSide?: boolean;
   /** In the act's partner group (Woman / Man, 2026-12-01): set per person like a role, one per photo */
   isPartner?: boolean;
+  /** In the act's Region group (2026-12-04): several on one photo, the highest counts */
+  isRegion?: boolean;
   /** A side no woman takes with a man (2026-12-02): giving Cunnilingus */
   notWithMan?: boolean;
 };

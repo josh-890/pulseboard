@@ -1,3 +1,4 @@
+import { markedPoints } from "@/lib/intensity";
 import type { PersonIntensityData } from "./types";
 
 // The person's acts in the order the Intensity tab shows them (2026-11-28):
@@ -47,7 +48,8 @@ export function actEntries(data: PersonIntensityData): ActEntry[] {
                 ...act,
                 id: `${a.id}+${key}`,
                 name: [a.name, parts.map((x) => x.name).join(" + ")].join(" · "),
-                level: a.level + parts.reduce((sum, x) => sum + x.points, 0),
+                // Of the Region's actlets the highest counts (2026-12-04)
+                level: a.level + markedPoints(parts.map((x) => x.id), (id) => known.get(id)?.points, (id) => !!known.get(id)?.isRegion),
                 scenarioId: sc.id,
                 scenarioName: sc.name,
                 photos,

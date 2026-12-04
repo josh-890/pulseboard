@@ -5,10 +5,11 @@ import { ArrowLeft, Check } from "lucide-react";
 import { IntensityValue } from "./intensity-value";
 import { DetailsSizeIcon } from "./details-size-icon";
 import { DETAILS_HINTS, DETAILS_SIZES, EXPOSURE_CLEAR, EXPOSURE_GRADES, presentationLabel, presentationPoints } from "@/lib/intensity-presentation";
-import { actValue, effectiveExtras, extrasForScenario, formatPoints } from "@/lib/intensity";
+import { actValue, effectiveExtras, extrasForScenario, formatPoints, markedPoints } from "@/lib/intensity";
 import {
   directionMode,
   fixedSide,
+  labelActlets,
   menOf,
   partnerNameFor,
   sentenceOfSide,
@@ -44,7 +45,7 @@ export type ActDetailCardProps = {
 type Option = { id: string | null; label: string; points?: number; suggested?: boolean; icon?: ReactNode; title?: string };
 type Line =
   | { key: string; kind: "radio"; label: string; options: Option[]; value: string | null; required?: boolean; hint?: string; set: (v: string | null) => void }
-  | { key: string; kind: "multi"; label: string; options: Option[]; value: Set<string>; set: (v: Set<string>) => void };
+  | { key: string; kind: "multi"; label: string; options: Option[]; value: Set<string>; set: (v: Set<string>) => void; toggle?: (id: string) => void };
 
 const nameOf = (label: string) => label.replace(/ \(.*\)$/, "");
 
@@ -84,7 +85,14 @@ export function ActDetailCard({ intensity, items, participants, actId, start, pe
   const cndActs = act.scenarioId === intensity.scenarioIds.cnd ? [] : (intensity.catalog.scenarios.find((s) => s.id === intensity.scenarioIds.cnd)?.acts ?? []);
   const signs = intensity.catalog.signs ?? [];
 
-  const [chosen, setChosen] = useState<Set<string>>(() => new Set(start.actletIds));
+  // The Region (2026-12-04): checkboxes, Pussy chosen where nothing of it is
+  const regionActlets = actlets.filter((x) => x.isRegion);
+  const [chosen, setChosen] = useState<Set<string>>(() => {
+    const ids = new Set(start.actletIds);
+    const pussy = regionActlets.find((x) => x.name === "Pussy");
+    if (pussy && !regionActlets.some((x) => ids.has(x.id))) ids.add(pussy.id);
+    return ids;
+  });
   const [sentence, setSentence] = useState<Sentence | null>(() => (fixed && mode === "sentence" ? sentenceOfSide(fixed) : (start.sentence ?? null)));
   const [sides, setSides] = useState<Record<string, Side>>(() => (fixed && mode === "perWoman" ? { [women[0]!]: fixed } : (start.sides ?? {})));
   const [cnd, setCnd] = useState<string | null>(start.cndActId ?? null);
@@ -176,9 +184,43 @@ export function ActDetailCard({ intensity, items, participants, actId, start, pe
         ]
       : [];
   // Exposure and Details follow the Region, or come first among the refinements
-  if (!groups.some(([, g]) => g.name === "Region")) lines.push(...presentationLines());
+  if (!groups.some(([, g]) => g.name === "Region" || g.actlets.some((x) => x.isRegion))) lines.push(...presentationLines());
   for (const [gid, g] of groups) {
     const region = g.name === "Region";
+    if (g.actlets.some((x) => x.isRegion)) {
+      // Checkboxes (2026-12-04): several regions, the highest counts; Delta is Pussy and Anus as one view — it ticks both
+      const byName = (n: string) => g.actlets.find((x) => x.name === n);
+      const delta = byName("Delta");
+      const both = [byName("Pussy"), byName("Anus")].filter((x) => x !== undefined);
+      lines.push({
+        key: `region:${gid}`,
+        kind: "multi",
+        label: g.name,
+        options: g.actlets.map((x) => ({
+          id: x.id,
+          label: x === delta ? "as one view (Delta)" : x.name,
+          points: x.points,
+          suggested: suggestedOf(x),
+          title: x === delta ? "Pussy, perineum and anus as one view — ticks both" : undefined,
+        })),
+        value: new Set(g.actlets.filter((x) => chosen.has(x.id)).map((x) => x.id)),
+        set: () => {},
+        toggle: (id) =>
+          setChosen((prev) => {
+            const next = new Set(prev);
+            if (next.has(id)) {
+              next.delete(id);
+              if (delta && both.some((x) => x.id === id)) next.delete(delta.id);
+            } else {
+              next.add(id);
+              if (delta && id === delta.id) both.forEach((x) => next.add(x.id));
+            }
+            return next;
+          }),
+      });
+      lines.push(...presentationLines());
+      continue;
+    }
     lines.push({
       key: `group:${gid}`,
       kind: "radio",
@@ -267,7 +309,7 @@ export function ActDetailCard({ intensity, items, participants, actId, start, pe
   const valueOf = (w: string) => {
     const lead = leads.find((l) => l.personId === w);
     if (!lead) return null;
-    const pts = actletIdsOf(w).reduce((s, id) => s + (intensity.actletById.get(id)?.points ?? 0), 0);
+    const pts = markedPoints(actletIdsOf(w), (id) => intensity.actletById.get(id)?.points, (id) => !!intensity.actletById.get(id)?.isRegion);
     const signPts =
       [...(signPick.get(w) ?? [])].reduce((s, id) => s + (intensity.signById.get(id)?.points ?? 0), 0) +
       // The chosen men's relation (2026-12-03)
@@ -301,7 +343,7 @@ export function ActDetailCard({ intensity, items, participants, actId, start, pe
       return { personId: w, on: [...want].filter((id) => !now.has(id)), off: [...now].filter((id) => !want.has(id)) };
     });
     const who = mode === "sentence" && sentence ? lines[0]!.options.find((o) => o.id === sentence)!.label : women.map((w) => nameById.get(w)).join(", ") + (participants.men ? " + Man" : "");
-    const extras = [...chosen].map((id) => intensity.actletById.get(id)?.name).filter(Boolean);
+    const extras = labelActlets([...chosen].map((id) => intensity.actletById.get(id)).filter((x) => x !== undefined)).map((x) => x.name);
     const presented = shown ? presentationLabel({ exposure, details }) : "";
     if (presented) extras.push(presented);
     onCommit(entries, signChanges, `${who} ${act.name}${extras.length ? ` · ${extras.join(" · ")}` : ""}`);
@@ -335,7 +377,7 @@ export function ActDetailCard({ intensity, items, participants, actId, start, pe
         if (o) line.set(o.id);
       } else {
         const o = line.options[d - 1];
-        if (o?.id) toggleSign(line, o.id);
+        if (o?.id) (line.toggle ?? ((id: string) => toggleSign(line, id)))(o.id);
       }
       setMissing(false);
     }
@@ -393,7 +435,7 @@ export function ActDetailCard({ intensity, items, participants, actId, start, pe
                     setAt(i);
                     setMissing(false);
                     if (line.kind === "radio") line.set(o.id);
-                    else if (o.id) toggleSign(line, o.id);
+                    else if (o.id) (line.toggle ?? ((id: string) => toggleSign(line, id)))(o.id);
                     ref.current?.focus();
                   }}
                   title={o.suggested ? `${o.title ? `${o.title} · ` : ""}suggested — the photo carries its tags` : o.title}

@@ -93,6 +93,22 @@ export function actValue(level: number, extras: IntensityExtraRef[], max: number
 }
 
 /**
+ * What the actlets marked together on one photo add (2026-12-04): their points
+ * summed — except the Region's, of which the highest counts (Pussy and Anus
+ * together are the Anus boundary, not both)
+ */
+export function markedPoints(ids: string[], pointsOf: (id: string) => number | undefined, isRegion: (id: string) => boolean): number {
+  let sum = 0;
+  let region: number | null = null;
+  for (const id of new Set(ids)) {
+    const p = pointsOf(id) ?? 0;
+    if (isRegion(id)) region = region === null ? p : Math.max(region, p);
+    else sum += p;
+  }
+  return sum + (region ?? 0);
+}
+
+/**
  * What an act's actlets add to its level (2026-11-29, ADR-0036 amendment): the
  * occurrences of a ticked act are each evidence photo (the sum of the actlets
  * marked on it) and each actlet ticked but marked on no photo (its points);
@@ -104,10 +120,12 @@ export function actletBonus(
   pointsOf: Map<string, number>,
   /** What the signs marked on each photo for this person add (2026-11-30), by the index of `photos` */
   photoSigns?: number[],
+  /** The actlets of Region groups (2026-12-04): of those marked together the highest counts */
+  regionIds?: Set<string>,
 ): number {
   const marked = new Set(photos.flat());
   const occurrences = [
-    ...photos.map((ids, i) => ids.reduce((sum, id) => sum + (pointsOf.get(id) ?? 0), 0) + (photoSigns?.[i] ?? 0)),
+    ...photos.map((ids, i) => markedPoints(ids, (id) => pointsOf.get(id), (id) => regionIds?.has(id) ?? false) + (photoSigns?.[i] ?? 0)),
     ...ticked.filter((id) => !marked.has(id) && pointsOf.has(id)).map((id) => pointsOf.get(id)!),
   ];
   return occurrences.length ? Math.max(...occurrences) : 0;

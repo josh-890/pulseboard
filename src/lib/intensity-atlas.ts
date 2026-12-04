@@ -3,6 +3,8 @@
 // to same, so a photo that does not belong stands out. Pure: the bands an
 // act's links fall into.
 
+import { markedPoints } from "@/lib/intensity";
+
 /** One evidence link: a photo as evidence of the act for one person */
 export type AtlasLink = {
   contributionActId: string;
@@ -43,7 +45,7 @@ export const comboKey = (actletIds: string[]) =>
  */
 export function atlasBands(
   act: { name: string; level: number },
-  actlets: { id: string; name: string; points: number }[],
+  actlets: { id: string; name: string; points: number; group?: { isRegion: boolean } | null }[],
   links: AtlasLink[],
 ): AtlasBand[] {
   const known = new Map(actlets.map((x) => [x.id, x]));
@@ -61,7 +63,8 @@ export function atlasBands(
           ? `${act.name} · ${parts.map((x) => x.name).join(" + ")}`
           : act.name,
         actletNames: parts.map((x) => x.name),
-        level: act.level + parts.reduce((sum, x) => sum + x.points, 0),
+        // Of the Region's actlets the highest counts (2026-12-04)
+        level: act.level + markedPoints(parts.map((x) => x.id), (id) => known.get(id)?.points, (id) => !!known.get(id)?.group?.isRegion),
         tiles: [],
       };
       bands.set(key, band);

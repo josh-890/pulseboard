@@ -22,6 +22,7 @@ import { ladderColor } from "@/lib/intensity-ladders";
 import type { GalleryItem } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { presentationPoints } from "@/lib/intensity-presentation";
+import { markedPoints } from "@/lib/intensity";
 import type { PhotoIntensity, StateEntry } from "./use-photo-intensity";
 import type { PhotoLead } from "./photo-intensity";
 import { ActDetailCard, type CardStart } from "./act-detail-card";
@@ -137,7 +138,9 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, hideTar
       Math.max(
         0,
         ...s.parts.map(
-          (p) => p.actletIds.reduce((sum, id) => sum + (intensity.actletById.get(id)?.points ?? 0), 0) + presentationPoints(act.presentation?.matrix, p.exposure, p.details),
+          (p) =>
+            markedPoints(p.actletIds, (id) => intensity.actletById.get(id)?.points, (id) => !!intensity.actletById.get(id)?.isRegion) +
+            presentationPoints(act.presentation?.matrix, p.exposure, p.details),
         ),
       )
     );

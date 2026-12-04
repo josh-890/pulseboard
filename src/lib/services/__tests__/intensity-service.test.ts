@@ -40,7 +40,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  const persons = [ids.anna, ids.bea, ids.carl, ids.dora, ids.erin, ids.fay, ids.gina, ids.hana, ids.ines, ids.jana, ids.kim].filter(Boolean) as string[];
+  const persons = [ids.anna, ids.bea, ids.carl, ids.dora, ids.erin, ids.fay, ids.gina, ids.hana, ids.ines, ids.jana, ids.kim, ids.lea].filter(Boolean) as string[];
   await prisma.sessionContribution.deleteMany({ where: { personId: { in: persons } } });
   await prisma.mediaItem.deleteMany({ where: { filename: { startsWith: RUN } } });
   await prisma.session.deleteMany({ where: { name: { startsWith: RUN } } });
@@ -588,6 +588,58 @@ describe("presentation set from the card (2026-12-04)", () => {
       expect(await row()).toMatchObject({ exposure: 2, details: 5, exposureChecked: true });
       await undoSetPhotoActState(r.undo);
       expect(await row()).toMatchObject({ exposure: 3, details: null, exposureChecked: false });
+    } finally {
+      await prisma.contributionAct.deleteMany({ where: { contributionId: c } });
+      await prisma.intensityAct.delete({ where: { id: act } });
+    }
+  });
+});
+
+describe("the Region (2026-12-04)", () => {
+  it("of the region actlets marked together the highest counts — in SQL, the panel and the person", async () => {
+    const { tickValuesSql } = await import("@/lib/services/tag-predicates");
+    const { personView, initialPanelState } = await import("@/components/sessions/intensity/panel-state");
+    const { getIntensityMax, getIntensityCatalog } = await import("@/lib/services/intensity-catalog-service");
+    const { getPersonIntensity } = await import("@/lib/services/intensity-service");
+    const { sessionIntensityCatalog } = await import("@/components/sessions/intensity/catalog-view");
+    await person("lea", "female");
+    const s = (await prisma.session.create({ data: { name: `${RUN} region` } })).id;
+    const c = (await prisma.sessionContribution.create({ data: { sessionId: s, personId: ids.lea!, roleDefinitionId: "crd_model" } })).id;
+    const act = (await prisma.intensityAct.create({ data: { scenarioId: ids.scenario!, name: "region act", level: 2 } })).id;
+    const g = (await prisma.intensityActletGroup.create({ data: { actId: act, name: "Region", isRegion: true } })).id;
+    const other = (await prisma.intensityActlet.create({ data: { actId: act, name: "Sensual", points: 0.5 } })).id;
+    const [breasts, pussy, anus, delta] = await Promise.all(
+      ([["Breasts", -1], ["Pussy", 0], ["Anus", 1.5], ["Delta", 1.5]] as const).map(async ([name, points]) => (await prisma.intensityActlet.create({ data: { actId: act, name, points, groupId: g } })).id),
+    );
+    const photo = (
+      await prisma.mediaItem.create({ data: { sessionId: s, mediaType: "PHOTO", filename: `${RUN}-region.jpg`, mimeType: "image/jpeg", size: 1, originalWidth: 1, originalHeight: 1 } })
+    ).id;
+    const ca = (await prisma.contributionAct.create({ data: { contributionId: c, actId: act } })).id;
+    await prisma.contributionActMedia.create({ data: { contributionActId: ca, mediaItemId: photo } });
+    const mark = async (ids_: string[]) => {
+      await prisma.contributionActMediaActlet.deleteMany({ where: { contributionActId: ca } });
+      await prisma.contributionActActlet.deleteMany({ where: { contributionActId: ca } });
+      await prisma.contributionActActlet.createMany({ data: ids_.map((actletId) => ({ contributionActId: ca, actletId })) });
+      await prisma.contributionActMediaActlet.createMany({ data: ids_.map((actletId) => ({ contributionActId: ca, mediaItemId: photo, actletId })) });
+    };
+    const max = await getIntensityMax();
+    const values = async () => {
+      const sql = (await prisma.$queryRaw<{ contributionActId: string; value: number }[]>(tickValuesSql(max))).find((r) => r.contributionActId === ca)!.value;
+      const view = sessionIntensityCatalog(await getIntensityCatalog())!;
+      const acts = new Map(view.scenarios.flatMap((sc) => sc.acts.map((a) => [a.id, { level: a.level, name: a.name, scenarioId: sc.id, scenario: sc.name }] as const)));
+      const panel = personView(initialPanelState(await getSessionIntensity(s))[c]!, view, acts).ticked.get(act)!.value;
+      const personPeak = (await getPersonIntensity(ids.lea!)).peak?.value;
+      return [Number(sql), panel, personPeak];
+    };
+    try {
+      // Delta ticks Pussy and Anus too: the highest, 1.5 — not 3
+      await mark([pussy!, anus!, delta!]);
+      expect(await values()).toEqual([3.5, 3.5, 3.5]);
+      // Breasts alone: −1; with Pussy: Pussy's 0; others still add up
+      await mark([breasts!]);
+      expect(await values()).toEqual([1, 1, 1]);
+      await mark([breasts!, pussy!, other]);
+      expect(await values()).toEqual([2.5, 2.5, 2.5]);
     } finally {
       await prisma.contributionAct.deleteMany({ where: { contributionId: c } });
       await prisma.intensityAct.delete({ where: { id: act } });

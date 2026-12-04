@@ -19,7 +19,7 @@ export type PersonIntensityData = {
       description: string | null;
       level: number;
       /** Its actlets (2026-11-29) — act + actlets shown on one photo is an entry of its own */
-      actlets?: { id: string; name: string; points: number }[];
+      actlets?: { id: string; name: string; points: number; isRegion?: boolean }[];
     }[];
   }[];
   /** Act id → the photos that show it (slice 3b) */

@@ -168,6 +168,8 @@ export function personView(p: PersonState, catalog: SessionIntensityCatalog, act
   const actletPoints = new Map(catalog.scenarios.flatMap((s) => s.acts.flatMap((a) => (a.actlets ?? []).map((x) => [x.id, x.points] as const))));
   const signPointsOf = new Map((catalog.signs ?? []).map((x) => [x.id, x.points] as const));
   const manActlets = new Set(catalog.scenarios.flatMap((s) => s.acts.flatMap((a) => (a.actlets ?? []).filter((x) => x.isPartner && x.name === "Man").map((x) => x.id))));
+  // The Region's actlets (2026-12-04): of those marked together on a photo the highest counts
+  const regionIds = new Set(catalog.scenarios.flatMap((s) => s.acts.flatMap((a) => (a.actlets ?? []).filter((x) => x.isRegion).map((x) => x.id))));
   const presentationOf = new Map(catalog.scenarios.flatMap((s) => s.acts.map((a) => [a.id, a.presentation?.matrix ?? null] as const)));
   const inherited = sessionExtraIds(p.extraIds, p.standingIds ?? [], [])
     .map((id) => byId.get(id))
@@ -196,6 +198,7 @@ export function personView(p: PersonState, catalog: SessionIntensityCatalog, act
             // … and its presentation there, through the ladder's matrix (2026-12-04)
             presentationPoints(presentationOf.get(a.actId), a.shown?.[m]?.exposure, a.shown?.[m]?.details),
         ),
+        regionIds,
       );
       return [
         a.actId,

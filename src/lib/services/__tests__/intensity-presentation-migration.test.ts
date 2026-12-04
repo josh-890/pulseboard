@@ -59,10 +59,10 @@ describe("the presentation migration (2026-12-04)", () => {
     expect(await value(prisma)).toBe(2 + 0.5 + 1 + 1.5); // 5 before
     await expect(
       prisma.$transaction(async (tx) => {
-        const r = await migratePresentation(tx, { [`${RUN} display`]: { weight: 1, anchors: ["a", "b", "c", "d"], region: true } });
+        const r = await migratePresentation(tx, { [`${RUN} display`]: { weight: 1, anchors: ["a", "b", "c", "d"], region: true, breasts: true } });
         expect(r.ladders).toEqual([`${RUN} display ×1`]);
         expect(r.acts).toEqual([`${RUN} solo · Showing`]);
-        expect(r.regions).toEqual([`${RUN} solo · Showing — Anus / Both / Delta +1.5 (from Anal)`]);
+        expect(r.regions).toEqual([`${RUN} solo · Showing — Breasts -1 / Pussy ±0 / Anus / Delta +1.5 (from Anal)`]);
         // Its own tag and spread-legs
         expect([r.details, r.exposure, r.tags, r.groupsDropped]).toEqual([1, 1, 2, 2]);
         expect(r.loose).toEqual([`${RUN} s · ${RUN} ada (${`${RUN}-p`.toUpperCase()}) · Showing · Wide spread`]);
@@ -73,8 +73,10 @@ describe("the presentation migration (2026-12-04)", () => {
         const ev = await tx.contributionActMedia.findUniqueOrThrow({ where: { contributionActId_mediaItemId: { contributionActId: ids.ca!, mediaItemId: ids.photo! } } });
         // Extreme spread +0.5 on Showing → Emphasised (M cell +0.5): value-neutral
         expect([ev.exposure, ev.details, ev.exposureChecked]).toEqual([2, 6, false]);
-        const region = await tx.intensityActlet.findMany({ where: { actId: ids.act }, orderBy: { sortOrder: "asc" }, select: { name: true, points: true, group: { select: { name: true } } } });
-        expect(region).toEqual(["Anus", "Both", "Delta"].map((name) => ({ name, points: 1.5, group: { name: "Region" } })));
+        const region = await tx.intensityActlet.findMany({ where: { actId: ids.act }, orderBy: { sortOrder: "asc" }, select: { name: true, points: true, group: { select: { name: true, isRegion: true } } } });
+        expect(region).toEqual(
+          [["Breasts", -1], ["Pussy", 0], ["Anus", 1.5], ["Delta", 1.5]].map(([name, points]) => ({ name, points, group: { name: "Region", isRegion: true } })),
+        );
         // The Anal mark is the Anus mark now
         expect(await tx.contributionActMediaActlet.count({ where: { contributionActId: ids.ca, actletId: ids.anal } })).toBe(1);
         expect(await tx.mediaItemTagPerson.count({ where: { mediaItemId: ids.photo, tagDefinitionId: ids.tag, personId: ids.person } })).toBe(1);
@@ -83,8 +85,19 @@ describe("the presentation migration (2026-12-04)", () => {
         expect(await value(tx as typeof prisma)).toBe(5);
         expect(r.changes).toEqual([]);
         // A second run changes nothing more
-        const again = await migratePresentation(tx, { [`${RUN} display`]: { weight: 1, anchors: ["x", "x", "x", "x"], region: true } });
+        // A second run changes nothing more; a Both left from the first round (as on xpulse) becomes Pussy + Anus
+        const pussy = (await tx.intensityActlet.findFirstOrThrow({ where: { actId: ids.act, name: "Pussy" } })).id;
+        const groupId = (await tx.intensityActlet.findFirstOrThrow({ where: { actId: ids.act, name: "Pussy" } })).groupId!;
+        const both = (await tx.intensityActlet.create({ data: { actId: ids.act!, name: "Both", points: 1.5, groupId } })).id;
+        await tx.contributionActMediaActlet.deleteMany({ where: { contributionActId: ids.ca, actletId: ids.anal } });
+        await tx.contributionActActlet.create({ data: { contributionActId: ids.ca!, actletId: both } });
+        await tx.contributionActMediaActlet.create({ data: { contributionActId: ids.ca!, mediaItemId: ids.photo!, actletId: both } });
+        const again = await migratePresentation(tx, { [`${RUN} display`]: { weight: 1, anchors: ["x", "x", "x", "x"], region: true, breasts: true } });
         expect([again.acts, again.groupsDropped, again.changes]).toEqual([[], 0, []]);
+        expect(again.regions[0]).toContain("Both → Pussy + Anus on 1 photo(s)");
+        const marked = await tx.contributionActMediaActlet.findMany({ where: { contributionActId: ids.ca }, select: { actletId: true } });
+        expect(marked.map((m) => m.actletId).sort()).toEqual([ids.anal!, pussy].sort());
+        expect(await tx.intensityActlet.count({ where: { actId: ids.act, name: "Both" } })).toBe(0);
         throw new Rollback();
       }),
     ).rejects.toBeInstanceOf(Rollback);

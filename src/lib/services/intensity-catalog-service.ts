@@ -117,7 +117,7 @@ export async function getIntensityCatalog() {
                 _count: { select: { ticks: true, marks: true } },
               },
             },
-            actletGroups: { orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true, isSide: true, isPartner: true } },
+            actletGroups: { orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true, isSide: true, isPartner: true, isRegion: true } },
           },
         },
       },
@@ -479,6 +479,8 @@ async function checkActletGroup(tx: Prisma.TransactionClient, actId: string, gro
  * group — at most one of a group counts per photo.
  */
 async function checkActletGroupStaysSingle(tx: Prisma.TransactionClient, actletId: string, groupId: string) {
+  // A Region allows several on a photo (2026-12-04)
+  if ((await tx.intensityActletGroup.findUnique({ where: { id: groupId }, select: { isRegion: true } }))?.isRegion) return;
   const [row] = await tx.$queryRaw<{ n: bigint }[]>`
     SELECT count(*)::bigint AS n FROM "ContributionActMediaActlet" a
     JOIN "ContributionActMediaActlet" b ON b."contributionActId" = a."contributionActId" AND b."mediaItemId" = a."mediaItemId" AND b."actletId" <> a."actletId"

@@ -398,7 +398,12 @@ function actletBonusSql(photo: Prisma.Sql | null): Prisma.Sql {
         WHERE t."contributionActId" = ca.id
           AND NOT EXISTS (SELECT 1 FROM "ContributionActMediaActlet" mk WHERE mk."contributionActId" = ca.id AND mk."actletId" = t."actletId")`;
   return Prisma.sql`COALESCE((SELECT max(o.b) FROM (
-      SELECT COALESCE((SELECT sum(il.points) FROM "ContributionActMediaActlet" mk JOIN "IntensityActlet" il ON il.id = mk."actletId"
+      SELECT COALESCE((SELECT sum(il.points) FILTER (WHERE NOT COALESCE(ig."isRegion", false)) FROM "ContributionActMediaActlet" mk JOIN "IntensityActlet" il ON il.id = mk."actletId"
+          LEFT JOIN "IntensityActletGroup" ig ON ig.id = il."groupId"
+        WHERE mk."contributionActId" = cam."contributionActId" AND mk."mediaItemId" = cam."mediaItemId"), 0)
+        -- Of the Region's actlets marked together the highest counts (2026-12-04)
+        + COALESCE((SELECT max(il.points) FROM "ContributionActMediaActlet" mk JOIN "IntensityActlet" il ON il.id = mk."actletId"
+          JOIN "IntensityActletGroup" ig ON ig.id = il."groupId" AND ig."isRegion"
         WHERE mk."contributionActId" = cam."contributionActId" AND mk."mediaItemId" = cam."mediaItemId"), 0)
         + COALESCE((SELECT sum(sg.points) FROM "ContributionMediaSign" ms JOIN "IntensitySign" sg ON sg.id = ms."signId"
         WHERE ms."contributionId" = ca."contributionId" AND ms."mediaItemId" = cam."mediaItemId"), 0)

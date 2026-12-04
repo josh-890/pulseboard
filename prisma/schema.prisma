@@ -2246,6 +2246,8 @@ model IntensityActletGroup {
   /// Whom she does it with (Woman / Man, 2026-12-01): like the side, chosen per
   /// person in the viewer as a role; unlike it, one per photo
   isPartner Boolean           @default(false)
+  /// The region an act is about (2026-12-04, round 4): several may be marked on a photo, the highest counts
+  isRegion  Boolean           @default(false)
   sortOrder Int               @default(0)
   actlets   IntensityActlet[]
   createdAt DateTime          @default(now())

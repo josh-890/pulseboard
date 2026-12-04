@@ -13,7 +13,14 @@ const SESSION = `e2e-session-pr-${RUN}`;
 const SET = `e2e-set-pr-${RUN}`;
 const A = { id: `e2e-person-pra-${RUN}`, icg: `E2E-PRA-${RUN}`.toUpperCase(), name: `Pra ${RUN}`, c: `${SESSION}-ca` };
 const LADDER = `e2e-ladder-pr-${RUN}`;
-const ACT = { id: `e2e-act-pr-${RUN}`, name: `Prshow ${RUN}`, region: `e2e-ag-prregion-${RUN}`, anus: `e2e-al-pranus-${RUN}` };
+const ACT = {
+  id: `e2e-act-pr-${RUN}`,
+  name: `Prshow ${RUN}`,
+  region: `e2e-ag-prregion-${RUN}`,
+  pussy: `e2e-al-prpussy-${RUN}`,
+  anus: `e2e-al-pranus-${RUN}`,
+  delta: `e2e-al-prdelta-${RUN}`,
+};
 const PHOTO = { id: `${SESSION}-m1`, caption: `Pr photo ${RUN}` };
 const MATRIX = [
   [-1, -0.5, -0.5, -0.5, 0, 0, 0],
@@ -40,8 +47,11 @@ test.beforeAll(async () => {
     JSON.stringify(ANCHORS),
   ]);
   await db.query(`INSERT INTO "IntensityAct" (id, "scenarioId", name, level, "ladderId") VALUES ($1, 'dsit-solo', $2, 2, $3)`, [ACT.id, ACT.name, LADDER]);
-  await db.query(`INSERT INTO "IntensityActletGroup" (id, "actId", name, "sortOrder") VALUES ($1, $2, 'Region', -1)`, [ACT.region, ACT.id]);
-  await db.query(`INSERT INTO "IntensityActlet" (id, "actId", name, points, "groupId") VALUES ($1, $2, 'Anus', 1.5, $3)`, [ACT.anus, ACT.id, ACT.region]);
+  await db.query(`INSERT INTO "IntensityActletGroup" (id, "actId", name, "sortOrder", "isRegion") VALUES ($1, $2, 'Region', -1, true)`, [ACT.region, ACT.id]);
+  await db.query(
+    `INSERT INTO "IntensityActlet" (id, "actId", name, points, "groupId", "sortOrder") VALUES ($1, $4, 'Pussy', 0, $5, 1), ($2, $4, 'Anus', 1.5, $5, 2), ($3, $4, 'Delta', 1.5, $5, 3)`,
+    [ACT.pussy, ACT.anus, ACT.delta, ACT.id, ACT.region],
+  );
   await db.query(
     `INSERT INTO "MediaItem" (id, "sessionId", "mediaType", filename, "mimeType", size, "originalWidth", "originalHeight", caption, "fileRef", "createdAt", "updatedAt")
      VALUES ($1, $2, 'PHOTO', $3, 'image/jpeg', 1, 400, 600, $4, 'e2e/none.jpg', now(), now())`,
@@ -82,22 +92,25 @@ test("the card sets Region, Exposure and Details in one ⏎ — stored checked, 
 
   const card = page.getByTestId("act-detail-card");
   await expect(card).toBeVisible();
-  // Region first, Pussy by default; Exposure Clear with its anchor; Details unsaid, XL suggested by the tag
-  await expect(card.getByRole("radio", { name: "Region Pussy" })).toHaveAttribute("aria-checked", "true");
+  // Region first as checkboxes, Pussy by default; Exposure Clear with its anchor; Details unsaid, XL suggested by the tag
+  await expect(card.getByRole("checkbox", { name: "Region Pussy" })).toHaveAttribute("aria-checked", "true");
+  await expect(card.getByRole("checkbox", { name: "Region Anus" })).toHaveAttribute("aria-checked", "false");
   await expect(card.getByRole("radio", { name: "Exposure Clear" })).toHaveAttribute("aria-checked", "true");
   await expect(card.getByTestId("card-hint")).toHaveText("free in view");
   await expect(card.getByRole("radio", { name: "Details —" })).toHaveAttribute("aria-checked", "true");
   await expect(card.getByRole("radio", { name: "Details XL" })).toHaveAttribute("data-suggested", "true");
   await expect(card.getByRole("radio", { name: "Details XXS" })).toHaveAttribute("title", "XXS — The subject a detail of a wide scene — the figure small in the frame");
 
-  // Region Anus (digit 1), Exposure Emphasised (digit 3), Details XL (digit 6)
-  await page.keyboard.press("1");
+  // Delta (digit 3) ticks Pussy and Anus too; then Exposure Emphasised (digit 3), Details XL (digit 6)
+  await page.keyboard.press("3");
+  await expect(card.getByRole("checkbox", { name: "Region Anus" })).toHaveAttribute("aria-checked", "true");
+  await expect(card.getByRole("checkbox", { name: "Region as one view (Delta)" })).toHaveAttribute("aria-checked", "true");
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("3");
   await expect(card.getByTestId("card-hint")).toHaveText("pushed forward");
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("6");
-  // 2 + Anus 1.5 + Emphasised · XL 1 = 4.5
+  // 2 + the highest region 1.5 (not 3) + Emphasised · XL 1 = 4.5
   await expect(card.getByTestId("card-sum")).toContainText("4.5");
   await card.screenshot({ path: `test-results/presentation-card-${RUN}.png` });
   await page.keyboard.press("Enter");
@@ -112,6 +125,12 @@ test("the card sets Region, Exposure and Details in one ⏎ — stored checked, 
       ).rows,
     )
     .toEqual([{ exposure: 2, details: 5, checked: true }]);
-  // "On this photo" names it
-  await expect(page.getByTestId("on-this-photo")).toContainText("Emphasised · XL");
+  const marks = await db.query<{ n: string }>(
+    `SELECT count(*) AS n FROM "ContributionActMediaActlet" x JOIN "ContributionAct" ca ON ca.id = x."contributionActId" WHERE ca."contributionId" = $1`,
+    [A.c],
+  );
+  expect(Number(marks.rows[0]!.n)).toBe(3);
+  // "On this photo" names it — Delta stands for Pussy and Anus
+  await expect(page.getByTestId("on-this-photo")).toContainText("Delta · Emphasised · XL");
+  await expect(page.getByTestId("on-this-photo")).not.toContainText("Pussy");
 });

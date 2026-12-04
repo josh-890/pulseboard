@@ -475,9 +475,13 @@ descriptors), Kids-in-Mind / SafeSearch (separate axes), NudeNet / Rekognition (
    Display matrix × a weight (Hand, Body limit ×1; the action ladders ×0.5) and is calibrated on the Level wall. No
    cap per ladder (the matrices are the control; the global Max stays). Display start values (rows Restrained → Maximal,
    columns XXS → XXL): −1 −.5 −.5 −.5 0 0 0 · −.5 −.5 0 0 .5 .5 1 · −.5 0 .5 .5 1 1 1.5 · −.5 0 .5 1 1.5 1.5 2.
-5. **Region** on Display, Hand and Body limit, replacing the Anal actlet there: Pussy ±0 (unmarked) · Anus · Both ·
-   Delta (pussy–perineum–anus as one view), the three at the act's old Anal points — the region says *which*
-   boundary, Exposure *how much*. Crotch Shot (clothed) has Exposure and Details with its own anchors, no Region.
+5. **Region** on Display, Hand and Body limit, replacing the Anal actlet there — **checkboxes, the highest counts**
+   (revised the same day: *Both* was a combination, not a region): Breasts −1 (Display only — she presents them; areola
+   and nipple are Details and Exposure of the breasts, not regions) · Pussy ±0 (ticked by default) · Anus at the act's
+   old Anal points · Delta (pussy–perineum–anus as one view; ticks Pussy and Anus; Anus's points, a surcharge left to
+   the Level wall). `IntensityActletGroup.isRegion` (migration `20261204120000_actlet_group_region`): several per
+   photo, of them the highest counts — `markedPoints` in TS, max in SQL. Filtering needs no tags: `actlet:Anus`
+   finds Delta photos too. The region says *which* boundary, Exposure *how much*. Crotch Shot (clothed) has Exposure and Details with its own anchors, no Region.
 6. **Posture goes to the Composer** (tags on the photo); the Pose and Framing actlet groups are retired.
 7. **Migration** (`scripts/intensity-presentation.ts`, dry run rolls back): Close-up → XL, Macro → XXL; Pose →
    provisional Exposure, **value-neutral** (the grade whose M cell in the act's matrix is nearest the old pose points —

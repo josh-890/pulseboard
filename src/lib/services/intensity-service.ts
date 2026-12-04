@@ -378,7 +378,7 @@ export type PhotoActletUndo = {
  */
 export async function applyActletToPhotos(personIds: string[], actletId: string, mediaItemIds: string[]) {
   return prisma.$transaction(async (tx) => {
-    const actlet = await tx.intensityActlet.findUniqueOrThrow({ where: { id: actletId }, select: { actId: true, groupId: true, group: { select: { isSide: true } } } });
+    const actlet = await tx.intensityActlet.findUniqueOrThrow({ where: { id: actletId }, select: { actId: true, groupId: true, group: { select: { isSide: true, isRegion: true } } } });
     const r = await applyActToPhotosInTx(tx, personIds, actlet.actId, mediaItemIds);
     const undo: PhotoActletUndo = { act: r.undo, ticks: [], marks: [], replaced: [] };
     const media = await tx.mediaItem.findMany({ where: { id: { in: mediaItemIds } }, select: { id: true } });
@@ -393,7 +393,8 @@ export async function applyActletToPhotos(personIds: string[], actletId: string,
       const evidence = await tx.contributionActMedia.findMany({ where: { contributionActId, mediaItemId: { in: ids } }, select: { mediaItemId: true } });
       for (const { mediaItemId } of evidence) {
         // A side group allows both on one photo ("both"); the viewer switches sides itself
-        if (actlet.groupId && !actlet.group?.isSide) {
+        // One of a group per photo — not for sides nor the Region (several, the highest counts)
+        if (actlet.groupId && !actlet.group?.isSide && !actlet.group?.isRegion) {
           const others = await tx.contributionActMediaActlet.findMany({
             where: { contributionActId, mediaItemId, actletId: { not: actletId }, actlet: { groupId: actlet.groupId } },
             select: { actletId: true },
@@ -930,7 +931,7 @@ export async function mergeContributionIntensityInTx(tx: TxClient, fromId: strin
       WHERE m."contributionActId" = ${a.id} AND NOT EXISTS (
         SELECT 1 FROM "ContributionActMediaActlet" k JOIN "IntensityActlet" kl ON kl.id = k."actletId"
         WHERE k."contributionActId" = ${there.id} AND k."mediaItemId" = m."mediaItemId" AND il."groupId" IS NOT NULL AND kl."groupId" = il."groupId"
-          AND NOT EXISTS (SELECT 1 FROM "IntensityActletGroup" sg WHERE sg.id = il."groupId" AND sg."isSide"))
+          AND NOT EXISTS (SELECT 1 FROM "IntensityActletGroup" sg WHERE sg.id = il."groupId" AND (sg."isSide" OR sg."isRegion")))
       ON CONFLICT DO NOTHING`;
   }
 
@@ -998,7 +999,7 @@ export async function getPersonIntensity(personId: string) {
         id: true,
         level: true,
         scenarioId: true,
-        actlets: { select: { id: true, points: true, name: true, group: { select: { isPartner: true } } } },
+        actlets: { select: { id: true, points: true, name: true, group: { select: { isPartner: true, isRegion: true } } } },
         ladder: { select: { presentation: true, presentationMatrix: true } },
       },
     }),
@@ -1020,6 +1021,8 @@ export async function getPersonIntensity(personId: string) {
   const signPointsOf = new Map(signs.map((x) => [x.id, x.points] as const));
   const extraPoints = new Map(extras.map((e) => [e.id, e.points] as const));
   // Each act's presentation matrix (2026-12-04): its ladder's, where the ladder has presentation
+  // The Region's actlets (2026-12-04): of those marked together the highest counts
+  const regionIds = new Set(acts.flatMap((a) => a.actlets.filter((x) => x.group?.isRegion).map((x) => x.id)));
   const matrixOf = new Map(acts.map((a) => [a.id, a.ladder?.presentation ? parseMatrix(a.ladder.presentationMatrix) : null] as const));
   // Her relations to other women (2026-12-03), and where they did the same act on the same photo
   const rels = await prisma.personRelationship.findMany({
@@ -1084,6 +1087,7 @@ export async function getPersonIntensity(personId: string) {
                 // … and its presentation there: Exposure × Details through the ladder's matrix (2026-12-04)
                 presentationPoints(matrixOf.get(a.actId), m.exposure, m.details),
             ),
+            regionIds,
           ),
         })),
       })),

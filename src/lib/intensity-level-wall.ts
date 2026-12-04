@@ -15,7 +15,7 @@ export type WallAct = {
   name: string;
   level: number;
   scenarioId: string;
-  actlets: { id: string; name: string; points: number }[];
+  actlets: { id: string; name: string; points: number; group?: { isRegion: boolean } | null }[];
 };
 
 export type WallEntry = {

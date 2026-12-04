@@ -423,7 +423,7 @@ How exposed the subject is — Restrained · Clear (unmarked) · Emphasised · M
 The subject's size relative to the whole frame — XXS (a small figure in a scene) … XXL (the subject beyond the frame); unmarked counts as M.
 
 **Region** (an actlet group, 2026-12-04):
-Which region a Display, Hand or Body limit act is about — Pussy (unmarked) · Anus · Both · Delta (pussy–perineum–anus as one view). Says which boundary; Exposure says how much. Replaces the Anal actlet on those ladders.
+Which region a Display, Hand or Body limit act is about — checkboxes Breasts (Display only, −1: she presents them) · Pussy (ticked by default) · Anus · Delta (pussy–perineum–anus as one view; it ticks Pussy and Anus). Of those ticked the **highest counts** (`IntensityActletGroup.isRegion`). Says which boundary; Exposure says how much. Areola and nipple are no regions — Details and Exposure of the breasts say them. Replaces the Anal actlet on those ladders.
 
 **Actlet** (code model & DB table: `IntensityActlet`, 2026-11-29):
 A refinement (0 points) or a bonus that belongs to **one act** alone — e.g. Vaginal Sex · Unusual position +0.5, Flaunting Pussy · Close-up ±0. Chosen only on its act; act + actlet counts as an act of its own. Ticked under the act's tick (`ContributionActActlet`) and marked per evidence photo (`ContributionActMediaActlet`); an optional **actlet group** allows one per photo. It implies tags for search, never writes them. Not an extra: extras are global and inherited per session.

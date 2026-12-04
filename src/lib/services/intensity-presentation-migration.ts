@@ -33,8 +33,9 @@ const DISPLAY = [
 ];
 
 /** The ladders with presentation: start weight on the Display matrix, the anchors, whether a Region group comes */
-export const PRESENTATION_LADDERS: Record<string, { weight: number; anchors: string[]; region: boolean }> = {
-  Display: { weight: 1, anchors: DISPLAY, region: true },
+export type LadderConfig = { weight: number; anchors: string[]; region: boolean; breasts?: boolean };
+export const PRESENTATION_LADDERS: Record<string, LadderConfig> = {
+  Display: { weight: 1, anchors: DISPLAY, region: true, breasts: true },
   Hand: { weight: 1, anchors: OPENING, region: true },
   "Body limit": { weight: 1, anchors: OPENING, region: true },
   Stimulation: { weight: 0.5, anchors: ACTION, region: false },
@@ -70,6 +71,9 @@ export const ACT_ANCHORS: Record<string, string[]> = {
     "Uninhibited — everything aimed at the greatest possible display",
   ],
 };
+
+/** Breasts as a region (2026-12-04): she presents them — below the Pussy boundary */
+export const BREASTS_POINTS = -1;
 
 /** No Region on these (the clothed crotch) */
 const NO_REGION = new Set(["Crotch Shot"]);
@@ -108,7 +112,7 @@ export type PresentationReport = {
 export async function migratePresentation(
   tx: Tx,
   /** The ladders by name (tests pass their own) */
-  config: Record<string, { weight: number; anchors: string[]; region: boolean }> = PRESENTATION_LADDERS,
+  config: Record<string, LadderConfig> = PRESENTATION_LADDERS,
 ): Promise<PresentationReport> {
   const r: PresentationReport = { ladders: [], acts: [], regions: [], details: 0, exposure: 0, tags: 0, loose: [], groupsDropped: 0, changes: [] };
   const max = await getIntensityMax();
@@ -143,22 +147,50 @@ export async function migratePresentation(
     r.acts.push(`${a.scenario.name} · ${a.name}`);
   }
 
-  // 3. Region on the region ladders: Anal → Anus, Both and Delta at its points
+  // 3. Region on the region ladders (2026-12-04): checkboxes, the highest counts — Breasts (Display only),
+  //    Pussy ±0, Anus at the old Anal points, Delta (Pussy and Anus as one view) at the same; Both → Pussy + Anus
   for (const a of acts) {
-    if (!a.ladder || !config[a.ladder.name]?.region || NO_REGION.has(a.name)) continue;
-    const group =
-      (await tx.intensityActletGroup.findFirst({ where: { actId: a.id, name: "Region" }, select: { id: true } })) ??
-      (await tx.intensityActletGroup.create({ data: { actId: a.id, name: "Region", sortOrder: -1 }, select: { id: true } }));
-    const anal = await tx.intensityActlet.findFirst({ where: { actId: a.id, name: "Anal" }, select: { id: true, points: true } });
-    const anus = await tx.intensityActlet.findFirst({ where: { actId: a.id, name: "Anus" }, select: { id: true, points: true } });
+    const conf = a.ladder ? config[a.ladder.name] : undefined;
+    if (!conf?.region || NO_REGION.has(a.name)) continue;
+    const found = await tx.intensityActletGroup.findFirst({ where: { actId: a.id, name: "Region" }, select: { id: true, isRegion: true } });
+    const group = found ?? (await tx.intensityActletGroup.create({ data: { actId: a.id, name: "Region", sortOrder: -1, isRegion: true }, select: { id: true, isRegion: true } }));
+    if (!group.isRegion) await tx.intensityActletGroup.update({ where: { id: group.id }, data: { isRegion: true } });
+    const named = async (name: string) => tx.intensityActlet.findFirst({ where: { actId: a.id, name }, select: { id: true, points: true } });
+    const anal = await named("Anal");
+    let anus = await named("Anus");
     const points = anal?.points ?? anus?.points ?? 0;
-    if (anal && !anus) await tx.intensityActlet.update({ where: { id: anal.id }, data: { name: "Anus", groupId: group.id, sortOrder: 0 } });
-    else if (!anus) await tx.intensityActlet.create({ data: { actId: a.id, name: "Anus", points, groupId: group.id, sortOrder: 0 } });
-    for (const [i, name] of ["Both", "Delta"].entries()) {
-      const had = await tx.intensityActlet.findFirst({ where: { actId: a.id, name }, select: { id: true } });
-      if (!had) await tx.intensityActlet.create({ data: { actId: a.id, name, points, groupId: group.id, sortOrder: i + 1 } });
+    if (anal && !anus) {
+      await tx.intensityActlet.update({ where: { id: anal.id }, data: { name: "Anus", groupId: group.id, sortOrder: 2 } });
+      anus = { id: anal.id, points };
     }
-    r.regions.push(`${a.scenario.name} · ${a.name} — Anus / Both / Delta ${points >= 0 ? "+" : ""}${points}${anal ? " (from Anal)" : ""}`);
+    const ensure = async (name: string, pts: number, sortOrder: number) => {
+      const had = await named(name);
+      if (had) {
+        await tx.intensityActlet.update({ where: { id: had.id }, data: { groupId: group.id, sortOrder } });
+        return had;
+      }
+      return tx.intensityActlet.create({ data: { actId: a.id, name, points: pts, groupId: group.id, sortOrder }, select: { id: true, points: true } });
+    };
+    if (conf.breasts) await ensure("Breasts", BREASTS_POINTS, 0);
+    const pussy = await ensure("Pussy", 0, 1);
+    anus = await ensure("Anus", points, 2);
+    await ensure("Delta", points, 3);
+    // Both was a combination, not a region: its ticks and marks become Pussy + Anus
+    const both = await named("Both");
+    let fromBoth = 0;
+    if (both) {
+      const ticks = await tx.contributionActActlet.findMany({ where: { actletId: both.id }, select: { contributionActId: true } });
+      const marksBoth = await tx.contributionActMediaActlet.findMany({ where: { actletId: both.id }, select: { contributionActId: true, mediaItemId: true } });
+      for (const id of [pussy.id, anus.id]) {
+        await tx.contributionActActlet.createMany({ data: ticks.map((t) => ({ ...t, actletId: id })), skipDuplicates: true });
+        await tx.contributionActMediaActlet.createMany({ data: marksBoth.map((m) => ({ ...m, actletId: id })), skipDuplicates: true });
+      }
+      fromBoth = marksBoth.length;
+      await tx.intensityActlet.delete({ where: { id: both.id } });
+    }
+    r.regions.push(
+      `${a.scenario.name} · ${a.name} — ${conf.breasts ? `Breasts ${BREASTS_POINTS} / ` : ""}Pussy ±0 / Anus / Delta ${points >= 0 ? "+" : ""}${points}${anal ? " (from Anal)" : ""}${both ? ` · Both → Pussy + Anus on ${fromBoth} photo(s)` : ""}`,
+    );
   }
 
   // 4. Framing marks → Details; Pose marks → Exposure (unchecked) + their tags on the photo

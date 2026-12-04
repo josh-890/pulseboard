@@ -8,6 +8,7 @@
 // act is with (any man → Man, else Woman).
 
 import {
+  markedPoints,
   actValue,
   effectiveExtras,
   extrasForScenario,
@@ -137,7 +138,19 @@ export function distinctFinalStates(states: FinalState[]): FinalState[] {
 }
 
 /** What a label needs of an actlet */
-export type LabelActlet = { id: string; name: string; isSide?: boolean; isPartner?: boolean };
+export type LabelActlet = { id: string; name: string; isSide?: boolean; isPartner?: boolean; isRegion?: boolean };
+
+/**
+ * Actlet names as a label reads them (2026-12-04): of the Region, Delta stands
+ * for Pussy and Anus, and Pussy alone — the default — is not named
+ */
+export function labelActlets<X extends { name: string; isRegion?: boolean }>(xs: X[]): X[] {
+  const region = xs.filter((x) => x.isRegion);
+  const delta = region.some((x) => x.name === "Delta");
+  const drop = (x: X) =>
+    x.isRegion && ((delta && (x.name === "Pussy" || x.name === "Anus")) || (x.name === "Pussy" && region.length === 1));
+  return xs.filter((x) => !drop(x));
+}
 
 /**
  * A final state in words, as the tile's hover reads: "Ada → Bel Cunnilingus",
@@ -176,7 +189,7 @@ export function finalStateLabel(
   } else {
     who = parts.map((p) => p.name).join(", ") + (man ? " + Man" : "");
   }
-  const rest = [...new Map(parts.flatMap((p) => p.rest).map((x) => [x.id, x.name])).values()];
+  const rest = [...new Map(labelActlets([...new Map(parts.flatMap((p) => p.rest).map((x) => [x.id, x])).values()]).map((x) => [x.id, x.name])).values()];
   // The presentation (2026-12-04): "Emphasised · XL", as the first part with one says it
   const shown = presentationLabel(s.parts.find((p) => p.exposure != null || p.details != null));
   if (shown) rest.push(shown);
@@ -211,7 +224,7 @@ export type Peak = { value: number; actId: string; mediaId: string | null };
 export function peakOf<E extends IntensityExtraRef>(
   input: PeakInput,
   actOf: (id: string) => PeakAct | undefined,
-  actletOf: (id: string) => { points: number; actId: string } | undefined,
+  actletOf: (id: string) => { points: number; actId: string; isRegion?: boolean } | undefined,
   signPointsOf: (id: string) => number,
   extras: Map<string, E>,
   max: number,
@@ -236,7 +249,8 @@ export function peakOf<E extends IntensityExtraRef>(
       const mine = (input.marks[m] ?? []).filter((id) => actletOf(id)?.actId === a.actId);
       mine.forEach((id) => marked.add(id));
       const bonus =
-        mine.reduce((s, id) => s + (actletOf(id)?.points ?? 0), 0) +
+        // Of the Region's actlets marked together the highest counts (2026-12-04)
+        markedPoints(mine, (id) => actletOf(id)?.points, (id) => !!actletOf(id)?.isRegion) +
         (input.signs[m] ?? []).reduce((s, id) => s + signPointsOf(id), 0) +
         (relationAt?.(m, a.actId, mine) ?? 0) +
         (presentationAt?.(m, a.actId) ?? 0);

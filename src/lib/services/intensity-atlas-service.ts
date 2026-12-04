@@ -173,7 +173,7 @@ export async function getIntensityAtlasAct(
       scenario: { select: { id: true, name: true } },
       actlets: {
         orderBy: { sortOrder: "asc" },
-        select: { id: true, name: true, points: true },
+        select: { id: true, name: true, points: true, group: { select: { isRegion: true } } },
       },
     },
   });
@@ -283,7 +283,7 @@ async function loadWallEntries(gaps: boolean) {
             level: true,
             actlets: {
               orderBy: { sortOrder: "asc" },
-              select: { id: true, name: true, points: true },
+              select: { id: true, name: true, points: true, group: { select: { isRegion: true } } },
             },
           },
         },
@@ -380,7 +380,7 @@ export type CompareColumn = {
   scenarioName: string;
   comboKey: string;
   name: string;
-  actlets: { id: string; name: string; points: number }[];
+  actlets: { id: string; name: string; points: number; group?: { isRegion: boolean } | null }[];
   /** The act's level and what its actlets add */
   actLevel: number;
   step: number;
@@ -431,7 +431,7 @@ export async function getIntensityCompare(
         scenario: { select: { name: true } },
         actlets: {
           orderBy: { sortOrder: "asc" },
-          select: { id: true, name: true, points: true },
+          select: { id: true, name: true, points: true, group: { select: { isRegion: true } } },
         },
       },
     }),

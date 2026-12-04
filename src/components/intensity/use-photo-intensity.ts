@@ -13,7 +13,7 @@ import {
 } from "@/lib/actions/intensity-actions";
 import { imageShownIds } from "@/lib/image-shown";
 import { presentationLabel, presentationPoints, type Presentation } from "@/lib/intensity-presentation";
-import { menRelationPoints, overridesFor, SCENARIO_IDS, type ActExtraOverride } from "@/lib/intensity";
+import { markedPoints, menRelationPoints, overridesFor, SCENARIO_IDS, type ActExtraOverride } from "@/lib/intensity";
 import {
   menOf as menOfChosen,
   distinctFinalStates,
@@ -273,7 +273,12 @@ export function usePhotoIntensity(
             actlets,
             relation,
             shown,
-            value: act.level + actlets.reduce((sum, x) => sum + x.points, 0) + lifted + (relation?.points ?? 0) + shown.points,
+            value:
+              act.level +
+              markedPoints(actlets.map((x) => x.id), (id) => actletById.get(id)?.points, (id) => !!actletById.get(id)?.isRegion) +
+              lifted +
+              (relation?.points ?? 0) +
+              shown.points,
           },
         ];
       });

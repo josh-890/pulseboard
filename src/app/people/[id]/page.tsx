@@ -221,7 +221,7 @@ export default async function PersonDetailPage({ params, searchParams }: PersonD
             name: a.name,
             description: a.description,
             level: a.level,
-            actlets: a.actlets.map((x) => ({ id: x.id, name: x.name, points: x.points })),
+            actlets: a.actlets.map((x) => ({ id: x.id, name: x.name, points: x.points, isRegion: a.actletGroups.some((g) => g.id === x.groupId && g.isRegion) })),
           })),
         })),
         evidence: personActEvidence,
