@@ -712,7 +712,8 @@ async function joinCreditedSets(tx: TxClient, personId: string, credits: Contact
 
 /** A family bond in the set hero's cast rail (2026-12-03) */
 export type CastBondKind = "twin" | "sibling" | "parent" | "relative";
-export type CastBond = { a: string; b: string; kind: CastBondKind; women: boolean };
+/** `parent`: for a parent bond, which of the two is the parent (the Connections read "B · Parent" = B is the parent) */
+export type CastBond = { a: string; b: string; kind: CastBondKind; women: boolean; parent?: string };
 
 const BOND_OF_SLUG: Record<string, CastBondKind> = { twin: "twin", sibling: "sibling", parent: "parent", child: "parent", relative: "relative" };
 const BOND_RANK: CastBondKind[] = ["twin", "sibling", "parent", "relative"];
@@ -735,7 +736,8 @@ export async function getCastBonds(personIds: string[]): Promise<CastBond[]> {
     const key = [r.personId, r.toPersonId].sort().join("|");
     const had = byPair.get(key);
     if (had && BOND_RANK.indexOf(had.kind) <= BOND_RANK.indexOf(kind)) continue;
-    byPair.set(key, { a: r.personId, b: r.toPersonId, kind, women: r.person.sexAtBirth === "female" && r.toPerson?.sexAtBirth === "female" });
+    const parent = r.role.slug === "parent" ? r.toPersonId : r.role.slug === "child" ? r.personId : undefined;
+    byPair.set(key, { a: r.personId, b: r.toPersonId, kind, women: r.person.sexAtBirth === "female" && r.toPerson?.sexAtBirth === "female", parent });
   }
   return [...byPair.values()].sort((x, y) => BOND_RANK.indexOf(x.kind) - BOND_RANK.indexOf(y.kind));
 }

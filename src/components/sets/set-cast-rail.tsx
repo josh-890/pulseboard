@@ -117,6 +117,7 @@ export function SetCastRail({ cast: given, bonds = [] }: { cast: CastMember[]; b
                       aria-label={`${words}: ${cast[i - 1]!.name} and ${m.name}`}
                       data-testid="cast-bond"
                       data-bond={bond.kind}
+                      data-parent-first={bond.parent ? String(bond.parent === cast[i - 1]?.personId) : undefined}
                       className={cn(
                         "z-10 flex shrink-0 self-start text-xl leading-none",
                         look.womenMask && bond.women ? "-mx-0.5" : "-mx-2",
@@ -127,7 +128,11 @@ export function SetCastRail({ cast: given, bonds = [] }: { cast: CastMember[]; b
                       {look.womenMask && bond.women ? (
                         <span
                           aria-hidden
-                          className="mask-mother-daughter -mt-0.5 inline-block h-6 w-8 bg-current"
+                          className={cn(
+                            "mask-mother-daughter -mt-0.5 inline-block h-6 w-8 bg-current",
+                            // The silhouette reads daughter → mother; mirrored when the mother stands left
+                            bond.parent === cast[i - 1]?.personId && "-scale-x-100",
+                          )}
                         />
                       ) : (
                         look.sign
