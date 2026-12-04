@@ -40,7 +40,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  const persons = [ids.anna, ids.bea, ids.carl, ids.dora, ids.erin, ids.fay, ids.gina, ids.hana, ids.ines, ids.jana, ids.kim, ids.lea].filter(Boolean) as string[];
+  const persons = [ids.anna, ids.bea, ids.carl, ids.dora, ids.erin, ids.fay, ids.gina, ids.hana, ids.ines, ids.jana, ids.kim, ids.lea, ids.mia].filter(Boolean) as string[];
   await prisma.sessionContribution.deleteMany({ where: { personId: { in: persons } } });
   await prisma.mediaItem.deleteMany({ where: { filename: { startsWith: RUN } } });
   await prisma.session.deleteMany({ where: { name: { startsWith: RUN } } });
@@ -640,6 +640,37 @@ describe("the Region (2026-12-04)", () => {
       expect(await values()).toEqual([1, 1, 1]);
       await mark([breasts!, pussy!, other]);
       expect(await values()).toEqual([2.5, 2.5, 2.5]);
+    } finally {
+      await prisma.contributionAct.deleteMany({ where: { contributionId: c } });
+      await prisma.intensityAct.delete({ where: { id: act } });
+    }
+  });
+});
+
+describe("the card takes an actlet off its last photo (2026-12-04)", () => {
+  it("unticks it — the act stays; marked on another photo it stays ticked; the undo brings both back", async () => {
+    const { setPhotoActState, undoSetPhotoActState } = await import("@/lib/services/intensity-service");
+    await person("mia", "female");
+    const s = (await prisma.session.create({ data: { name: `${RUN} untick` } })).id;
+    const c = (await prisma.sessionContribution.create({ data: { sessionId: s, personId: ids.mia!, roleDefinitionId: "crd_model" } })).id;
+    const act = (await prisma.intensityAct.create({ data: { scenarioId: ids.scenario!, name: "untick act", level: 2 } })).id;
+    const anus = (await prisma.intensityActlet.create({ data: { actId: act, name: "Anus", points: 1.5 } })).id;
+    const [p1, p2] = await Promise.all(
+      [1, 2].map(async (n) => (await prisma.mediaItem.create({ data: { sessionId: s, mediaType: "PHOTO", filename: `${RUN}-u${n}.jpg`, mimeType: "image/jpeg", size: 1, originalWidth: 1, originalHeight: 1 } })).id),
+    );
+    const ticked = async () => prisma.contributionActActlet.count({ where: { actletId: anus, contributionAct: { contributionId: c } } });
+    const actTicked = async () => prisma.contributionAct.count({ where: { contributionId: c, actId: act } });
+    try {
+      await setPhotoActState([{ personId: ids.mia!, actId: act, actletIds: [anus] }], [p1!, p2!]);
+      // Off one photo: still marked on the other — stays ticked
+      await setPhotoActState([{ personId: ids.mia!, actId: act, actletIds: [] }], [p1!]);
+      expect(await ticked()).toBe(1);
+      // Off the last: unticked, the act stays
+      const r = await setPhotoActState([{ personId: ids.mia!, actId: act, actletIds: [] }], [p2!]);
+      expect([await ticked(), await actTicked()]).toEqual([0, 1]);
+      await undoSetPhotoActState(r.undo);
+      expect(await ticked()).toBe(1);
+      expect(await prisma.contributionActMediaActlet.count({ where: { actletId: anus, mediaItemId: p2 } })).toBe(1);
     } finally {
       await prisma.contributionAct.deleteMany({ where: { contributionId: c } });
       await prisma.intensityAct.delete({ where: { id: act } });

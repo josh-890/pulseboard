@@ -434,6 +434,8 @@ export type PhotoStateUndo = {
   men?: { contributionActId: string; mediaItemId: string; men: number[] }[];
   /** The presentation an evidence photo had before (2026-12-04) */
   shown?: { contributionActId: string; mediaItemId: string; exposure: number | null; details: number | null; exposureChecked: boolean }[];
+  /** Actlet ticks taken off because the card took their last mark (2026-12-04) — the act stays */
+  unticked?: { contributionActId: string; actletId: string }[];
   removed: { contributionActId: string; mediaItemId: string; actletId: string }[];
 };
 
@@ -446,7 +448,7 @@ export type PhotoStateUndo = {
  */
 export async function setPhotoActState(entries: PhotoStateEntry[], mediaItemIds: string[]) {
   return prisma.$transaction(async (tx) => {
-    const undo: PhotoStateUndo = { acts: [], ticks: [], added: [], removed: [], men: [], shown: [] };
+    const undo: PhotoStateUndo = { acts: [], ticks: [], added: [], removed: [], men: [], shown: [], unticked: [] };
     const sessionIds = new Set<string>();
     for (const e of entries) {
       const r = await applyActToPhotosInTx(tx, [e.personId], e.actId, mediaItemIds);
@@ -498,6 +500,13 @@ export async function setPhotoActState(entries: PhotoStateEntry[], mediaItemIds:
         }
       }
     }
+    // An actlet the card took off its last photo is no longer ticked — else it would count on, marked nowhere (2026-12-04)
+    for (const r of new Map(undo.removed.map((m) => [`${m.contributionActId}:${m.actletId}`, m])).values()) {
+      const left = await tx.contributionActMediaActlet.count({ where: { contributionActId: r.contributionActId, actletId: r.actletId } });
+      if (left > 0) continue;
+      const gone = await tx.contributionActActlet.deleteMany({ where: { contributionActId: r.contributionActId, actletId: r.actletId } });
+      if (gone.count) undo.unticked!.push({ contributionActId: r.contributionActId, actletId: r.actletId });
+    }
     return { undo, sessionIds: [...sessionIds] };
   });
 }
@@ -506,6 +515,8 @@ export async function setPhotoActState(entries: PhotoStateEntry[], mediaItemIds:
 export async function undoSetPhotoActState(undo: PhotoStateUndo) {
   await prisma.$transaction(async (tx) => {
     for (const m of undo.added) await tx.contributionActMediaActlet.deleteMany({ where: m });
+    // A mark needs its tick: the ticks taken with the last mark come back first
+    if (undo.unticked?.length) await tx.contributionActActlet.createMany({ data: undo.unticked, skipDuplicates: true });
     if (undo.removed.length) await tx.contributionActMediaActlet.createMany({ data: undo.removed, skipDuplicates: true });
     for (const t of undo.ticks) await tx.contributionActActlet.deleteMany({ where: t });
     for (const m of undo.men ?? []) await tx.contributionActMedia.updateMany({ where: { contributionActId: m.contributionActId, mediaItemId: m.mediaItemId }, data: { men: m.men } });
