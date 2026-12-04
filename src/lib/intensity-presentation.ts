@@ -13,6 +13,17 @@ export const EXPOSURE_CLEAR = 1;
 export const DETAILS_SIZES = ["XXS", "XS", "S", "M", "L", "XL", "XXL"] as const;
 export const DETAILS_UNSAID = 3;
 
+/** What each size means, on hover (worded with the user, 2026-12-04) */
+export const DETAILS_HINTS = [
+  "The subject a detail of a wide scene — the figure small in the frame",
+  "The whole figure in frame; the subject a small part of it",
+  "The figure large and cut off; the subject clear, but small in the picture",
+  "The subject a main part of the picture, with much around it",
+  "The subject dominates; its surroundings still in frame",
+  "The subject fills most of the frame",
+  "The subject runs beyond the frame — only part of it fits (macro)",
+] as const;
+
 /** Rows = Exposure grades, columns = Details sizes */
 export type PresentationMatrix = number[][];
 

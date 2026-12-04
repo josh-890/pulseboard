@@ -88,6 +88,7 @@ test("the card sets Region, Exposure and Details in one ⏎ — stored checked, 
   await expect(card.getByTestId("card-hint")).toHaveText("free in view");
   await expect(card.getByRole("radio", { name: "Details —" })).toHaveAttribute("aria-checked", "true");
   await expect(card.getByRole("radio", { name: "Details XL" })).toHaveAttribute("data-suggested", "true");
+  await expect(card.getByRole("radio", { name: "Details XXS" })).toHaveAttribute("title", "XXS — The subject a detail of a wide scene — the figure small in the frame");
 
   // Region Anus (digit 1), Exposure Emphasised (digit 3), Details XL (digit 6)
   await page.keyboard.press("1");

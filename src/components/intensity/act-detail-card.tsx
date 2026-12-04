@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, Check } from "lucide-react";
 import { IntensityValue } from "./intensity-value";
 import { DetailsSizeIcon } from "./details-size-icon";
-import { DETAILS_SIZES, EXPOSURE_CLEAR, EXPOSURE_GRADES, presentationLabel, presentationPoints } from "@/lib/intensity-presentation";
+import { DETAILS_HINTS, DETAILS_SIZES, EXPOSURE_CLEAR, EXPOSURE_GRADES, presentationLabel, presentationPoints } from "@/lib/intensity-presentation";
 import { actValue, effectiveExtras, extrasForScenario, formatPoints } from "@/lib/intensity";
 import {
   directionMode,
@@ -168,7 +168,7 @@ export function ActDetailCard({ intensity, items, participants, actId, start, pe
             label: "Details",
             options: [
               { id: null, label: "—", title: "Not said — counts as M" },
-              ...DETAILS_SIZES.map((d, i) => ({ id: `d${i}`, label: d, icon: <DetailsSizeIcon size={i} />, suggested: detailsSuggested === i && details === null, title: d })),
+              ...DETAILS_SIZES.map((d, i) => ({ id: `d${i}`, label: d, icon: <DetailsSizeIcon size={i} />, suggested: detailsSuggested === i && details === null, title: `${d} — ${DETAILS_HINTS[i]}` })),
             ],
             value: details === null ? null : `d${details}`,
             set: (v) => setDetails(v ? Number(v.slice(1)) : null),
@@ -396,7 +396,7 @@ export function ActDetailCard({ intensity, items, participants, actId, start, pe
                     else if (o.id) toggleSign(line, o.id);
                     ref.current?.focus();
                   }}
-                  title={o.suggested ? "Suggested — the photo carries its tags" : o.title}
+                  title={o.suggested ? `${o.title ? `${o.title} · ` : ""}suggested — the photo carries its tags` : o.title}
                   className={optionClass(on, o.suggested)}
                   data-suggested={o.suggested || undefined}
                 >
