@@ -160,3 +160,37 @@ length rotated about pivots and pick the view where the pose reads — they do n
 
 **Consequences.** The camera's view is not part of a pose: a sketch shows the view in which its point reads best.
 
+## Amendment 2026-12-06 — Pose sketch sets
+
+**Context.** With the tracer in hand the question was which sketches make sense. The camera's view and framing are
+not part of a pose, so each sketch can be drawn in the view where its point reads best; the Composer works down from
+a Base posture into refinements. Sketches traced from different photos differ everywhere, so siblings (legs apart /
+together) were hard to compare.
+
+**Decision** (grilled with the user):
+1. A sketch shows only the **difference** to its section siblings; everything else stays neutral. Sketched: Base
+   posture, Torso, Legs, Arms, Head, Seat, Orientation, Rest point; Named forms as whole free sketches. Motion,
+   Discipline and the other paths get none.
+2. **The tile follows the chosen Base posture**: a value's tile draws its linked sketch grouped under the posture
+   chosen on the photo (exactly one), else its ★. A tile showing its ★ under a chosen posture carries a dot —
+   **derive a variant** for that posture.
+3. **The view is set by the refinement's section** (`composer_section.view`: front for left / right planes — Legs,
+   Arms, Hands, Head; side for forward / back — Base posture, Seat, Orientation, Rest point, Torso; null = no
+   variants). Settable per section; a suggestion, not a lock.
+4. **Emphasis**: the parts a section's values differ in are drawn in an accent colour (Legs → legs, Arms / Hands →
+   arms, Head → head, Torso → torso); opacity stays depth. A link can set its own emphasis by hand.
+5. **Base sketch and variants**: per Base posture × view one **base sketch** (`pose_sketch.kind = 'base'`, partial
+   unique index). A **variant** (`kind = 'variant'`, `parentId`) is derived from it and stores only its
+   **overridden parts** (head, torso, each limb, props, details) — limbs as offsets from their shoulder / hip, the
+   torso from the base's hip centre, the head from the shoulder centre, all in the base's torso lengths. It is
+   composed on read, so a corrected base sketch carries every variant (live derivation). A part touched in the
+   tracer becomes the variant's own; **reset** gives it back to the base. A photo is only an underlay. Free sketches
+   (traced on a photo) stay as before; one can be promoted to a base sketch. A base sketch with variants cannot be
+   deleted or moved until they are detached (they become free sketches with their figure as drawn).
+6. **Gaps**: tags on photos are not reliable enough to say what is needed, so under each base sketch the library
+   shows a **placeholder** for every value of the sections drawn in its view that the Composer shows under that
+   posture (relevance), minus drawn variants and **Doesn't fit** dismissals (`pose_sketch_dismissal`, restorable).
+
+**Not now** (noted): a composite figure of several chosen refinements; greying out "doesn't fit" tiles in the
+Composer; a back view.
+

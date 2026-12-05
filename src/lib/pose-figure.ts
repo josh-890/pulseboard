@@ -335,7 +335,9 @@ export type FigureShape =
   | { kind: "circle"; c: Pt; r: number }
   /** A stroked polyline (round caps and joins) — a capsule chain; `closed` = a filled hull */
   | { kind: "line"; points: Pt[]; width: number; closed?: boolean };
-export type FigureLayer = { name: string; opacity: number; shapes: FigureShape[] };
+/** A shape of an emphasised part (drawn in the accent colour) */
+export type EmShape = FigureShape & { em?: boolean };
+export type FigureLayer = { name: string; opacity: number; shapes: EmShape[] };
 export type FigureGeometry = {
   /** Drawn in this order; each layer is cut by the gap around every layer above it */
   layers: FigureLayer[];
@@ -372,8 +374,11 @@ export function convexHull(points: Pt[]): Pt[] {
 /** Within one level: the head lowest, then the legs, then the arms (arms over legs) */
 const GROUP_ORDER = ["head", "legs", "arms"] as const;
 
-/** The figure in a 100 × 100 box: proportions from the head, fitted inside the safe zone */
-export function poseFigureGeometry(traced: PoseFigure): FigureGeometry {
+/**
+ * The figure in a 100 × 100 box: proportions from the head, fitted inside the safe zone.
+ * `emphasis` names the parts (head, torso, lArm …) a tile stresses — their shapes are marked.
+ */
+export function poseFigureGeometry(traced: PoseFigure, emphasis: readonly string[] = []): FigureGeometry {
   const fig = traced.normLengths ? normalizeFigure(traced) : traced;
   const real = (p: Pt): Pt => [p[0] * fig.aspect, p[1]];
   const J = {} as Record<JointName, Pt | undefined>;
@@ -422,14 +427,14 @@ export function poseFigureGeometry(traced: PoseFigure): FigureGeometry {
   const raw: FigureLayer[] = [];
   for (const lv of [-2, -1, 0, 1, 2] as const) {
     if (lv === 0) {
-      raw.push({ name: "torso", opacity: 1, shapes: torso });
+      raw.push({ name: "torso", opacity: 1, shapes: emphasis.includes("torso") ? torso.map((t) => ({ ...t, em: true })) : torso });
       continue;
     }
     for (const group of GROUP_ORDER) {
       const shapes = SEGMENTS.filter((s) => {
         const g = limbOf(s);
         return (group === "head" ? g === "head" : group === "arms" ? g.endsWith("Arm") : g.endsWith("Leg")) && levelOf(fig, s) === lv;
-      }).flatMap((s) => (shapeOf[s] ? [shapeOf[s] as FigureShape] : []));
+      }).flatMap((s): EmShape[] => (shapeOf[s] ? [emphasis.includes(limbOf(s)) ? { ...(shapeOf[s] as FigureShape), em: true } : (shapeOf[s] as FigureShape)] : []));
       if (shapes.length) raw.push({ name: `${lv > 0 ? "front" : "back"}${Math.abs(lv)}-${group}`, opacity: LEVEL_OPACITY[lv], shapes });
     }
   }
@@ -477,8 +482,8 @@ export function poseFigureGeometry(traced: PoseFigure): FigureGeometry {
   const ox = (VIEW - (maxX - minX) * scale) / 2;
   const oy = (VIEW - (maxY - minY) * scale) / 2;
   const tp = (p: Pt): Pt => [round(ox + (p[0] - minX) * scale), round(oy + (p[1] - minY) * scale)];
-  const tf = (s: FigureShape): FigureShape =>
-    s.kind === "circle" ? { kind: "circle", c: tp(s.c), r: round(s.r * scale) } : { ...s, points: s.points.map(tp), width: round(s.width * scale) };
+  const tf = <S extends EmShape>(s: S): S =>
+    s.kind === "circle" ? { ...s, c: tp(s.c), r: round(s.r * scale) } : { ...s, points: s.points.map(tp), width: round(s.width * scale) };
   return {
     layers: raw.map((l) => ({ ...l, shapes: l.shapes.map(tf) })),
     cutMarks: cutRaw.map(tf),
@@ -775,7 +780,18 @@ export function figureFromLandmarks(lms: Landmark[], aspect: number): PoseFigure
 }
 
 /** Starting poses for constructing instead of tracing — the readable views (front, side) */
-export const POSE_TEMPLATES = ["standing-front", "standing-side", "sitting-side", "kneeling-side", "lying-side", "all-fours-side"] as const;
+export const POSE_TEMPLATES = [
+  "standing-front",
+  "standing-side",
+  "sitting-front",
+  "sitting-side",
+  "kneeling-front",
+  "kneeling-side",
+  "squatting-front",
+  "squatting-side",
+  "lying-side",
+  "all-fours-side",
+] as const;
 export type PoseTemplate = (typeof POSE_TEMPLATES)[number];
 
 type TemplateSpec = { joints: Record<string, [number, number]>; depth?: Record<string, Level>; props?: { kind: "block" | "line"; a: [number, number]; b: [number, number] }[] };
@@ -811,6 +827,39 @@ const TEMPLATES: Record<PoseTemplate, TemplateSpec> = {
     },
     depth: SIDE_BACK,
     props: [{ kind: "line", a: [-0.45, 0.95], b: [0.4, 0.95] }],
+  },
+  // Front views of the bent postures: a segment pointing at the camera is traced short (below a tenth of its
+  // standard length), so norm lengths keep it short — a thigh toward the viewer stays a stub
+  "sitting-front": {
+    joints: {
+      head: [0, 0.17], lShoulder: [0.1, 0.31], rShoulder: [-0.1, 0.31], lElbow: [0.13, 0.47], rElbow: [-0.13, 0.47], lWrist: [0.14, 0.61], rWrist: [-0.14, 0.61],
+      spine: [0, 0.47], lHip: [0.07, 0.63], rHip: [-0.07, 0.63], lKnee: [0.075, 0.645], rKnee: [-0.075, 0.645], lAnkle: [0.08, 0.91], rAnkle: [-0.08, 0.91],
+    },
+    depth: { lThigh: 2, rThigh: 2 },
+    props: [{ kind: "block", a: [-0.16, 0.665], b: [0.16, 0.92] }, { kind: "line", a: [-0.45, 0.93], b: [0.45, 0.93] }],
+  },
+  "kneeling-front": {
+    joints: {
+      head: [0, 0.22], lShoulder: [0.1, 0.36], rShoulder: [-0.1, 0.36], lElbow: [0.13, 0.52], rElbow: [-0.13, 0.52], lWrist: [0.14, 0.66], rWrist: [-0.14, 0.66],
+      spine: [0, 0.52], lHip: [0.07, 0.68], rHip: [-0.07, 0.68], lKnee: [0.08, 0.92], rKnee: [-0.08, 0.92], lAnkle: [0.085, 0.935], rAnkle: [-0.085, 0.935],
+    },
+    depth: { lShin: -1, rShin: -1, lFoot: -1, rFoot: -1 },
+    props: [{ kind: "line", a: [-0.45, 0.96], b: [0.45, 0.96] }],
+  },
+  "squatting-front": {
+    joints: {
+      head: [0, 0.26], lShoulder: [0.1, 0.4], rShoulder: [-0.1, 0.4], lElbow: [0.1, 0.56], rElbow: [-0.1, 0.56], lWrist: [0.05, 0.7], rWrist: [-0.05, 0.7],
+      spine: [0, 0.56], lHip: [0.07, 0.72], rHip: [-0.07, 0.72], lKnee: [0.3, 0.62], rKnee: [-0.3, 0.62], lAnkle: [0.2, 0.9], rAnkle: [-0.2, 0.9],
+    },
+    props: [{ kind: "line", a: [-0.5, 0.93], b: [0.5, 0.93] }],
+  },
+  "squatting-side": {
+    joints: {
+      head: [0.13, 0.3], lShoulder: [0.09, 0.43], rShoulder: [0.07, 0.44], lElbow: [0.17, 0.55], rElbow: [0.15, 0.56], lWrist: [0.27, 0.6], rWrist: [0.25, 0.61],
+      spine: [0.02, 0.58], lHip: [-0.01, 0.74], rHip: [-0.03, 0.75], lKnee: [0.21, 0.6], rKnee: [0.19, 0.61], lAnkle: [0.13, 0.88], rAnkle: [0.11, 0.89],
+    },
+    depth: SIDE_BACK,
+    props: [{ kind: "line", a: [-0.4, 0.91], b: [0.5, 0.91] }],
   },
   "lying-side": {
     joints: {
@@ -848,6 +897,14 @@ export function poseTemplate(name: PoseTemplate, aspect: number): PoseFigure {
     normLengths: true,
     ...(spec.props ? { props: spec.props.map((pr) => ({ kind: pr.kind, a: at(pr.a), b: at(pr.b) })) } : {}),
   };
+}
+
+export type PoseView = "front" | "side";
+
+/** The starting pose for a Base posture in a view (sitting · front → sitting-front), else standing in that view */
+export function templateFor(baseName: string | null | undefined, view: PoseView): PoseTemplate {
+  const name = `${(baseName ?? "").toLowerCase()}-${view}`;
+  return (POSE_TEMPLATES as readonly string[]).includes(name) ? (name as PoseTemplate) : view === "front" ? "standing-front" : "standing-side";
 }
 
 /** A standing figure, facing the camera, centred — when no person is found */

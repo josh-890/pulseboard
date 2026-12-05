@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db";
-import { getPrimaryFigures } from "@/lib/services/pose-sketch-service";
+import { getTileFigures } from "@/lib/services/pose-sketch-service";
 import { PHOTO_WHERE } from "@/lib/media-role";
 import { buildPhotoUrls, buildUrl } from "@/lib/media-url";
 import { parsePhotoVariants } from "@/lib/types";
@@ -87,8 +87,13 @@ export async function getComposerCatalog(): Promise<ComposerCatalog> {
       };
 
   // The primary pose sketch of each tag is its figure on the tile (2026-12-05)
-  const figures = await getPrimaryFigures(Object.keys(tags));
-  for (const [id, f] of Object.entries(figures)) if (tags[id]) tags[id].poseFigure = f;
+  const figures = await getTileFigures(Object.keys(tags));
+  for (const [id, f] of Object.entries(figures)) {
+    if (!tags[id]) continue;
+    tags[id].poseFigure = f.primary?.figure ?? null;
+    tags[id].poseEmphasis = f.primary?.emphasis ?? [];
+    tags[id].poseByBase = f.byBase;
+  }
 
   const titles = await getTitleExamples(Object.keys(tags));
   for (const [id, ex] of Object.entries(titles)) if (tags[id]) tags[id].example = ex;
@@ -115,6 +120,7 @@ export async function getComposerCatalog(): Promise<ComposerCatalog> {
         kind: s.kind,
         passable: s.passable,
         groupIds: s.groups.map((g) => g.groupId),
+        view: s.view === "front" || s.view === "side" ? s.view : null,
       })),
     })),
     groups: Object.fromEntries(

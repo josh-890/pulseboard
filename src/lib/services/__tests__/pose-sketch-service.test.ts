@@ -1,10 +1,18 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/db";
-import { templateFigure } from "@/lib/pose-figure";
+import { poseTemplate, templateFigure, type Pt } from "@/lib/pose-figure";
+import { diffVariant } from "@/lib/pose-variant";
 import {
   createPoseSketch,
   deletePoseSketch,
-  getPrimaryFigures,
+  demoteBaseSketch,
+  detachVariants,
+  dismissPoseVariant,
+  getTileFigures,
+  listPoseDismissals,
+  promoteToBaseSketch,
+  setPoseSketchEmphasis,
+  undismissPoseVariant,
   linkPoseSketch,
   listPoseSketches,
   setPrimaryPoseSketch,
@@ -33,13 +41,15 @@ async function sketch(tagIds: string[] = [], extra: { sourceMediaItemId?: string
 beforeAll(async () => {
   const g = await prisma.tagGroup.create({ data: { name: `${RUN} group`, slug: RUN } });
   groupId = g.id;
-  for (const k of ["a", "b", "c", "merge-src", "merge-dst"])
+  for (const k of ["a", "b", "c", "merge-src", "merge-dst", "sitting", "kneeling", "legs-apart", "arms-up"])
     await prisma.tagDefinition.create({ data: { id: tag(k), groupId, name: tag(k), slug: tag(k), nameNorm: tag(k) } });
   sessionId = (await prisma.session.create({ data: { name: `${RUN} session` } })).id;
 });
 
 afterAll(async () => {
+  await prisma.poseSketch.deleteMany({ where: { parentId: { in: sketches } } });
   await prisma.poseSketch.deleteMany({ where: { id: { in: sketches } } });
+  await prisma.poseSketchDismissal.deleteMany({ where: { tagId: { startsWith: RUN } } });
   await prisma.mediaItem.deleteMany({ where: { sessionId } });
   await prisma.session.delete({ where: { id: sessionId } });
   // A merge leaves the source's name as an alias on the target
@@ -58,7 +68,7 @@ describe("links and the primary", () => {
 
     await setPrimaryPoseSketch(tag("a"), s2);
     expect(await primaryOf(tag("a"))).toBe(s2);
-    expect((await getPrimaryFigures([tag("a")]))[tag("a")]).toBeTruthy();
+    expect((await getTileFigures([tag("a")]))[tag("a")]?.primary).toBeTruthy();
 
     // Unlinking the primary passes it on; deleting one too
     await unlinkPoseSketch(s2, tag("a"));
@@ -107,5 +117,73 @@ describe("provenance and merges", () => {
     await mergeTagDefinitions([tag("merge-src")], tag("merge-dst"));
     expect(await primaryOf(tag("merge-dst"))).toBe(s);
     expect((await prisma.poseSketch.findUniqueOrThrow({ where: { id: s } })).baseTagId).toBe(tag("merge-dst"));
+  });
+});
+
+describe("sketch sets: base sketches and live variants", () => {
+  it("one base sketch per posture × view; a variant draws its base with its overrides, and follows a corrected base", async () => {
+    const base = poseTemplate("sitting-front", 1);
+    const b = await createPoseSketch({ figure: base, kind: "base", baseTagId: tag("sitting"), view: "front" });
+    sketches.push(b);
+    await expect(createPoseSketch({ figure: base, kind: "base", baseTagId: tag("sitting"), view: "front" })).rejects.toThrow(/already/);
+
+    const ankle = base.joints.lAnkle as Pt;
+    const edited = { ...base, joints: { ...base.joints, lAnkle: [ankle[0] + 0.2, ankle[1]] as Pt } };
+    const v = await createPoseSketch({ figure: diffVariant(base, edited), kind: "variant", parentId: b, tagIds: [tag("legs-apart")] });
+    sketches.push(v);
+    const row = (await listPoseSketches({ tagId: tag("legs-apart") }))[0];
+    expect(row.kind).toBe("variant");
+    expect(row.baseTagId).toBe(tag("sitting"));
+    expect(row.view).toBe("front");
+    expect(row.figure.joints.lAnkle?.[0]).toBeCloseTo(ankle[0] + 0.2, 4);
+
+    // The base's right arm is corrected: the variant follows
+    const wrist = base.joints.rWrist as Pt;
+    await updatePoseSketch(b, { figure: { ...base, joints: { ...base.joints, rWrist: [wrist[0], wrist[1] + 0.05] } } });
+    const after = (await listPoseSketches({ tagId: tag("legs-apart") }))[0];
+    expect(after.figure.joints.rWrist?.[1]).toBeCloseTo(wrist[1] + 0.05, 4);
+
+    // The tile follows the chosen base: byBase keyed by the variant's posture
+    const tiles = (await getTileFigures([tag("legs-apart")]))[tag("legs-apart")];
+    expect(tiles.byBase[tag("sitting")]).toBeTruthy();
+    expect(tiles.primary).toBeTruthy();
+
+    // A base with variants cannot go; detaching makes them free with their whole figure
+    await expect(deletePoseSketch(b)).rejects.toThrow(/variant/);
+    await expect(demoteBaseSketch(b)).rejects.toThrow(/variants/);
+    expect(await detachVariants(b)).toBe(1);
+    const freed = (await listPoseSketches({ tagId: tag("legs-apart") }))[0];
+    expect(freed.kind).toBe("free");
+    // Frozen as it was drawn last (the corrected base scaled it a little)
+    expect(freed.figure.joints.lAnkle?.[0]).toBeCloseTo(after.figure.joints.lAnkle?.[0] ?? 0, 4);
+    await demoteBaseSketch(b);
+  });
+
+  it("a free sketch in a group can be promoted to its base sketch", async () => {
+    const f = await sketch([], {});
+    await expect(promoteToBaseSketch(f, "side")).rejects.toThrow(/Base posture/);
+    await updatePoseSketch(f, { baseTagId: tag("kneeling") });
+    await promoteToBaseSketch(f, "side");
+    const row = (await listPoseSketches()).find((s) => s.id === f);
+    expect(row?.kind).toBe("base");
+    expect(row?.view).toBe("side");
+    await expect(updatePoseSketch(f, { baseTagId: tag("sitting") })).rejects.toThrow(/free sketch/);
+  });
+
+  it("emphasis: from the section unless set by hand", async () => {
+    const s = await sketch([tag("arms-up")]);
+    expect((await getTileFigures([tag("arms-up")]))[tag("arms-up")].primary?.emphasis).toEqual([]);
+    await setPoseSketchEmphasis(s, tag("arms-up"), true, ["lArm", "bogus"]);
+    expect((await getTileFigures([tag("arms-up")]))[tag("arms-up")].primary?.emphasis).toEqual(["lArm"]);
+    await setPoseSketchEmphasis(s, tag("arms-up"), false, ["lArm"]);
+    expect((await getTileFigures([tag("arms-up")]))[tag("arms-up")].primary?.emphasis).toEqual([]);
+  });
+
+  it("dismissals: doesn't fit, and back", async () => {
+    await dismissPoseVariant(tag("sitting"), tag("arms-up"));
+    await dismissPoseVariant(tag("sitting"), tag("arms-up"));
+    expect((await listPoseDismissals())[tag("sitting")]).toEqual([tag("arms-up")]);
+    await undismissPoseVariant(tag("sitting"), tag("arms-up"));
+    expect((await listPoseDismissals())[tag("sitting")]).toBeUndefined();
   });
 });

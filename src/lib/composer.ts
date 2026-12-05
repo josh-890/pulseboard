@@ -1,4 +1,4 @@
-import type { PoseFigure } from "@/lib/pose-figure";
+import type { PoseFigure, PoseView } from "@/lib/pose-figure";
 // The Tag Composer's rules (ADR-0042) — pure and client-safe: what a tile click
 // does to the draft, which refinements a chosen base posture opens, what is
 // implied, what the next photo is offered, and how a state × garment combination
@@ -17,8 +17,12 @@ export type ComposerTag = {
   example?: { url: string; crop: { x: number; y: number; w: number; h: number } } | null;
   /** A user-uploaded line drawing (ADR-0043), preferred on the tile */
   drawingUrl?: string | null;
-  /** A pose figure traced on a photo (2026-12-05), drawn before the drawing */
+  /** A pose figure traced on a photo (2026-12-05), drawn before the drawing — the ★ sketch */
   poseFigure?: PoseFigure | null;
+  /** The ★'s emphasised parts (head, torso, lArm …) */
+  poseEmphasis?: string[];
+  /** Per Base posture id: the sketch drawn when that posture is chosen (2026-12-06) */
+  poseByBase?: Record<string, { figure: PoseFigure; emphasis: string[] }>;
   /** A region linked to the body-region catalogue — the Detail bridge offers marks there */
   region?: boolean;
 };
@@ -44,6 +48,8 @@ export type ComposerSection = {
   kind: ComposerSectionKind;
   passable: boolean;
   groupIds: string[];
+  /** The view its values' pose variants are drawn in; null = no variants (2026-12-06) */
+  view?: PoseView | null;
 };
 
 export type ComposerPath = {
@@ -609,6 +615,35 @@ export function basePostureIds(catalog: ComposerCatalog): string[] {
     if (section) return section.groupIds.flatMap((g) => catalog.groups[g]?.tagIds ?? []);
   }
   return [];
+}
+
+/** The Composer section a tag's facet lies in */
+export function sectionOfTag(catalog: ComposerCatalog, tagId: string): ComposerSection | null {
+  const g = catalog.tags[tagId]?.groupId;
+  if (!g) return null;
+  for (const p of catalog.paths) for (const s of p.sections) if (s.groupIds.includes(g)) return s;
+  return null;
+}
+
+/**
+ * The values a base sketch's variants are for (2026-12-06): the sections drawn in its view, in
+ * the Composer's order (not the Base posture section itself), each with the values the Composer
+ * shows under that posture — what cannot occur there is left out.
+ */
+export function poseVariantSlots(catalog: ComposerCatalog, baseTagId: string, view: "front" | "side"): { section: ComposerSection; tagIds: string[] }[] {
+  const path = catalog.paths.find((p) => p.sections.some((s) => s.name.toLowerCase() === BASE_POSTURE_SECTION.toLowerCase()));
+  if (!path) return [];
+  const contexts = contextsOf(catalog, [baseTagId]);
+  return path.sections
+    .filter((s) => s.kind !== "MATRIX" && s.view === view && s.name.toLowerCase() !== BASE_POSTURE_SECTION.toLowerCase())
+    .map((section) => ({
+      section,
+      tagIds: section.groupIds.flatMap((g) => {
+        const v = facetView(catalog, contexts, g);
+        return [...v.shown, ...v.more];
+      }),
+    }))
+    .filter((x) => x.tagIds.length > 0);
 }
 
 /** A sketch's group proposed from its tags: the first that is a Base posture or lies under one (seiza → kneeling) */

@@ -2457,6 +2457,8 @@ model TagDefinition {
   poseSketchLinks    PoseSketchTag[]
   /// Pose sketches grouped under this Base posture value
   poseSketchesBased  PoseSketch[]         @relation("PoseSketchBase")
+  poseDismissalsBase PoseSketchDismissal[] @relation("PoseSketchDismissalBase")
+  poseDismissals     PoseSketchDismissal[] @relation("PoseSketchDismissalTag")
   /// A Region tag's link to the body-region catalogue (src/lib/constants/body-regions.ts)
   regionCatalogId    String?
   relevanceAsContext TagRelevance[]       @relation("TagRelevanceContext")
@@ -2563,6 +2565,8 @@ model ComposerSection {
   kind      ComposerSectionKind    @default(TILES)
   /// Offered in pass mode (one section, photo by photo, keys 1–9)
   passable  Boolean                @default(false)
+  /// The view its values' pose variants are drawn in: "front" | "side" — the plane they differ in; null = no variants
+  view      String?
   groups    ComposerSectionGroup[]
 
   @@unique([pathId, name])
@@ -3742,11 +3746,20 @@ model PoseSketch {
   baseTag           TagDefinition?  @relation("PoseSketchBase", fields: [baseTagId], references: [id], onDelete: SetNull)
   sourceMediaItemId String?
   sourceMediaItem   MediaItem?      @relation(fields: [sourceMediaItemId], references: [id], onDelete: SetNull)
+  /// "free" (traced on its own) | "base" (one per base × view) | "variant" (derived from a base sketch)
+  kind              String          @default("free")
+  /// "front" | "side" — set for base sketches and variants
+  view              String?
+  /// A variant's base sketch; its figure then holds only the overridden parts (poseVariantSchema)
+  parentId          String?
+  parent            PoseSketch?     @relation("PoseSketchVariant", fields: [parentId], references: [id], onDelete: Restrict)
+  variants          PoseSketch[]    @relation("PoseSketchVariant")
   createdAt         DateTime        @default(now())
   updatedAt         DateTime        @updatedAt
   tags              PoseSketchTag[]
 
   @@index([baseTagId])
+  @@index([parentId])
   @@map("pose_sketch")
 }
 
@@ -3756,10 +3769,25 @@ model PoseSketchTag {
   tagId     String
   isPrimary Boolean       @default(false)
   sortOrder Int           @default(0)
+  /// Parts emphasised on this tag's tile, set by hand (head, torso, lArm, rArm, lLeg, rLeg) — used when emphasisManual
+  emphasis  String[]      @default([])
+  /// The emphasis is set by hand; otherwise it comes from the tag's section
+  emphasisManual Boolean  @default(false)
   sketch    PoseSketch    @relation(fields: [sketchId], references: [id], onDelete: Cascade)
   tag       TagDefinition @relation(fields: [tagId], references: [id], onDelete: Cascade)
 
   @@id([sketchId, tagId])
   @@index([tagId])
   @@map("pose_sketch_tag")
+}
+
+/// "Doesn't fit": this value gets no variant under this Base posture (a placeholder dismissed)
+model PoseSketchDismissal {
+  baseTagId String
+  tagId     String
+  baseTag   TagDefinition @relation("PoseSketchDismissalBase", fields: [baseTagId], references: [id], onDelete: Cascade)
+  tag       TagDefinition @relation("PoseSketchDismissalTag", fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([baseTagId, tagId])
+  @@map("pose_sketch_dismissal")
 }

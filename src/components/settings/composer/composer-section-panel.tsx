@@ -54,6 +54,21 @@ export function ComposerSectionPanel({ section, pathId, isLead, call, pending, o
       />
 
       {section.kind !== "MATRIX" && (
+        <ComposerSegmented<"none" | "side" | "front">
+          label="Pose variants drawn"
+          value={section.view ?? "none"}
+          disabled={pending}
+          options={[
+            { value: "none", label: "Off", hint: "Its values get no variants of the base sketches" },
+            { value: "side", label: "From the side", hint: "Its values differ forward and back (lean, knees up)" },
+            { value: "front", label: "From the front", hint: "Its values differ left and right (legs apart, arms up)" },
+          ]}
+          onChange={(v) => void save({ view: v === "none" ? null : v }).catch(() => {})}
+          testId="composer-section-view"
+        />
+      )}
+
+      {section.kind !== "MATRIX" && (
         <div className="space-y-2 rounded-lg border border-border/60 p-3">
           <ComposerSegmented<FacetChoice>
             label="New facet answers"

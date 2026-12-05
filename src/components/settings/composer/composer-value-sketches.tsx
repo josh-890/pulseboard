@@ -8,7 +8,14 @@ import { Button } from "@/components/ui/button";
 import { PoseFigure } from "@/components/composer/pose-figure";
 import { PoseTracerDialog } from "@/components/composer/pose-tracer-dialog";
 import { PoseSketchPickerDialog } from "@/components/composer/pose-sketch-picker-dialog";
-import { linkPoseSketchAction, listPoseSketchesAction, setPrimaryPoseSketchAction, unlinkPoseSketchAction } from "@/lib/actions/pose-sketch-actions";
+import {
+  linkPoseSketchAction,
+  listPoseSketchesAction,
+  setPoseSketchEmphasisAction,
+  setPrimaryPoseSketchAction,
+  unlinkPoseSketchAction,
+} from "@/lib/actions/pose-sketch-actions";
+import { BODY_PARTS, emphasisForSection, type BodyPart } from "@/lib/pose-variant";
 import type { PoseSketchRow } from "@/lib/services/pose-sketch-service";
 
 export type ComposerValueSketchesProps = {
@@ -16,18 +23,35 @@ export type ComposerValueSketchesProps = {
   tagName: string;
   /** Base posture names by id (the picker's search) */
   baseNames: Record<string, string>;
+  /** The value's Composer section — what its tiles emphasise unless set by hand */
+  sectionName?: string | null;
   /** After a change: refresh the page's data (the tile's figure) */
   onChanged: () => void;
 };
+
+const PART_SHORT: Record<BodyPart, string> = { head: "Head", torso: "Torso", lArm: "L arm", rArm: "R arm", lLeg: "L leg", rLeg: "R leg" };
 
 /**
  * A value's pose sketches (2026-12-05): the library's sketches that illustrate it, ★ the
  * one on its tile; link one from the library, trace a new one on its photos, unlink.
  */
-export function ComposerValueSketches({ tagId, tagName, baseNames, onChanged }: ComposerValueSketchesProps) {
+export function ComposerValueSketches({ tagId, tagName, baseNames, sectionName, onChanged }: ComposerValueSketchesProps) {
   const [rows, setRows] = useState<PoseSketchRow[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [dialog, setDialog] = useState<"trace" | "pick" | null>(null);
+  /** The sketch whose emphasis is being set */
+  const [emphasisOpen, setEmphasisOpen] = useState<string | null>(null);
+  const auto = emphasisForSection(sectionName);
+  const linkOf = (s: PoseSketchRow) => s.tags.find((t) => t.id === tagId);
+  const emphasisOf = (s: PoseSketchRow): BodyPart[] => {
+    const l = linkOf(s);
+    return l?.emphasisManual ? l.emphasis : auto;
+  };
+  const toggleEmphasis = (s: PoseSketchRow, part: BodyPart) => {
+    const cur = emphasisOf(s);
+    const next = cur.includes(part) ? cur.filter((p) => p !== part) : [...cur, part];
+    void act(() => setPoseSketchEmphasisAction(s.id, tagId, true, next));
+  };
 
   const load = useCallback(() => listPoseSketchesAction(tagId).then(setRows), [tagId]);
   useEffect(() => {
@@ -63,7 +87,7 @@ export function ComposerValueSketches({ tagId, tagName, baseNames, onChanged }: 
                   isPrimary(s) ? "border-primary ring-1 ring-primary" : "border-border/60",
                 )}
               >
-                <PoseFigure figure={s.figure} className="h-full w-full" />
+                <PoseFigure figure={s.figure} emphasis={emphasisOf(s)} className="h-full w-full" />
               </span>
               <span className="block truncate text-[10px] text-muted-foreground" title={s.name ?? undefined}>
                 {s.name ?? "Untitled"}
@@ -90,7 +114,53 @@ export function ComposerValueSketches({ tagId, tagName, baseNames, onChanged }: 
                 >
                   <Unlink size={12} aria-hidden="true" />
                 </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setEmphasisOpen((o) => (o === s.id ? null : s.id))}
+                  aria-expanded={emphasisOpen === s.id}
+                  title={`Emphasis on the tile: ${linkOf(s)?.emphasisManual ? "set by hand" : "from the section"}`}
+                  data-testid="composer-value-sketch-emphasis"
+                  className={cn(
+                    "rounded px-1 text-[10px] font-semibold transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    linkOf(s)?.emphasisManual ? "text-sky-600 dark:text-sky-400" : "text-muted-foreground",
+                  )}
+                >
+                  Em
+                </button>
               </span>
+              {emphasisOpen === s.id && (
+                <span className="flex w-40 flex-wrap gap-0.5 rounded-md border border-border/60 bg-background p-1 shadow-sm" data-testid="composer-value-sketch-emphasis-editor">
+                  {BODY_PARTS.map((part) => {
+                    const on = emphasisOf(s).includes(part);
+                    return (
+                      <button
+                        key={part}
+                        type="button"
+                        disabled={busy}
+                        aria-pressed={on}
+                        onClick={() => toggleEmphasis(s, part)}
+                        data-part={part}
+                        className={cn(
+                          "rounded-full border px-1.5 text-[10px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                          on ? "border-sky-500 bg-sky-500/10 text-sky-700 dark:text-sky-300" : "border-border/60 text-muted-foreground hover:text-foreground",
+                        )}
+                      >
+                        {PART_SHORT[part]}
+                      </button>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    disabled={busy || !linkOf(s)?.emphasisManual}
+                    onClick={() => void act(() => setPoseSketchEmphasisAction(s.id, tagId, false, []))}
+                    className="rounded-full px-1.5 text-[10px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline disabled:no-underline disabled:opacity-50"
+                    data-testid="composer-value-sketch-emphasis-auto"
+                  >
+                    Auto{sectionName ? ` (${sectionName})` : ""}
+                  </button>
+                </span>
+              )}
             </li>
           ))}
         </ul>

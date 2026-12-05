@@ -1,7 +1,7 @@
 import sharp from "sharp";
 import { DeleteObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
 import { prisma } from "@/lib/db";
-import { getPrimaryFigures } from "@/lib/services/pose-sketch-service";
+import { getTileFigures } from "@/lib/services/pose-sketch-service";
 import { buildUrl } from "@/lib/media-url";
 import { minioClient, getMinioBucket } from "@/lib/minio";
 import { BODY_REGIONS } from "@/lib/constants/body-regions";
@@ -106,10 +106,11 @@ export async function updateComposerPath(
   }
 }
 
-export async function updateComposerSection(id: string, data: { name?: string; passable?: boolean }): Promise<void> {
+export async function updateComposerSection(id: string, data: { name?: string; passable?: boolean; view?: "front" | "side" | null }): Promise<void> {
   const name = data.name?.trim();
   if (data.name !== undefined && !name) throw new Error("A section needs a name");
-  await prisma.composerSection.update({ where: { id }, data: { name, passable: data.passable } });
+  if (data.view !== undefined && data.view !== null && data.view !== "front" && data.view !== "side") throw new Error("A view is front or side");
+  await prisma.composerSection.update({ where: { id }, data: { name, passable: data.passable, view: data.view } });
 }
 
 export type FacetPatch = {
@@ -272,6 +273,7 @@ async function composerTagOf(tagId: string): Promise<ComposerTag> {
       extraParents: { orderBy: { sortOrder: "asc" }, select: { parentId: true } },
     },
   });
+  const fig = (await getTileFigures([t.id]))[t.id];
   return {
     id: t.id,
     name: t.name,
@@ -279,7 +281,9 @@ async function composerTagOf(tagId: string): Promise<ComposerTag> {
     groupId: t.groupId,
     parentIds: [...(t.parentId ? [t.parentId] : []), ...t.extraParents.map((p) => p.parentId)],
     drawingUrl: t.drawingKey ? buildUrl(t.drawingKey) : null,
-    poseFigure: (await getPrimaryFigures([t.id]))[t.id] ?? null,
+    poseFigure: fig?.primary?.figure ?? null,
+    poseEmphasis: fig?.primary?.emphasis ?? [],
+    poseByBase: fig?.byBase ?? {},
     region: !!t.regionCatalogId,
   };
 }

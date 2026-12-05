@@ -364,6 +364,13 @@ _Avoid_: two loose tags (`bra` + `torn`) — they lose which garment is torn.
 A standard pictogram of a pose, traced on a photo and kept in the **sketch library** — it illustrates pose / posture tags the way a flag illustrates a nationality. Many-to-many with tags; per tag one primary (★, on its tile). Grouped by a **Base posture** value, else **Unsorted**. The photo is provenance only. May carry props: a **Block** (seat, bed, step) and a **Line** (floor, wall).
 _Avoid_: "silhouette" (a cut-out outline of the real body — what the sketch deliberately is not); "example" (an example is a photo of the user's, cropped).
 
+**Base sketch** / **Variant** (pose sketch sets, `PoseSketch.kind`):
+A **base sketch** is the neutral figure of one Base posture in one view (front or side) — one per posture × view. A **variant** is derived from it for one refinement value (legs apart under sitting) and stores only the parts it changes; the rest follows the base sketch live. A **free sketch** is traced on a photo on its own (named forms, special poses).
+_Avoid_: "copy" (a variant is no copy — a corrected base carries it).
+
+**Emphasis** (pose sketches):
+The parts a tile stresses in the accent colour — those its section's values differ in (Legs → the legs); set by hand per link when needed. Depth stays opacity.
+
 **Pose figure**:
 The drawing of a pose sketch — same build for every sketch, whoever is in the photo; the arm and leg in front cut free, the ones behind lighter.
 

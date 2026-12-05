@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { ExternalLink } from "lucide-react";
-import { basePostureIds, type ComposerCatalog } from "@/lib/composer";
+import { basePostureIds, sectionOfTag, type ComposerCatalog } from "@/lib/composer";
 import { BODY_REGIONS } from "@/lib/constants/body-regions";
 import type { SimpleActionResult } from "@/lib/types";
 import { updateComposerValueAction } from "@/lib/actions/composer-manage-actions";
@@ -87,6 +87,7 @@ export function ComposerValuePanel({ catalog, tagId, usage, regionCatalogId, con
         tagId={tagId}
         tagName={tag.name}
         baseNames={Object.fromEntries(basePostureIds(catalog).map((id) => [id, catalog.tags[id]?.name ?? id]))}
+        sectionName={sectionOfTag(catalog, tagId)?.name ?? null}
         onChanged={onRefresh}
       />
 

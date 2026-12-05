@@ -29,6 +29,9 @@ export type ComposerFacetProps = {
   onShowMore: () => void;
   /** "+ value": add a value to this facet (it is picked once created); false = refused, keep the text */
   onAdd?: (name: string) => Promise<boolean>;
+  /** The Base posture chosen — tiles draw their sketch for it (2026-12-06) */
+  poseBase?: { id: string; name: string } | null;
+  onDeriveVariant?: (tagId: string) => void;
 };
 
 /**
@@ -38,7 +41,7 @@ export type ComposerFacetProps = {
  * outlined.
  */
 export const ComposerFacet = forwardRef<HTMLDivElement, ComposerFacetProps>(function ComposerFacet(
-  { catalog, view, chosen, tileState, style, onToggle, countOf, tileAspect, showName, collapsed, onReopen, focused, showMore, onShowMore, onAdd },
+  { catalog, view, chosen, tileState, style, onToggle, countOf, tileAspect, showName, collapsed, onReopen, focused, showMore, onShowMore, onAdd, poseBase, onDeriveVariant },
   ref,
 ) {
   const [adding, setAdding] = useState<string | null>(null);
@@ -90,6 +93,8 @@ export const ComposerFacet = forwardRef<HTMLDivElement, ComposerFacetProps>(func
             count={countOf?.(id)}
             visual={visual}
             tileAspect={tileAspect}
+            poseBase={poseBase}
+            onDeriveVariant={onDeriveVariant}
           />
         ))}
       </div>

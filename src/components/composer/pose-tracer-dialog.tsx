@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { FlipHorizontal2, Loader2, Minus, RectangleHorizontal, Trash2 } from "lucide-react";
+import { FlipHorizontal2, Loader2, Minus, RectangleHorizontal, RotateCcw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -24,6 +24,7 @@ import {
   POSE_TEMPLATES,
   poseTemplate,
   symmetrizeTorso,
+  templateFor,
   symGroupOf,
   templateFigure,
   toggleDetail,
@@ -31,6 +32,7 @@ import {
   type JointName,
   type Level,
   type PoseTemplate,
+  type PoseView,
   type PoseFigure as Figure,
   type Prop,
   type Pt,
@@ -38,6 +40,7 @@ import {
   type Side,
 } from "@/lib/pose-figure";
 import type { PoseSketchRow } from "@/lib/services/pose-sketch-service";
+import { composeVariant, diffVariant, followAnchors, overriddenParts, PART_LABEL, PARTS, resetPart, type Part } from "@/lib/pose-variant";
 import { PoseFigure } from "./pose-figure";
 import { PoseTagPicker } from "./pose-tag-picker";
 import { LEVEL_MARK, PoseDepthTable } from "./pose-depth-table";
@@ -45,8 +48,17 @@ import { loadCorsImage, loadPoseDetector, poseDetectionOff } from "./pose-detect
 
 export type TracePhoto = { mediaItemId: string; url: string; thumbUrl: string; width: number; height: number };
 
-/** What is traced: a photo (the lightbox), a sketch to edit (the library), or a tag's own photos (its panel) */
-export type TraceTarget = { kind: "photo"; photo: TracePhoto } | { kind: "sketch"; sketch: PoseSketchRow } | { kind: "tag"; tagId: string; tagName: string };
+/**
+ * What is traced: a photo (the lightbox), a sketch to edit (the library), a tag's own photos (its
+ * panel), a base sketch's empty slot (Base posture × view, from its starting pose), or a variant
+ * derived from a base sketch for a value (its photos only an underlay).
+ */
+export type TraceTarget =
+  | { kind: "photo"; photo: TracePhoto }
+  | { kind: "sketch"; sketch: PoseSketchRow; emphasis?: string[] }
+  | { kind: "tag"; tagId: string; tagName: string }
+  | { kind: "base"; baseTagId: string; baseName: string; view: PoseView }
+  | { kind: "variant"; parent: PoseSketchRow; tagId: string; tagName: string; emphasis?: string[] };
 
 export type PoseTracerDialogProps = { target: TraceTarget; onClose: () => void; onSaved?: (sketchId: string) => void };
 
@@ -80,8 +92,12 @@ const DETAIL_LABEL: Record<Detail, string> = { hands: "Hands", feet: "Feet", pus
 const TEMPLATE_LABEL: Record<PoseTemplate, string> = {
   "standing-front": "Standing, front",
   "standing-side": "Standing, side",
+  "sitting-front": "Sitting, front",
   "sitting-side": "Sitting, side",
+  "kneeling-front": "Kneeling, front",
   "kneeling-side": "Kneeling, side",
+  "squatting-front": "Squatting, front",
+  "squatting-side": "Squatting, side",
   "lying-side": "Lying, side",
   "all-fours-side": "All fours, side",
 };
@@ -118,27 +134,48 @@ const nextLevel = (l: Level): Level => LEVELS[(LEVELS.indexOf(l) + 1) % LEVELS.l
  */
 export function PoseTracerDialog({ target, onClose, onSaved }: PoseTracerDialogProps) {
   const editing = target.kind === "sketch" ? target.sketch : null;
+  /** A variant (new or edited): its base sketch's figure — the parts not overridden come from it */
+  const parentFig: Figure | null = target.kind === "variant" ? target.parent.figure : editing?.kind === "variant" ? editing.parentFigure : null;
+  /** Base sketches and variants draw on a plain sheet: a photo is only an underlay, never re-detected */
+  const sheet = target.kind === "base" || target.kind === "variant" || (editing ? editing.kind !== "free" : false);
+  const emphasis = target.kind === "variant" || target.kind === "sketch" ? (target.emphasis ?? []) : [];
   const [vocab, setVocab] = useState<Vocab | null>(null);
   const [photos, setPhotos] = useState<TracePhoto[] | null>(target.kind === "photo" ? [target.photo] : null);
   const [photo, setPhoto] = useState<TracePhoto | null>(editing ? editing.source : target.kind === "photo" ? target.photo : null);
   const [draft, setDraft] = useState<Figure | null>(() =>
-    editing ? editing.figure : target.kind === "photo" && poseDetectionOff() ? templateFigure(aspectOf(target.photo)) : null,
-  );
-  const [status, setStatus] = useState(() =>
     editing
-      ? editing.source
-        ? "The saved sketch — drag the points to change it"
-        : "The photo is gone — the points stay editable"
-      : target.kind === "photo"
-        ? poseDetectionOff()
-          ? "Place the points by hand"
-          : "Finding the joints…"
-        : "",
+      ? editing.figure
+      : target.kind === "variant"
+        ? target.parent.figure
+        : target.kind === "base"
+          ? poseTemplate(templateFor(target.baseName, target.view), 1)
+          : target.kind === "photo" && poseDetectionOff()
+            ? templateFigure(aspectOf(target.photo))
+            : null,
+  );
+  /** A variant's parts kept overridden even when they match the base again — until reset */
+  const [keep, setKeep] = useState<Part[]>(() => (editing?.variant ? overriddenParts(editing.variant) : []));
+  const [status, setStatus] = useState(() =>
+    target.kind === "variant"
+      ? `Derived from the ${target.parent.view ?? ""} base sketch — move only what ${target.tagName} changes`
+      : target.kind === "base"
+        ? `The ${target.view} base sketch for ${target.baseName} — bend the starting pose into the neutral posture`
+        : editing?.kind === "variant"
+          ? "A variant — what you move becomes its own; the rest follows its base sketch"
+          : editing
+            ? editing.source
+              ? "The saved sketch — drag the points to change it"
+              : "The photo is gone — the points stay editable"
+            : target.kind === "photo"
+              ? poseDetectionOff()
+                ? "Place the points by hand"
+                : "Finding the joints…"
+              : "",
   );
   const [drag, setDrag] = useState<Handle | null>(null);
   const [selectedProp, setSelectedProp] = useState<number | null>(null);
   const [name, setName] = useState(editing?.name ?? "");
-  const [tagIds, setTagIds] = useState<string[]>(editing ? editing.tags.map((t) => t.id) : target.kind === "tag" ? [target.tagId] : []);
+  const [tagIds, setTagIds] = useState<string[]>(editing ? editing.tags.map((t) => t.id) : target.kind === "tag" || target.kind === "variant" ? [target.tagId] : []);
   const [base, setBase] = useState<string | null>(editing?.baseTagId ?? null);
   const [baseTouched, setBaseTouched] = useState(!!editing);
   const [saving, setSaving] = useState(false);
@@ -185,6 +222,8 @@ export function PoseTracerDialog({ target, onClose, onSaved }: PoseTracerDialogP
   const choose = useCallback(
     (p: TracePhoto) => {
       setPhoto(p);
+      // On a sheet the photo is an underlay only — the figure stays
+      if (sheet) return;
       if (poseDetectionOff()) {
         seq.current++;
         setDraft(templateFigure(aspectOf(p)));
@@ -195,7 +234,7 @@ export function PoseTracerDialog({ target, onClose, onSaved }: PoseTracerDialogP
       setStatus("Finding the joints…");
       void detect(p);
     },
-    [detect],
+    [detect, sheet],
   );
 
   // Start: an edited sketch keeps its points; a photo gets a proposal; a tag offers its photos
@@ -203,7 +242,9 @@ export function PoseTracerDialog({ target, onClose, onSaved }: PoseTracerDialogP
     let live = true;
     if (target.kind === "photo" && !poseDetectionOff()) {
       void detect(target.photo);
-    } else if (target.kind === "tag") {
+    } else if (target.kind === "tag" || target.kind === "variant") {
+      // A variant offers the value's photos as an optional underlay, none chosen
+      const underlay = target.kind === "variant";
       void getTagCardAction(target.tagId).then((card) => {
         if (!live) return;
         const list: TracePhoto[] = [
@@ -211,7 +252,7 @@ export function PoseTracerDialog({ target, onClose, onSaved }: PoseTracerDialogP
           ...(card?.proposals ?? []).map((p) => ({ mediaItemId: p.mediaItemId, url: p.viewUrl, thumbUrl: p.thumbUrl, width: p.width, height: p.height })),
         ];
         setPhotos(list);
-        if (list[0]) choose(list[0]);
+        if (list[0] && !underlay) choose(list[0]);
       });
     }
     return () => {
@@ -220,8 +261,35 @@ export function PoseTracerDialog({ target, onClose, onSaved }: PoseTracerDialogP
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per opened dialog
   }, []);
 
+  const baseName = (id: string | null | undefined) => vocab?.base.find((b) => b.id === id)?.name ?? "";
   const suggested = useMemo(() => (vocab ? suggestBaseFrom(vocab.base.map((b) => b.id), vocab.parents, tagIds) : null), [vocab, tagIds]);
   const effectiveBase = baseTouched ? base : (suggested ?? base);
+
+  // ─── Variants ─────────────────────────────────────────────────────────────
+
+  /** The variant as it would be stored now, and its own parts */
+  const variantNow = useMemo(() => (parentFig && draft ? diffVariant(parentFig, draft, keep) : null), [parentFig, draft, keep]);
+  const ownParts = useMemo(() => (variantNow ? overriddenParts(variantNow) : []), [variantNow]);
+
+  /** Every change on a variant: a moved shoulder or hip carries the inherited limbs hanging from it */
+  const applyEdit = useCallback(
+    (fn: (d: Figure) => Figure) =>
+      setDraft((d) => {
+        if (!d) return d;
+        const next = fn(d);
+        if (!parentFig || next === d) return next;
+        return followAnchors(d, next, overriddenParts(diffVariant(parentFig, d, keep)));
+      }),
+    [parentFig, keep],
+  );
+
+  /** Back to the base sketch for one part */
+  const resetToBase = (part: Part) => {
+    if (!parentFig || !draft) return;
+    const v = resetPart(diffVariant(parentFig, draft, keep), part);
+    setKeep((k) => k.filter((p) => p !== part));
+    setDraft(composeVariant(parentFig, v));
+  };
 
   // ─── Editing ──────────────────────────────────────────────────────────────
 
@@ -237,8 +305,7 @@ export function PoseTracerDialog({ target, onClose, onSaved }: PoseTracerDialogP
 
   const move = useCallback(
     (h: Handle, p: Pt) => {
-      setDraft((d) => {
-        if (!d) return d;
+      applyEdit((d) => {
         if (h.kind === "headR") {
           const c = d.joints.head;
           return { ...d, headR: Math.min(1, Math.max(0.004, Math.hypot((p[0] - c[0]) * d.aspect, p[1] - c[1]))) };
@@ -262,7 +329,7 @@ export function PoseTracerDialog({ target, onClose, onSaved }: PoseTracerDialogP
         return withSym({ ...d, joints: { ...d.joints, [h.k]: q } });
       });
     },
-    [withSym],
+    [withSym, applyEdit],
   );
 
   const pointAt = (clientX: number, clientY: number): Pt | null => {
@@ -369,19 +436,48 @@ export function PoseTracerDialog({ target, onClose, onSaved }: PoseTracerDialogP
   const save = async () => {
     if (!draft) return;
     setSaving(true);
-    const input = { figure: draft, name, baseTagId: effectiveBase, tagIds };
-    const r = editing
-      ? { ...(await updatePoseSketchAction(editing.id, input)), id: editing.id }
-      : await createPoseSketchAction({ ...input, sourceMediaItemId: photo?.mediaItemId ?? null });
+    // A variant stores only its own parts; base sketches and variants keep their group
+    const figure = parentFig ? diffVariant(parentFig, draft, keep) : draft;
+    const sourceMediaItemId = photo?.mediaItemId ?? null;
+    let r: { success: boolean; error?: string; id?: string };
+    if (editing) r = { ...(await updatePoseSketchAction(editing.id, sheet ? { figure, name, tagIds } : { figure, name, baseTagId: effectiveBase, tagIds })), id: editing.id };
+    else if (target.kind === "variant") r = await createPoseSketchAction({ kind: "variant", parentId: target.parent.id, figure, name, tagIds, sourceMediaItemId });
+    else if (target.kind === "base") r = await createPoseSketchAction({ kind: "base", baseTagId: target.baseTagId, view: target.view, figure, name, tagIds, sourceMediaItemId });
+    else r = await createPoseSketchAction({ figure, name, baseTagId: effectiveBase, tagIds, sourceMediaItemId });
     setSaving(false);
     if (!r.success || !r.id) return void toast.error(r.error ?? "Could not save the sketch");
-    toast.success(tagIds.length ? "Sketch saved and linked" : "Sketch saved — under Unsorted until it has a group");
+    toast.success(
+      target.kind === "variant"
+        ? `Variant saved — ${target.tagName} under ${baseName(target.parent.baseTagId) || "its posture"}`
+        : target.kind === "base"
+          ? `Base sketch saved — ${target.baseName}, ${target.view}`
+          : tagIds.length || sheet
+            ? "Sketch saved and linked"
+            : "Sketch saved — under Unsorted until it has a group",
+    );
     onSaved?.(r.id);
     onClose();
   };
 
-  const aspect = photo && photo.width > 0 && photo.height > 0 ? photo.width / photo.height : (draft?.aspect ?? 1);
-  const title = editing ? `Edit sketch${editing.name ? ` — ${editing.name}` : ""}` : target.kind === "tag" ? `Trace a sketch — ${target.tagName}` : "Trace pose";
+  // A sheet keeps the figure's own shape; a traced sketch takes its photo's
+  const aspect = sheet ? (draft?.aspect ?? 1) : photo && photo.width > 0 && photo.height > 0 ? photo.width / photo.height : (draft?.aspect ?? 1);
+  const title = editing
+    ? `Edit ${editing.kind === "variant" ? "variant" : editing.kind === "base" ? "base sketch" : "sketch"}${editing.name ? ` — ${editing.name}` : ""}`
+    : target.kind === "tag"
+      ? `Trace a sketch — ${target.tagName}`
+      : target.kind === "variant"
+        ? `Derive a variant — ${target.tagName}`
+        : target.kind === "base"
+          ? `Base sketch — ${target.baseName}, ${target.view}`
+          : "Trace pose";
+  const slotLine =
+    editing && editing.kind !== "free"
+      ? `${baseName(editing.baseTagId)} · ${editing.view ?? ""}`
+      : target.kind === "variant"
+        ? `${baseName(target.parent.baseTagId)} · ${target.parent.view ?? ""}`
+        : target.kind === "base"
+          ? `${target.baseName} · ${target.view}`
+          : null;
 
   /** The points shown: body, mid-back, and the switched-on details' points */
   const shownJoints: JointName[] = draft
@@ -433,14 +529,14 @@ export function PoseTracerDialog({ target, onClose, onSaved }: PoseTracerDialogP
           </DialogDescription>
         </DialogHeader>
 
-        {photos !== null && photos.length === 0 && !editing ? (
+        {photos !== null && photos.length === 0 && !editing && !sheet ? (
           <p className="text-sm text-muted-foreground" data-testid="pose-tracer-no-photos">
             No photo to trace on — this value has no examples and no photos carry it yet. Open any photo and use Trace pose there.
           </p>
         ) : (
           <div className="grid gap-4 md:grid-cols-[1fr_17rem]">
             <div className="space-y-2">
-              {photos && photos.length > 1 && (
+              {photos && (photos.length > 1 || (sheet && photos.length > 0)) && (
                 <div className="flex gap-1.5 overflow-x-auto pb-1" role="listbox" aria-label="Photo to trace on">
                   {photos.map((p) => (
                     <button
@@ -476,7 +572,12 @@ export function PoseTracerDialog({ target, onClose, onSaved }: PoseTracerDialogP
                 >
                   {photo && !photoHidden && (
                     // eslint-disable-next-line @next/next/no-img-element -- MinIO URL
-                    <img src={photo.url} alt="Photo traced on" className="absolute inset-0 h-full w-full object-fill" draggable={false} />
+                    <img
+                      src={photo.url}
+                      alt={sheet ? "Photo underneath, for reference" : "Photo traced on"}
+                      className={cn("absolute inset-0 h-full w-full", sheet ? "object-contain opacity-60" : "object-fill")}
+                      draggable={false}
+                    />
                   )}
                   {draft && (
                     <>
@@ -639,6 +740,12 @@ export function PoseTracerDialog({ target, onClose, onSaved }: PoseTracerDialogP
                   <input type="checkbox" checked={photoHidden} onChange={(e) => setPhotoHidden(e.target.checked)} data-testid="pose-tracer-hide-photo" />
                   Hide photo
                 </label>
+                {photo && sheet && (
+                  <button type="button" onClick={() => setPhoto(null)} className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">
+                    No photo
+                  </button>
+                )}
+                {!parentFig && (
                 <label className="flex items-center gap-1.5 text-xs">
                   Start from
                   <select
@@ -655,18 +762,50 @@ export function PoseTracerDialog({ target, onClose, onSaved }: PoseTracerDialogP
                     ))}
                   </select>
                 </label>
+                )}
               </div>
             </div>
 
             <div className="space-y-3">
               <div className="grid grid-cols-2 gap-1.5">
                 <span className="flex aspect-square items-center justify-center rounded-md border border-border/60 bg-white p-1 text-neutral-900">
-                  {draft && <PoseFigure figure={draft} className="h-full w-full" />}
+                  {draft && <PoseFigure figure={draft} emphasis={emphasis} className="h-full w-full" />}
                 </span>
                 <span className="flex aspect-square items-center justify-center rounded-md border border-border/60 bg-neutral-900 p-1 text-neutral-100">
-                  {draft && <PoseFigure figure={draft} className="h-full w-full" />}
+                  {draft && <PoseFigure figure={draft} emphasis={emphasis} className="h-full w-full" />}
                 </span>
               </div>
+
+              {parentFig && (
+                <div className="space-y-1" data-testid="pose-variant-parts">
+                  <span className="block text-xs font-medium text-muted-foreground">Parts — own ones are this variant&apos;s; the rest follows the base sketch</span>
+                  <ul className="flex flex-wrap gap-1">
+                    {PARTS.map((part) => {
+                      const own = ownParts.includes(part);
+                      return (
+                        <li key={part} data-testid={`pose-variant-part-${part}`} data-state={own ? "own" : "inherited"}>
+                          {own ? (
+                            <button
+                              type="button"
+                              onClick={() => resetToBase(part)}
+                              title={`${PART_LABEL[part]} is this variant's own — click to take it from the base sketch again`}
+                              className="inline-flex items-center gap-1 rounded-full border border-primary bg-primary/10 px-2 py-0.5 text-xs text-primary transition-colors duration-150 hover:bg-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            >
+                              {PART_LABEL[part]}
+                              <RotateCcw size={11} aria-hidden="true" />
+                              <span className="sr-only">reset to the base sketch</span>
+                            </button>
+                          ) : (
+                            <span className="inline-block rounded-full border border-dashed border-border/60 px-2 py-0.5 text-xs text-muted-foreground" title="From the base sketch">
+                              {PART_LABEL[part]}
+                            </span>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              )}
 
               <label className="flex items-start gap-2 text-xs">
                 <input
@@ -780,6 +919,11 @@ export function PoseTracerDialog({ target, onClose, onSaved }: PoseTracerDialogP
                     className="w-full rounded-md border border-border/60 bg-background/60 px-2 py-1 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   />
                 </label>
+                {slotLine ? (
+                  <p className="text-xs text-muted-foreground" data-testid="pose-tracer-slot">
+                    Group: <span className="font-medium text-foreground">{slotLine}</span>
+                  </p>
+                ) : (
                 <label className="block space-y-1">
                   <span className="text-xs font-medium text-muted-foreground">
                     Group (Base posture){!baseTouched && suggested ? " — proposed from its tags" : ""}
@@ -801,6 +945,7 @@ export function PoseTracerDialog({ target, onClose, onSaved }: PoseTracerDialogP
                     ))}
                   </select>
                 </label>
+                )}
                 <div className="space-y-1">
                   <span className="block text-xs font-medium text-muted-foreground">Illustrates (optional)</span>
                   <PoseTagPicker tags={vocab?.tags ?? []} value={tagIds} onChange={setTagIds} />

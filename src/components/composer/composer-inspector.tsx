@@ -1,9 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Pin, PinOff, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
+  BASE_POSTURE_SECTION,
+  basePostureIds,
   contextsOf,
   facetCollapsed,
   facetView,
@@ -21,6 +24,8 @@ import { ComposerMatrix } from "./composer-matrix";
 import { ComposerFacet } from "./composer-facet";
 import { ComposerShotRow } from "./composer-shot-row";
 import { pathStyle } from "./composer-path-style";
+import { PoseDeriveLauncher } from "./pose-derive-launcher";
+import { emphasisForSection } from "@/lib/pose-variant";
 
 export type ComposerInspectorProps = {
   catalog: ComposerCatalog;
@@ -79,6 +84,15 @@ export function ComposerInspector({
   const contexts = useMemo(() => contextsOf(catalog, draft), [catalog, draft]);
   const [reopened, setReopened] = useState<Set<string>>(() => new Set());
   const [moreOpen, setMoreOpen] = useState<Set<string>>(() => new Set());
+  const router = useRouter();
+
+  // The tile follows the chosen Base posture (2026-12-06): exactly one chosen → its sketches
+  const poseBase = useMemo(() => {
+    const chosen = basePostureIds(catalog).filter((id) => draft.includes(id));
+    return chosen.length === 1 ? { id: chosen[0], name: catalog.tags[chosen[0]]?.name ?? "" } : null;
+  }, [catalog, draft]);
+  const [deriving, setDeriving] = useState<{ tagId: string; view: "front" | "side"; emphasis: string[] } | null>(null);
+  const closeDerive = useCallback(() => setDeriving(null), []);
 
   // The shot row is answered above the tabs; focus walks the path's own facets
   const focus = useMemo(
@@ -200,6 +214,9 @@ export function ComposerInspector({
             .map((g) => facetView(catalog, contexts, g, draft))
             .filter((v) => v.shown.length + v.more.length > 0);
           if (views.length === 0) return null;
+          // Only sections drawn as variants follow the posture; the posture's own section shows its ★
+          const sectionBase = section.view && section.name.toLowerCase() !== BASE_POSTURE_SECTION.toLowerCase() ? poseBase : null;
+          const sectionView = section.view;
           return (
             <section key={section.id} aria-label={section.name}>
               <h3 className="mb-1.5 text-xs font-semibold">{section.name}</h3>
@@ -226,6 +243,10 @@ export function ComposerInspector({
                     showMore={composing || moreOpen.has(view.groupId)}
                     onShowMore={() => setMoreOpen((m) => add(m, view.groupId))}
                     onAdd={onAddValue ? (name) => onAddValue(view.groupId, name) : undefined}
+                    poseBase={sectionBase}
+                    onDeriveVariant={
+                      sectionBase && sectionView ? (tagId) => setDeriving({ tagId, view: sectionView, emphasis: emphasisForSection(section.name) }) : undefined
+                    }
                   />
                 ))}
               </div>
@@ -236,6 +257,16 @@ export function ComposerInspector({
           <p className="text-[10px] text-muted-foreground">Click picks · in a “one” facet it replaces · Shift-click adds a second (two people)</p>
         )}
       </div>
+      {deriving && poseBase && catalog.tags[deriving.tagId] && (
+        <PoseDeriveLauncher
+          base={poseBase}
+          tag={{ id: deriving.tagId, name: catalog.tags[deriving.tagId].name }}
+          view={deriving.view}
+          emphasis={deriving.emphasis}
+          onClose={closeDerive}
+          onSaved={() => router.refresh()}
+        />
+      )}
     </div>
   );
 }

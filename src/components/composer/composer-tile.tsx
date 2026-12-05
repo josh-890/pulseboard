@@ -31,7 +31,19 @@ export type ComposerTileProps = {
   /** Picture tile (S4): the example or pictogram on top, in the path's shape */
   visual?: boolean;
   tileAspect?: string;
+  /** The Base posture chosen on the photo — the tile draws the tag's sketch for it (2026-12-06) */
+  poseBase?: { id: string; name: string } | null;
+  /** The tile fell back to its ★: derive a variant for the chosen posture */
+  onDeriveVariant?: (tagId: string) => void;
 };
+
+/** The figure a tile draws: the tag's sketch for the chosen Base posture, else its ★ (`fallback`) */
+export function tileFigure(tag: ComposerTag, poseBase: { id: string } | null | undefined) {
+  const own = poseBase && poseBase.id !== tag.id ? tag.poseByBase?.[poseBase.id] : undefined;
+  if (own) return { figure: own.figure, emphasis: own.emphasis, fallback: false };
+  if (!tag.poseFigure) return null;
+  return { figure: tag.poseFigure, emphasis: tag.poseEmphasis ?? [], fallback: !!poseBase && poseBase.id !== tag.id };
+}
 
 /** A group shows picture tiles once any of its tags has a pose figure, a drawing, an example or a pictogram */
 export function wantsVisualTiles(tags: ComposerTag[]): boolean {
@@ -44,7 +56,8 @@ export function wantsVisualTiles(tags: ComposerTag[]): boolean {
  * name below. Filled when held, dashed when carried over from the last photo,
  * faint with a tick when only implied. Hover, long-press or ⓘ opens its card.
  */
-export function ComposerTile({ tag, state, style, onToggle, disabled, count, shortcut, visual, tileAspect = "1:1" }: ComposerTileProps) {
+export function ComposerTile({ tag, state, style, onToggle, disabled, count, shortcut, visual, tileAspect = "1:1", poseBase, onDeriveVariant }: ComposerTileProps) {
+  const pose = tileFigure(tag, poseBase);
   const nameClass = cn(
     state === "on" || state === "proposed"
       ? style.text
@@ -102,9 +115,9 @@ export function ComposerTile({ tag, state, style, onToggle, disabled, count, sho
               (state === "implied" || state === "remove") && "opacity-50",
             )}
           >
-            {tag.poseFigure ? (
-              <span className={cn("flex h-full w-full items-center justify-center bg-muted/40 p-1", nameClass)}>
-                <PoseFigure figure={tag.poseFigure} className="h-full max-h-full w-full" />
+            {pose ? (
+              <span className={cn("flex h-full w-full items-center justify-center bg-muted/40 p-1", nameClass)} data-pose-fallback={pose.fallback ? "true" : undefined}>
+                <PoseFigure figure={pose.figure} emphasis={pose.emphasis} className="h-full max-h-full w-full" />
               </span>
             ) : tag.drawingUrl ? (
               // eslint-disable-next-line @next/next/no-img-element -- MinIO URL; a drawing the user uploaded (ADR-0043)
@@ -144,9 +157,26 @@ export function ComposerTile({ tag, state, style, onToggle, disabled, count, sho
     </button>
   );
 
-  return (
+  const popover = (
     <TagCardPopover tagId={tag.id} tagName={tag.name}>
       {button}
     </TagCardPopover>
+  );
+  if (!visual || !pose?.fallback || !poseBase || !onDeriveVariant) return popover;
+  // The ★ stands in: a dot offers the variant for the chosen posture
+  return (
+    <div className="relative">
+      {popover}
+      <button
+        type="button"
+        onClick={() => onDeriveVariant(tag.id)}
+        title={`No sketch for ${poseBase.name} — derive one`}
+        aria-label={`Derive a ${tag.name} sketch for ${poseBase.name}`}
+        data-testid="composer-tile-derive"
+        className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-background/80 shadow-sm transition-transform duration-150 hover:scale-125 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <span className="h-2 w-2 rounded-full bg-amber-500" aria-hidden="true" />
+      </button>
+    </div>
   );
 }

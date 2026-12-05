@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { suggestBaseFrom } from "@/lib/composer";
+import { poseVariantSlots, sectionOfTag, suggestBaseFrom, type ComposerCatalog, type ComposerTag } from "@/lib/composer";
 
 // A pose sketch's group proposed from the tags it illustrates (2026-12-05)
 describe("suggestBaseFrom", () => {
@@ -18,5 +18,51 @@ describe("suggestBaseFrom", () => {
   it("no tag leads to one: Unsorted", () => {
     expect(suggestBaseFrom(base, parents, ["arms-up"])).toBeNull();
     expect(suggestBaseFrom(base, parents, [])).toBeNull();
+  });
+});
+
+// Placeholders of a base sketch's variants (2026-12-06)
+describe("poseVariantSlots", () => {
+  const t = (id: string, groupId: string): ComposerTag => ({ id, name: id, description: null, groupId, parentIds: [] });
+  const catalog: ComposerCatalog = {
+    paths: [
+      {
+        id: "fig",
+        name: "Figure",
+        tileAspect: "1:1",
+        pinned: false,
+        sections: [
+          { id: "s-base", name: "Base posture", kind: "TILES", passable: false, groupIds: ["g-base"], view: "side" },
+          { id: "s-legs", name: "Legs", kind: "TILES", passable: false, groupIds: ["g-legs"], view: "front" },
+          { id: "s-torso", name: "Torso", kind: "TILES", passable: false, groupIds: ["g-torso"], view: "side" },
+          { id: "s-named", name: "Named forms", kind: "TILES", passable: false, groupIds: ["g-named"], view: null },
+        ],
+      },
+    ],
+    groups: {
+      "g-base": { id: "g-base", name: "Posture", isExclusive: true, tagIds: ["sitting", "standing"] },
+      "g-legs": { id: "g-legs", name: "Leg position", isExclusive: false, tagIds: ["legs-apart", "standing-on-one-leg"] },
+      "g-torso": { id: "g-torso", name: "Torso lean", isExclusive: false, tagIds: ["leaning-back"] },
+      "g-named": { id: "g-named", name: "Named forms", isExclusive: false, tagIds: ["seiza"] },
+    },
+    tags: Object.fromEntries(
+      [t("sitting", "g-base"), t("standing", "g-base"), t("legs-apart", "g-legs"), t("standing-on-one-leg", "g-legs"), t("leaning-back", "g-torso"), t("seiza", "g-named")].map((x) => [x.id, x]),
+    ),
+    stateRules: [],
+    // Under sitting, standing on one leg cannot occur
+    relevance: { sitting: { "TAG:standing-on-one-leg": "IMPOSSIBLE" } },
+  };
+
+  it("front: the front sections' values the Composer shows under the posture", () => {
+    expect(poseVariantSlots(catalog, "sitting", "front").map((s) => [s.section.name, s.tagIds])).toEqual([["Legs", ["legs-apart"]]]);
+  });
+
+  it("side: not the Base posture section itself, and no section without a view", () => {
+    expect(poseVariantSlots(catalog, "sitting", "side").map((s) => s.section.name)).toEqual(["Torso"]);
+  });
+
+  it("the section of a tag", () => {
+    expect(sectionOfTag(catalog, "leaning-back")?.name).toBe("Torso");
+    expect(sectionOfTag(catalog, "nope")).toBeNull();
   });
 });

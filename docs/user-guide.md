@@ -1540,7 +1540,22 @@ selected photo), or from the viewer's toolbar (the shapes icon) — on xpulse.
 - **Sketches** — the **pose sketch library**: standard pictograms of poses that illustrate the
   pose / posture tags, the way a flag illustrates a nationality. Every sketch has the same build,
   whoever is in the photo. Sections by **Base posture** (standing, sitting, kneeling …), **Unsorted**
-  first — freshly traced poses wait there. Each card: the figure, the photo it was traced on (small,
+  first — freshly traced poses wait there. **Sets** (2026-12-06): each posture has a slot per view,
+  **Side** and **Front**, for its **base sketch** — the neutral figure. **Draw** starts it from the
+  posture's starting pose, or pick one of the posture's free sketches. Under a base sketch, grouped
+  by Composer section, are its **variants** and a dashed **placeholder** for each value still missing
+  (the values of the sections drawn in that view that can occur with the posture). **Derive** opens
+  the tracer on a copy of the base sketch: move only what the value changes — the strip **Parts**
+  shows which parts are the variant's own (click one to take it from the base sketch again); the
+  rest follows the base sketch, also when you correct it later. The value's photos can lie
+  underneath for reference. **Doesn't fit** hides a placeholder for that posture (**Show hidden
+  placeholders** brings it back). A base sketch with variants can only be deleted after **detaching**
+  them (they become free sketches). Which view a section's variants are drawn in is set on the
+  section: **Pose variants drawn** Off / From the side / From the front. In the Composer a value's
+  tile draws its variant for the posture chosen on the photo; a small amber dot on a tile means it
+  shows its ★ instead — click the dot to derive the variant. The parts a section is about (the legs
+  for Legs) are drawn in blue; on a value's panel **Em** sets that emphasis by hand per sketch.
+  Free sketches, each card: the figure, the photo it was traced on (small,
   provenance only — the photo is neither tagged nor made an example), its working title, the
   tags it illustrates (★ = on that tag's tile). Set the group right on the card; **Edit** reopens
   the tracer; delete asks first when the sketch is linked. Filter **Not linked** and search by
