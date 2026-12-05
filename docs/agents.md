@@ -334,7 +334,11 @@ This agent does it unattended:
   file only; their names are stored on the set (`Set.archiveUploadFailed`) when the set
   is done — minus files already in the set. An entry comes off once a file of that name
   arrives in the set by any route (`pruneArchiveUploadFailed` in
-  `archive-upload-failed.ts`); the dashboard's **Dismiss** clears the rest.
+  `archive-upload-failed.ts`); the dashboard's **Dismiss** clears the rest. A request that
+  timed out on the agent's side (`GetResult … (host:3000)`) is listed too, although the
+  server often stored the file; since 2026-12-05 the dashboard and the set page drop every
+  entry whose file (name, any case) is in the set when they read the list
+  (`reconcileArchiveUploadFailed`).
 - A set you meanwhile filled by hand is refused and left alone.
 - **One run at a time** (per tenant): the script holds a named lock
   (`Global\Pulseboard-archive-upload-<tenant>`) for the whole run. A second start —

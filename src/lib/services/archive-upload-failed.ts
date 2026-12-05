@@ -8,9 +8,11 @@ import type { Prisma } from "@/generated/prisma/client";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
-/** Whether an entry is about this file name */
+/** Whether an entry is about this file name — case-insensitive, as on the Windows archive drive */
 export function failedEntryIs(entry: string, filename: string): boolean {
-  return entry === filename || entry.startsWith(`${filename} (`);
+  const e = entry.toLowerCase();
+  const f = filename.toLowerCase();
+  return e === f || e.startsWith(`${f} (`);
 }
 
 /** The entries left once these file names are in the set */
@@ -28,6 +30,34 @@ export async function pruneArchiveUploadFailed(db: Db, setId: string, filenames:
   if (left.length !== set.archiveUploadFailed.length) {
     await db.set.update({ where: { id: setId }, data: { archiveUploadFailed: left } });
   }
+}
+
+/**
+ * The lists of these sets, minus files that are in the set by now — written back where
+ * that changed (2026-12-05). Catches every route that never pruned: a request the agent
+ * saw time out although the server stored the file, a browser upload stopped as a
+ * duplicate of that copy, a replaced file, entries from before pruning existed.
+ */
+export async function reconcileArchiveUploadFailed(
+  sets: { id: string; archiveUploadFailed: string[] }[],
+): Promise<Map<string, string[]>> {
+  const out = new Map(sets.map((s) => [s.id, s.archiveUploadFailed]));
+  const open = sets.filter((s) => s.archiveUploadFailed.length > 0);
+  if (open.length === 0) return out;
+  const inSets = await prisma.setMediaItem.findMany({
+    where: { setId: { in: open.map((s) => s.id) } },
+    select: { setId: true, mediaItem: { select: { filename: true } } },
+  });
+  const names = new Map<string, string[]>();
+  for (const r of inSets) names.set(r.setId, [...(names.get(r.setId) ?? []), r.mediaItem.filename]);
+  for (const s of open) {
+    const left = withoutArrived(s.archiveUploadFailed, names.get(s.id) ?? []);
+    if (left.length !== s.archiveUploadFailed.length) {
+      await prisma.set.update({ where: { id: s.id }, data: { archiveUploadFailed: left } });
+      out.set(s.id, left);
+    }
+  }
+  return out;
 }
 
 /** You have seen the list and decided: it leaves the dashboard */

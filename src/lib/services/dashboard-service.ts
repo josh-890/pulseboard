@@ -4,6 +4,7 @@ import { getDisplayName } from "@/lib/utils";
 import { agentPassSummary, getAgentPass } from "@/lib/services/catalogue-cover-service";
 import { getAttributionQueue } from "./attribution-confirm-service";
 import { getUploadWorklist } from "./archive-upload-service";
+import { reconcileArchiveUploadFailed } from "./archive-upload-failed";
 import { countOpenTodos } from "./tag-browse-service";
 
 // The dashboard (2026-10-11): live numbers, activity derived from the data itself
@@ -244,7 +245,7 @@ function damagedByPlace(
 
 /** The queues waiting for a decision or a run — only the non-empty ones */
 export async function getNeedsYou(): Promise<NeedsYouItem[]> {
-  const [toReview, approved, uploadQueue, failedSets, damaged, todos, attribution, unknownTagFolders, stubs] = await Promise.all([
+  const [toReview, approved, uploadQueue, failedSetsRaw, damaged, todos, attribution, unknownTagFolders, stubs] = await Promise.all([
     prisma.stagingSet.count({ where: { status: { in: ["PENDING", "REVIEWING"] } } }),
     prisma.stagingSet.count({ where: { status: "APPROVED" } }),
     getUploadWorklist(),
@@ -270,6 +271,12 @@ export async function getNeedsYou(): Promise<NeedsYouItem[]> {
     }),
     prisma.archiveFolder.count({ where: { stubSince: { not: null }, missingOnDisk: false } }),
   ]);
+
+  // Files that are in the set by now come off first (2026-12-05)
+  const reconciled = await reconcileArchiveUploadFailed(failedSetsRaw);
+  const failedSets = failedSetsRaw
+    .map((s) => ({ ...s, archiveUploadFailed: reconciled.get(s.id) ?? s.archiveUploadFailed }))
+    .filter((s) => s.archiveUploadFailed.length > 0);
 
   const items: NeedsYouItem[] = [
     { key: "review", label: "Staged sets to review", count: toReview, href: "/staging-sets" },

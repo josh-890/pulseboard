@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/db";
 import { completeArchiveUpload } from "@/lib/services/archive-upload-service";
-import { dismissArchiveUploadFailed, failedEntryIs, withoutArrived } from "@/lib/services/archive-upload-failed";
+import { dismissArchiveUploadFailed, failedEntryIs, reconcileArchiveUploadFailed, withoutArrived } from "@/lib/services/archive-upload-failed";
 import { createMediaItemDirect } from "@/lib/services/media-service";
 import { addExistingMediaToSet } from "@/lib/services/set-service";
 
@@ -97,5 +97,21 @@ describe("the list clears itself", () => {
     const setId = await setWithFailed(["007.jpg (x)"]);
     await dismissArchiveUploadFailed(setId);
     expect(await failedOf(setId)).toEqual([]);
+  });
+
+  it("reading the list drops files already in the set — a timed-out request the server stored after all", async () => {
+    const timeout = "Ausnahme beim Aufrufen von „GetResult“ … nicht reagiert hat. (10.66.20.65:3000)“";
+    const setId = await setWithFailed([`Nika - 073.JPG (${timeout})`, `Nika - 075.JPG (${timeout})`]);
+    // Stored without pruning (as the agent's own copy was, its answer lost)
+    const m = await upload(undefined, "Nika - 073.JPG");
+    await prisma.setMediaItem.create({ data: { setId, mediaItemId: m } });
+    const sets = await prisma.set.findMany({ where: { id: setId }, select: { id: true, archiveUploadFailed: true } });
+    const left = await reconcileArchiveUploadFailed(sets);
+    expect(left.get(setId)).toEqual([`Nika - 075.JPG (${timeout})`]);
+    expect(await failedOf(setId)).toEqual([`Nika - 075.JPG (${timeout})`]);
+  });
+
+  it("matches the file name without regard to case", () => {
+    expect(failedEntryIs("IMG 01.JPG (x)", "img 01.jpg")).toBe(true);
   });
 });

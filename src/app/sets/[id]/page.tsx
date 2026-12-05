@@ -30,6 +30,7 @@ import { toArchiveStub } from "@/lib/archive-stub";
 import { SetArchiveChipSheet } from "@/components/sets/set-archive-chip-sheet";
 import { SetAboutCard } from "@/components/sets/set-about-card";
 import { SetUploadFailedCard } from "@/components/sets/set-upload-failed-card";
+import { reconcileArchiveUploadFailed } from "@/lib/services/archive-upload-failed";
 import { CreditsPanel } from "@/components/sets/credits-panel";
 import { ProductionPanel } from "@/components/sets/production-panel";
 import { getArchiveSuggestionsForSet, parseVideoFiles } from "@/lib/services/archive-service";
@@ -130,6 +131,8 @@ export default async function SetDetailPage({ params, searchParams }: SetDetailP
     // Who the archive names for this set's folder and the set does not credit.
     // Reported, never resolved here: the cast is a cache of SessionContribution.
     const archiveCastGap = await getSetArchiveCastGap(id);
+    // Files that are in the set by now come off the "did not upload" list (2026-12-05)
+    const uploadFailed = (await reconcileArchiveUploadFailed([setData])).get(id) ?? [];
     const showArchivePanel = archiveStatus !== "OK" || hasSuggestion;
     // Seeds for the manual "Link folder" picker (improves folder-search matching).
     const releaseYear = setData.releaseDate ? new Date(setData.releaseDate).getFullYear() : null;
@@ -281,9 +284,7 @@ export default async function SetDetailPage({ params, searchParams }: SetDetailP
         />
 
         {/* Files the archive upload agent could not upload — the full list (2026-12-05) */}
-        {setData.archiveUploadFailed.length > 0 && (
-          <SetUploadFailedCard setId={id} title={setData.title} entries={setData.archiveUploadFailed} />
-        )}
+        {uploadFailed.length > 0 && <SetUploadFailedCard setId={id} title={setData.title} entries={uploadFailed} />}
 
         {/* About card — hidden when description + notes both empty */}
         <SetAboutCard setId={id} description={setData.description} notes={setData.notes} />
