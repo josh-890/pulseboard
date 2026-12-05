@@ -789,8 +789,14 @@ export const POSE_TEMPLATES = [
   "kneeling-side",
   "squatting-front",
   "squatting-side",
+  "crouching-front",
+  "crouching-side",
+  "lying-front",
   "lying-side",
+  "all-fours-front",
   "all-fours-side",
+  "upside-down-front",
+  "upside-down-side",
 ] as const;
 export type PoseTemplate = (typeof POSE_TEMPLATES)[number];
 
@@ -860,6 +866,55 @@ const TEMPLATES: Record<PoseTemplate, TemplateSpec> = {
     },
     depth: SIDE_BACK,
     props: [{ kind: "line", a: [-0.4, 0.91], b: [0.5, 0.91] }],
+  },
+  // Crouching: on the balls of the feet, knees forward, the torso low over them, hands near the floor
+  "crouching-front": {
+    joints: {
+      head: [0, 0.3], lShoulder: [0.1, 0.44], rShoulder: [-0.1, 0.44], lElbow: [0.12, 0.6], rElbow: [-0.12, 0.6], lWrist: [0.1, 0.74], rWrist: [-0.1, 0.74],
+      spine: [0, 0.6], lHip: [0.07, 0.76], rHip: [-0.07, 0.76], lKnee: [0.09, 0.66], rKnee: [-0.09, 0.66], lAnkle: [0.09, 0.93], rAnkle: [-0.09, 0.93],
+    },
+    depth: { lThigh: 2, rThigh: 2, lUpperArm: 2, rUpperArm: 2, lForearm: 2, rForearm: 2 },
+    props: [{ kind: "line", a: [-0.45, 0.96], b: [0.45, 0.96] }],
+  },
+  "crouching-side": {
+    joints: {
+      head: [0.32, 0.46], lShoulder: [0.2, 0.52], rShoulder: [0.18, 0.53], lElbow: [0.24, 0.68], rElbow: [0.22, 0.69], lWrist: [0.27, 0.86], rWrist: [0.25, 0.87],
+      spine: [0.08, 0.57], lHip: [-0.04, 0.68], rHip: [-0.06, 0.69], lKnee: [0.16, 0.62], rKnee: [0.14, 0.63], lAnkle: [0.03, 0.88], rAnkle: [0.01, 0.89],
+    },
+    depth: SIDE_BACK,
+    props: [{ kind: "line", a: [-0.4, 0.91], b: [0.5, 0.91] }],
+  },
+  // Lying seen from above (on her back): the standing front figure laid down, head to the left
+  "lying-front": {
+    joints: {
+      head: [-0.44, 0.6], lShoulder: [-0.3, 0.7], rShoulder: [-0.3, 0.5], lElbow: [-0.14, 0.73], rElbow: [-0.14, 0.47], lWrist: [0, 0.74], rWrist: [0, 0.46],
+      spine: [-0.14, 0.6], lHip: [0.02, 0.67], rHip: [0.02, 0.53], lKnee: [0.25, 0.68], rKnee: [0.25, 0.52], lAnkle: [0.47, 0.68], rAnkle: [0.47, 0.52],
+    },
+  },
+  // All fours from the front: arms straight down, the torso pointing away (short), thighs behind the arms
+  "all-fours-front": {
+    joints: {
+      head: [0, 0.5], lShoulder: [0.1, 0.6], rShoulder: [-0.1, 0.6], lElbow: [0.11, 0.74], rElbow: [-0.11, 0.74], lWrist: [0.11, 0.88], rWrist: [-0.11, 0.88],
+      spine: [0, 0.605], lHip: [0.07, 0.61], rHip: [-0.07, 0.61], lKnee: [0.08, 0.86], rKnee: [-0.08, 0.86], lAnkle: [0.085, 0.875], rAnkle: [-0.085, 0.875],
+    },
+    depth: { lThigh: -1, rThigh: -1, lShin: -2, rShin: -2, lFoot: -2, rFoot: -2 },
+    props: [{ kind: "line", a: [-0.45, 0.91], b: [0.45, 0.91] }],
+  },
+  // Upside down: a handstand — hands on the floor, head between the arms, legs up
+  "upside-down-front": {
+    joints: {
+      head: [0, 0.86], lShoulder: [0.1, 0.72], rShoulder: [-0.1, 0.72], lElbow: [0.13, 0.86], rElbow: [-0.13, 0.86], lWrist: [0.14, 1], rWrist: [-0.14, 1],
+      spine: [0, 0.56], lHip: [0.07, 0.4], rHip: [-0.07, 0.4], lKnee: [0.08, 0.17], rKnee: [-0.08, 0.17], lAnkle: [0.08, -0.06], rAnkle: [-0.08, -0.06],
+    },
+    props: [{ kind: "line", a: [-0.4, 1.03], b: [0.4, 1.03] }],
+  },
+  "upside-down-side": {
+    joints: {
+      head: [0.04, 0.86], lShoulder: [0.01, 0.72], rShoulder: [-0.01, 0.72], lElbow: [0.04, 0.86], rElbow: [0.02, 0.86], lWrist: [0.06, 1], rWrist: [0.04, 1],
+      spine: [0, 0.56], lHip: [0.01, 0.4], rHip: [-0.01, 0.4], lKnee: [0.02, 0.17], rKnee: [0, 0.17], lAnkle: [0.01, -0.06], rAnkle: [-0.01, -0.06],
+    },
+    depth: SIDE_BACK,
+    props: [{ kind: "line", a: [-0.4, 1.03], b: [0.4, 1.03] }],
   },
   "lying-side": {
     joints: {

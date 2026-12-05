@@ -111,7 +111,8 @@ describe("templates per base and view", () => {
   it("picks the base's own template, else standing in that view", () => {
     expect(templateFor("Sitting", "front")).toBe("sitting-front");
     expect(templateFor("squatting", "side")).toBe("squatting-side");
-    expect(templateFor("upside-down", "front")).toBe("standing-front");
+    expect(templateFor("upside-down", "front")).toBe("upside-down-front");
+    expect(templateFor("seiza", "front")).toBe("standing-front");
     expect(templateFor(null, "side")).toBe("standing-side");
   });
 

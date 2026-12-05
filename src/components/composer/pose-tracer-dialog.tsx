@@ -98,6 +98,12 @@ const TEMPLATE_LABEL: Record<PoseTemplate, string> = {
   "kneeling-side": "Kneeling, side",
   "squatting-front": "Squatting, front",
   "squatting-side": "Squatting, side",
+  "crouching-front": "Crouching, front",
+  "crouching-side": "Crouching, side",
+  "lying-front": "Lying, from above",
+  "all-fours-front": "All fours, front",
+  "upside-down-front": "Upside down, front",
+  "upside-down-side": "Upside down, side",
   "lying-side": "Lying, side",
   "all-fours-side": "All fours, side",
 };
