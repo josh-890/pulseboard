@@ -29,6 +29,7 @@ import { getSetArchiveCastGap } from "@/lib/services/attribution-confirm-service
 import { toArchiveStub } from "@/lib/archive-stub";
 import { SetArchiveChipSheet } from "@/components/sets/set-archive-chip-sheet";
 import { SetAboutCard } from "@/components/sets/set-about-card";
+import { SetUploadFailedCard } from "@/components/sets/set-upload-failed-card";
 import { CreditsPanel } from "@/components/sets/credits-panel";
 import { ProductionPanel } from "@/components/sets/production-panel";
 import { getArchiveSuggestionsForSet, parseVideoFiles } from "@/lib/services/archive-service";
@@ -278,6 +279,11 @@ export default async function SetDetailPage({ params, searchParams }: SetDetailP
             />
           ) : undefined}
         />
+
+        {/* Files the archive upload agent could not upload — the full list (2026-12-05) */}
+        {setData.archiveUploadFailed.length > 0 && (
+          <SetUploadFailedCard setId={id} title={setData.title} entries={setData.archiveUploadFailed} />
+        )}
 
         {/* About card — hidden when description + notes both empty */}
         <SetAboutCard setId={id} description={setData.description} notes={setData.notes} />

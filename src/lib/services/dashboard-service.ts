@@ -289,7 +289,7 @@ export async function getNeedsYou(): Promise<NeedsYouItem[]> {
       hint: "Clears itself as the files arrive — or dismiss a set",
       items: failedSets.slice(0, 5).map((s) => ({
         label: s.title,
-        href: `/sets/${s.id}`,
+        href: `/sets/${s.id}#upload-failed`,
         detail: `${s.archiveUploadFailed.length} file${s.archiveUploadFailed.length === 1 ? "" : "s"}: ${s.archiveUploadFailed.slice(0, 2).join(", ")}${s.archiveUploadFailed.length > 2 ? ", …" : ""}`,
         dismissSetId: s.id,
       })),

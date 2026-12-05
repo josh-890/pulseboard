@@ -53,6 +53,7 @@ export async function dismissArchiveUploadFailedAction(setId: string): Promise<S
     try {
       await dismissArchiveUploadFailed(setId)
       revalidatePath('/')
+      revalidatePath(`/sets/${setId}`)
       return { success: true }
     } catch (err) {
       console.error('dismissArchiveUploadFailedAction failed', err)

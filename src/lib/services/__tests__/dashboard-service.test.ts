@@ -73,7 +73,7 @@ describe("activity, derived from the data", () => {
 describe("needs you + numbers", () => {
   it("lists a set whose files did not upload, with the file", async () => {
     const failed = (await getNeedsYou()).find((i) => i.key === "failed");
-    expect(failed?.items).toContainEqual(expect.objectContaining({ label: `${RUN} failed`, href: `/sets/${ids.failed}` }));
+    expect(failed?.items).toContainEqual(expect.objectContaining({ label: `${RUN} failed`, href: `/sets/${ids.failed}#upload-failed` }));
   });
 
   it("lists a damaged image removed from its set under its session, until dismissed", async () => {
