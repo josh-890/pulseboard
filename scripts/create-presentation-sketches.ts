@@ -36,6 +36,16 @@ type Pose = { slug: string; name: string; posture: string; template: PoseTemplat
 
 const FLOOR_SIT: Edit = { shift: [0, 0.27] };
 
+/**
+ * Named forms the review added (2026-12-06): poses with a name of their own (Danbooru / common use) that no
+ * combination of existing values pins down. Created in the "Named forms" facet when missing; parents in order.
+ */
+const NEW_FORMS: { name: string; description: string; parents: string[] }[] = [
+  { name: "forward-fold", description: "Standing, folded forward from the hips, legs straight, hands toward the feet or the floor.", parents: ["standing", "bent-over"] },
+  { name: "spread-eagle", description: "On the back, arms and legs stretched out wide and apart (dainoji).", parents: ["lying", "on-back", "spread-legs", "spread-arms"] },
+  { name: "bridge", description: "On the back, feet on the floor, hips lifted high, shoulders staying down.", parents: ["lying", "on-back", "knees-up"] },
+];
+
 const POSES: Pose[] = [
   // ── Standing ──
   {
@@ -76,6 +86,7 @@ const POSES: Pose[] = [
   },
   {
     slug: "forward-fold",
+    tags: ["forward-fold"],
     name: "Forward fold, hands to the feet",
     posture: "standing",
     template: "standing-side",
@@ -206,6 +217,7 @@ const POSES: Pose[] = [
   },
   {
     slug: "sitting-back-on-heels-knees-wide",
+    preset: ["seiza", "knees-apart-feet-together"],
     name: "Sitting back on the heels, knees wide",
     posture: "kneeling",
     template: "kneeling-front",
@@ -219,6 +231,7 @@ const POSES: Pose[] = [
   },
   {
     slug: "kneeling-backbend-hands-on-heels",
+    preset: ["kneeling", "bent-back"],
     name: "Kneeling backbend, hands on the heels",
     posture: "kneeling",
     template: "kneeling-side",
@@ -246,6 +259,7 @@ const POSES: Pose[] = [
   // ── Lying ──
   {
     slug: "spread-eagle",
+    tags: ["spread-eagle"],
     name: "Spread eagle",
     posture: "lying",
     template: "lying-front",
@@ -299,6 +313,7 @@ const POSES: Pose[] = [
   },
   {
     slug: "bridge-hips-raised",
+    tags: ["bridge"],
     name: "Bridge — hips raised",
     posture: "lying",
     template: "lying-side",
@@ -334,6 +349,33 @@ async function main() {
     await db.query("BEGIN");
     const report: string[] = [];
     let made = 0;
+    const forms = (await db.query<{ id: string }>(`SELECT id FROM tag_group WHERE name = 'Named forms' LIMIT 1`)).rows[0]?.id;
+    for (const f of NEW_FORMS) {
+      if (await tagId(f.name)) continue;
+      if (!forms) {
+        report.push(`  ${f.name}: no "Named forms" facet — not created`);
+        continue;
+      }
+      const parents: string[] = [];
+      for (const n of f.parents) {
+        const t = await tagId(n);
+        if (t) parents.push(t);
+        else report.push(`  ${f.name}: parent ${n} missing — left out`);
+      }
+      const id = `tag_nf_${f.name}`;
+      const order = await db.query<{ m: number | null }>(`SELECT max("sortOrder") AS m FROM tag_definition WHERE "groupId" = $1`, [forms]);
+      await db.query(`INSERT INTO tag_definition (id, "groupId", name, slug, "nameNorm", description, "parentId", "sortOrder") VALUES ($1, $2, $3, $3, $3, $4, $5, $6)`, [
+        id,
+        forms,
+        f.name,
+        f.description,
+        parents[0] ?? null,
+        (order.rows[0].m ?? 0) + 1,
+      ]);
+      for (const [i, pid] of parents.slice(1).entries())
+        await db.query(`INSERT INTO tag_extra_parent ("tagId", "parentId", "sortOrder") VALUES ($1, $2, $3)`, [id, pid, i]);
+      report.push(`  new named form ${f.name} (${f.parents.join(" + ")})`);
+    }
     for (const p of POSES) {
       const id = `psp_${p.slug}`;
       const links = async () => {
