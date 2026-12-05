@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
+  basePostureIds,
   applyCompositionTo,
   compositionOf,
   compositionView,
@@ -699,6 +700,7 @@ export function ComposerWorkbench({ catalog: initialCatalog, title, backHref, ph
   );
 
   const name = (id: string) => catalog.tags[id]?.name ?? "?";
+  const baseNames = Object.fromEntries(basePostureIds(catalog).map((id) => [id, catalog.tags[id]?.name ?? id]));
 
   if (!photo)
     return (
@@ -745,6 +747,7 @@ export function ComposerWorkbench({ catalog: initialCatalog, title, backHref, ph
               target={painting ? "paint" : bulk ? "selection" : "photo"}
               name={name}
               onUse={applyPreset}
+              baseNames={baseNames}
               lane={
                 duo && lane && castById.get(lane)
                   ? { person: `${castById.get(lane)!.name} (${castById.get(lane)!.icgId})`, isPersonal: (id) => personal.has(id) }

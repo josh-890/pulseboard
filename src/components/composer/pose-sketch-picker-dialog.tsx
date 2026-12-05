@@ -15,10 +15,12 @@ export type PoseSketchPickerDialogProps = {
   baseNames: Record<string, string>;
   onPick: (sketch: PoseSketchRow) => void;
   onClose: () => void;
+  /** Offered when there is one to take away (a preset's sketch) */
+  onClear?: () => void;
 };
 
 /** Pick a sketch from the library (2026-12-05) — search by title, group or linked tag */
-export function PoseSketchPickerDialog({ title, exclude, baseNames, onPick, onClose }: PoseSketchPickerDialogProps) {
+export function PoseSketchPickerDialog({ title, exclude, baseNames, onPick, onClose, onClear }: PoseSketchPickerDialogProps) {
   const [all, setAll] = useState<PoseSketchRow[] | null>(null);
   const [q, setQ] = useState("");
 
@@ -50,6 +52,16 @@ export function PoseSketchPickerDialog({ title, exclude, baseNames, onPick, onCl
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>Search by working title, group or a tag it already illustrates.</DialogDescription>
         </DialogHeader>
+        {onClear && (
+          <button
+            type="button"
+            onClick={onClear}
+            data-testid="pose-sketch-clear"
+            className="self-start text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            No sketch
+          </button>
+        )}
         <input
           type="search"
           value={q}

@@ -52,11 +52,11 @@ const SELECT = {
 
 type Row = Prisma.PoseSketchGetPayload<{ select: typeof SELECT }>;
 
-const asKind = (k: string): PoseSketchKind => (k === "base" || k === "variant" ? k : "free");
+export const asKind = (k: string): PoseSketchKind => (k === "base" || k === "variant" ? k : "free");
 const asView = (v: string | null): PoseView | null => (v === "front" || v === "side" ? v : null);
 
 /** The figure a stored sketch draws: a variant composed with its base sketch */
-function figureOf(kind: PoseSketchKind, stored: unknown, parentStored: unknown): { figure: PoseFigure; variant: PoseVariant | null; parentFigure: PoseFigure | null } | null {
+export function figureOf(kind: PoseSketchKind, stored: unknown, parentStored: unknown): { figure: PoseFigure; variant: PoseVariant | null; parentFigure: PoseFigure | null } | null {
   if (kind !== "variant") {
     const figure = parsePoseFigure(stored);
     return figure ? { figure, variant: null, parentFigure: null } : null;

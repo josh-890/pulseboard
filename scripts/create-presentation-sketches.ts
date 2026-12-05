@@ -30,7 +30,9 @@ if (!url) {
   process.exit(1);
 }
 
-type Pose = { slug: string; name: string; posture: string; template: PoseTemplate; edit: (b: Base) => Edit; note: string };
+/** `tags`: the values it illustrates (decided in review, 2026-12-06) — linked, ★ where the value has none */
+/** `preset`: a Composer preset of these tags, named like the pose, showing the sketch (decided in review) */
+type Pose = { slug: string; name: string; posture: string; template: PoseTemplate; edit: (b: Base) => Edit; note: string; tags?: string[]; preset?: string[] };
 
 const FLOOR_SIT: Edit = { shift: [0, 0.27] };
 
@@ -38,6 +40,7 @@ const POSES: Pose[] = [
   // ── Standing ──
   {
     slug: "wall-lean-foot-on-wall",
+    preset: ["standing", "leaning-against-wall", "knee-up"],
     name: "Wall lean, foot on the wall",
     posture: "standing",
     template: "standing-side",
@@ -50,6 +53,7 @@ const POSES: Pose[] = [
   },
   {
     slug: "hands-on-wall-hips-back",
+    preset: ["standing", "leaning-forward", "arched-back"],
     name: "Hands on the wall, hips back",
     posture: "standing",
     template: "standing-side",
@@ -63,6 +67,7 @@ const POSES: Pose[] = [
   },
   {
     slug: "bent-over-hands-on-knees",
+    preset: ["standing", "bent-over", "hands-on-own-knees"],
     name: "Bent over, hands on the knees",
     posture: "standing",
     template: "standing-side",
@@ -79,6 +84,7 @@ const POSES: Pose[] = [
   },
   {
     slug: "foot-up-on-a-step",
+    preset: ["standing", "knee-up"],
     name: "One foot up on a step",
     posture: "standing",
     template: "standing-side",
@@ -87,6 +93,7 @@ const POSES: Pose[] = [
   },
   {
     slug: "legs-apart-hands-behind-head",
+    preset: ["standing", "legs-apart", "arms-behind-head"],
     name: "Legs apart, hands behind the head",
     posture: "standing",
     template: "standing-front",
@@ -99,6 +106,7 @@ const POSES: Pose[] = [
   },
   {
     slug: "s-curve-hand-on-hip",
+    preset: ["standing", "contrapposto", "hand-on-hip"],
     name: "S-curve, hand on the hip",
     posture: "standing",
     template: "standing-front",
@@ -114,6 +122,7 @@ const POSES: Pose[] = [
   // ── Sitting ──
   {
     slug: "floor-sit-knees-apart",
+    preset: ["sitting", "on-floor", "knees-up", "knees-apart-feet-together", "arm-support"],
     name: "Floor sit, knees up and apart, leaning back on the hands",
     posture: "sitting",
     template: "sitting-front",
@@ -127,6 +136,7 @@ const POSES: Pose[] = [
   },
   {
     slug: "edge-of-seat-legs-spread",
+    preset: ["sitting", "spread-legs", "arm-support"],
     name: "Edge of the seat, legs spread, hands on the seat",
     posture: "sitting",
     template: "sitting-front",
@@ -139,6 +149,7 @@ const POSES: Pose[] = [
   },
   {
     slug: "reclining-on-elbows",
+    preset: ["sitting", "reclining", "knees-up"],
     name: "Reclining on the elbows, knees bent",
     posture: "sitting",
     template: "sitting-side",
@@ -152,6 +163,7 @@ const POSES: Pose[] = [
   },
   {
     slug: "mermaid-sit",
+    tags: ["yokozuwari"],
     name: "Mermaid sit — legs to one side, on one hand",
     posture: "sitting",
     template: "sitting-front",
@@ -165,6 +177,7 @@ const POSES: Pose[] = [
   },
   {
     slug: "hugging-knees",
+    tags: ["hugging-own-legs"],
     name: "Hugging the knees",
     posture: "sitting",
     template: "sitting-side",
@@ -180,6 +193,7 @@ const POSES: Pose[] = [
   // ── Kneeling ──
   {
     slug: "kneeling-knees-wide-hands-behind-head",
+    preset: ["kneeling", "legs-apart", "arms-behind-head"],
     name: "Kneeling upright, knees wide, hands behind the head",
     posture: "kneeling",
     template: "kneeling-front",
@@ -215,6 +229,7 @@ const POSES: Pose[] = [
   // ── All fours / face down ──
   {
     slug: "face-down-hips-up",
+    tags: ["top-down-bottom-up"],
     name: "Face down, hips up (top-down bottom-up)",
     posture: "all-fours",
     template: "all-fours-side",
@@ -222,7 +237,8 @@ const POSES: Pose[] = [
     edit: () => ({
       joints: {
         lShoulder: [0.2, 0.78], rShoulder: [0.19, 0.79], spine: [0.0, 0.62], head: [0.33, 0.8],
-        lElbow: [0.36, 0.83], lWrist: [0.52, 0.83], rElbow: [0.34, 0.83], rWrist: [0.5, 0.83],
+        // Forearms on the floor beside the head — the figure stays compact and fills its tile
+        lElbow: [0.3, 0.84], lWrist: [0.42, 0.84], rElbow: [0.28, 0.84], rWrist: [0.4, 0.84],
       },
     }),
   },
@@ -242,6 +258,7 @@ const POSES: Pose[] = [
   },
   {
     slug: "m-legs-on-back",
+    tags: ["m-legs"],
     name: "M legs on the back",
     posture: "lying",
     template: "lying-front",
@@ -250,6 +267,7 @@ const POSES: Pose[] = [
   },
   {
     slug: "on-back-holding-legs-back",
+    preset: ["lying", "on-back", "knees-to-chest", "holding-own-legs-back"],
     name: "On the back, knees to the chest, holding the legs",
     posture: "lying",
     template: "lying-side",
@@ -260,6 +278,7 @@ const POSES: Pose[] = [
   },
   {
     slug: "on-stomach-feet-up",
+    preset: ["lying", "on-stomach", "legs-up"],
     name: "On the stomach, propped on the elbows, feet up",
     posture: "lying",
     template: "lying-side",
@@ -271,6 +290,7 @@ const POSES: Pose[] = [
   },
   {
     slug: "side-lying-top-leg-raised",
+    preset: ["lying", "on-side", "leg-up"],
     name: "Lying on the side, top leg raised",
     posture: "lying",
     template: "lying-front",
@@ -291,6 +311,7 @@ const POSES: Pose[] = [
   // ── Squatting ──
   {
     slug: "deep-squat-hands-between-feet",
+    preset: ["squatting", "spread-legs", "hands-on-ground"],
     name: "Deep squat, knees wide, hands between the feet",
     posture: "squatting",
     template: "squatting-front",
@@ -315,8 +336,50 @@ async function main() {
     let made = 0;
     for (const p of POSES) {
       const id = `psp_${p.slug}`;
+      const links = async () => {
+        for (const name of p.tags ?? []) {
+          const tag = await tagId(name);
+          if (!tag) {
+            report.push(`    ${name}: no such Composer value — not linked`);
+            continue;
+          }
+          if ((await db.query(`SELECT 1 FROM pose_sketch_tag WHERE "sketchId" = $1 AND "tagId" = $2`, [id, tag])).rowCount) continue;
+          const primary = await db.query(`SELECT 1 FROM pose_sketch_tag WHERE "tagId" = $1 AND "isPrimary"`, [tag]);
+          const last = await db.query<{ m: number | null }>(`SELECT max("sortOrder") AS m FROM pose_sketch_tag WHERE "tagId" = $1`, [tag]);
+          await db.query(`INSERT INTO pose_sketch_tag ("sketchId", "tagId", "isPrimary", "sortOrder") VALUES ($1, $2, $3, $4)`, [id, tag, !primary.rowCount, (last.rows[0].m ?? -1) + 1]);
+          report.push(`    → linked to ${name}${primary.rowCount ? "" : " (★)"}`);
+        }
+      };
+      const preset = async () => {
+        if (!p.preset) return;
+        const ids: string[] = [];
+        for (const name of p.preset) {
+          const t = await tagId(name);
+          if (t) ids.push(t);
+          else report.push(`    preset: ${name} — no such Composer value, left out`);
+        }
+        const had = (await db.query<{ id: string; sketchId: string | null }>(`SELECT id, "sketchId" FROM composer_preset WHERE name = $1`, [p.name])).rows[0];
+        if (had) {
+          if (!had.sketchId) {
+            await db.query(`UPDATE composer_preset SET "sketchId" = $1 WHERE id = $2`, [id, had.id]);
+            report.push(`    → preset “${p.name}” existed — it shows the sketch now`);
+          }
+          return;
+        }
+        const order = await db.query<{ m: number | null }>(`SELECT max("sortOrder") AS m FROM composer_preset`);
+        await db.query(`INSERT INTO composer_preset (id, name, adds, removes, "sortOrder", "sketchId") VALUES ($1, $2, $3, '{}', $4, $5)`, [
+          `cpp_${p.slug}`,
+          p.name,
+          ids,
+          (order.rows[0].m ?? 0) + 1,
+          id,
+        ]);
+        report.push(`    → preset “${p.name}”: ${p.preset.join(" + ")}`);
+      };
       if ((await db.query(`SELECT 1 FROM pose_sketch WHERE id = $1`, [id])).rowCount) {
         report.push(`  ${p.name}: already there — left alone`);
+        await links();
+        await preset();
         continue;
       }
       const base = poseTemplate(p.template, 1);
@@ -329,6 +392,8 @@ async function main() {
         await tagId(p.posture),
       ]);
       report.push(`  ${p.posture} · ${p.name}`);
+      await links();
+      await preset();
       made++;
     }
     console.log(`${dev ? "dev" : tenant} — ${apply ? "APPLIED" : "dry run (nothing written)"} — ${made} sketches`);

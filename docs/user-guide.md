@@ -1559,6 +1559,9 @@ selected photo), or from the viewer's toolbar (the shapes icon) — on xpulse.
   tile draws its variant for the posture chosen on the photo; a small amber dot on a tile means it
   shows its ★ instead — click the dot to derive the variant. The parts a section is about (the legs
   for Legs) are drawn in blue; on a value's panel **Em** sets that emphasis by hand per sketch.
+  **Presets with a sketch:** in the workbench's **Presets** menu a preset can show a pose sketch
+  (the figure icon on its row picks one from the library, or **No sketch**) — a typical pose,
+  recognised at a glance and tagged in one click.
   Free sketches, each card: the figure, the photo it was traced on (small,
   provenance only — the photo is neither tagged nor made an example), its working title, the
   tags it illustrates (★ = on that tag's tile). Set the group right on the card; **Edit** reopens

@@ -1,15 +1,19 @@
 "use client";
 
 import { useState } from "react";
-import { Bookmark, Loader2, Trash2 } from "lucide-react";
+import { Bookmark, Loader2, PersonStanding, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { Composition } from "@/lib/composer";
-import { deleteComposerPresetAction, saveComposerPresetAction } from "@/lib/actions/composer-actions";
+import type { PoseFigure as PoseFigureData } from "@/lib/pose-figure";
+import { deleteComposerPresetAction, saveComposerPresetAction, setComposerPresetSketchAction } from "@/lib/actions/composer-actions";
+import { PoseFigure } from "./pose-figure";
+import { PoseSketchPickerDialog } from "./pose-sketch-picker-dialog";
 
-export type ComposerPresetItem = { id: string; name: string } & Composition;
+/** A preset; it may show a pose sketch (2026-12-06) */
+export type ComposerPresetItem = { id: string; name: string; sketchId?: string | null; figure?: PoseFigureData | null } & Composition;
 
 export type ComposerPresetsMenuProps = {
   presets: ComposerPresetItem[];
@@ -22,6 +26,8 @@ export type ComposerPresetsMenuProps = {
   onUse: (preset: ComposerPresetItem) => void;
   /** A duo photo: the person described takes a preset's personal tags (Figure, Expression, Clothing, Detail) */
   lane?: { person: string; isPersonal: (tagId: string) => boolean } | null;
+  /** Base posture names by id — the sketch picker's search */
+  baseNames?: Record<string, string>;
 };
 
 const TARGET_TEXT = { photo: "onto this photo", selection: "on the selection", paint: "as the brush" } as const;
@@ -31,8 +37,16 @@ const TARGET_TEXT = { photo: "onto this photo", selection: "on the selection", p
  * as the change for a selection, or as the brush; save what is built now under
  * a name (the same name replaces it).
  */
-export function ComposerPresetsMenu({ presets, onPresetsChange, current, target, name, onUse, lane }: ComposerPresetsMenuProps) {
+export function ComposerPresetsMenu({ presets, onPresetsChange, current, target, name, onUse, lane, baseNames = {} }: ComposerPresetsMenuProps) {
   const [open, setOpen] = useState(false);
+  /** The preset whose sketch is being picked */
+  const [picking, setPicking] = useState<ComposerPresetItem | null>(null);
+  const setSketch = async (p: ComposerPresetItem, sketchId: string | null) => {
+    const r = await setComposerPresetSketchAction(p.id, sketchId);
+    if (!r.success) return void toast.error(r.error);
+    onPresetsChange(presets.map((x) => (x.id === p.id ? r.preset : x)));
+    toast.success(sketchId ? `“${p.name}” shows the sketch` : `“${p.name}” has no sketch now`);
+  };
   const [newName, setNewName] = useState("");
   const [busy, setBusy] = useState(false);
   const canSave = current.adds.length + current.removes.length > 0;
@@ -53,6 +67,7 @@ export function ComposerPresetsMenu({ presets, onPresetsChange, current, target,
   };
 
   return (
+    <>
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button variant="outline" size="sm" className="h-7 gap-1.5 text-xs" data-testid="composer-presets">
@@ -81,6 +96,11 @@ export function ComposerPresetsMenu({ presets, onPresetsChange, current, target,
           <ul className="max-h-64 space-y-1 overflow-y-auto" data-testid="composer-preset-list">
             {presets.map((p) => (
               <li key={p.id} className="group flex items-start gap-1 rounded-md hover:bg-muted/60">
+                {p.figure && (
+                  <span className="mt-1 flex h-12 w-12 shrink-0 items-center justify-center rounded bg-muted/50 p-0.5 text-foreground" data-testid="composer-preset-figure">
+                    <PoseFigure figure={p.figure} className="h-full w-full" />
+                  </span>
+                )}
                 <button
                   type="button"
                   onClick={(e) => {
@@ -116,6 +136,19 @@ export function ComposerPresetsMenu({ presets, onPresetsChange, current, target,
                 </button>
                 <button
                   type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    setPicking(p);
+                  }}
+                  aria-label={p.figure ? `Change the sketch of preset ${p.name}` : `Give preset ${p.name} a sketch`}
+                  title={p.figure ? "Change its sketch" : "Give it a sketch"}
+                  data-testid="composer-preset-sketch"
+                  className="mt-1 rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100"
+                >
+                  <PersonStanding size={12} />
+                </button>
+                <button
+                  type="button"
                   onClick={() => remove(p.id)}
                   aria-label={`Delete preset ${p.name}`}
                   className="mt-1 rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100"
@@ -148,5 +181,24 @@ export function ComposerPresetsMenu({ presets, onPresetsChange, current, target,
         </form>
       </PopoverContent>
     </Popover>
+    {picking && (
+      <PoseSketchPickerDialog
+        title={`A sketch for “${picking.name}”`}
+        exclude={picking.sketchId ? [picking.sketchId] : []}
+        baseNames={baseNames}
+        onClose={() => setPicking(null)}
+        onPick={(s) => {
+          const p = picking;
+          setPicking(null);
+          void setSketch(p, s.id);
+        }}
+        onClear={picking.sketchId ? () => {
+          const p = picking;
+          setPicking(null);
+          void setSketch(p, null);
+        } : undefined}
+      />
+    )}
+    </>
   );
 }

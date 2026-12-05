@@ -2667,7 +2667,11 @@ model ComposerPreset {
   removes   String[]
   sortOrder Int      @default(0)
   createdAt DateTime @default(now())
+  /// The pose sketch shown with it in the preset menu (2026-12-06)
+  sketchId  String?
+  sketch    PoseSketch? @relation(fields: [sketchId], references: [id], onDelete: SetNull)
 
+  @@index([sketchId])
   @@map("composer_preset")
 }
 
@@ -3761,6 +3765,7 @@ model PoseSketch {
   createdAt         DateTime        @default(now())
   updatedAt         DateTime        @updatedAt
   tags              PoseSketchTag[]
+  presets           ComposerPreset[]
 
   @@index([baseTagId])
   @@index([parentId])

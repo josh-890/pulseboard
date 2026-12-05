@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { withTenantFromHeaders } from "@/lib/tenant-context";
 import { getBodyFeaturesInRegions, regionIdsOfTags, type ComposerBodyFeature } from "@/lib/services/composer-bridge-service";
 import { applyComposition, ensureStateCombination } from "@/lib/services/composer-service";
-import { deleteComposerPreset, getComposerPresets, saveComposerPreset } from "@/lib/services/composer-preset-service";
+import { deleteComposerPreset, getComposerPresets, saveComposerPreset, setComposerPresetSketch } from "@/lib/services/composer-preset-service";
 
 // Tag Composer writes (ADR-0042). No type exports from a "use server" file —
 // the result shapes are written inline.
@@ -58,13 +58,28 @@ export async function saveComposerPresetAction(
   name: string,
   adds: string[],
   removes: string[],
-): Promise<{ success: true; preset: { id: string; name: string; adds: string[]; removes: string[] } } | { success: false; error: string }> {
+): Promise<{ success: true; preset: Awaited<ReturnType<typeof saveComposerPreset>> } | { success: false; error: string }> {
   return withTenantFromHeaders(async () => {
     try {
       return { success: true, preset: await saveComposerPreset(name, { adds, removes }) };
     } catch (err) {
       console.error("[composer] preset save failed", err);
       return { success: false, error: err instanceof Error ? err.message : "Could not save the preset" };
+    }
+  });
+}
+
+/** The sketch a preset shows (2026-12-06); null takes it away */
+export async function setComposerPresetSketchAction(
+  id: string,
+  sketchId: string | null,
+): Promise<{ success: true; preset: Awaited<ReturnType<typeof setComposerPresetSketch>> } | { success: false; error: string }> {
+  return withTenantFromHeaders(async () => {
+    try {
+      return { success: true, preset: await setComposerPresetSketch(id, sketchId) };
+    } catch (err) {
+      console.error("[composer] preset sketch failed", err);
+      return { success: false, error: "Could not set the preset's sketch" };
     }
   });
 }

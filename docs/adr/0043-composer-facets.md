@@ -205,3 +205,9 @@ Later the same day legs-up, legs-out and legs-over-head were set to the side as 
 `20261206200000_pose_view_floor_legs`); floor-sitting variants (v-legs, split, legs-up, legs-out under sitting) take
 the block away and set the hips on the floor line.
 
+**Addendum — presentation poses and presets with a sketch.** Common presentation poses (glamour, boudoir, pin-up,
+adult) were drawn as free sketches (`scripts/create-presentation-sketches.ts`). A pose that is a named form is linked
+to it (yokozuwari, hugging-own-legs, top-down-bottom-up, m-legs). A pose that is only a combination of existing
+values gets no new value: it becomes a **Composer preset with a sketch** (`composer_preset.sketchId` → pose_sketch,
+SET NULL) — the preset menu shows the figure, and one click tags the whole pose.
+
