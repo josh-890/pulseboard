@@ -35,6 +35,10 @@ export type Pt = [number, number];
 
 const pt = z.tuple([z.number().min(-0.5).max(1.5), z.number().min(-0.5).max(1.5)]);
 const front = z.enum(["left", "right", "none"]);
+/** A prop drawn by hand (2026-12-05): a Block (axis-aligned rectangle from two corners — seat, bed, step) or a
+ *  Line (two ends — floor, wall, slope). Same 0–1 photo coordinates as the joints. */
+const prop = z.object({ kind: z.enum(["block", "line"]), a: pt, b: pt });
+export type Prop = z.infer<typeof prop>;
 
 export const poseFigureSchema = z.object({
   v: z.literal(1),
@@ -58,6 +62,7 @@ export const poseFigureSchema = z.object({
     rToe: pt.optional(),
   }),
   front: z.object({ arms: front, legs: front }),
+  props: z.array(prop).max(8).optional(),
   /** The photo it was traced on */
   mediaItemId: z.string().optional(),
 });
@@ -96,6 +101,12 @@ export const BUILD = {
   /** Head sits this far off the shoulders at least (it floats, as in Aicher's figures) */
   headClear: 0.12,
   back: 0.42,
+  /** A Line prop's thickness; a Block's corner rounding */
+  prop: 0.1,
+  propCorner: 0.05,
+  /** Props are cut at the figure's extent plus this share of its larger side, on every side */
+  propMargin: 0.2,
+  propOpacity: 0.22,
 } as const;
 
 const VIEW = 100;
@@ -187,15 +198,27 @@ export function poseFigureGeometry(fig: PoseFigure): FigureGeometry {
   ].filter((l) => l.shapes.length > 0);
 
   // Fit: the bounding box of every shape, its thickness included, into the safe zone
-  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-  for (const s of raw.flatMap((l) => l.shapes)) {
-    const r = s.kind === "circle" ? s.r : s.width / 2;
-    for (const p of s.kind === "circle" ? [s.c] : s.points) {
-      minX = Math.min(minX, p[0] - r);
-      minY = Math.min(minY, p[1] - r);
-      maxX = Math.max(maxX, p[0] + r);
-      maxY = Math.max(maxY, p[1] + r);
+  let { minX, minY, maxX, maxY } = extentOf(raw.flatMap((l) => l.shapes));
+
+  // Props: cut at the figure's extent plus a margin, so a long floor never shrinks the figure
+  const m = BUILD.propMargin * Math.max(maxX - minX, maxY - minY);
+  const box = { x0: minX - m, y0: minY - m, x1: maxX + m, y1: maxY + m };
+  const propShapes: FigureShape[] = [];
+  for (const pr of fig.props ?? []) {
+    const a: Pt = [pr.a[0] * fig.aspect, pr.a[1]];
+    const b: Pt = [pr.b[0] * fig.aspect, pr.b[1]];
+    if (pr.kind === "line") {
+      const c = clipSegment(a, b, box);
+      if (c) propShapes.push({ kind: "line", points: c, width: BUILD.prop * T });
+    } else {
+      const x0 = Math.max(Math.min(a[0], b[0]), box.x0), x1 = Math.min(Math.max(a[0], b[0]), box.x1);
+      const y0 = Math.max(Math.min(a[1], b[1]), box.y0), y1 = Math.min(Math.max(a[1], b[1]), box.y1);
+      if (x1 > x0 && y1 > y0) propShapes.push({ kind: "line", points: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], width: BUILD.propCorner * T, closed: true });
     }
+  }
+  if (propShapes.length > 0) {
+    raw.unshift({ name: "props", opacity: BUILD.propOpacity, shapes: propShapes });
+    ({ minX, minY, maxX, maxY } = extentOf(raw.flatMap((l) => l.shapes)));
   }
   const scale = (VIEW - 2 * PAD) / Math.max(maxX - minX, maxY - minY, 1e-9);
   const ox = (VIEW - (maxX - minX) * scale) / 2;
@@ -211,6 +234,43 @@ export function poseFigureGeometry(fig: PoseFigure): FigureGeometry {
 }
 
 const round = (n: number) => Math.round(n * 100) / 100;
+
+function extentOf(shapes: FigureShape[]) {
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const s of shapes) {
+    const r = s.kind === "circle" ? s.r : s.width / 2;
+    for (const p of s.kind === "circle" ? [s.c] : s.points) {
+      minX = Math.min(minX, p[0] - r);
+      minY = Math.min(minY, p[1] - r);
+      maxX = Math.max(maxX, p[0] + r);
+      maxY = Math.max(maxY, p[1] + r);
+    }
+  }
+  return { minX, minY, maxX, maxY };
+}
+
+/** Liang–Barsky: the part of a segment inside a box, or null */
+export function clipSegment(a: Pt, b: Pt, box: { x0: number; y0: number; x1: number; y1: number }): [Pt, Pt] | null {
+  const dx = b[0] - a[0], dy = b[1] - a[1];
+  let t0 = 0, t1 = 1;
+  const edges: [number, number][] = [
+    [-dx, a[0] - box.x0],
+    [dx, box.x1 - a[0]],
+    [-dy, a[1] - box.y0],
+    [dy, box.y1 - a[1]],
+  ];
+  for (const [p, q] of edges) {
+    if (p === 0) {
+      if (q < 0) return null;
+    } else {
+      const t = q / p;
+      if (p < 0) t0 = Math.max(t0, t);
+      else t1 = Math.min(t1, t);
+      if (t0 > t1) return null;
+    }
+  }
+  return [[a[0] + t0 * dx, a[1] + t0 * dy], [a[0] + t1 * dx, a[1] + t1 * dy]];
+}
 
 // ─── Detection and the template ──────────────────────────────────────────────
 

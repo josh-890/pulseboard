@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db";
-import { parsePoseFigure } from "@/lib/pose-figure";
+import { getPrimaryFigures } from "@/lib/services/pose-sketch-service";
 import { PHOTO_WHERE } from "@/lib/media-role";
 import { buildPhotoUrls, buildUrl } from "@/lib/media-url";
 import { parsePhotoVariants } from "@/lib/types";
@@ -61,7 +61,6 @@ export async function getComposerCatalog(): Promise<ComposerCatalog> {
             groupId: true,
             parentId: true,
             drawingKey: true,
-            poseFigure: true,
             regionCatalogId: true,
             extraParents: { orderBy: { sortOrder: "asc" }, select: { parentId: true } },
           },
@@ -84,9 +83,12 @@ export async function getComposerCatalog(): Promise<ComposerCatalog> {
         groupId: t.groupId,
         parentIds: [...(t.parentId ? [t.parentId] : []), ...t.extraParents.map((p) => p.parentId)],
         drawingUrl: t.drawingKey ? buildUrl(t.drawingKey) : null,
-        poseFigure: parsePoseFigure(t.poseFigure),
         region: !!t.regionCatalogId,
       };
+
+  // The primary pose sketch of each tag is its figure on the tile (2026-12-05)
+  const figures = await getPrimaryFigures(Object.keys(tags));
+  for (const [id, f] of Object.entries(figures)) if (tags[id]) tags[id].poseFigure = f;
 
   const titles = await getTitleExamples(Object.keys(tags));
   for (const [id, ex] of Object.entries(titles)) if (tags[id]) tags[id].example = ex;

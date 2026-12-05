@@ -1417,6 +1417,8 @@ model MediaItem {
   intensitySigns    ContributionMediaSign[]
   /// Used as a tag's example (ADR-0042)
   tagExamples       TagExample[]
+  /// Pose sketches traced on this photo — provenance only (2026-12-05)
+  poseSketches      PoseSketch[]
   /// Whom its tags describe (ADR-0043)
   tagPersons        MediaItemTagPerson[]
 
@@ -2451,8 +2453,10 @@ model TagDefinition {
   examples           TagExample[]
   /// A user-uploaded line drawing shown on the Composer tile (ADR-0043), a MinIO key
   drawingKey         String?
-  /// Joints traced on a photo, rendered as a standard pictogram figure on the tile (2026-12-05, src/lib/pose-figure.ts)
-  poseFigure         Json?
+  /// Pose sketches illustrating this tag (2026-12-05) — the primary one is drawn on its Composer tile
+  poseSketchLinks    PoseSketchTag[]
+  /// Pose sketches grouped under this Base posture value
+  poseSketchesBased  PoseSketch[]         @relation("PoseSketchBase")
   /// A Region tag's link to the body-region catalogue (src/lib/constants/body-regions.ts)
   regionCatalogId    String?
   relevanceAsContext TagRelevance[]       @relation("TagRelevanceContext")
@@ -3721,4 +3725,41 @@ model SessionMan {
 
   @@unique([sessionId, position])
   @@index([relationExtraId])
+}
+
+/// A pose sketch (2026-12-05, ADR-0043 amendment): a standard pictogram traced on a photo, kept in a library and
+/// linked to the pose / posture tags it illustrates — like a flag illustrates a nationality. The photo is
+/// provenance only; the sketch outlives it.
+model PoseSketch {
+  id                String          @id @default(cuid())
+  /// Working title — optional, a pose may not be named yet
+  name              String?
+  note              String?
+  /// Joints, front sides and props (src/lib/pose-figure.ts poseFigureSchema)
+  figure            Json
+  /// Its group: a Base posture value; null = Unsorted
+  baseTagId         String?
+  baseTag           TagDefinition?  @relation("PoseSketchBase", fields: [baseTagId], references: [id], onDelete: SetNull)
+  sourceMediaItemId String?
+  sourceMediaItem   MediaItem?      @relation(fields: [sourceMediaItemId], references: [id], onDelete: SetNull)
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+  tags              PoseSketchTag[]
+
+  @@index([baseTagId])
+  @@map("pose_sketch")
+}
+
+/// A pose sketch illustrates a tag; per tag at most one primary — the sketch on its tile
+model PoseSketchTag {
+  sketchId  String
+  tagId     String
+  isPrimary Boolean       @default(false)
+  sortOrder Int           @default(0)
+  sketch    PoseSketch    @relation(fields: [sketchId], references: [id], onDelete: Cascade)
+  tag       TagDefinition @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([sketchId, tagId])
+  @@index([tagId])
+  @@map("pose_sketch_tag")
 }

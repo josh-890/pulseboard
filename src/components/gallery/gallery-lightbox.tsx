@@ -1,5 +1,6 @@
 "use client";
 
+import { PoseTracerDialog } from "@/components/composer/pose-tracer-dialog";
 import { PhotoIntensityBadge } from "@/components/intensity/photo-intensity-badge";
 import { useShowIntensityOverlay } from "@/lib/hooks/use-show-intensity-overlay";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
@@ -236,6 +237,8 @@ function SimpleLightbox({
   // ADR-0033: tag palette (`T`) for the current image.
   const [tagPaletteOpen, setTagPaletteOpen] = useState(false);
   const [assignOpen, setAssignOpen] = useState(false);
+  // Pose sketch library (2026-12-05): trace the pose on this photo
+  const [traceOpen, setTraceOpen] = useState(false);
   const [paletteCollections, setPaletteCollections] = useState<
     { id: string; name: string; isTarget?: boolean }[]
   >([]);
@@ -679,7 +682,7 @@ function SimpleLightbox({
       // The rating panel keeps its keys (2026-12-02): letters choose people, digits and arrows its card
       if ((e.target as HTMLElement)?.closest?.('[data-testid="lightbox-rate-panel"]')) return;
       // The delete confirmation owns the keyboard (Esc cancels it, not the viewer)
-      if (deleteConfirmOpen || shortcutsOpen || toolbarMenu) return;
+      if (deleteConfirmOpen || shortcutsOpen || toolbarMenu || traceOpen) return;
 
       switch (e.key) {
         case "Escape":
@@ -856,7 +859,7 @@ function SimpleLightbox({
     }
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [onClose, goNext, goPrev, handleToggleInfoPanel, hasFocalPointSupport, canCopyToReference, handleCopyTrigger, setMark, addToTarget, item, armedTag, applyTagToCurrent, tagSlots, toggleTagMark, deleteConfirmOpen, shortcutsOpen, toolbarMenu, toggleTray, photoIntensity, ratePanel, openRatePanel, onDelete, onSetCover, coverMediaItemId, showOrigin, origin, router, cast, toggleFocusHotkey]);
+  }, [onClose, goNext, goPrev, handleToggleInfoPanel, hasFocalPointSupport, canCopyToReference, handleCopyTrigger, setMark, addToTarget, item, armedTag, applyTagToCurrent, tagSlots, toggleTagMark, deleteConfirmOpen, shortcutsOpen, toolbarMenu, traceOpen, toggleTray, photoIntensity, ratePanel, openRatePanel, onDelete, onSetCover, coverMediaItemId, showOrigin, origin, router, cast, toggleFocusHotkey]);
 
   useEffect(() => {
     const original = document.body.style.overflow;
@@ -980,6 +983,7 @@ function SimpleLightbox({
         onArm={() => setArmPaletteOpen(true)}
         onCategory={() => setAssignOpen(true)}
         onCompose={composeHref && item ? () => router.push(`${composeHref}?photo=${item.id}`) : undefined}
+        onTrace={item && item.mimeType.startsWith("image/") ? () => setTraceOpen(true) : undefined}
         acts={
           photoIntensity && item
             ? {
@@ -1215,6 +1219,22 @@ function SimpleLightbox({
         onMembershipChange={handlePaletteMembership}
         onCollectionCreated={handleCollectionCreated}
       />
+
+      {traceOpen && item && (
+        <PoseTracerDialog
+          target={{
+            kind: "photo",
+            photo: {
+              mediaItemId: item.id,
+              url: item.urls.view_1200 ?? item.urls.full_2400 ?? item.urls.original ?? displayUrl,
+              thumbUrl: item.urls.gallery_512 ?? item.urls.view_1200 ?? displayUrl,
+              width: item.originalWidth,
+              height: item.originalHeight,
+            },
+          }}
+          onClose={() => setTraceOpen(false)}
+        />
+      )}
 
       {/* Reverse assign-to-detail (hotkey d / toolbar) — mount only when open */}
       {assignOpen && item && (

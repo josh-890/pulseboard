@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   BUILD,
+  clipSegment,
   convexHull,
   figureFromLandmarks,
   parsePoseFigure,
@@ -136,3 +137,43 @@ describe("from a detected pose", () => {
     expect(parsePoseFigure(f)).not.toBeNull();
   });
 });
+
+describe("props", () => {
+  it("clips a segment to a box, or drops it when outside", () => {
+    expect(clipSegment([-1, 0.5], [2, 0.5], { x0: 0, y0: 0, x1: 1, y1: 1 })).toEqual([[0, 0.5], [1, 0.5]]);
+    expect(clipSegment([2, 2], [3, 3], { x0: 0, y0: 0, x1: 1, y1: 1 })).toBeNull();
+  });
+
+  it("a floor across the whole photo draws like one just past the figure — the figure keeps its size", () => {
+    const base = templateFigure(1);
+    const footY = base.joints.lAnkle[1] + 0.02;
+    const wide = { ...base, props: [{ kind: "line" as const, a: [0, footY] as [number, number], b: [1, footY] as [number, number] }] };
+    const wider = { ...base, props: [{ kind: "line" as const, a: [-0.5, footY] as [number, number], b: [1.5, footY] as [number, number] }] };
+    expect(poseFigureGeometry(wider)).toEqual(poseFigureGeometry(wide));
+  });
+
+  it("props lie lowest, light, cut by the figure; a block becomes a rounded rectangle", () => {
+    const f = templateFigure(1);
+    const hipY = f.joints.lHip[1];
+    f.props = [{ kind: "block", a: [0.4, hipY], b: [0.6, hipY + 0.1] }];
+    const g = poseFigureGeometry(f);
+    expect(g.layers[0].name).toBe("props");
+    expect(g.layers[0].opacity).toBe(BUILD.propOpacity);
+    const block = g.layers[0].shapes[0] as Extract<FigureShape, { kind: "line" }>;
+    expect(block.closed).toBe(true);
+    expect(block.points).toHaveLength(4);
+  });
+
+  it("a prop entirely outside the figure's reach is left out", () => {
+    const f = templateFigure(1);
+    f.props = [{ kind: "line", a: [-0.5, -0.5], b: [-0.4, -0.5] }];
+    expect(poseFigureGeometry(f).layers.find((l) => l.name === "props")).toBeUndefined();
+  });
+
+  it("the schema keeps at most 8 props", () => {
+    const f = templateFigure(1);
+    const many = { ...f, props: Array.from({ length: 9 }, () => ({ kind: "line", a: [0, 0], b: [1, 1] })) };
+    expect(parsePoseFigure(many)).toBeNull();
+  });
+});
+

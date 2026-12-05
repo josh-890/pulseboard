@@ -4,7 +4,6 @@ import { revalidatePath } from "next/cache";
 import { withTenantFromHeaders } from "@/lib/tenant-context";
 import {
   clearComposerDrawing,
-  clearComposerPoseFigure,
   createComposerCombination,
   createComposerFacet,
   createComposerSection,
@@ -14,7 +13,6 @@ import {
   reorderComposer,
   setComposerConfusables,
   setComposerDrawing,
-  setComposerPoseFigure,
   setComposerValueParents,
   updateComposerFacet,
   updateComposerPath,
@@ -155,10 +153,3 @@ export async function clearComposerDrawingAction(tagId: string): Promise<SimpleA
   return run("remove the drawing", () => clearComposerDrawing(tagId));
 }
 
-export async function setComposerPoseFigureAction(tagId: string, figure: unknown): Promise<SimpleActionResult> {
-  return run("save the pose figure", () => setComposerPoseFigure(tagId, figure));
-}
-
-export async function clearComposerPoseFigureAction(tagId: string): Promise<SimpleActionResult> {
-  return run("remove the pose figure", () => clearComposerPoseFigure(tagId));
-}

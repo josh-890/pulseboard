@@ -16,6 +16,7 @@ import type { TagCard } from "@/lib/services/tag-example-service";
 import { useComposerCard } from "./composer-card-context";
 import { ExampleCropDialog } from "./example-crop-dialog";
 import { TagExampleImage } from "./tag-example-image";
+import { PoseFigure } from "./pose-figure";
 import { tileAspectClass } from "./composer-path-style";
 
 export type TagCardPopoverProps = {
@@ -162,6 +163,22 @@ export function TagCardPopover({ tagId, tagName, children }: TagCardPopoverProps
           </div>
         ) : card ? (
           <>
+            {card.sketches.length > 0 && (
+              <section>
+                <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Sketches</p>
+                <ul className="grid grid-cols-5 gap-1" data-testid="tag-card-sketches">
+                  {card.sketches.map((sk) => (
+                    <li
+                      key={sk.id}
+                      title={sk.isPrimary ? `${sk.name ?? "Sketch"} — on the tile` : (sk.name ?? "Sketch")}
+                      className={cn("aspect-square rounded-md border bg-muted/40 p-0.5 text-foreground", sk.isPrimary ? "border-primary" : "border-border/50")}
+                    >
+                      <PoseFigure figure={sk.figure} className="h-full w-full" />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
             <section>
               <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
                 Examples {card.examples.length > 0 && `· ${card.examples.length}/${MAX_EXAMPLES}`}

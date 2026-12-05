@@ -360,9 +360,12 @@ A block of a path made of tag groups: plain **tiles**, a **refinement** (the chi
 A state (Damage, Wet, Lift, Pull …) × a garment → a **combination tag** named by the state's pattern (`torn-{x}` → `torn-bra`), created when first used, with the garment and the generic state (`torn-clothes`) as its parents.
 _Avoid_: two loose tags (`bra` + `torn`) — they lose which garment is torn.
 
-**Pose figure** (`tag_definition.poseFigure`):
-A value's joints traced on one of its photos, drawn as the standard pictogram — the same build for every value, whoever is in the photo; the arm and leg in front cut free, the ones behind lighter.
-_Avoid_: "silhouette" (a cut-out outline of the real body — what the pose figure deliberately is not).
+**Pose sketch** (code model & DB table: `PoseSketch`, links `PoseSketchTag`):
+A standard pictogram of a pose, traced on a photo and kept in the **sketch library** — it illustrates pose / posture tags the way a flag illustrates a nationality. Many-to-many with tags; per tag one primary (★, on its tile). Grouped by a **Base posture** value, else **Unsorted**. The photo is provenance only. May carry props: a **Block** (seat, bed, step) and a **Line** (floor, wall).
+_Avoid_: "silhouette" (a cut-out outline of the real body — what the sketch deliberately is not); "example" (an example is a photo of the user's, cropped).
+
+**Pose figure**:
+The drawing of a pose sketch — same build for every sketch, whoever is in the photo; the arm and leg in front cut free, the ones behind lighter.
 
 **Confusable** (code model & DB table: `TagConfusable`):
 "Do not confuse with": two tags whose boundary matters (`seiza` ↔ `kneeling`), shown side by side.

@@ -1528,20 +1528,30 @@ selected photo), or from the viewer's toolbar (the shapes icon) — on xpulse.
     inherits the path; a change cuts the facet's examples again); **Add a value**; and
     **Take out of this section** (the tag group and its tags stay, in /tags and on photos);
   - a **value**: its name and definition, the **body region** it stands for (a Region
-    value — the archive bridge looks there), a **pose figure** (**Trace a figure**: pick
-    one of the value's photos — its examples first; the joints are proposed on this
-    machine, nothing is uploaded; drag each point onto the joint — blue is her left,
-    amber her right; Tab moves through the points, arrows nudge, Shift further; say which
-    arm and which leg are in front — that one is cut free over the body, the other drawn
-    lighter; feet on or off; the preview shows the tile in light and dark. Every figure is
-    drawn in the same build, whoever is in the photo, and is shown on the tile before the
-    drawing and the photo example; **Trace again** opens the saved points, **Remove**
-    takes it off), a **line drawing** (SVG, PNG or WebP —
+    value — the archive bridge looks there), its **pose sketches** (the sketches from the library that illustrate it; ★ marks the one
+    shown on its tile, the others appear in its card; **Link from library** picks one, **Trace
+    new** traces one on the value's own photos, the unlink button takes it off — the sketch stays
+    in the library), a **line drawing** (SVG, PNG or WebP —
     shown on the tile before the photo example), and its **relations**: what it implies
     (its parent, or its parts for a named form), what implies it, what it is **not to be
     confused with** (shown in its card), and **New named form**: pick the other parts,
     name it — the workbench offers it once all parts are picked (`= seiza?`).
     *Aliases, merge, delete* open the value in /tags.
+- **Sketches** — the **pose sketch library**: standard pictograms of poses that illustrate the
+  pose / posture tags, the way a flag illustrates a nationality. Every sketch has the same build,
+  whoever is in the photo. Sections by **Base posture** (standing, sitting, kneeling …), **Unsorted**
+  first — freshly traced poses wait there. Each card: the figure, the photo it was traced on (small,
+  provenance only — the photo is neither tagged nor made an example), its working title, the
+  tags it illustrates (★ = on that tag's tile). Set the group right on the card; **Edit** reopens
+  the tracer; delete asks first when the sketch is linked. Filter **Not linked** and search by
+  title or tag. New sketches come from **Trace pose** in the photo viewer's toolbar (any photo):
+  the joints are proposed on this machine (nothing is uploaded); drag each point onto the joint —
+  blue is her left, amber her right; Tab moves through the points, arrows nudge, Shift further;
+  say which arm and which leg are in front (that one is cut free over the body, the other drawn
+  lighter); feet on or off; **Block** (a seat, bed, step — two corners) and **Line** (floor, wall,
+  slope — two ends) sketch what she is on or against, drawn light grey behind her and trimmed to
+  her size (Delete removes the chosen one). Then a working title (optional), the group (proposed
+  from the tags you link) and the tags it illustrates (optional) — **Save sketch**.
 - **Relevance** — one path at a time. Rows are the whole path, its facets and (unfold a
   facet) its values; columns are the **contexts** you switch on above — whole groups
   (Posture, Framing, Region …) or a single tag (**Another context**). A click on a cell

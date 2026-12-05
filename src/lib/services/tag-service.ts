@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { movePoseSketchLinks } from "@/lib/services/pose-sketch-service";
 import { PROTECTED_TAG_SLUGS } from "@/lib/protected-tags";
 import { Prisma } from "@/generated/prisma/client";
 import type { TagDomain, TagGroupKind, TagLevel } from "@/generated/prisma/client";
@@ -573,6 +574,10 @@ export async function mergeTagDefinitions(sourceIds: string[], targetId: string)
 
     // Quick-tag slots keep pointing at the merged tag (the FK would cascade-delete them)
     await tx.tagSlot.updateMany({ where: { tagDefinitionId: { in: sourceIds } }, data: { tagDefinitionId: targetId } });
+
+    // Pose sketches (2026-12-05): links and the Base-posture group move to the target
+    for (const sourceId of sourceIds) await movePoseSketchLinks(tx, sourceId, targetId);
+    await tx.poseSketch.updateMany({ where: { baseTagId: { in: sourceIds } }, data: { baseTagId: targetId } });
 
     // ── 7. Delete source aliases and source definitions ───────────────────────
     await tx.tagAlias.deleteMany({ where: { tagDefinitionId: { in: sourceIds } } });

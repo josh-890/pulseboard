@@ -5,7 +5,6 @@ import { prisma } from "@/lib/db";
 import { minioClient, getMinioBucket } from "@/lib/minio";
 import {
   clearComposerDrawing,
-  clearComposerPoseFigure,
   createComposerCombination,
   createComposerFacet,
   createComposerSection,
@@ -16,14 +15,12 @@ import {
   reorderComposer,
   setComposerConfusables,
   setComposerDrawing,
-  setComposerPoseFigure,
   setComposerValueParents,
   updateComposerFacet,
   updateComposerValue,
 } from "@/lib/services/composer-manage-service";
 import { setRelevance } from "@/lib/services/composer-relevance-service";
 import { addTagExample } from "@/lib/services/tag-example-service";
-import { templateFigure } from "@/lib/pose-figure";
 
 // Settings → Composer (ADR-0043, R4) against the DEV database, on a throwaway
 // path of its own: the guards, the order, parents and named forms, look-alikes,
@@ -201,17 +198,5 @@ describe("line drawings", () => {
     await expect(setComposerDrawing(tags.a, Buffer.from("not an image"))).rejects.toThrow();
     await clearComposerDrawing(tags.a);
     expect((await prisma.tagDefinition.findUniqueOrThrow({ where: { id: tags.a } })).drawingKey).toBeNull();
-  });
-});
-
-describe("pose figures", () => {
-  it("a figure is stored as validated data and reaches the catalogue; junk is refused; clearing removes it", async () => {
-    const fig = templateFigure(0.75, "m-1");
-    await setComposerPoseFigure(tags.a, fig);
-    const data = await getComposerManageData();
-    expect(data.catalog.tags[tags.a]?.poseFigure).toEqual(fig);
-    await expect(setComposerPoseFigure(tags.a, { v: 1, joints: {} })).rejects.toThrow("Not a pose figure");
-    await clearComposerPoseFigure(tags.a);
-    expect((await prisma.tagDefinition.findUniqueOrThrow({ where: { id: tags.a } })).poseFigure).toBeNull();
   });
 });

@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Columns2, Crosshair, FolderPlus, HelpCircle, ImagePlus, PanelRight, PanelRightClose, Rows3, X, Shapes } from "lucide-react";
+import { Columns2, Crosshair, FolderPlus, HelpCircle, ImagePlus, PanelRight, PanelRightClose, Rows3, X, Shapes, PersonStanding } from "lucide-react";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { SlotState } from "@/components/tags/tag-slot-bar";
 import type { MarkKey } from "@/lib/media-mark-tiers";
@@ -40,6 +40,8 @@ export type LightboxToolbarProps = {
   onCategory: () => void;
   /** ADR-0042: open this photo in the tag workbench — only where a Composer exists */
   onCompose?: () => void;
+  /** Pose sketch library (2026-12-05): trace the pose on this photo */
+  onTrace?: () => void;
   /** ADR-0036 (2026-11-28): rate an act on this photo — only in a gallery with intensity */
   acts?: {
     intensity: PhotoIntensity;
@@ -122,6 +124,11 @@ export function LightboxToolbar(props: LightboxToolbarProps) {
             {props.onCompose && (
               <LightboxToolbarButton label="Compose: tag pose, clothing, camera" onClick={props.onCompose} className="bg-white/10">
                 <Shapes size={16} />
+              </LightboxToolbarButton>
+            )}
+            {props.onTrace && (
+              <LightboxToolbarButton label="Trace pose — a sketch for the pose library" onClick={props.onTrace} className="bg-white/10">
+                <PersonStanding size={16} />
               </LightboxToolbarButton>
             )}
             {props.acts && (

@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { ExternalLink } from "lucide-react";
-import type { ComposerCatalog } from "@/lib/composer";
+import { basePostureIds, type ComposerCatalog } from "@/lib/composer";
 import { BODY_REGIONS } from "@/lib/constants/body-regions";
 import type { SimpleActionResult } from "@/lib/types";
 import { updateComposerValueAction } from "@/lib/actions/composer-manage-actions";
 import { ComposerTextField } from "./composer-text-field";
 import { ComposerDrawingUpload } from "./composer-drawing-upload";
-import { ComposerPoseTracer } from "./composer-pose-tracer";
+import { ComposerValueSketches } from "./composer-value-sketches";
 import { ComposerValueRelations } from "./composer-value-relations";
 
 export type ComposerValuePanelProps = {
@@ -83,7 +83,12 @@ export function ComposerValuePanel({ catalog, tagId, usage, regionCatalogId, con
         </label>
       )}
 
-      <ComposerPoseTracer tagId={tagId} tagName={tag.name} figure={tag.poseFigure ?? null} onChanged={onRefresh} />
+      <ComposerValueSketches
+        tagId={tagId}
+        tagName={tag.name}
+        baseNames={Object.fromEntries(basePostureIds(catalog).map((id) => [id, catalog.tags[id]?.name ?? id]))}
+        onChanged={onRefresh}
+      />
 
       <ComposerDrawingUpload tagId={tagId} tagName={tag.name} drawingUrl={tag.drawingUrl ?? null} onChanged={onRefresh} />
 

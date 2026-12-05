@@ -14,12 +14,13 @@ import { ComposerSectionPanel } from "./composer-section-panel";
 import { ComposerFacetPanel } from "./composer-facet-panel";
 import { ComposerValuePanel } from "./composer-value-panel";
 import { ComposerRelevanceMatrix } from "./composer-relevance-matrix";
+import { ComposerSketches } from "./composer-sketches";
 
 export type ComposerManagerProps = {
   data: ComposerManageData;
 };
 
-type View = "tree" | "relevance";
+type View = "tree" | "relevance" | "sketches";
 
 /**
  * Settings → Composer (ADR-0043, R4): the tree with a panel for what is
@@ -87,6 +88,7 @@ export function ComposerManager({ data }: ComposerManagerProps) {
           [
             ["tree", "Tree"],
             ["relevance", "Relevance"],
+            ["sketches", "Sketches"],
           ] as const
         ).map(([v, label]) => (
           <button
@@ -106,7 +108,9 @@ export function ComposerManager({ data }: ComposerManagerProps) {
         ))}
       </div>
 
-      {view === "relevance" ? (
+      {view === "sketches" ? (
+        <ComposerSketches catalog={catalog} onChanged={() => router.refresh()} />
+      ) : view === "relevance" ? (
         <ComposerRelevanceMatrix
           key={matrixFocus ?? "matrix"}
           catalog={catalog}

@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db";
 import { PHOTO_WHERE } from "@/lib/media-role";
 import { buildPhotoUrls } from "@/lib/media-url";
 import { parsePhotoVariants } from "@/lib/types";
+import { parsePoseFigure, type PoseFigure } from "@/lib/pose-figure";
 import {
   aspectOf,
   cropFromBox,
@@ -72,6 +73,8 @@ export type TagCard = {
   aliases: string[];
   examples: TagCardExample[];
   confusables: { id: string; name: string; description: string | null; example: TagExampleThumb | null }[];
+  /** The pose sketches that illustrate it (2026-12-05), the tile's one first */
+  sketches: { id: string; name: string | null; figure: PoseFigure; isPrimary: boolean }[];
   /** Photos with the tag that are not examples yet (only while there is room) */
   proposals: TagCardProposal[];
 };
@@ -103,6 +106,10 @@ export async function getTagCard(tagId: string): Promise<TagCard | null> {
         },
       },
       confusables: { select: { tagB: { select: { id: true, name: true, description: true } } } },
+      poseSketchLinks: {
+        orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }],
+        select: { isPrimary: true, sketch: { select: { id: true, name: true, figure: true } } },
+      },
       confusedBy: { select: { tagA: { select: { id: true, name: true, description: true } } } },
     },
   });
@@ -146,6 +153,10 @@ export async function getTagCard(tagId: string): Promise<TagCard | null> {
     aliases: tag.aliases.map((a) => a.name),
     examples,
     confusables: others.map((o) => ({ ...o, example: otherTitles[o.id] ?? null })),
+    sketches: tag.poseSketchLinks.flatMap((l) => {
+      const figure = parsePoseFigure(l.sketch.figure);
+      return figure ? [{ id: l.sketch.id, name: l.sketch.name, figure, isPrimary: l.isPrimary }] : [];
+    }),
     proposals,
   };
 }

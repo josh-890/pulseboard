@@ -106,3 +106,26 @@ lose limbs in front of the torso — crossed arms and arms at the sides look ali
 (~9 MB) in `public/mediapipe/`. A figure is 2D: foreshortening is not shown, and detection is weaker lying or
 kneeling — those are corrected by hand.
 
+## Amendment 2026-12-05 (later) — Pose sketch library
+
+**Context.** The pose figure hung on one value. The user wants it the other way round: like a flag illustrates a
+nationality, **sketches illustrate pose / posture tags** — to understand them and to pick them faster when tagging.
+An external library would do if one were complete and uniform; none is, so we make our own. Poses are noticed
+on arbitrary photos and often have no name yet.
+
+**Decision.** (supersedes points 1 and 3 of the amendment above on where a figure is kept)
+1. Sketches live in their **own library** (`pose_sketch`): figure, optional working title and note, the photo
+   it was traced on as **provenance only** (no example, no tag on the photo; the sketch outlives the photo).
+2. Tag ↔ sketch is **many-to-many** (`pose_sketch_tag`); per tag one **primary** (★) — the figure on its tile;
+   the others show in its card. One sketch "kneeling, arms up" illustrates `kneeling` and `arms-up`.
+3. **One group per sketch: a Base posture value** (the Composer's section `Base posture`), proposed from linked
+   tags; none = **Unsorted**, the inbox.
+4. **Trace pose** in the photo viewer (any photo); the library is the tab **Sketches** in Settings → Composer; a
+   value's panel links and traces too.
+5. **Props:** a **Block** (axis-aligned rectangle) and a **Line** (any angle) sketch the seat, bed, floor or
+   wall — light grey, lowest, cut by the figure's gap, trimmed to the figure's extent plus a margin so the
+   figure keeps its size. Nothing more (no circles, no polygons) until missed.
+
+**Consequences.** Migration `20261205180000_pose_sketch` moves the per-value figures into primary sketches and
+drops `tag_definition.poseFigure`. A tag merge carries links and the group.
+

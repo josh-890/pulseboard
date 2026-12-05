@@ -596,3 +596,40 @@ export function facetCollapsed(catalog: ComposerCatalog, groupId: string, draft:
   if (!g || g.choice !== "ONE" || reopened.has(groupId)) return false;
   return g.tagIds.some((t) => draft.includes(t));
 }
+
+// ─── Pose sketches (2026-12-05) ─────────────────────────────────────────────
+
+/** The section whose values group the pose sketch library */
+export const BASE_POSTURE_SECTION = "Base posture";
+
+/** The Base posture values, in the Composer's order — the groups of the pose sketch library */
+export function basePostureIds(catalog: ComposerCatalog): string[] {
+  for (const path of catalog.paths) {
+    const section = path.sections.find((s) => s.name.toLowerCase() === BASE_POSTURE_SECTION.toLowerCase());
+    if (section) return section.groupIds.flatMap((g) => catalog.groups[g]?.tagIds ?? []);
+  }
+  return [];
+}
+
+/** A sketch's group proposed from its tags: the first that is a Base posture or lies under one (seiza → kneeling) */
+export function suggestSketchBase(catalog: ComposerCatalog, tagIds: string[]): string | null {
+  const parents = Object.fromEntries(Object.values(catalog.tags).map((t) => [t.id, t.parentIds]));
+  return suggestBaseFrom(basePostureIds(catalog), parents, tagIds);
+}
+
+/** The same from plain data (the client's save panel): base ids and each tag's parents */
+export function suggestBaseFrom(baseIds: string[], parents: Record<string, string[]>, tagIds: string[]): string | null {
+  const base = new Set(baseIds);
+  for (const id of tagIds) {
+    const seen = new Set<string>();
+    const queue = [id];
+    while (queue.length) {
+      const t = queue.shift()!;
+      if (seen.has(t)) continue;
+      seen.add(t);
+      if (base.has(t)) return t;
+      queue.push(...(parents[t] ?? []));
+    }
+  }
+  return null;
+}
