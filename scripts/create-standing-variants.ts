@@ -107,7 +107,8 @@ const SPECS: Spec[] = [
   { tag: "leaning-forward", view: S, torso: { lShoulder: [0.12, 0.22], rShoulder: [0.1, 0.22], spine: [0.055, 0.37] } },
   { tag: "bent-over", view: S, torso: { lShoulder: [0.31, 0.46], rShoulder: [0.3, 0.47], spine: [0.16, 0.49] }, joints: { head: [0.45, 0.42] } },
   { tag: "leaning-back", view: S, torso: { lShoulder: [-0.07, 0.21], rShoulder: [-0.09, 0.21], spine: [-0.04, 0.365] } },
-  { tag: "arched-back", view: S, torso: { lShoulder: [0.02, 0.2], rShoulder: [0, 0.2], spine: [-0.05, 0.37] } },
+  // The mid-back forward: the torso bows to the belly side, the back hollow
+  { tag: "arched-back", view: S, torso: { lShoulder: [0.01, 0.2], rShoulder: [-0.01, 0.2], spine: [0.05, 0.37] } },
   { tag: "bent-back", view: S, torso: { lShoulder: [-0.25, 0.3], rShoulder: [-0.26, 0.31], spine: [-0.12, 0.38] }, joints: { head: [-0.36, 0.38] } },
   { tag: "slouching", view: S, torso: { lShoulder: [0.05, 0.23], rShoulder: [0.03, 0.23], spine: [-0.03, 0.37] }, joints: { head: [0.1, 0.1] } },
   { tag: "twisted-torso", view: S, torso: { lShoulder: [0.09, 0.2], rShoulder: [-0.09, 0.2] } },
