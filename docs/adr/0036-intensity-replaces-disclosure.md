@@ -519,4 +519,9 @@ inside but playful are not gaps).
   clamp photo next to Gangbang); what she *inflicts* on herself with visible effect (spanking, cane, wax) is an action —
   the Solo act **Self-Inflicted Pain** at **8**, the entry of the Pain boundary, on a new ladder *Pain*. Applied by
   `scripts/intensity-pain.ts` (new things only, no value changes).
+- **Double (5c)** — in pussy and anus at the same time is more than either: two ticked regions only say which
+  boundary (and that both are in view — Delta ticks both), so the Region is not reread as a sum. A loose actlet
+  **Double +1** on Insertion and Stimulation (Solo + Partner), on top of the Region's highest (Solo Insertion · Anus ·
+  Double = 6, next to Fisting); implies `double-penetration`. Means stays one per photo (the main means).
+  `scripts/intensity-double.ts`, no value changes.
 

@@ -412,6 +412,9 @@ The presentation step above Showing: she is *into it* — visible engagement in 
 **Playing** (2026-12-05, round 5):
 Playful touch at the genitals — fingers at the lips, clit or anus, a toy or object *against* them; teasing. Solo 3, Partner 4 (a partner's hand or toy at her, or hers at theirs; with the mouth it is Cunnilingus). Dividing lines on the Hand ladder: only *at* it → Playing · spreads it with the hands → Unfolding · something goes in → Insertion · visible pleasure → Stimulation. _Avoid_: toying, teasing as act names (they are its search words).
 
+**Double** (2026-12-05):
+In pussy and anus at the same time — an actlet (+1) on Insertion and Stimulation on top of the Region's highest; two ticked regions alone only say which boundary and that both are in view.
+
 **Worn vs inflicted pain** (2026-12-05):
 Pain she *wears* (clamps, pegs, weights) is the sign group **Pain** (Clamps +1 · Heavy clamps +1.5) on top of whatever she does; pain she *inflicts* on herself (spanking, a cane, wax, with visible effect) is the Solo act **Self-Inflicted Pain** at 8, the Pain boundary. Pulling at her labia without opening them is **Playing · Pulling** (Solo +1, Partner +0.5), not pain.
 
