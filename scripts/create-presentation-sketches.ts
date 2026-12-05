@@ -91,7 +91,12 @@ const POSES: Pose[] = [
     posture: "standing",
     template: "standing-side",
     note: "Folded forward from the hips, legs straight, hands hanging to the feet",
-    edit: () => ({ lean: 135, joints: { lElbow: [0.24, 0.86], lWrist: [0.12, 0.96], rElbow: [0.22, 0.86], rWrist: [0.1, 0.96] } }),
+    // The torso hangs almost straight down before the legs, the head near the shins, the arms to the floor
+    edit: () => ({
+      lean: 150,
+      joints: { head: [0.17, 0.93], lElbow: [0.2, 0.9], lWrist: [0.26, 0.99], rElbow: [0.18, 0.9], rWrist: [0.24, 0.99] },
+      props: [{ kind: "line", a: [-0.3, 1.02], b: [0.4, 1.02] }],
+    }),
   },
   {
     slug: "foot-up-on-a-step",
@@ -138,11 +143,12 @@ const POSES: Pose[] = [
     posture: "sitting",
     template: "sitting-front",
     note: "On the floor, knees raised and falling out, feet near the hips, hands on the floor behind",
+    // The hips on the floor line, the knees low and wide, the feet in front close together, the hands behind
     edit: () => ({
       ...FLOOR_SIT,
-      joints: { lKnee: [0.25, 0.72], lAnkle: [0.16, 0.93], rKnee: [-0.25, 0.72], rAnkle: [-0.16, 0.93], lElbow: [0.17, 0.73], lWrist: [0.2, 0.9], rElbow: [-0.17, 0.73], rWrist: [-0.2, 0.9] },
-      depth: { lThigh: 2, rThigh: 2, lUpperArm: -1, lForearm: -1, rUpperArm: -1, rForearm: -1 },
-      props: [{ kind: "line", a: [-0.5, 0.95], b: [0.5, 0.95] }],
+      joints: { lKnee: [0.24, 0.7], lAnkle: [0.19, 0.95], rKnee: [-0.24, 0.7], rAnkle: [-0.19, 0.95], lElbow: [0.17, 0.74], lWrist: [0.24, 0.92], rElbow: [-0.17, 0.74], rWrist: [-0.24, 0.92] },
+      depth: { lThigh: 2, rThigh: 2, lShin: 2, rShin: 2, lUpperArm: -1, lForearm: -1, rUpperArm: -1, rForearm: -1 },
+      props: [{ kind: "line", a: [-0.5, 0.97], b: [0.5, 0.97] }],
     }),
   },
   {
