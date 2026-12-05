@@ -388,7 +388,7 @@ A circumstance that adds fixed points to an act's level — e.g. Public +2, Firs
 _Avoid_: "modifier" (date modifiers), "mod" (body mods), "special" (a scenario), "factor" (it is added, not multiplied).
 
 **Sign** (code model & DB table: `IntensitySign`, 2026-11-30):
-Something visible on a photo of one person that lifts **every act of hers on that photo** by fixed points — real arousal (physiology, not acted lust), being tied, several partners at once. Marked per person and photo (`ContributionMediaSign`), counts only where she has an act on the photo; a **sign group** allows one per photo. An actlet belongs to one act, an extra to the session, a sign to the photo.
+Something visible on a photo of one person that lifts **every act of hers on that photo** by fixed points — real arousal (physiology, not acted lust), being tied, several partners at once, pain worn (clamps — 2026-12-05). Marked per person and photo (`ContributionMediaSign`), counts only where she has an act on the photo; a **sign group** allows one per photo. An actlet belongs to one act, an extra to the session, a sign to the photo.
 _Avoid_: "photo extra", "marker"
 
 **Standing extra** (`PersonIntensityExtra`, 2026-11-30):
@@ -411,6 +411,9 @@ The presentation step above Showing: she is *into it* — visible engagement in 
 
 **Playing** (2026-12-05, round 5):
 Playful touch at the genitals — fingers at the lips, clit or anus, a toy or object *against* them; teasing. Solo 3, Partner 4 (a partner's hand or toy at her, or hers at theirs; with the mouth it is Cunnilingus). Dividing lines on the Hand ladder: only *at* it → Playing · spreads it with the hands → Unfolding · something goes in → Insertion · visible pleasure → Stimulation. _Avoid_: toying, teasing as act names (they are its search words).
+
+**Worn vs inflicted pain** (2026-12-05):
+Pain she *wears* (clamps, pegs, weights) is the sign group **Pain** (Clamps +1 · Heavy clamps +1.5) on top of whatever she does; pain she *inflicts* on herself (spanking, a cane, wax, with visible effect) is the Solo act **Self-Inflicted Pain** at 8, the Pain boundary. Pulling at her labia without opening them is **Playing · Pulling** (Solo +1, Partner +0.5), not pain.
 
 **Means** (2026-12-05):
 The actlet group saying what is used — one per photo, "—" allowed: Finger(s) / 1–2 fingers ±0 · 3+ fingers · Toy ±0 · Large toy · Everyday object · Absurd object. Each implies its Composer tags (fingering, sex-toy, object-insertion).

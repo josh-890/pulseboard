@@ -512,4 +512,11 @@ inside but playful are not gaps).
   object-insertion — so rating also tags.
 - Applied by `scripts/intensity-playing.ts` (dry run → report, `--apply`); the Region step of the presentation
   migration is shared as `ensureRegionGroup`.
+- **Pulling and pain (5b)** — pulling at her labia without opening them is stronger Playing, not a new action:
+  the actlet **Playing · Pulling** (Solo +1 → 4, Partner +0.5 → 4.5, under 5). Pain follows the act / sign line:
+  what she *wears* (clamps, pegs, weights) is a state on top of her act — the sign group **Pain**, Clamps +1 ·
+  Heavy clamps +1.5, like Bondage (an act at 8 would let the maximum swallow the act she does with it, and put every
+  clamp photo next to Gangbang); what she *inflicts* on herself with visible effect (spanking, cane, wax) is an action —
+  the Solo act **Self-Inflicted Pain** at **8**, the entry of the Pain boundary, on a new ladder *Pain*. Applied by
+  `scripts/intensity-pain.ts` (new things only, no value changes).
 
