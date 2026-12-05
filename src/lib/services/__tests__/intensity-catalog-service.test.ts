@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/db";
+import { SCENARIO_IDS } from "@/lib/intensity";
 import {
+  copyIntensityActToScenario,
   createIntensityAct,
   createIntensityBoundary,
   deleteIntensityBoundary,
@@ -36,6 +38,8 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  await prisma.contributionAct.deleteMany({ where: { contributionId: ids.c } });
+  await prisma.intensityAct.deleteMany({ where: { name: { startsWith: RUN } } });
   await prisma.savedFilter.deleteMany({ where: { name: { startsWith: RUN } } });
   await prisma.sessionContribution.deleteMany({ where: { personId: ids.person } });
   await prisma.session.deleteMany({ where: { name: { startsWith: RUN } } });
@@ -115,7 +119,7 @@ describe("moving acts on the board (K1)", () => {
     ).map((a) => a.name.replace(`${RUN} `, ""));
 
   it("puts acts before another or at the end, across scenario and level, and renumbers the cell", async () => {
-    const other = (await prisma.intensityScenario.create({ data: { name: `${RUN} Other`, sortOrder: 98 } })).id;
+    const other = (await prisma.intensityScenario.create({ data: { name: `${RUN} Other`, sortOrder: 197 } })).id;
     const a = await createIntensityAct(other, `${RUN} a`, 2);
     const b = await createIntensityAct(other, `${RUN} b`, 2);
     const c = await createIntensityAct(other, `${RUN} c`, 2);
@@ -234,3 +238,58 @@ describe("an extra's points (2026-10-23)", () => {
     await updateIntensityExtra(ids.rain!, { points: 1 });
   });
 });
+
+describe("copying an act to another column (2026-12-05)", () => {
+  it("takes its structure along, never ticks; into Partner it adds the side and Woman / Man groups; a name taken there is refused", async () => {
+    const name = `${RUN} Prolapse`;
+    const from = await prisma.intensityAct.create({
+      data: { scenarioId: ids.scenario!, name, level: 8.5, description: "a state after", exposureAnchors: ["a", "b", "c", "d"] },
+    });
+    const region = await prisma.intensityActletGroup.create({ data: { actId: from.id, name: "Region", isRegion: true, sortOrder: -1 } });
+    const tag = await prisma.tagDefinition.findFirstOrThrow({ select: { id: true } });
+    await prisma.intensityActlet.create({ data: { actId: from.id, name: "Anus", points: 0.5, groupId: region.id, tags: { create: [{ tagDefinitionId: tag.id }] } } });
+    await prisma.intensityActlet.create({ data: { actId: from.id, name: "Wrecked", points: 1 } });
+    await prisma.contributionAct.create({ data: { contributionId: ids.c!, actId: from.id } });
+
+    const copy = await copyIntensityActToScenario(from.id, SCENARIO_IDS.partner);
+    const got = await prisma.intensityAct.findUniqueOrThrow({
+      where: { id: copy.id },
+      select: {
+        scenarioId: true,
+        name: true,
+        level: true,
+        description: true,
+        exposureAnchors: true,
+        actletGroups: { orderBy: { sortOrder: "asc" }, select: { name: true, isRegion: true, isSide: true, isPartner: true } },
+        actlets: { orderBy: { name: "asc" }, select: { name: true, points: true, group: { select: { name: true } }, tags: { select: { tagDefinitionId: true } } } },
+        _count: { select: { contributions: true } },
+      },
+    });
+    expect(got).toMatchObject({ scenarioId: SCENARIO_IDS.partner, name, level: 8.5, description: "a state after", exposureAnchors: ["a", "b", "c", "d"] });
+    expect(got._count.contributions).toBe(0);
+    expect(got.actletGroups).toEqual([
+      { name: "Region", isRegion: true, isSide: false, isPartner: false },
+      { name: "Side", isRegion: false, isSide: true, isPartner: false },
+      { name: "Partner", isRegion: false, isSide: false, isPartner: true },
+    ]);
+    expect(got.actlets.map((x) => [x.name, x.points, x.group?.name ?? null])).toEqual([
+      ["Anus", 0.5, "Region"],
+      ["giving", 0, "Side"],
+      ["Man", 0, "Partner"],
+      ["receiving", 0, "Side"],
+      ["Woman", 0, "Partner"],
+      ["Wrecked", 1, null],
+    ]);
+    expect(got.actlets.find((x) => x.name === "Anus")!.tags).toEqual([{ tagDefinitionId: tag.id }]);
+
+    await expect(copyIntensityActToScenario(from.id, SCENARIO_IDS.partner)).rejects.toThrow(`already has “${name}”`);
+    await expect(copyIntensityActToScenario(from.id, ids.scenario!)).rejects.toThrow("in that column already");
+
+    // Elsewhere than Partner: no side, no Woman / Man
+    const other = await prisma.intensityScenario.create({ data: { name: `${RUN} Elsewhere`, sortOrder: 197 } });
+    const plain = await copyIntensityActToScenario(from.id, other.id);
+    const groups = await prisma.intensityActletGroup.findMany({ where: { actId: plain.id }, select: { name: true } });
+    expect(groups.map((g) => g.name)).toEqual(["Region"]);
+  });
+});
+

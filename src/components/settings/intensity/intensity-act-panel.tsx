@@ -36,6 +36,7 @@ import { IntensityPanelShell } from "./intensity-panel-shell";
 import { IntensityActletsSection } from "./intensity-actlets-section";
 import { IntensityActToActlet } from "./intensity-act-to-actlet";
 import { IntensityActMerge } from "./intensity-act-merge";
+import { IntensityActCopy } from "./intensity-act-copy";
 import { IntensityFoldPair } from "./intensity-fold-pair";
 import { EXPOSURE_GRADES, parseAnchors } from "@/lib/intensity-presentation";
 
@@ -277,6 +278,7 @@ export function IntensityActPanel({
         >
           <LayoutGrid size={14} aria-hidden="true" /> Check in Atlas
         </Link>
+        <IntensityActCopy act={{ id: act.id, name: act.name }} scenarioId={scenarioId} scenarios={scenarios} />
         <IntensityActToActlet act={{ id: act.id, name: act.name, actletCount: act.actlets.length }} targets={targets} onDone={onClose} />
         <IntensityActMerge act={{ id: act.id, name: act.name, actletCount: act.actlets.length }} targets={targets} onDone={onClose} />
         {/ \((giving|receiving)\)$/.test(act.name) && <IntensityFoldPair act={{ id: act.id, name: act.name }} onDone={onClose} />}

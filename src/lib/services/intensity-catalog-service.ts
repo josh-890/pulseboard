@@ -8,6 +8,7 @@ import {
   intensityCap,
   isIntensityStep,
   isPointsStep,
+  SCENARIO_IDS,
 } from "@/lib/intensity";
 import { getSetting, setSetting } from "@/lib/services/setting-service";
 import { renameInTagQuery, type CatalogRename } from "@/lib/tag-query";
@@ -349,6 +350,86 @@ export async function createIntensityAct(scenarioId: string, name: string, level
       data: { scenarioId, name: cleanName(name), level, sortOrder: await endOfCell(tx, scenarioId, level) },
     }),
   );
+}
+
+/**
+ * Copies an act into another column (2026-12-05): name, level, description, ladder, its Exposure words, every
+ * actlet group and actlet with points and implied tags — never ticks or photos. Into Partner it adds what a partner
+ * act needs when missing: a side group (receiving / giving ±0) and Woman / Man ±0, to set by hand. Refused when the
+ * column already has an act of that name.
+ */
+export async function copyIntensityActToScenario(actId: string, scenarioId: string) {
+  return prisma.$transaction(async (tx) => {
+    const act = await tx.intensityAct.findUniqueOrThrow({
+      where: { id: actId },
+      select: {
+        name: true,
+        level: true,
+        description: true,
+        ladderId: true,
+        exposureAnchors: true,
+        scenarioId: true,
+        actletGroups: { select: { id: true, name: true, isSide: true, isPartner: true, isRegion: true, sortOrder: true } },
+        actlets: { select: { name: true, description: true, points: true, groupId: true, sortOrder: true, notWithMan: true, tags: { select: { tagDefinitionId: true } } } },
+      },
+    });
+    if (act.scenarioId === scenarioId) throw new Error("It is in that column already.");
+    const target = await tx.intensityScenario.findUniqueOrThrow({ where: { id: scenarioId }, select: { name: true } });
+    if (await tx.intensityAct.findFirst({ where: { scenarioId, name: act.name }, select: { id: true } })) {
+      throw new Error(`${target.name} already has “${act.name}”.`);
+    }
+    const copy = await tx.intensityAct.create({
+      data: {
+        scenarioId,
+        name: act.name,
+        level: act.level,
+        description: act.description,
+        ladderId: act.ladderId,
+        exposureAnchors: act.exposureAnchors ?? Prisma.DbNull,
+        sortOrder: await endOfCell(tx, scenarioId, act.level),
+      },
+      select: { id: true },
+    });
+    const groupIds = new Map<string, string>();
+    for (const g of act.actletGroups) {
+      const made = await tx.intensityActletGroup.create({
+        data: { actId: copy.id, name: g.name, isSide: g.isSide, isPartner: g.isPartner, isRegion: g.isRegion, sortOrder: g.sortOrder },
+        select: { id: true },
+      });
+      groupIds.set(g.id, made.id);
+    }
+    for (const x of act.actlets) {
+      await tx.intensityActlet.create({
+        data: {
+          actId: copy.id,
+          name: x.name,
+          description: x.description,
+          points: x.points,
+          groupId: x.groupId ? (groupIds.get(x.groupId) ?? null) : null,
+          sortOrder: x.sortOrder,
+          notWithMan: x.notWithMan,
+          tags: { create: x.tags.map((t) => ({ tagDefinitionId: t.tagDefinitionId })) },
+        },
+      });
+    }
+    // Into Partner: the dimensions a partner act has
+    if (scenarioId === SCENARIO_IDS.partner) {
+      const top = Math.max(-1, ...act.actletGroups.map((g) => g.sortOrder));
+      const pairs: { flag: "isSide" | "isPartner"; name: string; actlets: [string, string] }[] = [
+        { flag: "isSide", name: "Side", actlets: ["receiving", "giving"] },
+        { flag: "isPartner", name: "Partner", actlets: ["Woman", "Man"] },
+      ];
+      for (const [i, p] of pairs.entries()) {
+        if (act.actletGroups.some((g) => g[p.flag]) || act.actletGroups.some((g) => g.name === p.name)) continue;
+        if (act.actlets.some((x) => p.actlets.includes(x.name))) continue;
+        const g = await tx.intensityActletGroup.create({ data: { actId: copy.id, name: p.name, [p.flag]: true, sortOrder: top + 1 + i }, select: { id: true } });
+        for (const [j, name] of p.actlets.entries()) {
+          await tx.intensityActlet.create({ data: { actId: copy.id, name, points: 0, groupId: g.id, sortOrder: -2 + j } });
+        }
+      }
+    }
+    return copy;
+  });
 }
 
 export type IntensityActPlace = {

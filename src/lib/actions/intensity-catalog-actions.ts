@@ -44,6 +44,7 @@ import {
   convertActToActlet,
   previewActMerge,
   mergeIntensityActs,
+  copyIntensityActToScenario,
   setIntensityActletGroupSide,
   setIntensityActletGroupPartner,
   createIntensityLadder,
@@ -293,6 +294,11 @@ export async function previewActMergeAction(fromActId: string, intoActId: string
   });
 }
 /** Merges an act into another — ticks, photos and anchors move along, the act goes */
+/** Copies an act into another column (2026-12-05) — structure only, never ticks */
+export async function copyIntensityActToScenarioAction(actId: string, scenarioId: string) {
+  return run(() => copyIntensityActToScenario(actId, scenarioId));
+}
+
 export async function mergeIntensityActsAction(fromActId: string, intoActId: string) {
   return run(() => mergeIntensityActs(fromActId, intoActId));
 }

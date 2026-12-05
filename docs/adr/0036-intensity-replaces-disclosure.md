@@ -530,4 +530,9 @@ inside but playful are not gaps).
   sensual, naughty, inviting, flirty — the picker now searches actlet descriptions too. Rule: a mood counts only as her
   visible engagement; moods of the picture (weird, romantic, dark, artsy) are Mood tags. `scripts/intensity-seductive.ts`
   (rename + saved filters `actlet:Sensual` rewritten; no value changes).
+- **Copy to column (5e)** — states like Prolapse and Gaping happen with a partner too, but the picker shows only the
+  column of who takes part. Instead of scripted copies the catalogue gains *Copy to column…*: the act's structure
+  (level, description, ladder, Exposure words, actlets with points and tags), never its ticks; into Partner the side
+  and Woman / Man groups at ±0. The user makes Partner Prolapse / Gaping by hand (same level — from 6 the solo value
+  stays; giving lower).
 
