@@ -412,6 +412,10 @@ The presentation step above Showing: she is *into it* — visible engagement in 
 **Playing** (2026-12-05, round 5):
 Playful touch at the genitals — fingers at the lips, clit or anus, a toy or object *against* them; teasing. Solo 3, Partner 4 (a partner's hand or toy at her, or hers at theirs; with the mouth it is Cunnilingus). Dividing lines on the Hand ladder: only *at* it → Playing · spreads it with the hands → Unfolding · something goes in → Insertion · visible pleasure → Stimulation. _Avoid_: toying, teasing as act names (they are its search words).
 
+**Seductive** (2026-12-05, was "Sensual"):
+The actlet (+0.5) on the nudity acts and Crotch Shot for her visible erotic engagement without the genitals — sensual or naughty alike; the counterpart of Exhibiting. A mood of the picture (weird, romantic, dark) is a Mood tag, never intensity.
+_Avoid_: Sensual, Naughty as separate actlets
+
 **Double** (2026-12-05):
 In pussy and anus at the same time — an actlet (+1) on Insertion and Stimulation on top of the Region's highest; two ticked regions alone only say which boundary and that both are in view.
 

@@ -524,4 +524,10 @@ inside but playful are not gaps).
   **Double +1** on Insertion and Stimulation (Solo + Partner), on top of the Region's highest (Solo Insertion · Anus ·
   Double = 6, next to Fisting); implies `double-penetration`. Means stays one per photo (the main means).
   `scripts/intensity-double.ts`, no value changes.
+- **Seductive (5d)** — *Sensual* (+0.5 on the nudity acts and Crotch Shot) never was a mood: it is her visible erotic
+  engagement without the genitals, the nudity ladder's counterpart of Exhibiting. Sensual and naughty are two colours
+  of it the user would not tell apart consistently, so one actlet, renamed **Seductive**, its description carrying
+  sensual, naughty, inviting, flirty — the picker now searches actlet descriptions too. Rule: a mood counts only as her
+  visible engagement; moods of the picture (weird, romantic, dark, artsy) are Mood tags. `scripts/intensity-seductive.ts`
+  (rename + saved filters `actlet:Sensual` rewritten; no value changes).
 

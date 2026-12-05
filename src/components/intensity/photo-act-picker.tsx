@@ -131,9 +131,12 @@ export function PhotoActPicker({ intensity, items, dark, onPrev, onNext, hideTar
             .flatMap((x) => {
               const own = x.name.toLowerCase().includes(q);
               const hit = own ? null : (x.terms ?? []).find((t) => t.term.toLowerCase().includes(q));
-              if (!own && !hit) return [];
+              // Its description's words find it too (2026-12-05: Seductive — sensual, naughty …)
+              const said = !own && !hit && (x.description ?? "").toLowerCase().includes(q);
+              if (!own && !hit && !said) return [];
               const term = hit ? (hit.via.toLowerCase() === hit.term.toLowerCase() ? hit.via : `${hit.term} → ${hit.via}`) : "";
-              return [{ key: `${a.id}:${x.id}`, actId: a.id, via: { actletId: x.id, label: `${x.name}${term ? ` — via ${term}` : ""}` } }];
+              const label = said ? `${x.name} — “${q}”` : `${x.name}${term ? ` — via ${term}` : ""}`;
+              return [{ key: `${a.id}:${x.id}`, actId: a.id, via: { actletId: x.id, label } }];
             }),
         ),
       ])

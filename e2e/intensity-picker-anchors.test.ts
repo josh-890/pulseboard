@@ -15,6 +15,8 @@ const ANCHORED = { id: `e2e-act-pa1-${RUN}`, name: `Paanchored ${RUN}`, actlet: 
 const SAMPLED = { id: `e2e-act-pa2-${RUN}`, name: `Pasampled ${RUN}` };
 const PHOTOS = [`${SESSION}-m1`, `${SESSION}-m2`, `${SESSION}-m3`];
 const CAPTION = `Pa photo ${RUN}`;
+// A word only the actlet's description holds (not the run id — the first test searches that)
+const WORD = `zq${[...RUN].reverse().join("")}`;
 
 test.describe.configure({ timeout: 90_000 });
 
@@ -27,7 +29,7 @@ test.beforeAll(async () => {
   await db.query(`INSERT INTO "SetSession" ("setId", "sessionId", "isPrimary") VALUES ($1, $2, true)`, [SET, SESSION]);
   await db.query(`INSERT INTO "SessionContribution" (id, "sessionId", "personId", "roleDefinitionId") VALUES ($1, $2, $3, 'crd_model')`, [A.c, SESSION, A.id]);
   await db.query(`INSERT INTO "IntensityAct" (id, "scenarioId", name, level) VALUES ($1, 'dsit-solo', $2, 2), ($3, 'dsit-solo', $4, 3)`, [ANCHORED.id, ANCHORED.name, SAMPLED.id, SAMPLED.name]);
-  await db.query(`INSERT INTO "IntensityActlet" (id, "actId", name, points, "sortOrder") VALUES ($1, $2, 'Arched', 0.5, 1)`, [ANCHORED.actlet, ANCHORED.id]);
+  await db.query(`INSERT INTO "IntensityActlet" (id, "actId", name, points, "sortOrder", description) VALUES ($1, $2, 'Arched', 0.5, 1, $3)`, [ANCHORED.actlet, ANCHORED.id, `Bent back, ${WORD}`]);
   for (const [i, id] of PHOTOS.entries()) {
     await db.query(
       `INSERT INTO "MediaItem" (id, "sessionId", "mediaType", filename, "mimeType", size, "originalWidth", "originalHeight", caption, "fileRef", "createdAt", "updatedAt")
@@ -93,4 +95,15 @@ test("resting on an act shows its anchors; without one, recent photos as samples
   await expect(preview).toBeVisible();
   await page.keyboard.type("x");
   await expect(preview).toHaveCount(0);
+});
+
+test("an actlet's description finds it in the picker search", async ({ page }) => {
+  await page.goto(`/sets/${SET}`);
+  await page.getByRole("button", { name: CAPTION }).hover();
+  await page.getByRole("button", { name: "Open image" }).first().click();
+  await expect(page.getByRole("button", { name: "Rate an act on this photo" })).toBeVisible({ timeout: 15_000 });
+  await page.keyboard.press("a");
+  const picker = page.getByTestId("photo-act-picker");
+  await picker.getByRole("textbox").fill(WORD);
+  await expect(picker.getByTestId("actlet-via")).toHaveText(`· Arched — “${WORD}”`);
 });
