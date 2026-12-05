@@ -152,42 +152,7 @@ export async function migratePresentation(
   for (const a of acts) {
     const conf = a.ladder ? config[a.ladder.name] : undefined;
     if (!conf?.region || NO_REGION.has(a.name)) continue;
-    const found = await tx.intensityActletGroup.findFirst({ where: { actId: a.id, name: "Region" }, select: { id: true, isRegion: true } });
-    const group = found ?? (await tx.intensityActletGroup.create({ data: { actId: a.id, name: "Region", sortOrder: -1, isRegion: true }, select: { id: true, isRegion: true } }));
-    if (!group.isRegion) await tx.intensityActletGroup.update({ where: { id: group.id }, data: { isRegion: true } });
-    const named = async (name: string) => tx.intensityActlet.findFirst({ where: { actId: a.id, name }, select: { id: true, points: true } });
-    const anal = await named("Anal");
-    let anus = await named("Anus");
-    const points = anal?.points ?? anus?.points ?? 0;
-    if (anal && !anus) {
-      await tx.intensityActlet.update({ where: { id: anal.id }, data: { name: "Anus", groupId: group.id, sortOrder: 2 } });
-      anus = { id: anal.id, points };
-    }
-    const ensure = async (name: string, pts: number, sortOrder: number) => {
-      const had = await named(name);
-      if (had) {
-        await tx.intensityActlet.update({ where: { id: had.id }, data: { groupId: group.id, sortOrder } });
-        return had;
-      }
-      return tx.intensityActlet.create({ data: { actId: a.id, name, points: pts, groupId: group.id, sortOrder }, select: { id: true, points: true } });
-    };
-    if (conf.breasts) await ensure("Breasts", BREASTS_POINTS, 0);
-    const pussy = await ensure("Pussy", 0, 1);
-    anus = await ensure("Anus", points, 2);
-    await ensure("Delta", points, 3);
-    // Both was a combination, not a region: its ticks and marks become Pussy + Anus
-    const both = await named("Both");
-    let fromBoth = 0;
-    if (both) {
-      const ticks = await tx.contributionActActlet.findMany({ where: { actletId: both.id }, select: { contributionActId: true } });
-      const marksBoth = await tx.contributionActMediaActlet.findMany({ where: { actletId: both.id }, select: { contributionActId: true, mediaItemId: true } });
-      for (const id of [pussy.id, anus.id]) {
-        await tx.contributionActActlet.createMany({ data: ticks.map((t) => ({ ...t, actletId: id })), skipDuplicates: true });
-        await tx.contributionActMediaActlet.createMany({ data: marksBoth.map((m) => ({ ...m, actletId: id })), skipDuplicates: true });
-      }
-      fromBoth = marksBoth.length;
-      await tx.intensityActlet.delete({ where: { id: both.id } });
-    }
+    const { points, anal, both, fromBoth } = await ensureRegionGroup(tx, a.id, { breasts: !!conf.breasts });
     r.regions.push(
       `${a.scenario.name} · ${a.name} — ${conf.breasts ? `Breasts ${BREASTS_POINTS} / ` : ""}Pussy ±0 / Anus / Delta ${points >= 0 ? "+" : ""}${points}${anal ? " (from Anal)" : ""}${both ? ` · Both → Pussy + Anus on ${fromBoth} photo(s)` : ""}`,
     );
@@ -284,4 +249,49 @@ export async function migratePresentation(
     r.changes.sort();
   }
   return r;
+}
+
+/**
+ * The Region group of an act (2026-12-04; extracted 2026-12-05 for round 5): checkboxes, the highest counts —
+ * Breasts (Display only), Pussy ±0, Anus at the old Anal points (else `points`), Delta at the same; an old Both
+ * becomes Pussy + Anus on its photos. Idempotent.
+ */
+export async function ensureRegionGroup(tx: Tx, actId: string, opts: { breasts: boolean; points?: number }) {
+  const found = await tx.intensityActletGroup.findFirst({ where: { actId, name: "Region" }, select: { id: true, isRegion: true } });
+  const group = found ?? (await tx.intensityActletGroup.create({ data: { actId, name: "Region", sortOrder: -1, isRegion: true }, select: { id: true, isRegion: true } }));
+  if (!group.isRegion) await tx.intensityActletGroup.update({ where: { id: group.id }, data: { isRegion: true } });
+  const named = async (name: string) => tx.intensityActlet.findFirst({ where: { actId, name }, select: { id: true, points: true } });
+  const anal = await named("Anal");
+  let anus = await named("Anus");
+  const points = anal?.points ?? anus?.points ?? opts.points ?? 0;
+  if (anal && !anus) {
+    await tx.intensityActlet.update({ where: { id: anal.id }, data: { name: "Anus", groupId: group.id, sortOrder: 2 } });
+    anus = { id: anal.id, points };
+  }
+  const ensure = async (name: string, pts: number, sortOrder: number) => {
+    const had = await named(name);
+    if (had) {
+      await tx.intensityActlet.update({ where: { id: had.id }, data: { groupId: group.id, sortOrder } });
+      return had;
+    }
+    return tx.intensityActlet.create({ data: { actId, name, points: pts, groupId: group.id, sortOrder }, select: { id: true, points: true } });
+  };
+  if (opts.breasts) await ensure("Breasts", BREASTS_POINTS, 0);
+  const pussy = await ensure("Pussy", 0, 1);
+  anus = await ensure("Anus", points, 2);
+  await ensure("Delta", points, 3);
+  // Both was a combination, not a region: its ticks and marks become Pussy + Anus
+  const both = await named("Both");
+  let fromBoth = 0;
+  if (both) {
+    const ticks = await tx.contributionActActlet.findMany({ where: { actletId: both.id }, select: { contributionActId: true } });
+    const marksBoth = await tx.contributionActMediaActlet.findMany({ where: { actletId: both.id }, select: { contributionActId: true, mediaItemId: true } });
+    for (const id of [pussy.id, anus.id]) {
+      await tx.contributionActActlet.createMany({ data: ticks.map((t) => ({ ...t, actletId: id })), skipDuplicates: true });
+      await tx.contributionActMediaActlet.createMany({ data: marksBoth.map((m) => ({ ...m, actletId: id })), skipDuplicates: true });
+    }
+    fromBoth = marksBoth.length;
+    await tx.intensityActlet.delete({ where: { id: both.id } });
+  }
+  return { points, anal, both, fromBoth };
 }

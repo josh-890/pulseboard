@@ -409,6 +409,12 @@ A step-up of the same action is an **actlet**, unless it crosses a boundary; a d
 **Exhibiting** (2026-11-30, was "Flaunting"; 2026-12-04):
 The presentation step above Showing: she is *into it* — visible engagement in being seen (delight, but not only), shown by behaviour and expression, never by how wide the pose is.
 
+**Playing** (2026-12-05, round 5):
+Playful touch at the genitals — fingers at the lips, clit or anus, a toy or object *against* them; teasing. Solo 3, Partner 4 (a partner's hand or toy at her, or hers at theirs; with the mouth it is Cunnilingus). Dividing lines on the Hand ladder: only *at* it → Playing · spreads it with the hands → Unfolding · something goes in → Insertion · visible pleasure → Stimulation. _Avoid_: toying, teasing as act names (they are its search words).
+
+**Means** (2026-12-05):
+The actlet group saying what is used — one per photo, "—" allowed: Finger(s) / 1–2 fingers ±0 · 3+ fingers · Toy ±0 · Large toy · Everyday object · Absurd object. Each implies its Composer tags (fingering, sex-toy, object-insertion).
+
 **Subject** (2026-12-04):
 What the camera is about in an act, per ladder: a region (Display), the opening (Hand, Body limit), the action or its result (Stimulation, Partner sex, Disgust, Finish). Ladders without one carry no presentation.
 

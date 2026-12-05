@@ -492,3 +492,24 @@ descriptors), Kids-in-Mind / SafeSearch (separate axes), NudeNet / Rekognition (
 Schema: `IntensityLadder.presentation / presentationMatrix / exposureAnchors`, `IntensityAct.exposureAnchors`,
 `ContributionActMedia.exposure / details / exposureChecked` (migration `20261204090000_intensity_presentation`). The
 same math in TS (`presentationPoints`, lib/intensity-presentation.ts) and SQL (`presentationSql` in tag-predicates).
+
+## Amendment 2026-12-05 — Playing and the plain means (grilling round 5)
+
+A gap check of the acts by *what she touches* × *why* found three gaps the user confirmed: playful touch at the
+genitals (Solo), the same with a partner, and the plain means on Insertion / Stimulation (toy at the mouth and a toy
+inside but playful are not gaps).
+
+- **Playing** is its own act (Rule A: touching the genitals enters boundary 3, Active Self-Manipulation) on the Hand
+  ladder, so Region and the Hand Exposure × Details table come with it. Solo **3** (with Unfolding), Partner **4**
+  (with Light Petting and Unfolding; sides ±0, Woman ±0 / Man +0.5; hand or toy only — the mouth is Cunnilingus).
+  Means: Finger(s) ±0 · Toy ±0 · Everyday object +0.5 · Absurd object +0.5. Search words in its description: toying,
+  teasing, touching herself, playing with herself, toy against.
+- **Insertion rises** — Solo 3 → **3.5** (with Stimulation; boundary = entry, not dominance), Partner 4 → **4.5**
+  (with Opening): something going in goes further than playing at it. Every Insertion tick gains 0.5.
+- **The plain means**: Insertion and Stimulation (Solo + Partner) gain **1–2 fingers ±0** and **Toy ±0** in the Means
+  group beside the step-ups (3+ fingers, Large toy, Everyday object, Absurd object); one per photo, "—" stays allowed.
+  Means actlets imply Composer tags — 1–2 / 3+ fingers → fingering, Toy → sex-toy, objects on Insertion →
+  object-insertion — so rating also tags.
+- Applied by `scripts/intensity-playing.ts` (dry run → report, `--apply`); the Region step of the presentation
+  migration is shared as `ensureRegionGroup`.
+
