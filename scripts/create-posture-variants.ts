@@ -168,6 +168,28 @@ const SPECS: Record<string, Spec[]> = {
     front("holding-own-leg", (b) =>
       merge(limbs(b, "Hip", { l: { Knee: [0.01, -0.15], Ankle: [0.02, -0.03] }, depth: { lThigh: 2, lShin: 2 } }, UPRIGHT), limbs(b, "Shoulder", { l: { Elbow: [0.06, 0.14], Wrist: [-0.02, 0.17] }, depth: { lForearm: 2 } }, UPRIGHT)),
     ),
+    // On the floor (2026-12-06): the block goes, the hips sit on the floor line
+    front("v-legs", () => ({
+      shift: [0, 0.27],
+      joints: { lKnee: [0.22, 0.72], lAnkle: [0.37, 0.54], rKnee: [-0.22, 0.72], rAnkle: [-0.37, 0.54] },
+      props: [{ kind: "line", a: [-0.5, 0.95], b: [0.5, 0.95] }],
+    })),
+    front("split", () => ({
+      shift: [0, 0.27],
+      joints: { lKnee: [0.3, 0.9], lAnkle: [0.53, 0.9], rKnee: [-0.3, 0.9], rAnkle: [-0.53, 0.9] },
+      props: [{ kind: "line", a: [-0.6, 0.95], b: [0.6, 0.95] }],
+    })),
+    side("legs-up", () => ({
+      shift: [0, 0.27],
+      lean: -20,
+      joints: { lKnee: [0.14, 0.72], lAnkle: [0.27, 0.53], rKnee: [0.12, 0.73], rAnkle: [0.25, 0.54] },
+      props: [{ kind: "line", a: [-0.4, 0.93], b: [0.5, 0.93] }],
+    })),
+    side("legs-out", () => ({
+      shift: [0, 0.27],
+      joints: { lKnee: [0.24, 0.9], rKnee: [0.22, 0.9], lAnkle: [0.46, 0.9], rAnkle: [0.44, 0.9] },
+      props: [{ kind: "line", a: [-0.4, 0.93], b: [0.6, 0.93] }],
+    })),
     // Knees and Feet (side)
     side("knee-up", () => ({ joints: { lKnee: [0.14, 0.42], lAnkle: [0.13, 0.64] } })),
     side("knees-up", () => ({ joints: { lKnee: [0.14, 0.42], lAnkle: [0.13, 0.64], rKnee: [0.12, 0.43], rAnkle: [0.11, 0.65] } })),
@@ -223,9 +245,16 @@ const SPECS: Record<string, Spec[]> = {
     legs("crossed-ankles", { l: { Knee: [-0.03, 0.23], Ankle: [-0.1, 0.45] }, r: { Knee: [0.03, 0.23], Ankle: [0.1, 0.45] }, depth: { lShin: 2 } }, LYING),
     legs("knees-together-feet-apart", both({ Knee: [-0.055, 0.23], Ankle: [0.05, 0.45] }), LYING),
     legs("knees-apart-feet-together", both({ Knee: [0.15, 0.17], Ankle: [-0.04, 0.38] }), LYING),
+    // Raised toward the camera (in front), spread in a V
+    legs("v-legs", both({ Knee: [0.16, 0.17], Ankle: [0.32, 0.34] }, { lThigh: 2, lShin: 2 }), LYING),
     ...upperLibrary(LYING, { pockets: true }),
     // Side view
     side("knee-up", () => ({ joints: { lKnee: [0.2, 0.66], lAnkle: [0.36, 0.85] } })),
+    side("legs-up", () => ({ joints: { lKnee: [0.05, 0.61], lAnkle: [0.06, 0.38], rKnee: [0.06, 0.62], rAnkle: [0.07, 0.39] } })),
+    // The plough: hips over the shoulders, legs over the head to the floor
+    side("legs-over-head", () => ({
+      joints: { lHip: [-0.25, 0.53], rHip: [-0.26, 0.54], spine: [-0.27, 0.69], lKnee: [-0.44, 0.5], lAnkle: [-0.62, 0.72], rKnee: [-0.45, 0.51], rAnkle: [-0.63, 0.73] },
+    })),
     side("knees-up", () => ({ joints: { lKnee: [0.2, 0.66], lAnkle: [0.36, 0.85], rKnee: [0.19, 0.67], rAnkle: [0.35, 0.86] } })),
     side("knees-to-chest", () => ({ joints: { lKnee: [-0.04, 0.62], lAnkle: [0.12, 0.62], rKnee: [-0.05, 0.63], rAnkle: [0.11, 0.63] } })),
     side("pointed-toes", () => ({ feet: true, joints: { lToe: [0.55, 0.85], rToe: [0.54, 0.86] } })),

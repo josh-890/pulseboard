@@ -201,4 +201,7 @@ contrapposto). The view is now resolved narrowest-first: the **value's** (`tag_d
 Feet from the side; knees-together-feet-apart, knees-apart-feet-together, pigeon-toed and contrapposto from the front.
 Variants drawn in a view their value no longer has are removed by the migration (knee-up, knees-up) and drawn
 again. Emphasis also reads the facet's name first (Leg position, Knees, Torso shape), then the section's.
+Later the same day legs-up, legs-out and legs-over-head were set to the side as well (migration
+`20261206200000_pose_view_floor_legs`); floor-sitting variants (v-legs, split, legs-up, legs-out under sitting) take
+the block away and set the hips on the floor line.
 
