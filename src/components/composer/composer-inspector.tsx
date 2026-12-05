@@ -7,6 +7,8 @@ import { cn } from "@/lib/utils";
 import {
   BASE_POSTURE_SECTION,
   basePostureIds,
+  poseEmphasisOf,
+  poseViewOf,
   contextsOf,
   facetCollapsed,
   facetView,
@@ -25,7 +27,6 @@ import { ComposerFacet } from "./composer-facet";
 import { ComposerShotRow } from "./composer-shot-row";
 import { pathStyle } from "./composer-path-style";
 import { PoseDeriveLauncher } from "./pose-derive-launcher";
-import { emphasisForSection } from "@/lib/pose-variant";
 
 export type ComposerInspectorProps = {
   catalog: ComposerCatalog;
@@ -214,9 +215,8 @@ export function ComposerInspector({
             .map((g) => facetView(catalog, contexts, g, draft))
             .filter((v) => v.shown.length + v.more.length > 0);
           if (views.length === 0) return null;
-          // Only sections drawn as variants follow the posture; the posture's own section shows its ★
-          const sectionBase = section.view && section.name.toLowerCase() !== BASE_POSTURE_SECTION.toLowerCase() ? poseBase : null;
-          const sectionView = section.view;
+          // Values drawn as variants follow the posture (their view: value, facet or section); the posture's own section shows its ★
+          const sectionBase = section.name.toLowerCase() !== BASE_POSTURE_SECTION.toLowerCase() ? poseBase : null;
           return (
             <section key={section.id} aria-label={section.name}>
               <h3 className="mb-1.5 text-xs font-semibold">{section.name}</h3>
@@ -244,8 +244,14 @@ export function ComposerInspector({
                     onShowMore={() => setMoreOpen((m) => add(m, view.groupId))}
                     onAdd={onAddValue ? (name) => onAddValue(view.groupId, name) : undefined}
                     poseBase={sectionBase}
+                    poseViewOf={(tagId) => poseViewOf(catalog, tagId)}
                     onDeriveVariant={
-                      sectionBase && sectionView ? (tagId) => setDeriving({ tagId, view: sectionView, emphasis: emphasisForSection(section.name) }) : undefined
+                      sectionBase
+                        ? (tagId) => {
+                            const view = poseViewOf(catalog, tagId);
+                            if (view) setDeriving({ tagId, view, emphasis: poseEmphasisOf(catalog, tagId) });
+                          }
+                        : undefined
                     }
                   />
                 ))}

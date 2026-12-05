@@ -3,11 +3,12 @@
 import { useState } from "react";
 import { Grid3x3, Loader2, LogOut, Plus } from "lucide-react";
 import { toast } from "sonner";
-import type { ComposerCatalog, ComposerPath, FacetChoice, RelevanceLevel } from "@/lib/composer";
+import { BASE_POSTURE_SECTION, type ComposerCatalog, type ComposerPath, type FacetChoice, type RelevanceLevel } from "@/lib/composer";
 import { DEFAULT_FRAMING, FRAMING } from "@/lib/tag-example";
 import type { SimpleActionResult } from "@/lib/types";
 import { createComposerValueAction, detachComposerFacetAction, updateComposerFacetAction } from "@/lib/actions/composer-manage-actions";
 import { ComposerSegmented } from "./composer-segmented";
+import { ComposerPoseView } from "./composer-pose-view";
 import { ComposerTextField } from "./composer-text-field";
 import { TILE_SHAPES } from "./composer-tile-shapes";
 
@@ -42,6 +43,9 @@ export function ComposerFacetPanel({ catalog, groupId, sectionId, path, call, pe
   const save = (data: Parameters<typeof updateComposerFacetAction>[1]) => call(() => updateComposerFacetAction(groupId, data));
   const base = FRAMING[path?.name ?? ""] ?? DEFAULT_FRAMING;
   const framing = group.framing ?? {};
+  const section = path?.sections.find((s) => s.id === sectionId) ?? null;
+  // Pose variants belong to the path that holds the Base posture section
+  const posePath = !!path?.sections.some((s) => s.name.toLowerCase() === BASE_POSTURE_SECTION.toLowerCase()) && section?.kind !== "MATRIX";
 
   /** "85" → 0.85; empty → inherit; anything else refused */
   const fraction = (text: string, what: string): number | null => {
@@ -92,6 +96,16 @@ export function ComposerFacetPanel({ catalog, groupId, sectionId, path, call, pe
           disabled={pending}
           testId="composer-facet-default"
         />
+        {posePath && (
+          <ComposerPoseView
+            value={group.view ?? null}
+            inherited={section?.view ?? null}
+            from="section"
+            disabled={pending}
+            onChange={(view) => void save({ view }).catch(() => {})}
+            testId="composer-facet-view"
+          />
+        )}
       </div>
 
       <button

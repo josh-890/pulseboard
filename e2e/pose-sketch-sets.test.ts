@@ -171,3 +171,21 @@ test("a section's view is set in its panel", async ({ page }) => {
   await view.getByRole("radio", { name: "From the side" }).click();
   await expect.poll(async () => (await db.query(`SELECT view FROM composer_section WHERE id = $1`, [SEC_LEGS])).rows[0].view, { timeout: 30_000 }).toBe("side");
 });
+
+test("a facet's and a value's view override the section's", async ({ page }) => {
+  await page.goto("/settings/catalogs/composer");
+  const pick = (kind: string, name: string) => page.locator(`[data-testid="composer-tree-${kind}"][data-name="${name}"]`).getByTestId("composer-tree-select").click();
+  await pick("path", PATH);
+  await pick("section", "Legs");
+  await pick("facet", `Leg position ${RUN}`);
+  const facetView = page.getByTestId("composer-facet-view");
+  await expect(facetView.getByRole("radio", { name: /As section/ })).toHaveAttribute("aria-checked", "true");
+  await facetView.getByRole("radio", { name: "From the front" }).click();
+  await expect.poll(async () => (await db.query(`SELECT "composerView" FROM tag_group WHERE id = $1`, [G_LEGS])).rows[0].composerView, { timeout: 30_000 }).toBe("front");
+
+  await pick("value", CROSS);
+  const valueView = page.getByTestId("composer-value-view");
+  await expect(valueView.getByRole("radio", { name: /As facet \(front\)/ })).toHaveAttribute("aria-checked", "true", { timeout: 30_000 });
+  await valueView.getByRole("radio", { name: "Off" }).click();
+  await expect.poll(async () => (await db.query(`SELECT "composerView" FROM tag_definition WHERE id = $1`, [CROSS])).rows[0].composerView, { timeout: 30_000 }).toBe("none");
+});

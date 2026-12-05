@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { poseVariantSlots, sectionOfTag, suggestBaseFrom, type ComposerCatalog, type ComposerTag } from "@/lib/composer";
+import { poseEmphasisOf, poseVariantSlots, poseViewOf, sectionOfTag, suggestBaseFrom, type ComposerCatalog, type ComposerTag } from "@/lib/composer";
 
 // A pose sketch's group proposed from the tags it illustrates (2026-12-05)
 describe("suggestBaseFrom", () => {
@@ -59,6 +59,28 @@ describe("poseVariantSlots", () => {
 
   it("side: not the Base posture section itself, and no section without a view", () => {
     expect(poseVariantSlots(catalog, "sitting", "side").map((s) => s.section.name)).toEqual(["Torso"]);
+  });
+
+  it("the narrowest view wins: value, else facet, else section", () => {
+    const c: ComposerCatalog = {
+      ...catalog,
+      groups: { ...catalog.groups, "g-legs": { ...catalog.groups["g-legs"], view: "side" } },
+      tags: { ...catalog.tags, "legs-apart": { ...catalog.tags["legs-apart"], view: "front" }, "leaning-back": { ...catalog.tags["leaning-back"], view: "none" } },
+    };
+    expect(poseViewOf(catalog, "legs-apart")).toBe("front");
+    expect(poseViewOf(c, "legs-apart")).toBe("front");
+    expect(poseViewOf(c, "standing-on-one-leg")).toBe("side");
+    expect(poseViewOf(c, "leaning-back")).toBeNull();
+    expect(poseViewOf(c, "seiza")).toBeNull();
+    // Placeholders follow: under standing, the side view now holds the facet's other value
+    expect(poseVariantSlots(c, "standing", "side").map((s) => [s.section.name, s.tagIds])).toEqual([["Legs", ["standing-on-one-leg"]]]);
+    expect(poseVariantSlots(c, "standing", "front").map((s) => [s.section.name, s.tagIds])).toEqual([["Legs", ["legs-apart"]]]);
+  });
+
+  it("emphasis from the facet's name, else the section's", () => {
+    const c: ComposerCatalog = { ...catalog, groups: { ...catalog.groups, "g-torso": { ...catalog.groups["g-torso"], name: "Knees" } } };
+    expect(poseEmphasisOf(catalog, "leaning-back")).toEqual(["torso"]);
+    expect(poseEmphasisOf(c, "leaning-back")).toEqual(["lLeg", "rLeg"]);
   });
 
   it("the section of a tag", () => {

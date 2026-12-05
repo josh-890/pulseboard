@@ -18,9 +18,8 @@ import {
   undismissPoseVariantAction,
   updatePoseSketchAction,
 } from "@/lib/actions/pose-sketch-actions";
-import { basePostureIds, poseVariantSlots, sectionOfTag, type ComposerCatalog } from "@/lib/composer";
+import { basePostureIds, poseEmphasisOf, poseVariantSlots, type ComposerCatalog } from "@/lib/composer";
 import type { PoseView } from "@/lib/pose-figure";
-import { emphasisForSection } from "@/lib/pose-variant";
 import type { PoseSketchRow } from "@/lib/services/pose-sketch-service";
 import { ComposerSegmented } from "./composer-segmented";
 
@@ -80,7 +79,7 @@ export function ComposerSketches({ catalog, onChanged }: ComposerSketchesProps) 
     (s: PoseSketchRow): string[] => {
       const t = s.tags[0];
       if (!t) return [];
-      return t.emphasisManual ? t.emphasis : emphasisForSection(sectionOfTag(catalog, t.id)?.name);
+      return t.emphasisManual ? t.emphasis : poseEmphasisOf(catalog, t.id);
     },
     [catalog],
   );
@@ -261,6 +260,18 @@ export function ComposerSketches({ catalog, onChanged }: ComposerSketchesProps) 
           )}
         </ul>
         {base &&
+          (() => {
+            // Variants whose value is no longer drawn in this view (its view changed since)
+            const inSlots = new Set(slots.flatMap((x) => x.tagIds));
+            const other = variants.filter((v) => !v.tags.some((t) => inSlots.has(t.id)) && matches(v));
+            return other.length > 0 ? (
+              <div className="space-y-1" data-testid="composer-sketch-variants" data-section="Other">
+                <h5 className="text-[11px] font-medium text-muted-foreground">Other — values now drawn in another view, or without a section</h5>
+                <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-6 xl:grid-cols-8">{other.map((v) => card(v, undefined, true))}</ul>
+              </div>
+            ) : null;
+          })()}
+        {base &&
           slots.map(({ section, tagIds }) => {
             const own = variants.filter((v) => v.tags.some((t) => tagIds.includes(t.id)) && matches(v));
             const open = tagIds.filter((id) => !drawn.has(id) && (showHidden || !hidden.has(id)));
@@ -305,7 +316,7 @@ export function ComposerSketches({ catalog, onChanged }: ComposerSketchesProps) 
                               size="sm"
                               variant="outline"
                               className="h-7 justify-start px-1.5 text-xs"
-                              onClick={() => setTracing({ kind: "variant", parent: base, tagId, tagName: name, emphasis: emphasisForSection(section.name) })}
+                              onClick={() => setTracing({ kind: "variant", parent: base, tagId, tagName: name, emphasis: poseEmphasisOf(catalog, tagId) })}
                               data-testid="composer-sketch-derive"
                             >
                               <GitFork size={12} aria-hidden="true" />

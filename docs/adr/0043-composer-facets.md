@@ -194,3 +194,11 @@ together) were hard to compare.
 **Not now** (noted): a composite figure of several chosen refinements; greying out "doesn't fit" tiles in the
 Composer; a back view.
 
+**Addendum (same day) — the view per facet and per value.** The section was too coarse: Knees, Feet and Torso shape
+each hold values of both planes (knee-up vs knees-together-feet-apart, tiptoes vs pigeon-toed, slouching vs
+contrapposto). The view is now resolved narrowest-first: the **value's** (`tag_definition.composerView`), else the
+**facet's** (`tag_group.composerView`), else the section's; `none` = no variants, null = inherit. Seeded: Knees and
+Feet from the side; knees-together-feet-apart, knees-apart-feet-together, pigeon-toed and contrapposto from the front.
+Variants drawn in a view their value no longer has are removed by the migration (knee-up, knees-up) and drawn
+again. Emphasis also reads the facet's name first (Leg position, Knees, Torso shape), then the section's.
+

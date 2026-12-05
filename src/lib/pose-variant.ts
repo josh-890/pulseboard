@@ -228,6 +228,9 @@ export function resetPart(v: PoseVariant, part: Part): PoseVariant {
 /** The parts a section's values differ in — emphasised on their tiles (2026-12-06) */
 const SECTION_EMPHASIS: Record<string, BodyPart[]> = {
   legs: ["lLeg", "rLeg"],
+  "leg position": ["lLeg", "rLeg"],
+  "torso lean": ["torso"],
+  "torso shape": ["torso"],
   knees: ["lLeg", "rLeg"],
   feet: ["lLeg", "rLeg"],
   arms: ["lArm", "rArm"],
@@ -236,6 +239,7 @@ const SECTION_EMPHASIS: Record<string, BodyPart[]> = {
   torso: ["torso"],
 };
 
+/** By a facet's or section's name (Legs, Knees, Torso shape …) */
 export function emphasisForSection(sectionName: string | null | undefined): BodyPart[] {
   return SECTION_EMPHASIS[(sectionName ?? "").toLowerCase()] ?? [];
 }

@@ -1,4 +1,5 @@
 import type { PoseFigure, PoseView } from "@/lib/pose-figure";
+import { emphasisForSection, type BodyPart } from "@/lib/pose-variant";
 // The Tag Composer's rules (ADR-0042) — pure and client-safe: what a tile click
 // does to the draft, which refinements a chosen base posture opens, what is
 // implied, what the next photo is offered, and how a state × garment combination
@@ -23,6 +24,8 @@ export type ComposerTag = {
   poseEmphasis?: string[];
   /** Per Base posture id: the sketch drawn when that posture is chosen (2026-12-06) */
   poseByBase?: Record<string, { figure: PoseFigure; emphasis: string[] }>;
+  /** The view of its pose variants, set on the value; null = its facet's (2026-12-06) */
+  view?: PoseViewSetting | null;
   /** A region linked to the body-region catalogue — the Detail bridge offers marks there */
   region?: boolean;
 };
@@ -40,7 +43,12 @@ export type ComposerGroup = {
   defaultLevel?: RelevanceLevel;
   /** Example framing for this facet, overriding the path's rule */
   framing?: { fill?: number | null; top?: number | null; tileAspect?: string | null };
+  /** The view of its values' pose variants; null = the section's (2026-12-06) */
+  view?: PoseViewSetting | null;
 };
+
+/** A view set on a facet or value: a view, or "none" (no variants) */
+export type PoseViewSetting = PoseView | "none";
 
 export type ComposerSection = {
   id: string;
@@ -635,15 +643,34 @@ export function poseVariantSlots(catalog: ComposerCatalog, baseTagId: string, vi
   if (!path) return [];
   const contexts = contextsOf(catalog, [baseTagId]);
   return path.sections
-    .filter((s) => s.kind !== "MATRIX" && s.view === view && s.name.toLowerCase() !== BASE_POSTURE_SECTION.toLowerCase())
+    .filter((s) => s.kind !== "MATRIX" && s.name.toLowerCase() !== BASE_POSTURE_SECTION.toLowerCase())
     .map((section) => ({
       section,
       tagIds: section.groupIds.flatMap((g) => {
         const v = facetView(catalog, contexts, g);
-        return [...v.shown, ...v.more];
+        return [...v.shown, ...v.more].filter((id) => poseViewOf(catalog, id) === view);
       }),
     }))
     .filter((x) => x.tagIds.length > 0);
+}
+
+/**
+ * The view a value's pose variants are drawn in (2026-12-06): the narrowest set — the value's,
+ * else its facet's, else its section's; null = no variants.
+ */
+export function poseViewOf(catalog: ComposerCatalog, tagId: string): PoseView | null {
+  const tag = catalog.tags[tagId];
+  if (!tag) return null;
+  const set = tag.view ?? catalog.groups[tag.groupId]?.view ?? sectionOfTag(catalog, tagId)?.view ?? null;
+  return set === "front" || set === "side" ? set : null;
+}
+
+/** The parts a value's tiles stress: from its facet's name, else its section's */
+export function poseEmphasisOf(catalog: ComposerCatalog, tagId: string): BodyPart[] {
+  const tag = catalog.tags[tagId];
+  if (!tag) return [];
+  const byFacet = emphasisForSection(catalog.groups[tag.groupId]?.name);
+  return byFacet.length ? byFacet : emphasisForSection(sectionOfTag(catalog, tagId)?.name);
 }
 
 /** A sketch's group proposed from its tags: the first that is a Base posture or lies under one (seiza → kneeling) */

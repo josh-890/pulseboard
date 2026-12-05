@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { ExternalLink } from "lucide-react";
-import { basePostureIds, sectionOfTag, type ComposerCatalog } from "@/lib/composer";
+import { BASE_POSTURE_SECTION, basePostureIds, poseEmphasisOf, sectionOfTag, type ComposerCatalog } from "@/lib/composer";
 import { BODY_REGIONS } from "@/lib/constants/body-regions";
 import type { SimpleActionResult } from "@/lib/types";
 import { updateComposerValueAction } from "@/lib/actions/composer-manage-actions";
 import { ComposerTextField } from "./composer-text-field";
 import { ComposerDrawingUpload } from "./composer-drawing-upload";
 import { ComposerValueSketches } from "./composer-value-sketches";
+import { ComposerPoseView } from "./composer-pose-view";
 import { ComposerValueRelations } from "./composer-value-relations";
 
 export type ComposerValuePanelProps = {
@@ -34,6 +35,13 @@ export function ComposerValuePanel({ catalog, tagId, usage, regionCatalogId, con
   const save = (data: Parameters<typeof updateComposerValueAction>[1]) => call(() => updateComposerValueAction(tagId, data));
   // The region link is offered in a facet that has one already, or is called Region
   const regional = /region/i.test(group?.name ?? "") || (group?.tagIds ?? []).some((t) => catalog.tags[t]?.region);
+  // Pose variants: values of the path holding the Base posture section, not the postures themselves
+  const section = sectionOfTag(catalog, tagId);
+  const posePath = catalog.paths.find((p) => p.sections.some((s) => s.id === section?.id));
+  const poseValue =
+    !!posePath?.sections.some((s) => s.name.toLowerCase() === BASE_POSTURE_SECTION.toLowerCase()) &&
+    section?.kind !== "MATRIX" &&
+    section?.name.toLowerCase() !== BASE_POSTURE_SECTION.toLowerCase();
 
   return (
     <div className="space-y-5" data-testid="composer-panel-value">
@@ -83,11 +91,23 @@ export function ComposerValuePanel({ catalog, tagId, usage, regionCatalogId, con
         </label>
       )}
 
+      {poseValue && (
+        <ComposerPoseView
+          value={tag.view ?? null}
+          inherited={group?.view ?? section?.view ?? null}
+          from={group?.view ? "facet" : "section"}
+          disabled={pending}
+          onChange={(view) => void save({ view }).catch(() => {})}
+          testId="composer-value-view"
+        />
+      )}
+
       <ComposerValueSketches
         tagId={tagId}
         tagName={tag.name}
         baseNames={Object.fromEntries(basePostureIds(catalog).map((id) => [id, catalog.tags[id]?.name ?? id]))}
-        sectionName={sectionOfTag(catalog, tagId)?.name ?? null}
+        autoEmphasis={poseEmphasisOf(catalog, tagId)}
+        autoLabel={catalog.groups[tag.groupId]?.name ?? null}
         onChanged={onRefresh}
       />
 

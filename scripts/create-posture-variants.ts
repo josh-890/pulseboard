@@ -46,6 +46,8 @@ type Edit = {
   joints?: TJ;
   depth?: Record<string, Level>;
   props?: { kind: Prop["kind"]; a: V2; b: V2 }[];
+  /** Switch the feet on (toes) */
+  feet?: boolean;
 };
 type Spec = { tag: string; view: PoseView; edit: (b: Base) => Edit };
 type Base = { j: Record<JointName, V2>; props: { kind: Prop["kind"]; a: V2; b: V2 }[] };
@@ -159,8 +161,6 @@ const SPECS: Record<string, Spec[]> = {
     legs("crossed-legs", { l: { Knee: [-0.1, -0.03], Ankle: [-0.17, 0.17] }, depth: { lThigh: 2, lShin: 2 } }),
     legs("crossed-ankles", { l: { Knee: [0.005, 0.015], Ankle: [-0.11, 0.28] }, r: { Knee: [-0.005, 0.015], Ankle: [0.11, 0.28] }, depth: { lShin: 2 } }),
     legs("legs-to-one-side", { l: { Knee: [0.005, 0.015], Ankle: [0.17, 0.25] }, r: { Knee: [0.005, 0.015], Ankle: [0.17, 0.27] } }),
-    legs("knee-up", { l: { Knee: [0.01, -0.15], Ankle: [0.02, -0.03] }, depth: { lThigh: 2, lShin: 2 } }),
-    legs("knees-up", both({ Knee: [0.01, -0.15], Ankle: [0.02, -0.03] }, { lThigh: 2, lShin: 2 })),
     legs("knees-together-feet-apart", both({ Knee: [-0.03, 0.015], Ankle: [0.08, 0.27] })),
     legs("knees-apart-feet-together", both({ Knee: [0.11, -0.01], Ankle: [-0.04, 0.27] })),
     ...upperLibrary(UPRIGHT, { pockets: true }),
@@ -168,6 +168,17 @@ const SPECS: Record<string, Spec[]> = {
     front("holding-own-leg", (b) =>
       merge(limbs(b, "Hip", { l: { Knee: [0.01, -0.15], Ankle: [0.02, -0.03] }, depth: { lThigh: 2, lShin: 2 } }, UPRIGHT), limbs(b, "Shoulder", { l: { Elbow: [0.06, 0.14], Wrist: [-0.02, 0.17] }, depth: { lForearm: 2 } }, UPRIGHT)),
     ),
+    // Knees and Feet (side)
+    side("knee-up", () => ({ joints: { lKnee: [0.14, 0.42], lAnkle: [0.13, 0.64] } })),
+    side("knees-up", () => ({ joints: { lKnee: [0.14, 0.42], lAnkle: [0.13, 0.64], rKnee: [0.12, 0.43], rAnkle: [0.11, 0.65] } })),
+    side("knees-to-chest", () => ({
+      joints: { lKnee: [0.1, 0.38], lAnkle: [0.13, 0.62], rKnee: [0.08, 0.39], rAnkle: [0.11, 0.63], lElbow: [0.14, 0.5], lWrist: [0.18, 0.42], rElbow: [0.12, 0.5], rWrist: [0.16, 0.43] },
+    })),
+    side("tiptoes", () => ({ feet: true, joints: { lToe: [0.27, 0.95], rToe: [0.25, 0.95] } })),
+    side("pointed-toes", () => ({
+      feet: true,
+      joints: { lKnee: [0.23, 0.64], lAnkle: [0.45, 0.66], lToe: [0.53, 0.69], rKnee: [0.21, 0.64], rAnkle: [0.43, 0.66], rToe: [0.51, 0.69] },
+    })),
     // Seat (side)
     side("raised-seat", () => ({})),
     side("on-floor", () => ({
@@ -194,10 +205,10 @@ const SPECS: Record<string, Spec[]> = {
     legs("legs-together", both({ Knee: [-0.04, 0.24], Ankle: [-0.035, 0.255] })),
     legs("legs-apart", both({ Knee: [0.08, 0.22], Ankle: [0.085, 0.235] })),
     legs("spread-legs", both({ Knee: [0.18, 0.18], Ankle: [0.185, 0.195] })),
-    legs("knee-up", { l: { Knee: [0.005, 0.015], Ankle: [0.01, 0.255] }, depth: { lThigh: 2, lShin: 2 } }),
     legs("knees-together-feet-apart", both({ Knee: [-0.04, 0.24], Ankle: [0.08, 0.25] }, { lShin: -1 })),
     legs("knees-apart-feet-together", both({ Knee: [0.08, 0.22], Ankle: [-0.05, 0.25] }, { lShin: -1 })),
     ...upperLibrary(UPRIGHT, { pockets: true }),
+    side("knee-up", () => ({ joints: { lKnee: [0.24, 0.69], lAnkle: [0.25, 0.92] } })),
     side("arm-support", () => ({ lean: 60, joints: { lElbow: [0.3, 0.68], lWrist: [0.31, 0.84], rElbow: [0.28, 0.68], rWrist: [0.29, 0.84] } })),
     side("head-on-ground", () => ({ lean: 105, joints: { lElbow: [0.22, 0.9], lWrist: [0.4, 0.92], rElbow: [0.2, 0.9], rWrist: [0.38, 0.92] } })),
     ...TORSO_TURNS({ forward: 20, over: 70, back: -15, recline: -35, bentBack: -70 }),
@@ -214,6 +225,10 @@ const SPECS: Record<string, Spec[]> = {
     legs("knees-apart-feet-together", both({ Knee: [0.15, 0.17], Ankle: [-0.04, 0.38] }), LYING),
     ...upperLibrary(LYING, { pockets: true }),
     // Side view
+    side("knee-up", () => ({ joints: { lKnee: [0.2, 0.66], lAnkle: [0.36, 0.85] } })),
+    side("knees-up", () => ({ joints: { lKnee: [0.2, 0.66], lAnkle: [0.36, 0.85], rKnee: [0.19, 0.67], rAnkle: [0.35, 0.86] } })),
+    side("knees-to-chest", () => ({ joints: { lKnee: [-0.04, 0.62], lAnkle: [0.12, 0.62], rKnee: [-0.05, 0.63], rAnkle: [0.11, 0.63] } })),
+    side("pointed-toes", () => ({ feet: true, joints: { lToe: [0.55, 0.85], rToe: [0.54, 0.86] } })),
     side("reclining", () => ({ lean: 25, joints: { lElbow: [-0.24, 0.88], lWrist: [-0.1, 0.88], rElbow: [-0.25, 0.88], rWrist: [-0.11, 0.88] } })),
     side("arm-support", () => ({ lean: 45, joints: { lElbow: [-0.18, 0.75], lWrist: [-0.17, 0.89], rElbow: [-0.19, 0.75], rWrist: [-0.18, 0.89] } })),
     side("head-rest", () => ({ lean: 15, joints: { lElbow: [-0.3, 0.88], lWrist: [-0.36, 0.74] }, depth: { lUpperArm: 2, lForearm: 2 } })),
@@ -227,6 +242,7 @@ const SPECS: Record<string, Spec[]> = {
     legs("knees-apart-feet-together", both({ Knee: [0.23, -0.1], Ankle: [-0.02, 0.18] })),
     ...upperLibrary(UPRIGHT),
     front("hands-on-own-knees", (b) => limbs(b, "Shoulder", both({ Elbow: [0.12, 0.14], Wrist: [0.2, 0.22] }), UPRIGHT)),
+    side("tiptoes", () => ({ feet: true, joints: { lToe: [0.19, 0.92], rToe: [0.17, 0.93] } })),
     side("leaning-forward", () => ({ lean: 15 })),
     side("bent-over", () => ({ lean: 45 })),
     side("leaning-back", () => ({ lean: -25 })),
@@ -266,11 +282,18 @@ const SPECS: Record<string, Spec[]> = {
     legs("v-legs", both({ Knee: [0.1, 0.21], Ankle: [0.2, 0.41] }), INVERTED),
     legs("split", both({ Knee: [0.22, 0.04], Ankle: [0.44, 0.06] }), INVERTED),
     legs("crossed-legs", { l: { Knee: [-0.12, 0.22], Ankle: [-0.16, 0.45] }, r: { Knee: [0.02, 0.23], Ankle: [0.07, 0.45] }, depth: { lThigh: 2, lShin: 2 } }, INVERTED),
-    legs("knee-up", { l: { Knee: [0.1, 0.18], Ankle: [0.11, -0.04] } }, INVERTED),
     legs("knees-apart-feet-together", both({ Knee: [0.15, 0.17], Ankle: [-0.04, 0.38] }), INVERTED),
     side("arched-back", (b) => ({ joints: { spine: add(b.j.spine, [-0.05, 0]) } })),
+    side("knee-up", () => ({ joints: { lKnee: [0.11, 0.21], lAnkle: [0, 0.2] } })),
   ],
 };
+
+/** The value's view as the Composer has it: the value's, else its facet's, else its section's (null = none) */
+const VIEW_SQL = `SELECT COALESCE(t."composerView", g."composerView", c.view) AS view
+  FROM tag_definition t JOIN tag_group g ON g.id = t."groupId"
+  JOIN composer_section_group sg ON sg."groupId" = g.id JOIN composer_section c ON c.id = sg."sectionId"
+ WHERE t.id = $1 LIMIT 1`;
+
 
 // ─── Applying an edit ───────────────────────────────────────────────────────
 
@@ -315,6 +338,7 @@ function apply_(fig: PoseFigure, e: Edit): PoseFigure {
     for (const [k, p] of Object.entries(e.joints)) joints[k as JointName] = toFig(f, p as V2);
     f = { ...f, joints };
   }
+  if (e.feet) f = { ...f, details: { ...f.details, feet: true } };
   if (e.depth && Object.keys(e.depth).length) f = { ...f, depth: { ...f.depth, ...e.depth } };
   if (e.props) f = { ...f, props: e.props.map((p) => ({ kind: p.kind, a: toFig(f, p.a), b: toFig(f, p.b) })) };
   return f;
@@ -360,6 +384,11 @@ async function main() {
         ]);
         if (has.rowCount) {
           lines.push(`  ${spec.tag}: already drawn — left alone`);
+          continue;
+        }
+        const view = (await db.query<{ view: string | null }>(VIEW_SQL, [tag])).rows[0]?.view ?? null;
+        if (view !== spec.view) {
+          lines.push(`  ${spec.tag}: drawn ${view ?? "without variants"} in the Composer, not ${spec.view} — skipped`);
           continue;
         }
         const variant = diffVariant(base.figure, apply_(base.figure, spec.edit(baseOf(base.figure))));

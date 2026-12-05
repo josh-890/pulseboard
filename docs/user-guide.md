@@ -1550,8 +1550,12 @@ selected photo), or from the viewer's toolbar (the shapes icon) — on xpulse.
   rest follows the base sketch, also when you correct it later. The value's photos can lie
   underneath for reference. **Doesn't fit** hides a placeholder for that posture (**Show hidden
   placeholders** brings it back). A base sketch with variants can only be deleted after **detaching**
-  them (they become free sketches). Which view a section's variants are drawn in is set on the
-  section: **Pose variants drawn** Off / From the side / From the front. In the Composer a value's
+  them (they become free sketches). Which view variants are drawn in is set on the section
+  (**Pose variants drawn** Off / From the side / From the front), and can be overridden on a facet
+  and on a single value (**As section** / **As facet** inherits) — the narrowest setting wins. Knees
+  and Feet are drawn from the side, with knees-together-feet-apart, knees-apart-feet-together,
+  pigeon-toed and contrapposto from the front. A variant whose value moved to another view shows
+  under **Other** until it is drawn again. In the Composer a value's
   tile draws its variant for the posture chosen on the photo; a small amber dot on a tile means it
   shows its ★ instead — click the dot to derive the variant. The parts a section is about (the legs
   for Legs) are drawn in blue; on a value's panel **Em** sets that emphasis by hand per sketch.

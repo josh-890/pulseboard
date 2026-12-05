@@ -29,6 +29,11 @@ export async function hasComposer(): Promise<boolean> {
   return (await prisma.composerPath.count()) > 0;
 }
 
+/** A stored view setting: front / side / none, anything else = inherit */
+export function asViewSetting(v: string | null): "front" | "side" | "none" | null {
+  return v === "front" || v === "side" || v === "none" ? v : null;
+}
+
 export async function getComposerCatalog(): Promise<ComposerCatalog> {
   const paths = await prisma.composerPath.findMany({
     orderBy: { sortOrder: "asc" },
@@ -50,6 +55,7 @@ export async function getComposerCatalog(): Promise<ComposerCatalog> {
         composerChoice: true,
         composerDefault: true,
         framingFill: true,
+        composerView: true,
         framingTop: true,
         tileAspect: true,
         tags: {
@@ -62,6 +68,7 @@ export async function getComposerCatalog(): Promise<ComposerCatalog> {
             parentId: true,
             drawingKey: true,
             regionCatalogId: true,
+            composerView: true,
             extraParents: { orderBy: { sortOrder: "asc" }, select: { parentId: true } },
           },
         },
@@ -84,6 +91,7 @@ export async function getComposerCatalog(): Promise<ComposerCatalog> {
         parentIds: [...(t.parentId ? [t.parentId] : []), ...t.extraParents.map((p) => p.parentId)],
         drawingUrl: t.drawingKey ? buildUrl(t.drawingKey) : null,
         region: !!t.regionCatalogId,
+        view: asViewSetting(t.composerView),
       };
 
   // The primary pose sketch of each tag is its figure on the tile (2026-12-05)
@@ -134,6 +142,7 @@ export async function getComposerCatalog(): Promise<ComposerCatalog> {
           defaultLevel: g.composerDefault,
           framing: { fill: g.framingFill, top: g.framingTop, tileAspect: g.tileAspect },
           tagIds: g.tags.map((t) => t.id),
+          view: asViewSetting(g.composerView),
         },
       ]),
     ),

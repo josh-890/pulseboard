@@ -2390,6 +2390,8 @@ model TagGroup {
   /// Composer facet choice (ADR-0043): ONE value per person (a pick replaces), or MANY.
   /// Separate from isExclusive, which is per photo — a duo may hold two values of a ONE facet.
   composerChoice   FacetChoice            @default(MANY)
+  /// The view its values' pose variants are drawn in: "front" | "side" | "none"; null = the section's
+  composerView     String?
   /// ADR-0043: the level where no context has a say (IMPOSSIBLE = asked only when a context asks)
   composerDefault  RelevanceLevel         @default(POSSIBLE)
   /// Example framing per facet (ADR-0043), overriding the path's rule; null = inherit
@@ -2453,6 +2455,8 @@ model TagDefinition {
   examples           TagExample[]
   /// A user-uploaded line drawing shown on the Composer tile (ADR-0043), a MinIO key
   drawingKey         String?
+  /// The view this value's pose variants are drawn in: "front" | "side" | "none"; null = its facet's
+  composerView       String?
   /// Pose sketches illustrating this tag (2026-12-05) — the primary one is drawn on its Composer tile
   poseSketchLinks    PoseSketchTag[]
   /// Pose sketches grouped under this Base posture value

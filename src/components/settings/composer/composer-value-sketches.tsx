@@ -15,7 +15,7 @@ import {
   setPrimaryPoseSketchAction,
   unlinkPoseSketchAction,
 } from "@/lib/actions/pose-sketch-actions";
-import { BODY_PARTS, emphasisForSection, type BodyPart } from "@/lib/pose-variant";
+import { BODY_PARTS, type BodyPart } from "@/lib/pose-variant";
 import type { PoseSketchRow } from "@/lib/services/pose-sketch-service";
 
 export type ComposerValueSketchesProps = {
@@ -23,8 +23,9 @@ export type ComposerValueSketchesProps = {
   tagName: string;
   /** Base posture names by id (the picker's search) */
   baseNames: Record<string, string>;
-  /** The value's Composer section — what its tiles emphasise unless set by hand */
-  sectionName?: string | null;
+  /** What its tiles emphasise unless set by hand (from its facet or section), and where that comes from */
+  autoEmphasis?: BodyPart[];
+  autoLabel?: string | null;
   /** After a change: refresh the page's data (the tile's figure) */
   onChanged: () => void;
 };
@@ -35,13 +36,13 @@ const PART_SHORT: Record<BodyPart, string> = { head: "Head", torso: "Torso", lAr
  * A value's pose sketches (2026-12-05): the library's sketches that illustrate it, ★ the
  * one on its tile; link one from the library, trace a new one on its photos, unlink.
  */
-export function ComposerValueSketches({ tagId, tagName, baseNames, sectionName, onChanged }: ComposerValueSketchesProps) {
+export function ComposerValueSketches({ tagId, tagName, baseNames, autoEmphasis = [], autoLabel, onChanged }: ComposerValueSketchesProps) {
   const [rows, setRows] = useState<PoseSketchRow[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [dialog, setDialog] = useState<"trace" | "pick" | null>(null);
   /** The sketch whose emphasis is being set */
   const [emphasisOpen, setEmphasisOpen] = useState<string | null>(null);
-  const auto = emphasisForSection(sectionName);
+  const auto = autoEmphasis;
   const linkOf = (s: PoseSketchRow) => s.tags.find((t) => t.id === tagId);
   const emphasisOf = (s: PoseSketchRow): BodyPart[] => {
     const l = linkOf(s);
@@ -157,7 +158,7 @@ export function ComposerValueSketches({ tagId, tagName, baseNames, sectionName, 
                     className="rounded-full px-1.5 text-[10px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline disabled:no-underline disabled:opacity-50"
                     data-testid="composer-value-sketch-emphasis-auto"
                   >
-                    Auto{sectionName ? ` (${sectionName})` : ""}
+                    Auto{autoLabel ? ` (${autoLabel})` : ""}
                   </button>
                 </span>
               )}

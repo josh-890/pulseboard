@@ -7,7 +7,7 @@ import { minioClient, getMinioBucket } from "@/lib/minio";
 import { BODY_REGIONS } from "@/lib/constants/body-regions";
 import { toTagName } from "@/lib/tag-names";
 import { createTagDefinition, reorderTagDefinitions, setExtraParents, updateTagDefinition } from "@/lib/services/tag-service";
-import { getComposerCatalog } from "@/lib/services/composer-service";
+import { asViewSetting, getComposerCatalog } from "@/lib/services/composer-service";
 import { reframeTagExamples } from "@/lib/services/tag-example-service";
 import type { ComposerCatalog, ComposerTag, FacetChoice, RelevanceLevel } from "@/lib/composer";
 
@@ -120,7 +120,13 @@ export type FacetPatch = {
   framingFill?: number | null;
   framingTop?: number | null;
   tileAspect?: string | null;
+  /** The view of its values' pose variants; null = the section's */
+  view?: "front" | "side" | "none" | null;
 };
+
+function assertViewSetting(v: string | null | undefined) {
+  if (v !== undefined && v !== null && v !== "front" && v !== "side" && v !== "none") throw new Error("A view is front, side or none");
+}
 
 export async function updateComposerFacet(groupId: string, data: FacetPatch): Promise<void> {
   await assertFacet(groupId);
@@ -128,6 +134,7 @@ export async function updateComposerFacet(groupId: string, data: FacetPatch): Pr
   if (data.framingTop !== undefined) assertFraction(data.framingTop, "The top margin", 0.5);
   if (data.framingFill === 0) throw new Error("The fill must be above 0");
   if (data.tileAspect) assertAspect(data.tileAspect);
+  assertViewSetting(data.view);
   await prisma.tagGroup.update({
     where: { id: groupId },
     data: {
@@ -136,6 +143,7 @@ export async function updateComposerFacet(groupId: string, data: FacetPatch): Pr
       framingFill: data.framingFill,
       framingTop: data.framingTop,
       tileAspect: data.tileAspect,
+      composerView: data.view,
     },
   });
   if (data.framingFill !== undefined || data.framingTop !== undefined || data.tileAspect !== undefined) {
@@ -270,6 +278,7 @@ async function composerTagOf(tagId: string): Promise<ComposerTag> {
       parentId: true,
       drawingKey: true,
       regionCatalogId: true,
+      composerView: true,
       extraParents: { orderBy: { sortOrder: "asc" }, select: { parentId: true } },
     },
   });
@@ -284,6 +293,7 @@ async function composerTagOf(tagId: string): Promise<ComposerTag> {
     poseFigure: fig?.primary?.figure ?? null,
     poseEmphasis: fig?.primary?.emphasis ?? [],
     poseByBase: fig?.byBase ?? {},
+    view: asViewSetting(t.composerView),
     region: !!t.regionCatalogId,
   };
 }
@@ -300,9 +310,11 @@ export async function createComposerValue(groupId: string, name: string, descrip
 
 export async function updateComposerValue(
   tagId: string,
-  data: { name?: string; description?: string | null; regionCatalogId?: string | null },
+  data: { name?: string; description?: string | null; regionCatalogId?: string | null; view?: "front" | "side" | "none" | null },
 ): Promise<void> {
   await assertValue(tagId);
+  assertViewSetting(data.view);
+  if (data.view !== undefined) await prisma.tagDefinition.update({ where: { id: tagId }, data: { composerView: data.view } });
   if (data.regionCatalogId) {
     if (!regionCatalogIdSet().has(data.regionCatalogId)) throw new Error(`Unknown body region "${data.regionCatalogId}"`);
   }

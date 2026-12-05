@@ -111,7 +111,7 @@ export async function reorderComposerAction(kind: ReorderKind, parentId: string 
 
 export async function updateComposerValueAction(
   tagId: string,
-  data: { name?: string; description?: string | null; regionCatalogId?: string | null },
+  data: { name?: string; description?: string | null; regionCatalogId?: string | null; view?: "front" | "side" | "none" | null },
 ): Promise<SimpleActionResult> {
   return run("save the value", () => updateComposerValue(tagId, data));
 }

@@ -61,7 +61,7 @@ const SPECS: Spec[] = [
   { tag: "leg-up", view: F, joints: { lKnee: [0.29, 0.5], lAnkle: [0.51, 0.48] } },
   { tag: "standing-on-one-leg", view: F, joints: { lKnee: [0.14, 0.7], lAnkle: [-0.02, 0.69], rKnee: [-0.05, 0.75], rAnkle: [-0.03, 0.97] }, depth: { lShin: -1 } },
   { tag: "standing-split", view: F, joints: { lKnee: [0.12, 0.3], lAnkle: [0.14, 0.08], rKnee: [-0.04, 0.75], rAnkle: [-0.02, 0.97] } },
-  { tag: "knee-up", view: F, joints: { lKnee: [0.17, 0.5], lAnkle: [0.18, 0.72], rKnee: [-0.05, 0.75], rAnkle: [-0.03, 0.97] } },
+  // Knees and Feet are drawn from the side (2026-12-06); the left / right ones stay front
   { tag: "knees-together-feet-apart", view: F, joints: both({ lKnee: [0.015, 0.75], lAnkle: [0.12, 0.97] }) },
   { tag: "knees-apart-feet-together", view: F, joints: both({ lKnee: [0.16, 0.73], lAnkle: [0.03, 0.97] }) },
   { tag: "pigeon-toed", view: F, feet: true, joints: both({ lKnee: [0.06, 0.75], lAnkle: [0.08, 0.97], lToe: [0.03, 1] }) },
@@ -100,6 +100,17 @@ const SPECS: Spec[] = [
     joints: { lKnee: [0.12, 0.3], lAnkle: [0.14, 0.08], rKnee: [-0.04, 0.75], rAnkle: [-0.02, 0.97], lElbow: [0.2, 0.08], lWrist: [0.14, 0.1] },
     depth: { lForearm: 2 },
   },
+  { tag: "contrapposto", view: F, torso: { lShoulder: [0.1, 0.19], rShoulder: [-0.1, 0.21], lHip: [0.07, 0.535], rHip: [-0.07, 0.505] }, joints: { lKnee: [0.05, 0.76], lAnkle: [0.02, 0.97], rKnee: [-0.06, 0.75], rAnkle: [-0.04, 0.97] } },
+  // ── Knees and Feet (side; facing right) ──
+  { tag: "knee-up", view: S, joints: { lKnee: [0.24, 0.5], lAnkle: [0.24, 0.72] } },
+  { tag: "tiptoes", view: S, feet: true, joints: { lToe: [0.05, 1.04], rToe: [0.03, 1.04] }, props: [{ kind: "line", a: [-0.3, 1.07], b: [0.3, 1.07] }] },
+  {
+    tag: "pointed-toes",
+    view: S,
+    feet: true,
+    joints: { lKnee: [0.08, 0.74], lAnkle: [0.15, 0.95], lToe: [0.2, 1.03], rToe: [0.08, 0.98] },
+    props: [{ kind: "line", a: [-0.3, 1.04], b: [0.35, 1.04] }],
+  },
   // ── Head (front) ──
   { tag: "head-tilt", view: F, joints: { head: [0.05, 0.065] } },
   // ── Torso (side; facing right) ──
@@ -130,6 +141,13 @@ const SPECS: Spec[] = [
 ];
 
 const DISMISS = ["split"];
+
+/** The value's view as the Composer has it: the value's, else its facet's, else its section's (null = none) */
+const VIEW_SQL = `SELECT COALESCE(t."composerView", g."composerView", c.view) AS view
+  FROM tag_definition t JOIN tag_group g ON g.id = t."groupId"
+  JOIN composer_section_group sg ON sg."groupId" = g.id JOIN composer_section c ON c.id = sg."sectionId"
+ WHERE t.id = $1 LIMIT 1`;
+
 
 /** Starting-pose space → the figure (poseTemplate: 0.8 high from 0.1, centred) */
 const at = (fig: PoseFigure, [dx, y]: [number, number]): Pt => [(0.5 * fig.aspect + dx * 0.8) / fig.aspect, 0.1 + y * 0.8];
@@ -191,6 +209,11 @@ async function main() {
       );
       if (has.rowCount) {
         report.push(`  ${spec.tag}: already drawn — left alone`);
+        continue;
+      }
+      const view = (await db.query<{ view: string | null }>(VIEW_SQL, [tag])).rows[0]?.view ?? null;
+      if (view !== spec.view) {
+        report.push(`  ${spec.tag}: drawn ${view ?? "without variants"} in the Composer, not ${spec.view} — skipped`);
         continue;
       }
       const variant = diffVariant(base.figure, edit(base.figure, spec));

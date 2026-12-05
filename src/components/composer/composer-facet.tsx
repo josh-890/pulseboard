@@ -31,6 +31,8 @@ export type ComposerFacetProps = {
   onAdd?: (name: string) => Promise<boolean>;
   /** The Base posture chosen — tiles draw their sketch for it (2026-12-06) */
   poseBase?: { id: string; name: string } | null;
+  /** A value's variant view; null = it gets no variants (its tile keeps its ★) */
+  poseViewOf?: (tagId: string) => "front" | "side" | null;
   onDeriveVariant?: (tagId: string) => void;
 };
 
@@ -41,7 +43,7 @@ export type ComposerFacetProps = {
  * outlined.
  */
 export const ComposerFacet = forwardRef<HTMLDivElement, ComposerFacetProps>(function ComposerFacet(
-  { catalog, view, chosen, tileState, style, onToggle, countOf, tileAspect, showName, collapsed, onReopen, focused, showMore, onShowMore, onAdd, poseBase, onDeriveVariant },
+  { catalog, view, chosen, tileState, style, onToggle, countOf, tileAspect, showName, collapsed, onReopen, focused, showMore, onShowMore, onAdd, poseBase, poseViewOf, onDeriveVariant },
   ref,
 ) {
   const [adding, setAdding] = useState<string | null>(null);
@@ -93,7 +95,7 @@ export const ComposerFacet = forwardRef<HTMLDivElement, ComposerFacetProps>(func
             count={countOf?.(id)}
             visual={visual}
             tileAspect={tileAspect}
-            poseBase={poseBase}
+            poseBase={poseBase && (!poseViewOf || poseViewOf(id)) ? poseBase : null}
             onDeriveVariant={onDeriveVariant}
           />
         ))}

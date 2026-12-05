@@ -356,7 +356,7 @@ export async function getTileFigures(tagIds?: string[]): Promise<Record<string, 
       isPrimary: true,
       emphasis: true,
       emphasisManual: true,
-      tag: { select: { groupId: true } },
+      tag: { select: { groupId: true, group: { select: { name: true } } } },
       sketch: { select: { kind: true, figure: true, baseTagId: true, parent: { select: { figure: true } } } },
     },
   });
@@ -369,7 +369,13 @@ export async function getTileFigures(tagIds?: string[]): Promise<Record<string, 
   for (const r of rows) {
     const f = figureOf(asKind(r.sketch.kind), r.sketch.figure, r.sketch.parent?.figure);
     if (!f) continue;
-    const emphasis = r.emphasisManual ? parseEmphasis(r.emphasis) : emphasisForSection(r.tag.groupId ? sectionOf.get(r.tag.groupId) : null);
+    // From the facet's name (Knees, Leg position …), else the section's (Legs)
+    const byFacet = emphasisForSection(r.tag.group?.name);
+    const emphasis = r.emphasisManual
+      ? parseEmphasis(r.emphasis)
+      : byFacet.length
+        ? byFacet
+        : emphasisForSection(r.tag.groupId ? sectionOf.get(r.tag.groupId) : null);
     const tile: TileFigure = { figure: f.figure, emphasis };
     const t = (out[r.tagId] ??= { primary: null, byBase: {} });
     if (r.isPrimary) t.primary = tile;
