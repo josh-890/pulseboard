@@ -129,3 +129,34 @@ on arbitrary photos and often have no name yet.
 **Consequences.** Migration `20261205180000_pose_sketch` moves the per-value figures into primary sketches and
 drops `tag_definition.poseFigure`. A tag merge carries links and the group.
 
+## Amendment 2026-12-05 (night) — The pose figure, version 2
+
+**Context.** Trying real poses: the arm/leg-in-front switch was too coarse; a torso turned into depth (kneeling,
+facing the camera) broke the build, because the scale came from the traced torso; a bent back could not be shown;
+hands, feet, pussy and anus were wanted as optional details; symmetric poses wanted one side mirrored; guessed parts
+behind the body confused more than they helped; the head ring made the build differ from sketch to sketch.
+Professional pictogram systems (ISO 3864-3 Annex A, ISO 22727 Annex C, Aicher) build figures from parts of fixed
+length rotated about pivots and pick the view where the pose reads — they do not foreshorten.
+
+**Decision.** Figure data version 2 (`v: 2`; version 1 is upgraded on read, no migration):
+1. **Depth per segment** (upper arm, forearm, hand, thigh, shin, foot; head) on four levels around the torso:
+   ++ in front of all, + in front (gap), − behind (lighter), −− far behind (lighter still); arms over legs within a
+   level. One setting per limb, unfoldable per segment; a click on a segment in the tracer cycles it.
+2. **Hidden segments** — not drawn; their joints still place what hangs from them.
+3. **Details**, all off at first: hands (wrist → fingertips), feet (ankle → toes), pussy (a short line along the
+   body's axis), anus (a dot) — the last two cut out of the figure where they lie on it, filled where they do not.
+4. **Scale from the limbs**: each visible segment's length ÷ its standard length (anthropometric tables) estimates
+   the torso; foreshortening only shortens, so the second largest estimate is taken. The head ring only shows the
+   result; **Scale by hand** brings it back for poses where every limb is foreshortened.
+5. **Mid-back point** — the torso bends through it (two hulls).
+6. **Norm lengths** (on for new sketches): every segment at its standard length, only its direction traced; a
+   segment traced to nearly nothing stays short; widths keep their share, capped. Props shift with the figure,
+   never bend.
+7. **Symmetry**: arms / legs mirrored at their own anchors across a symmetry line that starts on the body's axis,
+   can be dragged or set **vertical**; either switch makes the torso symmetric too (shoulders and hips mirrored;
+   head, mid-back, pussy, anus on the line).
+8. **Construct, not trace**: hide the photo, start from a pose (standing front/side, sitting, kneeling, lying,
+   all fours — side views).
+
+**Consequences.** The camera's view is not part of a pose: a sketch shows the view in which its point reads best.
+

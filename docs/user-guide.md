@@ -1546,11 +1546,20 @@ selected photo), or from the viewer's toolbar (the shapes icon) — on xpulse.
   the tracer; delete asks first when the sketch is linked. Filter **Not linked** and search by
   title or tag. New sketches come from **Trace pose** in the photo viewer's toolbar (any photo):
   the joints are proposed on this machine (nothing is uploaded); drag each point onto the joint —
-  blue is her left, amber her right; Tab moves through the points, arrows nudge, Shift further;
-  say which arm and which leg are in front (that one is cut free over the body, the other drawn
-  lighter); feet on or off; **Block** (a seat, bed, step — two corners) and **Line** (floor, wall,
-  slope — two ends) sketch what she is on or against, drawn light grey behind her and trimmed to
-  her size (Delete removes the chosen one). Then a working title (optional), the group (proposed
+  blue is her left, amber her right; Tab moves through the points, arrows nudge, Shift further; the
+  diamond (mid-back) bends the torso. **Details** (hands, feet, pussy, anus) are off until switched
+  on. **Depth**: per limb (unfold for each segment) ++ in front of all, + in front, − behind,
+  −− far behind — or click a limb's line in the photo to cycle it; the eye hides a part you can
+  only guess. **Norm lengths** (on for new sketches) draws every segment at its standard length,
+  only its direction traced — nothing looks squashed; poses into depth read best drawn from the
+  side: **Hide photo** and **Start from** a starting pose (standing front/side, sitting, kneeling,
+  lying, all fours). The build comes from the limb lengths, the same for every sketch (the dashed
+  head ring only shows it); **Scale by hand** lets the ring set it when every limb is foreshortened.
+  **Arms / Legs symmetric** mirrors the side you move — the torso becomes symmetric too, head,
+  mid-back, pussy and anus sit on the dashed symmetry line, which you can drag or make **Vertical**.
+  **Block** (a seat, bed, step — two corners) and **Line** (floor, wall, slope — two ends) sketch
+  what she is on or against, drawn light grey behind her and trimmed to her size (Delete removes
+  the chosen one). Then a working title (optional), the group (proposed
   from the tags you link) and the tags it illustrates (optional) — **Save sketch**.
 - **Relevance** — one path at a time. Rows are the whole path, its facets and (unfold a
   facet) its values; columns are the **contexts** you switch on above — whole groups

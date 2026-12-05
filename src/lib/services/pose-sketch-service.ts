@@ -2,7 +2,7 @@ import { prisma } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
 import { buildPhotoUrls } from "@/lib/media-url";
 import { parsePhotoVariants } from "@/lib/types";
-import { parsePoseFigure, poseFigureSchema, type PoseFigure } from "@/lib/pose-figure";
+import { parsePoseFigure, type PoseFigure } from "@/lib/pose-figure";
 
 // The pose sketch library (2026-12-05, ADR-0043 amendment): standard pictograms traced on
 // photos, linked to the pose / posture tags they illustrate — like a flag illustrates a
@@ -89,11 +89,10 @@ function cleanText(s: string | null | undefined): string | null {
 }
 
 function parseFigure(figure: unknown): PoseFigure {
-  const parsed = poseFigureSchema.safeParse(figure);
-  if (!parsed.success) throw new Error("Not a pose figure");
-  // The source lives on the sketch, not in the figure
-  const { mediaItemId: _drop, ...rest } = parsed.data;
-  return rest;
+  // Version 1 is upgraded; unknown keys (an old photo id) are dropped — the source lives on the sketch
+  const parsed = parsePoseFigure(figure);
+  if (!parsed) throw new Error("Not a pose figure");
+  return parsed;
 }
 
 /** A new sketch; linking tags makes it primary for every tag that has none yet */

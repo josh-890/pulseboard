@@ -72,9 +72,23 @@ test("Trace pose on a photo: a sketch with a Block and a Line lands under Unsort
 
   const tracer = page.getByTestId("pose-tracer");
   await expect(tracer.getByTestId("pose-tracer-status")).toHaveText("Place the points by hand");
-  await expect(tracer.locator("[data-joint]")).toHaveCount(13);
+  // 13 body points + the mid-back; details all off, the head ring a guide only (scale from the limbs)
+  await expect(tracer.locator("[data-joint]")).toHaveCount(14);
+  await expect(tracer.locator('[data-joint="headR"]')).toHaveCount(0);
   // Arrow keys move the point, not the lightbox's photo
   await tracer.locator('[data-joint="lWrist"]').press("Shift+ArrowUp");
+  // Details: hands on → two more points
+  await tracer.locator('[data-detail="hands"]').click();
+  await expect(tracer.locator("[data-joint]")).toHaveCount(16);
+  // Depth: a click on her right forearm makes it go behind (+ → −)
+  await tracer.locator('[data-segment="rForearm"]').dispatchEvent("click");
+  await expect(tracer.locator('[data-depth-mark="rForearm"]')).toHaveText("−");
+  // Hide her left shin; symmetry with a vertical line
+  await tracer.getByTestId("pose-hide-lLeg").click();
+  await expect(tracer.getByTestId("pose-tracer-axis-vertical")).toBeDisabled();
+  await tracer.locator('[data-sym="legs"]').click();
+  await tracer.getByTestId("pose-tracer-axis-vertical").click();
+  await expect(tracer.locator('[data-joint="axis-a"]')).toHaveCount(1);
   await tracer.getByTestId("pose-tracer-add-block").click();
   await tracer.getByTestId("pose-tracer-add-line").click();
   await expect(tracer.locator("[data-prop-handle]")).toHaveCount(4);
@@ -88,6 +102,14 @@ test("Trace pose on a photo: a sketch with a Block and a Line lands under Unsort
   const row = await sketchRow();
   expect(row.baseTagId).toBeNull();
   expect(row.figure.props.map((p: { kind: string }) => p.kind)).toEqual(["block", "line"]);
+  expect(row.figure.v).toBe(2);
+  expect(row.figure.normLengths).toBe(true);
+  expect(row.figure.details.hands).toBe(true);
+  expect(row.figure.depth.rForearm).toBe(-1);
+  expect(row.figure.hidden).toEqual(expect.arrayContaining(["lThigh", "lShin", "rThigh", "rShin"]));
+  expect(row.figure.sym.legs).toBe(true);
+  // A vertical line: both ends share x
+  expect(row.figure.axis.a[0]).toBeCloseTo(row.figure.axis.b[0], 6);
 
   await page.goto("/settings/catalogs/composer");
   await page.getByTestId("composer-view-sketches").click();
