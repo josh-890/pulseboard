@@ -8,6 +8,7 @@ import { CameraPictogram, hasCameraPictogram } from "./camera-pictogram";
 import { TagCardPopover } from "./tag-card-popover";
 import { tileAspectClass } from "./composer-path-style";
 import { TagExampleImage } from "./tag-example-image";
+import { PoseFigure } from "./pose-figure";
 
 /**
  * One photo: on · proposed (carried over) · implied · off.
@@ -32,9 +33,9 @@ export type ComposerTileProps = {
   tileAspect?: string;
 };
 
-/** A group shows picture tiles once any of its tags has a drawing, an example or a pictogram */
+/** A group shows picture tiles once any of its tags has a pose figure, a drawing, an example or a pictogram */
 export function wantsVisualTiles(tags: ComposerTag[]): boolean {
-  return tags.some((t) => !!t?.drawingUrl || !!t?.example || hasCameraPictogram(t?.name ?? ""));
+  return tags.some((t) => !!t?.poseFigure || !!t?.drawingUrl || !!t?.example || hasCameraPictogram(t?.name ?? ""));
 }
 
 /**
@@ -101,7 +102,11 @@ export function ComposerTile({ tag, state, style, onToggle, disabled, count, sho
               (state === "implied" || state === "remove") && "opacity-50",
             )}
           >
-            {tag.drawingUrl ? (
+            {tag.poseFigure ? (
+              <span className={cn("flex h-full w-full items-center justify-center bg-muted/40 p-1", nameClass)}>
+                <PoseFigure figure={tag.poseFigure} className="h-full max-h-full w-full" />
+              </span>
+            ) : tag.drawingUrl ? (
               // eslint-disable-next-line @next/next/no-img-element -- MinIO URL; a drawing the user uploaded (ADR-0043)
               <img src={tag.drawingUrl} alt="" className="h-full w-full bg-white object-contain p-1.5 dark:bg-muted/60 dark:invert" />
             ) : tag.example ? (

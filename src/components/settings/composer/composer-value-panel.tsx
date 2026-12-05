@@ -8,6 +8,7 @@ import type { SimpleActionResult } from "@/lib/types";
 import { updateComposerValueAction } from "@/lib/actions/composer-manage-actions";
 import { ComposerTextField } from "./composer-text-field";
 import { ComposerDrawingUpload } from "./composer-drawing-upload";
+import { ComposerPoseTracer } from "./composer-pose-tracer";
 import { ComposerValueRelations } from "./composer-value-relations";
 
 export type ComposerValuePanelProps = {
@@ -81,6 +82,8 @@ export function ComposerValuePanel({ catalog, tagId, usage, regionCatalogId, con
           </select>
         </label>
       )}
+
+      <ComposerPoseTracer tagId={tagId} tagName={tag.name} figure={tag.poseFigure ?? null} onChanged={onRefresh} />
 
       <ComposerDrawingUpload tagId={tagId} tagName={tag.name} drawingUrl={tag.drawingUrl ?? null} onChanged={onRefresh} />
 

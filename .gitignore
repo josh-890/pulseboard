@@ -62,3 +62,6 @@ docs/2026-*
 
 # Bundled standalone agents — build with `npm run build:agent`
 dist-agents/
+
+# MediaPipe wasm, copied from node_modules by scripts/copy-mediapipe.mjs
+/public/mediapipe/wasm/

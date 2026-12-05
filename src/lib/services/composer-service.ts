@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { parsePoseFigure } from "@/lib/pose-figure";
 import { PHOTO_WHERE } from "@/lib/media-role";
 import { buildPhotoUrls, buildUrl } from "@/lib/media-url";
 import { parsePhotoVariants } from "@/lib/types";
@@ -60,6 +61,7 @@ export async function getComposerCatalog(): Promise<ComposerCatalog> {
             groupId: true,
             parentId: true,
             drawingKey: true,
+            poseFigure: true,
             regionCatalogId: true,
             extraParents: { orderBy: { sortOrder: "asc" }, select: { parentId: true } },
           },
@@ -82,6 +84,7 @@ export async function getComposerCatalog(): Promise<ComposerCatalog> {
         groupId: t.groupId,
         parentIds: [...(t.parentId ? [t.parentId] : []), ...t.extraParents.map((p) => p.parentId)],
         drawingUrl: t.drawingKey ? buildUrl(t.drawingKey) : null,
+        poseFigure: parsePoseFigure(t.poseFigure),
         region: !!t.regionCatalogId,
       };
 

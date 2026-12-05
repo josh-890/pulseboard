@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Bundled agents (npm run build:agent) — generated, gitignored
     "dist-agents/**",
+    // MediaPipe wasm, copied from node_modules (scripts/copy-mediapipe.mjs) — gitignored
+    "public/mediapipe/**",
   ]),
   // Honor the `_`-prefix convention for intentionally-unused identifiers
   // (function args, destructured props, caught errors). Common pattern when

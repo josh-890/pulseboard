@@ -2451,6 +2451,8 @@ model TagDefinition {
   examples           TagExample[]
   /// A user-uploaded line drawing shown on the Composer tile (ADR-0043), a MinIO key
   drawingKey         String?
+  /// Joints traced on a photo, rendered as a standard pictogram figure on the tile (2026-12-05, src/lib/pose-figure.ts)
+  poseFigure         Json?
   /// A Region tag's link to the body-region catalogue (src/lib/constants/body-regions.ts)
   regionCatalogId    String?
   relevanceAsContext TagRelevance[]       @relation("TagRelevanceContext")

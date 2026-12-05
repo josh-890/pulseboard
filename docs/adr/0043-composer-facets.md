@@ -80,3 +80,29 @@ The research behind the decisions:
 - A tag merge carries attributions and relevance.
 - A tag or group delete clears its relevance rows (`targetId` has no foreign key).
 - The `REFINEMENT` section kind is retired in R3, in favour of a named-forms facet plus relevance.
+
+## Amendment 2026-12-05 — Pose figures
+
+**Context.** Posture values want a picture that reads the same for every value: a photo example carries the
+model's body, clothes and the shot; an uploaded drawing depends on how carefully it was drawn. Researched
+(2026-12-05): real silhouettes (segmentation + Potrace) are automatic but keep clothes, hair and body shape, and
+lose limbs in front of the torso — crossed arms and arms at the sides look alike; 3D body models (SMPL-X) are heavy
+(Python / GPU, non-commercial licences); 3D posers are not tracing.
+
+**Decision.**
+1. A value may carry a **pose figure**: joints traced on one of its photos (`tag_definition.poseFigure`), drawn as
+   a standard pictogram — head circle, filled capsule limbs, a torso hull of fixed thickness, all in ratios of the
+   figure's own torso length (Aicher-like), fitted into a safe zone. Same build whoever is in the photo.
+2. Depth by layers: the arm and leg in front are cut free from what lies under them by a gap; the ones behind are
+   lighter. "In front" is chosen per arm / leg (her left · her right · both).
+3. Stored as **data**, drawn as inline SVG in the text colour — it follows dark mode, and a style change re-draws
+   every figure without re-tracing (not rasterised like the line drawing).
+4. Joints are proposed by **MediaPipe Pose Landmarker in the browser**, self-hosted (model checked in, wasm copied
+   from node_modules at build) — no photo leaves the machine; no person found → a standing template. The user
+   corrects by dragging (keyboard too).
+5. On the tile the pose figure comes first, then the drawing, the example, a camera pictogram.
+
+**Consequences.** Migration `20261205120000_tag_pose_figure`; dependency `@mediapipe/tasks-vision`; the model
+(~9 MB) in `public/mediapipe/`. A figure is 2D: foreshortening is not shown, and detection is weaker lying or
+kneeling — those are corrected by hand.
+

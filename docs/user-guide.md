@@ -1528,7 +1528,15 @@ selected photo), or from the viewer's toolbar (the shapes icon) — on xpulse.
     inherits the path; a change cuts the facet's examples again); **Add a value**; and
     **Take out of this section** (the tag group and its tags stay, in /tags and on photos);
   - a **value**: its name and definition, the **body region** it stands for (a Region
-    value — the archive bridge looks there), a **line drawing** (SVG, PNG or WebP —
+    value — the archive bridge looks there), a **pose figure** (**Trace a figure**: pick
+    one of the value's photos — its examples first; the joints are proposed on this
+    machine, nothing is uploaded; drag each point onto the joint — blue is her left,
+    amber her right; Tab moves through the points, arrows nudge, Shift further; say which
+    arm and which leg are in front — that one is cut free over the body, the other drawn
+    lighter; feet on or off; the preview shows the tile in light and dark. Every figure is
+    drawn in the same build, whoever is in the photo, and is shown on the tile before the
+    drawing and the photo example; **Trace again** opens the saved points, **Remove**
+    takes it off), a **line drawing** (SVG, PNG or WebP —
     shown on the tile before the photo example), and its **relations**: what it implies
     (its parent, or its parts for a named form), what implies it, what it is **not to be
     confused with** (shown in its card), and **New named form**: pick the other parts,

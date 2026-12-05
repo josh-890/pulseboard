@@ -1,3 +1,4 @@
+import type { PoseFigure } from "@/lib/pose-figure";
 // The Tag Composer's rules (ADR-0042) — pure and client-safe: what a tile click
 // does to the draft, which refinements a chosen base posture opens, what is
 // implied, what the next photo is offered, and how a state × garment combination
@@ -16,6 +17,8 @@ export type ComposerTag = {
   example?: { url: string; crop: { x: number; y: number; w: number; h: number } } | null;
   /** A user-uploaded line drawing (ADR-0043), preferred on the tile */
   drawingUrl?: string | null;
+  /** A pose figure traced on a photo (2026-12-05), drawn before the drawing */
+  poseFigure?: PoseFigure | null;
   /** A region linked to the body-region catalogue — the Detail bridge offers marks there */
   region?: boolean;
 };

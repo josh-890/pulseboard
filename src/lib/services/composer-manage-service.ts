@@ -1,6 +1,8 @@
 import sharp from "sharp";
 import { DeleteObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
 import { prisma } from "@/lib/db";
+import { Prisma } from "@/generated/prisma/client";
+import { parsePoseFigure, poseFigureSchema } from "@/lib/pose-figure";
 import { buildUrl } from "@/lib/media-url";
 import { minioClient, getMinioBucket } from "@/lib/minio";
 import { BODY_REGIONS } from "@/lib/constants/body-regions";
@@ -267,6 +269,7 @@ async function composerTagOf(tagId: string): Promise<ComposerTag> {
       groupId: true,
       parentId: true,
       drawingKey: true,
+      poseFigure: true,
       regionCatalogId: true,
       extraParents: { orderBy: { sortOrder: "asc" }, select: { parentId: true } },
     },
@@ -278,6 +281,7 @@ async function composerTagOf(tagId: string): Promise<ComposerTag> {
     groupId: t.groupId,
     parentIds: [...(t.parentId ? [t.parentId] : []), ...t.extraParents.map((p) => p.parentId)],
     drawingUrl: t.drawingKey ? buildUrl(t.drawingKey) : null,
+    poseFigure: parsePoseFigure(t.poseFigure),
     region: !!t.regionCatalogId,
   };
 }
@@ -373,6 +377,21 @@ export async function setComposerDrawing(tagId: string, buffer: Buffer): Promise
   await prisma.tagDefinition.update({ where: { id: tagId }, data: { drawingKey: key } });
   await removeObject(before.drawingKey);
   return { url: buildUrl(key) };
+}
+
+// ─── Pose figures ───────────────────────────────────────────────────────────
+
+/** A value's pose figure (2026-12-05): the traced joints, validated; drawn on the tile as SVG */
+export async function setComposerPoseFigure(tagId: string, figure: unknown): Promise<void> {
+  await assertValue(tagId);
+  const parsed = poseFigureSchema.safeParse(figure);
+  if (!parsed.success) throw new Error("Not a pose figure");
+  await prisma.tagDefinition.update({ where: { id: tagId }, data: { poseFigure: parsed.data } });
+}
+
+export async function clearComposerPoseFigure(tagId: string): Promise<void> {
+  await assertValue(tagId);
+  await prisma.tagDefinition.update({ where: { id: tagId }, data: { poseFigure: Prisma.DbNull } });
 }
 
 export async function clearComposerDrawing(tagId: string): Promise<void> {
