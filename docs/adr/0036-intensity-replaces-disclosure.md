@@ -675,3 +675,8 @@ that already have photo acts are skipped and listed. The old rows stay until S8.
 2026-12-05): 382 occurrences → 336 photo acts; 65 of 92 women × sessions unchanged, the shifts are the decided ones
 (Pissing 6 → 5.5, ATM 8 → 7.5, Experimenting as a modifier) plus the presentation and signs the comparison left out.
 
+**S5a built (2026-12-07):** the views read a value cache (`PhotoActParticipant.value`) written by the one TS value on
+every change that moves it — chosen over an SQL mirror so the rules live once; a Setting `intensity-model` switches the
+views per tenant (acts until the migration, then spheres; switching writes every value). Filters, set cards, rated and
+the person peak follow; the person Intensity tab and the session / set panels are a redesign still to grill (S5b).
+

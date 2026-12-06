@@ -194,3 +194,37 @@ export async function getRatingContext(sessionId: string): Promise<RatingContext
   }
   return { cap: intensityCap(max), max, extras, menRelation: Object.fromEntries(men.map((m) => [m.position, m.relationExtra?.points ?? 0])) };
 }
+
+/**
+ * The value cache (ADR-0036 round 6, S5): her value of each photo act, written to `PhotoActParticipant.value` by the
+ * one value (photoActValue). Called after every change that moves a value — an act saved or deleted, a sign, her
+ * extras or traits, the men's relation — for the sessions touched, and with no argument after a catalogue change
+ * (Max, an extra's or a sign's points, strands and steps), which rewrites every session's values.
+ */
+export async function recomputeSphereValues(sessionIds?: string[]): Promise<number> {
+  const ids = sessionIds
+    ? [...new Set(sessionIds)]
+    : (await prisma.photoAct.findMany({ distinct: ["sessionId"], select: { sessionId: true } })).map((s) => s.sessionId);
+  let written = 0;
+  for (let i = 0; i < ids.length; i += 200) {
+    const values = await getSphereValues(ids.slice(i, i + 200));
+    const acts: string[] = [], contributions: string[] = [], vals: number[] = [];
+    for (const rows of values.values()) for (const r of rows) for (const a of r.acts) {
+      acts.push(a.photoActId);
+      contributions.push(r.contributionId);
+      vals.push(a.value);
+    }
+    if (!acts.length) continue;
+    written += await prisma.$executeRaw`
+      UPDATE "PhotoActParticipant" p SET value = v.value
+        FROM unnest(${acts}::text[], ${contributions}::text[], ${vals}::float8[]) AS v(act, contribution, value)
+       WHERE p."photoActId" = v.act AND p."contributionId" = v.contribution AND p.value IS DISTINCT FROM v.value`;
+  }
+  return written;
+}
+
+/** The sessions a person takes part in — for her traits */
+export async function recomputeSphereValuesOfPerson(personId: string): Promise<void> {
+  const rows = await prisma.sessionContribution.findMany({ where: { personId }, select: { sessionId: true } });
+  await recomputeSphereValues(rows.map((r) => r.sessionId));
+}

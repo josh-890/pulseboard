@@ -13,6 +13,7 @@ import {
 import { getSetting, setSetting } from "@/lib/services/setting-service";
 import { renameInTagQuery, type CatalogRename } from "@/lib/tag-query";
 import { isLadderColor } from "@/lib/intensity-ladders";
+import { recomputeSphereValues } from "@/lib/services/photo-act-value-service";
 
 // The intensity catalog (ADR-0036): scenarios (columns, ordered by sortOrder),
 // each with its own acts carrying an intensity level; extras that add fixed
@@ -23,6 +24,21 @@ export const INTENSITY_MAX_KEY = "intensity-max";
 const MAX_KEY = INTENSITY_MAX_KEY;
 
 /** The top of this tenant's scale (2026-10-23): a whole number, 10 unless set */
+export const INTENSITY_MODEL_KEY = "intensity-model";
+export type IntensityModel = "acts" | "spheres";
+
+/** Which model the views read (ADR-0036 round 6, S5): the acts (until the migration) or the spheres */
+export async function getIntensityModel(): Promise<IntensityModel> {
+  return (await getSetting(INTENSITY_MODEL_KEY)) === "spheres" ? "spheres" : "acts";
+}
+
+/** Switches the views; to the spheres it first writes every value of the photo acts (the cache) */
+export async function setIntensityModel(model: IntensityModel): Promise<{ values: number }> {
+  const values = model === "spheres" ? await recomputeSphereValues() : 0;
+  await setSetting(INTENSITY_MODEL_KEY, model);
+  return { values };
+}
+
 export async function getIntensityMax(): Promise<number> {
   const n = Number(await getSetting(MAX_KEY));
   return Number.isInteger(n) && n >= INTENSITY_MAX_RANGE.min && n <= INTENSITY_MAX_RANGE.max ? n : DEFAULT_INTENSITY_MAX;
@@ -75,6 +91,7 @@ export async function setIntensityMax(next: number) {
     if (maxRow) await tx.intensityScaleStep.update({ where: { id: maxRow.id }, data: { value: next } });
   });
   await setSetting(MAX_KEY, String(next));
+  await recomputeSphereValues();
 }
 
 export async function getIntensityCatalog() {
@@ -167,7 +184,7 @@ export async function getIntensityCatalog() {
     ...e,
     offIn: e.isMax ? [] : e.groupId ? (groupOff.get(e.groupId) ?? []) : scenariosOff.map((o) => o.scenarioId),
   }));
-  return { max, scale, boundaries, scenarios, groups, extras, signGroups, signs: signRows, ladders, relationRoles };
+  return { max, model: await getIntensityModel(), scale, boundaries, scenarios, groups, extras, signGroups, signs: signRows, ladders, relationRoles };
 }
 
 /** The scenarios an extra's group's extras do not count in — none: all of them */
@@ -1083,7 +1100,7 @@ export async function updateIntensityExtra(
   }
   if (data.points !== undefined) checkPoints(data.points);
   if (data.groupId) await checkGroupStaysSingle(id, data.groupId);
-  return prisma.$transaction(async (tx) => {
+  const result = await prisma.$transaction(async (tx) => {
     const updated = await tx.intensityExtra.update({
       where: { id },
       data: {
@@ -1096,6 +1113,8 @@ export async function updateIntensityExtra(
     });
     return updated;
   });
+  await recomputeSphereValues();
+  return result;
 }
 
 export async function deleteIntensityExtra(id: string) {
@@ -1107,6 +1126,7 @@ export async function deleteIntensityExtra(id: string) {
   const used = extra._count.contributions + extra._count.actOverrides;
   if (used > 0) throw new Error(`Used ${used} ${used === 1 ? "time" : "times"} in sessions.`);
   await prisma.intensityExtra.delete({ where: { id } });
+  await recomputeSphereValues();
 }
 
 // ─── Signs (2026-11-30) ──────────────────────────────────────────────────────
@@ -1158,6 +1178,7 @@ export async function updateIntensitySign(
       ...(data.groupId !== undefined && { groupId: data.groupId }),
     },
   });
+  await recomputeSphereValues();
 }
 
 /** Deletes a sign — refused while photos carry it */
@@ -1165,6 +1186,7 @@ export async function deleteIntensitySign(id: string) {
   const sign = await prisma.intensitySign.findUniqueOrThrow({ where: { id }, select: { _count: { select: { marks: true } } } });
   if (sign._count.marks > 0) throw new Error(`Marked on ${sign._count.marks} ${sign._count.marks === 1 ? "photo" : "photos"}.`);
   await prisma.intensitySign.delete({ where: { id } });
+  await recomputeSphereValues();
 }
 
 /**
@@ -1206,4 +1228,5 @@ export async function setRelationshipRoleIntensityExtra(roleId: string, extraId:
     if (extra?.group?.name !== "Relation") throw new Error("A relation is worth an extra of the Relation group.");
   }
   await prisma.relationshipRole.update({ where: { id: roleId }, data: { intensityExtraId: extraId } });
+  await recomputeSphereValues();
 }

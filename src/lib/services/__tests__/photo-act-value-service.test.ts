@@ -2,7 +2,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/db";
 import { getSpheresCatalog, type SpheresCatalog } from "@/lib/services/intensity-spheres-catalog-service";
 import { createPhotoAct } from "@/lib/services/photo-act-service";
-import { getPersonSpherePeak, getSetSphereValues, getSphereValues } from "@/lib/services/photo-act-value-service";
+import { getPersonSpherePeak, getSetSphereValues, getSphereValues, recomputeSphereValues } from "@/lib/services/photo-act-value-service";
+import { findTagMatchIds, resolveTagFilterParam } from "@/lib/services/tag-filter-service";
+import { setContributionExtras, setSignOnPhotos } from "@/lib/services/intensity-service";
 import { getIntensityMax } from "@/lib/services/intensity-catalog-service";
 
 // Values of photo acts (ADR-0036 round 6, S2) through the service: session value = the highest act, a set counts
@@ -78,5 +80,35 @@ describe("photo act values", () => {
       expect((await getSphereValues([ids.session!])).get(ids.session!)![0]!.sessionValue).toBe(await getIntensityMax());
     }
     if (arousal) await prisma.contributionMediaSign.deleteMany({ where: { contributionId: ids.c!, signId: arousal.id } });
+  });
+
+  it("caches her value per act and the filters read it (S5)", async () => {
+    await prisma.contributionExtra.deleteMany({ where: { contributionId: ids.c } });
+    await recomputeSphereValues([ids.session!]);
+    const cached = async () => (await prisma.photoActParticipant.findMany({ where: { contributionId: ids.c }, select: { value: true } })).map((r) => r.value).sort((a, b) => a! - b!);
+    expect(await cached()).toEqual([3.5, 6, 9]);
+    // her extras change → the session is written again
+    await setContributionExtras(ids.c!, [ids.extra!]);
+    expect(await cached()).toEqual([5.5, 8, 9]); // +2, not in Abuse
+    await setContributionExtras(ids.c!, []);
+    // the filter in the spheres model: the set counts only its photo (and photo-less acts), a sphere narrows
+    const match = async (text: string, entity: "SET" | "SESSION", within: string) => {
+      const f = (await resolveTagFilterParam(text, entity))!;
+      for (const p of f.resolved.predicates ?? []) if (p.kind === "intensity") Object.assign(p, { spheres: true, scenarioIds: null, sphere: text.startsWith("display") ? "DISPLAY" : null });
+      return findTagMatchIds(entity, f.resolved, [within]);
+    };
+    expect(await match("intensity>=9", "SET", ids.set!)).toEqual([ids.set]); // the photo-less abuse act counts
+    expect(await match("intensity>=9.5", "SET", ids.set!)).toEqual([]);
+    expect(await match("intensity>=6", "SESSION", ids.session!)).toEqual([ids.session]);
+  });
+
+  it("places a sign where she has only a photo act, and the value follows", async () => {
+    const sign = await prisma.intensitySign.create({ data: { name: `${RUN} tied`, points: 1 } });
+    await setSignOnPhotos([ids.ada!], sign.id, [ids.p1!], true);
+    expect(await prisma.contributionMediaSign.count({ where: { contributionId: ids.c!, mediaItemId: ids.p1!, signId: sign.id } })).toBe(1);
+    const v = await prisma.photoActParticipant.findFirst({ where: { contributionId: ids.c, photoAct: { mediaItemId: ids.p1 } }, select: { value: true } });
+    expect(v?.value).toBe(4.5);
+    await setSignOnPhotos([ids.ada!], sign.id, [ids.p1!], false);
+    await prisma.intensitySign.delete({ where: { id: sign.id } });
   });
 });

@@ -2635,6 +2635,9 @@ model PhotoActParticipant {
   placeStepId    String?
   placeStep      IntensityStep?              @relation(fields: [placeStepId], references: [id], onDelete: SetNull)
   options        PhotoActParticipantOption[]
+  /// Her value of this act (ADR-0036 round 6, S5) — a cache written by photoActValue through
+  /// recomputeSphereValues on every change that moves it; filters, set cards and peaks read only this
+  value          Float?
 
   @@id([photoActId, contributionId])
   @@index([contributionId])

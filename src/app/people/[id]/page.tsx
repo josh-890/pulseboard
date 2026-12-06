@@ -14,6 +14,7 @@ import {
 } from "@/lib/services/person-service";
 import { getPersonActEvidence, getPersonIntensity, getPersonStandingExtraIds } from "@/lib/services/intensity-service";
 import { getIntensityCatalog } from "@/lib/services/intensity-catalog-service";
+import { getPersonSpherePeak } from "@/lib/services/photo-act-value-service";
 import type { PersonIntensityData } from "@/components/people/intensity";
 import { getPersonReferenceSession } from "@/lib/services/session-service";
 import { getPersonMediaGallery, getPersonEntityMedia, getHeadshotsForPersons, getMediaGalleryItemsByIds } from "@/lib/services/media-service";
@@ -209,7 +210,8 @@ export default async function PersonDetailPage({ params, searchParams }: PersonD
   // Intensity (ADR-0036): the header gauge and the tab — once the catalog has acts
   const intensity: PersonIntensityData | null = intensityCatalog.scenarios.some((sc) => sc.acts.length > 0)
     ? {
-        summary: personIntensity,
+        // The spheres model (S5): the peak from the photo acts; the course below still shows the acts until its redesign
+        summary: intensityCatalog.model === "spheres" ? { ...personIntensity, peak: await getPersonSpherePeak(id) } : personIntensity,
         max: intensityCatalog.max,
         scale: intensityCatalog.scale,
         boundaries: intensityCatalog.boundaries.map((b) => ({ value: b.value, title: b.title, description: b.description })),

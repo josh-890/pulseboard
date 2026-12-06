@@ -16,6 +16,7 @@ import {
   deleteIntensityAct,
   getIntensityActUsage,
   setIntensityMax,
+  setIntensityModel,
   setIntensityGroupScenariosOff,
   setIntensityExtraScenariosOff,
   moveIntensityActs,
@@ -139,6 +140,19 @@ export async function setIntensityExtraScenariosOffAction(extraId: string, scena
 /** The top of the scale (2026-10-23); people and sessions re-rate on their next render */
 export async function setIntensityMaxAction(max: number) {
   return run(() => setIntensityMax(max));
+}
+/** Which model the views read — to the spheres after the migration (ADR-0036 round 6, S5) */
+export async function setIntensityModelAction(model: "acts" | "spheres"): Promise<SimpleActionResult & { values?: number }> {
+  return withTenantFromHeaders(async () => {
+    try {
+      const { values } = await setIntensityModel(model);
+      revalidatePath("/", "layout");
+      return { success: true, values };
+    } catch (err) {
+      console.error("intensity model", err);
+      return { success: false, error: err instanceof Error ? err.message : "Unexpected error" };
+    }
+  });
 }
 
 /** Where an act is ticked — read when its panel opens */

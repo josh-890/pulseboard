@@ -12,7 +12,7 @@ import {
 import type { TaggableEntity } from "@/lib/tag-domains";
 import { photoSql } from "@/lib/media-role";
 import { intensityCap } from "@/lib/intensity";
-import { getIntensityMax } from "@/lib/services/intensity-catalog-service";
+import { getIntensityMax, getIntensityModel } from "@/lib/services/intensity-catalog-service";
 
 // Non-tag conditions of the query language (ADR-0033, S5): is:fav,
 // is:untagged, has:workflow, rating>=N, person:ICG-ID, persontag:tag,
@@ -170,6 +170,16 @@ export async function resolvePredicates(
         const n = Number(num);
         const max = await getIntensityMax();
         if (num === "" || !Number.isFinite(n) || n < 0 || n > max || !RATING_OPS.has(op)) break;
+        if (await usesSpheres()) {
+          // The spheres model: "display>=4" narrows to a sphere as "scenario>=N" did
+          const sphere = scenario ? SPHERE_NAMES.find((x) => x.toLowerCase() === scenario!.toLowerCase()) : null;
+          if (scenario && !sphere) {
+            problems.push(`No sphere “${scenario}” — Display, Use, Sexual or Abuse`);
+            continue;
+          }
+          r = { kind: "intensity", op: op as "=", value: n, scenarioIds: null, max, spheres: true, sphere: sphere?.toUpperCase() ?? null };
+          break;
+        }
         let scenarioIds: string[] | null = null;
         if (scenario) {
           const found = await prisma.intensityScenario.findMany({
@@ -188,8 +198,9 @@ export async function resolvePredicates(
       case "rated": {
         const v = value.toLowerCase();
         // review / done are the retired confirm states (2026-11-28): both had something recorded
-        if (v === "unrated") r = { kind: "rated", value: "unrated" };
-        else if (v === "rated" || v === "review" || v === "done") r = { kind: "rated", value: "rated" };
+        const spheres = await usesSpheres();
+        if (v === "unrated") r = { kind: "rated", value: "unrated", spheres };
+        else if (v === "rated" || v === "review" || v === "done") r = { kind: "rated", value: "rated", spheres };
         break;
       }
     }
@@ -470,6 +481,18 @@ function notLeftOutBy(set: Prisma.Sql): Prisma.Sql {
  */
 export async function setIntensityPeaks(setIds: string[], max: number): Promise<Map<string, number>> {
   if (setIds.length === 0) return new Map();
+  if (await usesSpheres()) {
+    const rows = await prisma.$queryRaw<{ setId: string; value: number }[]>`
+      SELECT ss."setId", max(v.value)::float8 AS value
+      FROM "SetSession" ss
+      JOIN LATERAL (
+        ${sphereValues(Prisma.sql`SELECT sc.id FROM "SessionContribution" sc WHERE sc."sessionId" = ss."sessionId"`, Prisma.sql`ss."setId"`, null, null)}
+        UNION ALL ${maxExtraValues(Prisma.sql`SELECT sc.id FROM "SessionContribution" sc WHERE sc."sessionId" = ss."sessionId"`, max)}
+      ) v ON TRUE
+      WHERE ss."setId" IN (${Prisma.join(setIds)})
+      GROUP BY ss."setId"`;
+    return new Map(rows.map((r) => [r.setId, r.value]));
+  }
   const acts = actValues(
     Prisma.sql`ca."contributionId" IN (SELECT sc.id FROM "SessionContribution" sc WHERE sc."sessionId" = ss."sessionId")${notLeftOutBy(Prisma.sql`ss."setId"`)}`,
     max,
@@ -503,6 +526,45 @@ function contributionsOf(entity: TaggableEntity, x: Prisma.Sql): Prisma.Sql {
   }
 }
 
+const SPHERE_NAMES = ["Display", "Use", "Sexual", "Abuse"] as const;
+
+/** Whether this tenant reads the spheres model (Setting intensity-model, ADR-0036 round 6, S5) */
+async function usesSpheres(): Promise<boolean> {
+  return (await getIntensityModel()) === "spheres";
+}
+
+/**
+ * The cached values of photo acts (PhotoActParticipant.value) of the given contributions: within a set only acts on
+ * its photos or on no photo; on one photo only its acts; within a sphere only that sphere's strands.
+ */
+function sphereValues(contributions: Prisma.Sql, set: Prisma.Sql | null, photo: Prisma.Sql | null, sphere: string | null): Prisma.Sql {
+  return Prisma.sql`SELECT pp.value::float8 AS value FROM "PhotoActParticipant" pp
+      JOIN "PhotoAct" pa ON pa.id = pp."photoActId"
+      ${sphere ? Prisma.sql`JOIN "IntensityStrand" st ON st.id = pa."strandId" AND st.sphere::text = ${sphere}` : Prisma.empty}
+     WHERE pp.value IS NOT NULL AND pp."contributionId" IN (${contributions})
+       ${set ? Prisma.sql`AND (pa."mediaItemId" IS NULL OR EXISTS (SELECT 1 FROM "SetMediaItem" sm WHERE sm."setId" = ${set} AND sm."mediaItemId" = pa."mediaItemId"))` : Prisma.empty}
+       ${photo ? Prisma.sql`AND pa."mediaItemId" = ${photo}` : Prisma.empty}`;
+}
+
+/** Max for those with the Max extra in the session — as in the acts model */
+function maxExtraValues(contributions: Prisma.Sql, max: number): Prisma.Sql {
+  return Prisma.sql`SELECT ${max}::float8 FROM "ContributionExtra" ce JOIN "IntensityExtra" ie ON ie.id = ce."extraId"
+    WHERE ie."isMax" AND ce."contributionId" IN (${contributions})`;
+}
+
+function sphereIntensitySql(entity: TaggableEntity, p: Extract<ResolvedPredicate, { kind: "intensity" }>, x: Prisma.Sql): Prisma.Sql {
+  const op = Prisma.raw(RATING_OPS.has(p.op) ? p.op : "=");
+  const sphere = p.sphere ?? null;
+  if (entity === "MEDIA_ITEM") {
+    const all = Prisma.sql`SELECT pp2."contributionId" FROM "PhotoActParticipant" pp2 JOIN "PhotoAct" pa2 ON pa2.id = pp2."photoActId" WHERE pa2."mediaItemId" = ${x}`;
+    return Prisma.sql`(SELECT max(v.value) FROM (${sphereValues(all, null, x, sphere)}) v) ${op} ${p.value}`;
+  }
+  const contributions = contributionsOf(entity, x);
+  const values = sphereValues(contributions, entity === "SET" ? x : null, null, sphere);
+  const withMax = sphere ? values : Prisma.sql`${values} UNION ALL ${maxExtraValues(contributions, p.max)}`;
+  return Prisma.sql`(SELECT max(v.value) FROM (${withMax}) v) ${op} ${p.value}`;
+}
+
 /**
  * The highest intensity behind row `x`, compared: a session's (its best
  * person), a set's (its sessions'), a person's peak; an image's — the best act
@@ -511,6 +573,7 @@ function contributionsOf(entity: TaggableEntity, x: Prisma.Sql): Prisma.Sql {
  */
 function intensitySql(entity: TaggableEntity, p: Extract<ResolvedPredicate, { kind: "intensity" }>, x: Prisma.Sql): Prisma.Sql {
   if (entity === "PROJECT" || entity === "ARCHIVE_FOLDER") return Prisma.sql`FALSE`;
+  if (p.spheres) return sphereIntensitySql(entity, p, x);
   const op = Prisma.raw(RATING_OPS.has(p.op) ? p.op : "=");
   const inScenarios = p.scenarioIds ? Prisma.sql` AND a."scenarioId" IN (${Prisma.join(p.scenarioIds)})` : Prisma.empty;
   if (entity === "MEDIA_ITEM") {
@@ -537,11 +600,13 @@ function intensitySql(entity: TaggableEntity, p: Extract<ResolvedPredicate, { ki
  * The models (on camera, lead) behind a session or a set's sessions, each with
  * whether their intensity is rated (`rec`): an act ticked, or the Max extra
  */
-function leadReview(entity: "SESSION" | "SET", x: Prisma.Sql): Prisma.Sql {
+function leadReview(entity: "SESSION" | "SET", x: Prisma.Sql, spheres = false): Prisma.Sql {
   const sessions =
     entity === "SESSION" ? Prisma.sql`sc."sessionId" = ${x}` : Prisma.sql`sc."sessionId" IN (SELECT "sessionId" FROM "SetSession" WHERE "setId" = ${x})`;
   return Prisma.sql`SELECT
-      (EXISTS (SELECT 1 FROM "ContributionAct" ca WHERE ca."contributionId" = sc.id)
+      (${spheres
+        ? Prisma.sql`EXISTS (SELECT 1 FROM "PhotoActParticipant" pp WHERE pp."contributionId" = sc.id)`
+        : Prisma.sql`EXISTS (SELECT 1 FROM "ContributionAct" ca WHERE ca."contributionId" = sc.id)`}
         OR EXISTS (SELECT 1 FROM "ContributionExtra" ce JOIN "IntensityExtra" ie ON ie.id = ce."extraId"
           WHERE ce."contributionId" = sc.id AND ie."isMax")) AS rec
     FROM "SessionContribution" sc
@@ -554,8 +619,8 @@ function leadReview(entity: "SESSION" | "SET", x: Prisma.Sql): Prisma.Sql {
  * Where the models' intensity stands, as `sessionReview` in `src/lib/intensity.ts`:
  * rated = one of them is rated, unrated = none is. No models → neither.
  */
-export function ratedSql(entity: "SESSION" | "SET", value: "unrated" | "rated", x: Prisma.Sql): Prisma.Sql {
-  const leads = leadReview(entity, x);
+export function ratedSql(entity: "SESSION" | "SET", value: "unrated" | "rated", x: Prisma.Sql, spheres = false): Prisma.Sql {
+  const leads = leadReview(entity, x, spheres);
   const touched = Prisma.sql`EXISTS (SELECT 1 FROM (${leads}) l WHERE l.rec)`;
   const any = Prisma.sql`EXISTS (${leads})`;
   if (value === "rated") return touched;
@@ -610,7 +675,7 @@ export function predicateSql(entity: TaggableEntity, p: ResolvedPredicate, x: Pr
     case "intensity":
       return intensitySql(entity, p, x);
     case "rated":
-      return entity === "SESSION" || entity === "SET" ? ratedSql(entity, p.value, x) : Prisma.sql`FALSE`;
+      return entity === "SESSION" || entity === "SET" ? ratedSql(entity, p.value, x, p.spheres) : Prisma.sql`FALSE`;
     case "tone":
       return toneSql(entity, p.value, x);
     case "archive":

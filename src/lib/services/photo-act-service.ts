@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { recomputeSphereValues } from "@/lib/services/photo-act-value-service";
 import type { Prisma } from "@/generated/prisma/client";
 import { OPENINGS, rolesOpen, type Opening, type PhotoActRoleName } from "@/lib/intensity-spheres";
 
@@ -158,7 +159,7 @@ export async function createPhotoAct(input: PhotoActInput): Promise<PhotoActRow>
   return prisma.$transaction(async (tx) => {
     await validate(tx, input);
     return tx.photoAct.create({ data: { ...scalars(input), ...children(input) }, include: INCLUDE });
-  });
+  }).then(async (row) => { await recomputeSphereValues([row.sessionId]); return row; });
 }
 
 export async function updatePhotoAct(id: string, input: PhotoActInput): Promise<PhotoActRow> {
@@ -172,11 +173,12 @@ export async function updatePhotoAct(id: string, input: PhotoActInput): Promise<
     await tx.photoActOption.deleteMany({ where: { photoActId: id } });
     await tx.photoActFill.deleteMany({ where: { photoActId: id } });
     return tx.photoAct.update({ where: { id }, data: { ...scalars(input), ...children(input) }, include: INCLUDE });
-  });
+  }).then(async (row) => { await recomputeSphereValues([row.sessionId]); return row; });
 }
 
 export async function deletePhotoAct(id: string): Promise<void> {
   await prisma.photoAct.delete({ where: { id } });
+  // Deleting the act deletes its values with its participants — nothing else in the session moves
 }
 
 /** The acts of one photo, or of a whole session (photo-less ones included) */

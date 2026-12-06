@@ -1,4 +1,5 @@
 import { clampGrade, DETAILS_SIZES, EXPOSURE_GRADES, parseAnchors, parseMatrix, presentationPoints, type Presentation } from "@/lib/intensity-presentation";
+import { recomputeSphereValues, recomputeSphereValuesOfPerson } from "@/lib/services/photo-act-value-service";
 import { prisma } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
 import { actletBonus, menRelationCandidates, overridesFor, relationPoints, sessionExtraIds, signPoints, suggestScenarioIds } from "@/lib/intensity";
@@ -68,6 +69,13 @@ export async function setSessionMan(sessionId: string, position: number, data: {
     create: { sessionId, position, note: note ?? null, relationExtraId: data.relationExtraId ?? null },
     update: { ...(note !== undefined && { note }), ...(data.relationExtraId !== undefined && { relationExtraId: data.relationExtraId }) },
   });
+  if (data.relationExtraId !== undefined) await recomputeSphereValues([sessionId]);
+}
+
+/** The sessions of these contributions — for the value cache */
+async function sessionsOfContributions(contributionIds: string[]): Promise<string[]> {
+  const rows = await prisma.sessionContribution.findMany({ where: { id: { in: contributionIds } }, select: { sessionId: true } });
+  return [...new Set(rows.map((r) => r.sessionId))];
 }
 
 export async function getSessionIntensity(sessionId: string) {
@@ -215,6 +223,7 @@ export async function setContributionExtras(contributionId: string, extraIds: st
     await tx.contributionExtra.deleteMany({ where: { contributionId } });
     if (ids.length) await tx.contributionExtra.createMany({ data: ids.map((extraId) => ({ contributionId, extraId })) });
   });
+  await recomputeSphereValues(await sessionsOfContributions([contributionId]));
 }
 
 /** Sets the extras of several people in a session at once — each their own list */
@@ -226,6 +235,7 @@ export async function setContributionsExtras(entries: { contributionId: string; 
       if (ids.length) await tx.contributionExtra.createMany({ data: ids.map((extraId) => ({ contributionId, extraId })) });
     }
   });
+  await recomputeSphereValues(await sessionsOfContributions(entries.map((e) => e.contributionId)));
 }
 
 /** Ticks or unticks one act for several people in a session at once */
@@ -584,6 +594,12 @@ export type PhotoSignUndo = {
  * acts later leave the photo stays and counts for nothing until one comes back.
  */
 export async function setSignOnPhotos(personIds: string[], signId: string, mediaItemIds: string[], on: boolean): Promise<PhotoSignUndo> {
+  const undo = await setSignOnPhotosTx(personIds, signId, mediaItemIds, on);
+  await recomputeSphereValues(await getMediaSessionIds(mediaItemIds));
+  return undo;
+}
+
+function setSignOnPhotosTx(personIds: string[], signId: string, mediaItemIds: string[], on: boolean): Promise<PhotoSignUndo> {
   return prisma.$transaction(async (tx) => {
     const sign = await tx.intensitySign.findUniqueOrThrow({ where: { id: signId }, select: { id: true, groupId: true } });
     const kin = sign.groupId
@@ -600,7 +616,15 @@ export async function setSignOnPhotos(personIds: string[], signId: string, media
       where: { mediaItemId: { in: mediaItemIds }, contributionAct: { contribution: { personId: { in: personIds }, roleDefinition: LEAD_ROLE } } },
       select: { mediaItemId: true, contributionAct: { select: { contributionId: true } } },
     });
-    const pairs = [...new Map(evidence.map((e) => [`${e.contributionAct.contributionId}:${e.mediaItemId}`, { contributionId: e.contributionAct.contributionId, mediaItemId: e.mediaItemId }])).values()];
+    // …or a photo act (the rating card, ADR-0036 round 6)
+    const photoActs = await tx.photoActParticipant.findMany({
+      where: { contribution: { personId: { in: personIds }, roleDefinition: LEAD_ROLE }, photoAct: { mediaItemId: { in: mediaItemIds } } },
+      select: { contributionId: true, photoAct: { select: { mediaItemId: true } } },
+    });
+    const pairs = [...new Map([
+      ...evidence.map((e) => ({ contributionId: e.contributionAct.contributionId, mediaItemId: e.mediaItemId })),
+      ...photoActs.map((p) => ({ contributionId: p.contributionId, mediaItemId: p.photoAct.mediaItemId! })),
+    ].map((p) => [`${p.contributionId}:${p.mediaItemId}`, p])).values()];
     if (pairs.length === 0) return { added: [], removed: [], extras: [] };
     const pairWhere = { OR: pairs.map((p) => ({ contributionId: p.contributionId, mediaItemId: p.mediaItemId })) };
     const present = await tx.contributionMediaSign.findMany({
@@ -630,6 +654,7 @@ export async function undoSetSignOnPhotos(undo: PhotoSignUndo) {
     if (undo.removed.length) await tx.contributionMediaSign.createMany({ data: undo.removed, skipDuplicates: true });
     if (undo.extras.length) await tx.contributionExtra.createMany({ data: undo.extras, skipDuplicates: true });
   });
+  await recomputeSphereValues(await getMediaSessionIds([...undo.added, ...undo.removed].map((x) => x.mediaItemId)));
 }
 
 /**
@@ -647,6 +672,7 @@ export async function setPersonStandingExtras(personId: string, extraIds: string
     await tx.personIntensityExtra.deleteMany({ where: { personId, extraId: { notIn: ids } } });
     if (ids.length) await tx.personIntensityExtra.createMany({ data: ids.map((extraId) => ({ personId, extraId })), skipDuplicates: true });
   });
+  await recomputeSphereValuesOfPerson(personId);
 }
 
 /** The extras standing for a person in every session (2026-11-30) */
@@ -666,6 +692,7 @@ export async function setStandingExtraOff(contributionId: string, extraId: strin
   } else {
     await prisma.contributionStandingExtraOff.deleteMany({ where: { contributionId, extraId } });
   }
+  await recomputeSphereValues(await sessionsOfContributions([contributionId]));
 }
 
 /** Takes photos back as evidence for an act of these people — the tick stays */

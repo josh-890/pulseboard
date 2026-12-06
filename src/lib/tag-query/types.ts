@@ -58,9 +58,13 @@ export type ResolvedPredicate =
   /** An actlet (2026-11-29): an image marked with it; a session, set or person has it ticked */
   | { kind: "actlet"; actletIds: string[] }
   /** Intensity compared with a value — overall, or within scenarios (no session-wide Max there) */
-  | { kind: "intensity"; op: ">=" | "<=" | ">" | "<" | "="; value: number; scenarioIds: string[] | null; max: number }
+  | {
+      kind: "intensity"; op: ">=" | "<=" | ">" | "<" | "="; value: number; scenarioIds: string[] | null; max: number;
+      /** The spheres model (ADR-0036 round 6, S5): read the value cache; `sphere` narrows like a scenario did */
+      spheres?: boolean; sphere?: string | null;
+    }
   /** Where the models' intensity stands (2026-10-25): none recorded, to review, confirmed — leads only */
-  | { kind: "rated"; value: "unrated" | "rated" }
+  | { kind: "rated"; value: "unrated" | "rated"; spheres?: boolean }
   /** Color or B&W (ADR-0041): an image's tone; a set's or session's photos all color, all B&W, or mixed */
   | { kind: "tone"; value: "color" | "bw" | "mixed" }
   /** The archive copy is a stub — a placeholder until the real set arrives (ADR-0032) */

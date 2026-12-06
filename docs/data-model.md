@@ -388,3 +388,8 @@ Built next to the scenario/act model (which stays until the migration):
 - **Catalogue:** `IntensityStrand` (sphere `DISPLAY | USE | SEXUAL | ABUSE`, kind `STEPS | OPENINGS | PLACES`, matrix 4×7, role-schema limits) → `IntensityStep` (code, name, `valueSelf / valueReceives / valueGives` — null = role absent —, `manBonus`, `bothAllowed`, `needsOthers`, `IntensitySphereBoundary`) · `IntensityModifier` (TOGGLE / ONE / MULTI, `load`, `giverOnly`, `perPerson`, step range, `requiresOptionId`, `required`) → `IntensityModifierOption` (`points`, `pointsGiver`, `pointsReceiver`, `pointsGiverMan`, `needsMen`; implied tags `IntensityModifierOptionTag`) · `IntensityFilling` (load points) · `IntensityPreset` (name, aliases, strand, step, payload, people limits) · `IntensityExtraSphereOff`.
 - **Ratings:** `PhotoAct` (session, photo?, strand, step?, exposure, details, abuse frame step + dehumanising, mouthDeep, isAnchor) → `PhotoActParticipant` (contribution, role `SELF | RECEIVES | GIVES | BOTH`, place step) → `PhotoActParticipantOption` · `PhotoActMan` (M-position) · `PhotoActOption` · `PhotoActFill` (opening `PUSSY | ANUS | MOUTH`, man position or filling). Cascades with the session, the photo and the contribution; catalogue references are RESTRICT.
 - `PersonIntensityExtra.reason` (intensity traits of the person).
+
+**Value cache (ADR-0036 round 6, S5, 2026-12-07):** `PhotoActParticipant.value` (Float?) — her value of the act,
+written by `recomputeSphereValues` from the TS value; read by filters, set cards, rated and peaks when the Setting
+`intensity-model` is `spheres`.
+

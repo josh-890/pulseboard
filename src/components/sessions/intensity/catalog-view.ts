@@ -56,6 +56,7 @@ export function sessionIntensityCatalog(full: IntensityCatalog | null): SessionI
       })),
     })),
     max: full.max,
+    model: full.model,
     groups: full.groups.map((g) => ({ id: g.id, name: g.name })),
     extras: full.extras.map((e) => ({
       id: e.id,

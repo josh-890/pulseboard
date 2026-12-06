@@ -26,7 +26,11 @@ export type LightboxRatePanelProps = {
 export function LightboxRatePanel({ intensity, item, onPrev, onNext, onClose, focusSignal, className }: LightboxRatePanelProps) {
   const ref = useRef<HTMLElement>(null);
   // The new rating card (ADR-0036 round 6, S3) beside the current picker until the migration — remembered per browser
-  const [newCard, setNewCard] = useState(() => { try { return localStorage.getItem("rating-card-new") === "1"; } catch { return false; } });
+  // Default: the tenant's model (Settings); a choice made here wins in this browser
+  const [newCard, setNewCard] = useState(() => {
+    try { const v = localStorage.getItem("rating-card-new"); if (v != null) return v === "1"; } catch { /* private window */ }
+    return intensity.catalog.model === "spheres";
+  });
   const toggleCard = () => { const next = !newCard; setNewCard(next); try { localStorage.setItem("rating-card-new", next ? "1" : "0"); } catch { /* private window */ } };
   useEffect(() => {
     ref.current?.querySelector<HTMLElement>("[data-picker-focus]")?.focus();

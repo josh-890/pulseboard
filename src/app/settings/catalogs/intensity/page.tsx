@@ -1,12 +1,12 @@
 export const dynamic = "force-dynamic";
 
 import { withTenantFromHeaders } from "@/lib/tenant-context";
-import { IntensityCatalogEditor, IntensityCatalogTransfer } from "@/components/settings/intensity";
-import { getIntensityCatalog } from "@/lib/services/intensity-catalog-service";
+import { IntensityCatalogEditor, IntensityCatalogTransfer, IntensityModelSwitch } from "@/components/settings/intensity";
+import { getIntensityCatalog, getIntensityModel } from "@/lib/services/intensity-catalog-service";
 
 export default async function IntensityCatalogPage() {
   return withTenantFromHeaders(async () => {
-    const catalog = await getIntensityCatalog();
+    const [catalog, model] = await Promise.all([getIntensityCatalog(), getIntensityModel()]);
     return (
       <div className="space-y-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
@@ -19,6 +19,7 @@ export default async function IntensityCatalogPage() {
           </div>
           <IntensityCatalogTransfer />
         </div>
+        <IntensityModelSwitch model={model} />
         <IntensityCatalogEditor catalog={catalog} />
       </div>
     );
