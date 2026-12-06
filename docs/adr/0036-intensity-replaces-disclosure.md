@@ -665,3 +665,6 @@ reader and the photo-act service with its role-schema checks. Nothing reads them
 set / person aggregation (`photo-act-value-service.ts`); tested against every value decided in this round. The SQL
 mirror for the filters (S2b) comes with the views.
 
+**S3 built (2026-12-07):** the rating card in the viewer's rate panel, switched on per browser beside the current
+picker ("New card"), saving photo acts; the anchor popover waits for anchors on the new model (S5).
+

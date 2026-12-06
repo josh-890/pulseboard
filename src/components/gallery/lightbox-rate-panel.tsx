@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Gauge, X } from "lucide-react";
 import { PhotoActPicker } from "@/components/intensity/photo-act-picker";
+import { RatingCard } from "@/components/intensity/rating-card/rating-card";
 import type { PhotoIntensity } from "@/components/intensity/use-photo-intensity";
 import type { GalleryItem } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -24,6 +25,9 @@ export type LightboxRatePanelProps = {
 // closes it. Click the photo and the viewer's keys work again; A comes back.
 export function LightboxRatePanel({ intensity, item, onPrev, onNext, onClose, focusSignal, className }: LightboxRatePanelProps) {
   const ref = useRef<HTMLElement>(null);
+  // The new rating card (ADR-0036 round 6, S3) beside the current picker until the migration — remembered per browser
+  const [newCard, setNewCard] = useState(() => { try { return localStorage.getItem("rating-card-new") === "1"; } catch { return false; } });
+  const toggleCard = () => { const next = !newCard; setNewCard(next); try { localStorage.setItem("rating-card-new", next ? "1" : "0"); } catch { /* private window */ } };
   useEffect(() => {
     ref.current?.querySelector<HTMLElement>("[data-picker-focus]")?.focus();
   }, [focusSignal]);
@@ -33,7 +37,7 @@ export function LightboxRatePanel({ intensity, item, onPrev, onNext, onClose, fo
       ref={ref}
       aria-label="Rate an act"
       data-testid="lightbox-rate-panel"
-      className={cn("dark flex-col overflow-y-auto bg-black/60 p-3 text-white backdrop-blur-md", className)}
+      className={cn("dark flex-col overflow-y-auto bg-black/60 p-3 text-white backdrop-blur-md", className, newCard && "lg:w-[400px] p-0")}
       onKeyDown={(e) => {
         // Esc in the panel closes the panel only — never the viewer
         if (e.key === "Escape") {
@@ -43,9 +47,18 @@ export function LightboxRatePanel({ intensity, item, onPrev, onNext, onClose, fo
         }
       }}
     >
-      <div className="mb-2 flex items-center gap-1.5">
+      <div className={cn("mb-2 flex items-center gap-1.5", newCard && "mb-0 border-b border-white/10 px-3 py-2")}>
         <Gauge size={14} aria-hidden="true" className="text-white/60" />
         <h2 className="text-[11px] font-semibold uppercase tracking-wide text-white/60">Rate this photo</h2>
+        <button
+          type="button"
+          onClick={toggleCard}
+          aria-pressed={newCard}
+          title={newCard ? "Back to the current picker" : "Try the new rating card (spheres) — it saves into the new model; the current ratings stay where they are until the migration"}
+          className="rounded-full border border-white/20 px-2 py-0.5 text-[10px] text-white/70 transition-colors duration-150 hover:border-white/50 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+        >
+          {newCard ? "New card ✓" : "New card"}
+        </button>
         <button
           type="button"
           onClick={onClose}
@@ -56,7 +69,7 @@ export function LightboxRatePanel({ intensity, item, onPrev, onNext, onClose, fo
           <X size={14} aria-hidden="true" />
         </button>
       </div>
-      <PhotoActPicker intensity={intensity} items={[item]} dark onPrev={onPrev} onNext={onNext} />
+      {newCard ? <RatingCard item={item} intensity={intensity} onNext={onNext} /> : <PhotoActPicker intensity={intensity} items={[item]} dark onPrev={onPrev} onNext={onNext} />}
     </aside>
   );
 }

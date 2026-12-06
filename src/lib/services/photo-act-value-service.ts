@@ -156,3 +156,41 @@ export async function getPersonSpherePeak(personId: string): Promise<{ value: nu
   }
   return peak;
 }
+
+/** What the card needs to preview values: each woman's extras per sphere (own + standing − off; Max apart), the men's
+ * relation by M-position, the cap and Max */
+export type RatingContext = {
+  cap: number;
+  max: number;
+  extras: Record<string, { bySphere: Record<string, number>; hasMax: boolean }>;
+  menRelation: Record<number, number>;
+};
+export async function getRatingContext(sessionId: string): Promise<RatingContext> {
+  const [max, contributions, men] = await Promise.all([
+    getIntensityMax(),
+    prisma.sessionContribution.findMany({
+      where: { sessionId },
+      select: {
+        id: true,
+        intensityExtras: { select: { extra: { select: { id: true, points: true, isMax: true, spheresOff: { select: { sphere: true } } } } } },
+        standingExtrasOff: { select: { extraId: true } },
+        person: { select: { intensityStandingExtras: { select: { extra: { select: { id: true, points: true, spheresOff: { select: { sphere: true } } } } } } } },
+      },
+    }),
+    prisma.sessionMan.findMany({ where: { sessionId }, select: { position: true, relationExtra: { select: { points: true } } } }),
+  ]);
+  const spheres = ["DISPLAY", "USE", "SEXUAL", "ABUSE"];
+  const extras: RatingContext["extras"] = {};
+  for (const c of contributions) {
+    const off = new Set(c.standingExtrasOff.map((o) => o.extraId));
+    const all = [
+      ...c.intensityExtras.map((e) => e.extra).filter((e) => !e.isMax),
+      ...c.person.intensityStandingExtras.map((e) => e.extra).filter((e) => !off.has(e.id)),
+    ];
+    extras[c.id] = {
+      bySphere: Object.fromEntries(spheres.map((sp) => [sp, all.filter((e) => !e.spheresOff.some((o) => o.sphere === sp)).reduce((s, e) => s + e.points, 0)])),
+      hasMax: c.intensityExtras.some((e) => e.extra.isMax),
+    };
+  }
+  return { cap: intensityCap(max), max, extras, menRelation: Object.fromEntries(men.map((m) => [m.position, m.relationExtra?.points ?? 0])) };
+}
