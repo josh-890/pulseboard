@@ -439,6 +439,34 @@ Pain she *wears* (clamps, pegs, weights) is the sign group **Pain** (Clamps +1 �
 **Means** (2026-12-05):
 The actlet group saying what is used — one per photo, "—" allowed: Finger(s) / 1–2 fingers ±0 · 3+ fingers · Toy ±0 · Large toy · Everyday object · Absurd object. Each implies its Composer tags (fingering, sex-toy, object-insertion).
 
+#### Spheres model (decided 2026-12-06, ADR-0036 round 6 — being built; the terms above stay in use until the migration)
+
+**Sphere**:
+The top-level division of one photo's act, the holistic impression formed first: **Display** (she shows herself) · **Use** (her body is an object or tool, by herself or willingly) · **Sexual** (lust or sexual interaction is the theme) · **Abuse** (done to her — a *frame* ticked on top of a base in Use or Sexual; the highest counts). It follows her role in the picture, not the mechanics.
+_Avoid_: "mode" (Pass / Fit / Compose mode), "domain" (tag domains), "theme", "category".
+
+**Genre**:
+The same idea for a whole **set** — what kind of set it is (the story that frames the photos). Not built yet.
+
+**Strand**:
+A base within a sphere whose difference is certain to see (Display: Showing herself; Use: Openings · On the body · Body function; Sexual: Stimulation · Oral · Penetration · Finish; Abuse: Physical · Control · Psychological). Replaces **Ladder** and the per-column copies of acts.
+
+**Step**:
+A grade within a strand (D1 Dressed … D9 Gaping; Penetrating · Stretch limit · Beyond limit …), with values **Self · receives · gives · + Man**. A step is chosen with one move up or down; what flows (width, size, lust, engagement) is a modifier, never a step. *(Supersedes the "no ladder" note on Act.)*
+
+**Role**:
+A position in an act's transaction — herself · receives · gives · both. Each strand has a role schema (who may take which role, how many); the people chosen in the card decide which roles are open and the direction. Replaces **Scenario** columns and the **Partner group** (Woman / Man → the + Man column).
+
+**Preset**:
+A familiar name (Blowjob, Spitroast, DP, Gaping …) that sets a ready combination of sphere, strand, step, openings, roles and modifiers in the card — a shortcut, not a stored act.
+_Avoid_: confusing it with the retired catalog presets of 2026-10-24 (bundles of ticks).
+
+**Filling** / **load class**:
+In a penetration, what fills each opening — a man (M1 …) or an object, whose load class (light +0.5 · heavy +1 · extreme +2) is its surcharge. Replaces the **Double** actlet.
+
+**Intensity traits of the person**:
+The new name and place for standing extras (Cultural Taboo): edited with nationality and ethnicity, with a reason.
+
 **Subject** (2026-12-04):
 What the camera is about in an act, per ladder: a region (Display), the opening (Hand, Body limit), the action or its result (Stimulation, Partner sex, Disgust, Finish). Ladders without one carry no presentation.
 

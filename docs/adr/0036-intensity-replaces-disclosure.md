@@ -536,3 +536,123 @@ inside but playful are not gaps).
   and Woman / Man groups at ±0. The user makes Partner Prolapse / Gaping by hand (same level — from 6 the solo value
   stays; giving lower).
 
+
+## Amendment 2026-12-06 — spheres, roles and the rating card (grilling round 6)
+
+**Problem.** Rating should be accurate, repeatable and fast. In practice the user wavered between several acts for one
+photo: an actlet is a quick click, but changing the act changes the base and costs time. In the copy of xpulse
+(2026-12-05: 189 ticks, 374 evidence photos), 40 photos carried two acts of the same ladder for one person. Since only
+the highest counts, those are hesitations, not facts: Showing + Visible 9, Insertion + Stimulation 7,
+Nude Posing + Visible 7, Implied Nude + Nude Posing 4, Exhibiting + Unfolding 3, Opening + Showing 3. The acts bundled
+what is certain to see (what physically happens) with interpretation (how she is about it), and the interpretation
+decided the base.
+
+**The base rule.** *What is certain is the base; interpretation is a quick modifier.* Separate bases are right only
+where the difference is certain to see; where it flows, it is a step or a modifier.
+
+1. **Sphere (per photo) and Genre (per set).** The top-level division of a photo is its **sphere**, the holistic
+   impression the user forms first: **Display** (she shows herself) · **Use** (her body is an object or tool, by herself
+   or willingly) · **Sexual** (lust or sexual interaction is the theme) · **Abuse** (done to her). **Genre** is the same
+   idea for a whole set (level A, the set as a sequence). It is not built yet and takes over the parked "themes of
+   sessions or sets". Placement rules: the sphere follows *her role* in the picture; crossing a natural body limit is a
+   change of class, not more of the same; when the crossing itself is the theme (pissing, ATM, prolapse), the photo
+   leaves Display and Sexual. Abuse is a **frame**: its own treatment acts are ticked in addition, the base stays in
+   Use or Sexual, and the highest value counts.
+2. **One common scale.** The value is the burden on the model in every sphere. Boundaries are named per sphere but sit
+   on the same scale (same value = comparable burden). Boundaries are no longer floors: every value is a step plus
+   modifiers. Interpersonal genital stimulation is its own step value, no longer "3.5 + 1, floored at 5".
+3. **Strands and steps.**
+   - **Display** is one strand with nine steps. Up to D5 it is judged by *how* she enables the view; from D6 by
+     *what and how deep* one sees, hands or not:
+     - D1 Dressed 0 · D2 Partial 0.5 (topless or implied nude) · D3 Nude 1 · D4 Showing 2 · D5 Presenting 2.5
+       (exposing poses: a held pose or hands improve the view without touching the region) · D6 Revealing 3
+       (anything she does directly at the region) · D7 Open 4 · D8 Wide open 5 · D9 Gaping 6.
+     - The width of the spread is Exposure, not a step.
+     - Exhibiting is absorbed into Presenting.
+   - **Use:**
+     - **Openings:** Penetrating 3.5 · Stretch limit 6 · Beyond limit 8.5.
+     - **On the body:** Playing 3 · Pulling 4 · Deforming 5 · Load limit 6, with fine regions: nipples −1 · outer
+       labia −0.5 · inner labia ±0 · clitoris +0.5 · anus +1.5.
+     - **Body function** (where the fluid goes): Letting go 5.5 · On her body 6 · On her face 6.5 · In her mouth 7 ·
+       Swallowed 7.5; from the anus +1.5, fecal +0.5.
+   - **Sexual:**
+     - **Stimulation** (Closeness absorbed at the bottom): Touching 1 · Kissing · Petting 3 · Pleasuring 3.5.
+     - **Oral:** one base, 5. The target follows from who receives; Blowjob, Cunnilingus, Rimming and Deepthroat are
+       names of combinations.
+     - **Penetration:** 5.5.
+     - **Finish** (place): On the body 5.5 · On the face 6 · In the mouth 6.5 · Swallowed 7 · Inside her 7. Urine sits
+       0.5 higher than cum at every place.
+   - **Abuse:**
+     - Physical: Rough 8 · Marks 8.5 (also self-inflicted).
+     - Control: Forced reaction 8, plus Bondage signs. Max stays a session extra, never on a photo.
+     - Psychological: Humiliation 9, + dehumanising +0.5.
+4. **One pass = one act; acts are transactions with roles.** The people chosen first are exactly those in this act,
+   active at the same time; independent acts are separate passes. Each base has a **role schema** (giver / receiver,
+   with sex and count). It decides what is offered (anything that cannot go with the people chosen is hidden), the
+   direction (asked only where it is ambiguous) and whose value is whose.
+5. **The step table.** Each step has **Self · receives · gives · + Man** values. They are prefilled from the old rules
+   and editable on the Level wall; an empty cell means the role does not exist. Rules that live outside the table:
+   - Giving ≠ receiving in Use (the receiver carries the load). Load modifiers (Means, objects, Exposure × Details)
+     count only for the receiver.
+   - Region per role: receives full, gives half, both editable.
+   - "Several" counts the people in the counter role, staggered: 2 → +1 · 3–4 → +1.5 · 5+ → +2.
+6. **Multi-penetration.** Every opening carries what fills it:
+   - Base 5.5; anus filled by anything +1.5.
+   - A further lower opening filled by an object, by load class: light +0.5 (1–2 fingers, normal toy, plug) ·
+     heavy +1 (3+ fingers, large toy) · extreme +2 (huge toy, fist).
+   - Further people count via "several". A deep mouth inside it +0.5.
+   - Same opening by two men (DVP / DAP) → sphere Use; the second man counts the stretch (+2) and the person (+1).
+   - Results: spitroast 6.5 · DP 8 · airtight 8.5 · DVP 8.5 · DAP 9.5.
+   - "Double" as a modifier is gone.
+7. **Signs, extras, person traits.**
+   - Signs: Visibly Aroused and Real Arousal merge into **Signs of Arousal** (physiology; lust as an impression is the
+     switch to Sexual). Pain signs gain Weights / Heavy weights.
+   - Extras: Man present is removed (someone is always on set; an observer who makes it worse is "Semi-Public /
+     observed"). Several partners in turn becomes part of "who". Exclusions per column become per sphere.
+   - Standing extras become **Intensity traits of the person**: edited in Edit person next to nationality and
+     ethnicity, with a reason, shown in the person header.
+   - Exposure × Details matrices per strand: full for Display (from D1) and the Use strands, half for Sexual, none for
+     Abuse.
+8. **The rating card** (the main UX element; prototype "Rating Card Prototype").
+   - **Layout.** Docked left as today; the photo info stays optional on the right.
+   - **Who comes first.**
+     - Only women marked on the photo are offered; a missing person means the photo's marking is wrong and is fixed
+       there.
+     - Men are the session's M1, M2 …
+     - Selection is a single scrolling line, with the chosen ones on the left.
+   - **The rest of the card.**
+     - With nobody chosen, only the quick picks show.
+     - Then: sphere tabs → base → **Steps | Presets** tabs. Presets are the familiar names fitting the people, sphere
+       and base.
+     - A search line works across everything, showing incompatible results greyed with the reason.
+     - Steps rise top to bottom (switchable). Below them come the modifiers, the direction per woman, the abuse frame
+       and the signs.
+   - **Quick picks.** One row each with who, act, details and value. They sit under ①, can be folded and open at every
+     new rating. Their places are stable.
+   - **Suggestion.** The previous photo's state is shown dashed; ⏎ takes it.
+   - **Feedback.**
+     - Value per woman with a compact derivation; the full one on hover.
+     - The anchors of the chosen step appear as a popover over the value.
+   - **Actions.**
+     - "Set" (next photo in set order) and "Set & stay" (another act on the photo), with Undo.
+     - The acts on the photo can be tapped to edit or delete.
+   - **Input and labels.**
+     - Mouse and stylus; keys are an extra. Long press shows the hover text, and targets grow on coarse pointers.
+     - Labels are English and plain; every control has a hover with context.
+
+9. **From the migration report** (xpulse copy, 2026-12-05):
+   - **Stimulation gets a Region on Pleasuring:** Pussy ±0 · Anus +1.5 (giver +0.5) · Nipples −0.5 (giver ±0).
+   - **Blowjob vs facefuck** is the use factor. Blowjob and Deepthroat are Sexual (she gives).
+     **Facefuck** = Use · Openings · Penetrating · Mouth + **Throat** +2 (he leads deep and sets the pace) = 7, with a
+     preset. Overdone with visible effects it takes the Abuse frame: heavy saliva, gagging, tears → Rough 8;
+     vomiting → Marks 8.5.
+   - **Experimenting is an attitude**, not an act: a modifier +1 on Openings and On the body (curious, playful trying
+     out, up to "does it still fit?"; several things at once may be part of it), plus a preset.
+   - Migration by rule:
+     - 26 used acts map 1:1. Value changes only where decided (Pissing −0.5, Ass to Mouth −0.5, Experimenting 5 → 4.5,
+       Unfolding with Anus +1.5).
+     - 30 same-strand doubles are merged to the higher step.
+     - 17 two-woman partner acts become one act with both.
+     - For the user to look at: the 8 Exhibiting photos (now Presenting) and 7 Insertion + Stimulation photos.
+
+Next: the build in slices. The catalogue, ladders, scenarios and the current picker stay in place until the migration.
