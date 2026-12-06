@@ -668,3 +668,10 @@ mirror for the filters (S2b) comes with the views.
 **S3 built (2026-12-07):** the rating card in the viewer's rate panel, switched on per browser beside the current
 picker ("New card"), saving photo acts; the anchor popover waits for anchors on the new model (S5).
 
+**S6 script (2026-12-07):** `scripts/intensity-spheres-migrate.ts` turns each evidence photo of a ticked act into a photo
+act by the round-6 mapping (old act + actlets → strand · step · modifiers · role · fillings), merges the same woman,
+photo and strand to the higher step and the same partner act of two women on one photo into one act with both; sessions
+that already have photo acts are skipped and listed. The old rows stay until S8. On the xpulse copy (backup
+2026-12-05): 382 occurrences → 336 photo acts; 65 of 92 women × sessions unchanged, the shifts are the decided ones
+(Pissing 6 → 5.5, ATM 8 → 7.5, Experimenting as a modifier) plus the presentation and signs the comparison left out.
+
