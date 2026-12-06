@@ -11,7 +11,9 @@
  *             of the normalised titles ≥ 0.6) and has no other confirmed folder: back to
  *             CONFIRMED (a link on a promoted staging set goes to its Set).
  *   move back — a folder the pass moved to another set of the same day: if exactly one
- *             promoted set without a folder agrees with it best, the link goes back there.
+ *             promoted set without a folder agrees with it best (own channel first, then
+ *             title), the link goes back there; failing that, and if its current target
+ *             does not agree, a staged set without a folder that clearly agrees best.
  *             A Label publishes several sets a day — day and channel alone would have
  *             confirmed "Black Thong" on "Couchcum".
  *   review  — everything else, listed with a likely folder: links no set clearly agrees
@@ -42,6 +44,9 @@ if (!url) {
   process.exit(1);
 }
 
+/** exact = the folder's own channel code, not just its Label's */
+type Candidate = { id: string; title: string; ws: number; exact: boolean };
+
 type Overwritten = {
   link_id: string;
   folder_id: string;
@@ -53,7 +58,9 @@ type Overwritten = {
   agrees: boolean;
   other_confirmed: boolean;
   /** Promoted sets without a folder that agree with this folder, best first */
-  orphans: { id: string; title: string; ws: number }[] | null;
+  orphans: Candidate[] | null;
+  /** Staged sets (not promoted) without a folder that agree with this folder, best first */
+  staged: Candidate[] | null;
 };
 
 /** A folder and a target agree on the day (±1 for time zones) and the channel (or its Label) */
@@ -96,12 +103,21 @@ async function main() {
                EXISTS (SELECT 1 FROM "ArchiveLink" x
                         WHERE x.status = 'CONFIRMED' AND x."archiveFolderId" <> o.folder_id
                           AND (CASE WHEN o.target_kind = 'set' THEN x."setId" ELSE x."stagingSetId" END) = o.target_id) AS other_confirmed,
-               (SELECT json_agg(json_build_object('id', ps.id, 'title', ps.title, 'ws', ${WS("ps.title", "f")}) ORDER BY ${WS("ps.title", "f")} DESC)
+               (SELECT json_agg(json_build_object('id', ps.id, 'title', ps.title || ' (' || pc."shortName" || ')', 'ws', ${WS("ps.title", "f")},
+                                                  'exact', lower(pc."shortName") = lower(f."parsedShortName"))
+                                ORDER BY lower(pc."shortName") = lower(f."parsedShortName") DESC, ${WS("ps.title", "f")} DESC)
                   FROM "Set" ps JOIN "Channel" pc ON pc.id = ps."channelId"
                  WHERE ps.type = (CASE WHEN f."isVideo" THEN 'video' ELSE 'photo' END)::"SetType"
                    AND EXISTS (SELECT 1 FROM staging_set pss WHERE pss."promotedSetId" = ps.id AND pss.status = 'PROMOTED')
                    AND NOT EXISTS (SELECT 1 FROM "ArchiveLink" pl WHERE pl."setId" = ps.id AND pl.status = 'CONFIRMED')
-                   AND ${AGREES("f", "ps", "pc")}) AS orphans
+                   AND ${AGREES("f", "ps", "pc")}) AS orphans,
+               (SELECT json_agg(json_build_object('id', st.id, 'title', st.title || ' (' || stc."shortName" || ')', 'ws', ${WS("st.title", "f")},
+                                                  'exact', lower(stc."shortName") = lower(f."parsedShortName"))
+                                ORDER BY lower(stc."shortName") = lower(f."parsedShortName") DESC, ${WS("st.title", "f")} DESC)
+                  FROM staging_set st JOIN "Channel" stc ON stc.id = st."channelId"
+                 WHERE st."isVideo" = f."isVideo" AND st.status NOT IN ('PROMOTED', 'SKIPPED', 'INACTIVE')
+                   AND NOT EXISTS (SELECT 1 FROM "ArchiveLink" sl WHERE sl."stagingSetId" = st.id AND sl.status = 'CONFIRMED')
+                   AND ${AGREES("f", "st", "stc")}) AS staged
           FROM o
           JOIN archive_folder f ON f.id = o.folder_id
           LEFT JOIN "Set" s ON o.target_kind = 'set' AND s.id = o.target_id
@@ -112,18 +128,25 @@ async function main() {
     ).rows;
 
     // Decide per link: back to the promoted set it was taken from (the best-agreeing
-    // set without a folder, if it is a clear best), else its current target if that
-    // agrees, else review
+    // set without a folder, if it is a clear best — own channel first, then title),
+    // else its current target if that agrees, else a staged set without a folder
+    // that clearly agrees, else review
     type Plan = { r: Overwritten; kind: "set" | "staging"; to: string; toTitle: string; moved: boolean } | { r: Overwritten; why: string };
+    const better = (a: Candidate, b: Candidate | undefined) => !b || (a.exact && !b.exact) || (a.exact === b.exact && a.ws > b.ws);
     const plans: Plan[] = rows.map((r) => {
       const [best, second] = r.orphans ?? [];
-      if (best && (!second || best.ws > second.ws)) {
+      if (best && better(best, second)) {
         return { r, kind: "set", to: best.id, toTitle: best.title, moved: !(r.target_kind === "set" && r.target_id === best.id) };
       }
       if (best) return { r, why: `several promoted sets agree (${(r.orphans ?? []).map((o) => o.title).join(", ")})` };
-      if (!r.agrees) return { r, why: "folder and target disagree, and no promoted set without a folder agrees" };
-      if (r.other_confirmed) return { r, why: "target has another confirmed folder" };
-      return { r, kind: r.target_kind, to: r.target_id, toTitle: r.target_title, moved: false };
+      if (r.agrees && !r.other_confirmed) return { r, kind: r.target_kind, to: r.target_id, toTitle: r.target_title, moved: false };
+      if (r.agrees) return { r, why: "target has another confirmed folder" };
+      const [sBest, sSecond] = r.staged ?? [];
+      if (sBest && better(sBest, sSecond)) {
+        return { r, kind: "staging", to: sBest.id, toTitle: sBest.title, moved: !(r.target_kind === "staging" && r.target_id === sBest.id) };
+      }
+      if (sBest) return { r, why: `several staged sets agree (${(r.staged ?? []).map((o) => o.title).join(", ")})` };
+      return { r, why: "folder and target disagree, and no set without a folder agrees" };
     });
     // One confirmed folder per target: a target two links resolve to goes to review
     const perTarget = new Map<string, number>();
@@ -135,8 +158,8 @@ async function main() {
 
     console.log(`${dev ? "dev" : tenant}: ${rows.length} overwritten confirmations`);
     console.log(`  restore in place: ${restore.length - moved.length} (${restore.filter((p) => !p.moved && p.kind === "set").length} on sets, ${restore.filter((p) => !p.moved && p.kind === "staging").length} on staged sets)`);
-    console.log(`  move back to the promoted set it was taken from: ${moved.length}`);
-    for (const p of moved) console.log(`    ${p.r.folder_name}  :  ${p.r.target_kind} "${p.r.target_title}"  →  set "${p.toTitle}"`);
+    console.log(`  move back to the set it was taken from: ${moved.length}`);
+    for (const p of moved) console.log(`    ${p.r.folder_name}  :  ${p.r.target_kind} "${p.r.target_title}"  →  ${p.kind} "${p.toTitle}"`);
     console.log(`  review: ${review.length}`);
     for (const p of review) console.log(`    ${p.r.folder_name}  →  ${p.r.target_kind} "${p.r.target_title}"  — ${p.why}`);
 
@@ -174,26 +197,36 @@ async function main() {
     }
 
     await db.query("BEGIN");
+    // All restores first, then the rival suggestions: a link still waiting to be
+    // moved back must not be dropped as a rival of the target it currently sits on
+    const linkIds = restore.map((p) => p.r.link_id);
+    let restored = 0;
     for (const p of restore) {
       const target = p.kind === "set" ? `"setId" = $2, "stagingSetId" = NULL` : `"stagingSetId" = $2, "setId" = NULL`;
-      await db.query(
+      const res = await db.query(
         `UPDATE "ArchiveLink" a
             SET status = 'CONFIRMED', confidence = NULL, ${target},
                 "archivePath" = COALESCE(f."relativePath", f."fullPath"),
                 "archiveStatus" = CASE WHEN f."missingOnDisk" THEN 'MISSING'::"ArchiveStatus" ELSE 'OK'::"ArchiveStatus" END,
                 "archiveFileCount" = f."fileCount", "archiveVideoPresent" = f."videoPresent", "updatedAt" = now()
            FROM archive_folder f
-          WHERE a.id = $1 AND f.id = a."archiveFolderId"`,
+          WHERE a.id = $1 AND a.status = 'SUGGESTED' AND f.id = a."archiveFolderId"`,
         [p.r.link_id, p.to],
       );
+      if (res.rowCount !== 1) throw new Error(`link ${p.r.link_id} (${p.r.folder_name}) changed since the plan — nothing written`);
+      restored++;
+    }
+    let dropped = 0;
+    for (const p of restore) {
       const col = p.kind === "set" ? `"setId"` : `"stagingSetId"`;
-      await db.query(
-        `DELETE FROM "ArchiveLink" WHERE status = 'SUGGESTED' AND ${col} = $1 AND "archiveFolderId" <> $2`,
-        [p.to, p.r.folder_id],
+      const res = await db.query(
+        `DELETE FROM "ArchiveLink" WHERE status = 'SUGGESTED' AND ${col} = $1 AND "archiveFolderId" <> $2 AND NOT (id = ANY($3::text[]))`,
+        [p.to, p.r.folder_id, linkIds],
       );
+      dropped += res.rowCount ?? 0;
     }
     await db.query("COMMIT");
-    console.log(`\nrestored ${restore.length} links`);
+    console.log(`\nrestored ${restored} links, dropped ${dropped} rival suggestions`);
   } catch (err) {
     await db.query("ROLLBACK").catch(() => {});
     throw err;
