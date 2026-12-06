@@ -1,0 +1,158 @@
+import { prisma } from "@/lib/db";
+import { intensityCap } from "@/lib/intensity";
+import { getIntensityMax } from "@/lib/services/intensity-catalog-service";
+import { counterRoleOf, photoActValue, type ValueStrand } from "@/lib/photo-act-value";
+import type { PhotoActRoleName } from "@/lib/intensity-spheres";
+
+// Values of photo acts (ADR-0036 round 6, S2): per woman per act, then her session value (the highest act; the Max
+// extra sets Max), a set's value per woman (acts on its photos, plus photo-less acts of its sessions) and a person's
+// peak. Signs on the photo and the session's extras (her own, standing traits not switched off, the relation of the
+// men in the act) are added; an extra off in the act's sphere does not count. Relation between women from the
+// Connections follows with the views (S5).
+
+export type PhotoActValueRow = {
+  photoActId: string;
+  mediaItemId: string | null;
+  strandId: string;
+  role: PhotoActRoleName;
+  value: number;
+  parts: string[];
+};
+export type ContributionSphereValues = {
+  contributionId: string;
+  personId: string;
+  acts: PhotoActValueRow[];
+  /** The highest act, or Max with the Max extra; null without acts */
+  sessionValue: number | null;
+};
+
+async function loadStrands(): Promise<{ strands: Map<string, ValueStrand & { sphere: string }>; fillings: Map<string, number> }> {
+  const [rows, fillings] = await Promise.all([
+    prisma.intensityStrand.findMany({
+      include: {
+        steps: { select: { id: true, code: true, name: true, sortOrder: true, valueSelf: true, valueReceives: true, valueGives: true, manBonus: true } },
+        modifiers: { include: { options: { select: { id: true, name: true, points: true, pointsGiver: true, pointsReceiver: true, pointsGiverMan: true } } } },
+      },
+    }),
+    prisma.intensityFilling.findMany({ select: { id: true, loadPoints: true } }),
+  ]);
+  const strands = new Map(rows.map((s) => [s.id, {
+    sphere: s.sphere,
+    kind: s.kind,
+    matrix: Array.isArray(s.matrix) ? (s.matrix as number[][]) : null,
+    steps: s.steps,
+    modifiers: s.modifiers.map((m) => ({ id: m.id, name: m.name, kind: m.kind, load: m.load, giverOnly: m.giverOnly, fromStep: m.fromStep, toStep: m.toStep, requiresOptionId: m.requiresOptionId, options: m.options })),
+  }]));
+  return { strands, fillings: new Map(fillings.map((f) => [f.id, f.loadPoints])) };
+}
+
+/** Every rated woman of the given sessions with her acts and values */
+export async function getSphereValues(sessionIds: string[]): Promise<Map<string, ContributionSphereValues[]>> {
+  const out = new Map<string, ContributionSphereValues[]>();
+  if (!sessionIds.length) return out;
+  const [{ strands, fillings }, max, acts, contributions, men] = await Promise.all([
+    loadStrands(),
+    getIntensityMax(),
+    prisma.photoAct.findMany({
+      where: { sessionId: { in: sessionIds } },
+      include: {
+        participants: { include: { options: { select: { optionId: true } } } },
+        men: { select: { position: true } },
+        options: { select: { optionId: true } },
+        fills: { select: { opening: true, manPosition: true, fillingId: true } },
+        abuseStep: { select: { valueSelf: true, valueReceives: true } },
+      },
+      orderBy: { createdAt: "asc" },
+    }),
+    prisma.sessionContribution.findMany({
+      where: { sessionId: { in: sessionIds } },
+      select: {
+        id: true, sessionId: true, personId: true,
+        intensityExtras: { select: { extra: { select: { id: true, points: true, isMax: true, spheresOff: { select: { sphere: true } } } } } },
+        standingExtrasOff: { select: { extraId: true } },
+        person: { select: { intensityStandingExtras: { select: { extra: { select: { id: true, points: true, spheresOff: { select: { sphere: true } } } } } } } },
+      },
+    }),
+    prisma.sessionMan.findMany({ where: { sessionId: { in: sessionIds } }, select: { sessionId: true, position: true, relationExtra: { select: { points: true } } } }),
+  ]);
+  const cap = intensityCap(max);
+  const mediaIds = [...new Set(acts.flatMap((a) => (a.mediaItemId ? [a.mediaItemId] : [])))];
+  const signs = mediaIds.length
+    ? await prisma.contributionMediaSign.findMany({ where: { mediaItemId: { in: mediaIds } }, select: { contributionId: true, mediaItemId: true, sign: { select: { points: true } } } })
+    : [];
+  const signPoints = new Map<string, number>();
+  for (const s of signs) signPoints.set(`${s.contributionId}:${s.mediaItemId}`, (signPoints.get(`${s.contributionId}:${s.mediaItemId}`) ?? 0) + s.sign.points);
+  const relationOf = new Map(men.map((m) => [`${m.sessionId}:${m.position}`, m.relationExtra?.points ?? 0]));
+  const contribById = new Map(contributions.map((c) => [c.id, c]));
+
+  const rows = new Map<string, ContributionSphereValues>();
+  for (const c of contributions) rows.set(c.id, { contributionId: c.id, personId: c.personId, acts: [], sessionValue: null });
+
+  for (const a of acts) {
+    const strand = strands.get(a.strandId);
+    if (!strand) continue;
+    const menPos = a.men.map((m) => m.position);
+    const relation = menPos.length ? Math.max(...menPos.map((p) => relationOf.get(`${a.sessionId}:${p}`) ?? 0)) : 0;
+    for (const p of a.participants) {
+      const c = contribById.get(p.contributionId);
+      if (!c) continue;
+      const counts = (x: { spheresOff: { sphere: string }[] }) => !x.spheresOff.some((o) => o.sphere === strand.sphere);
+      const own = c.intensityExtras.map((e) => e.extra).filter((e) => !e.isMax && counts(e)).reduce((s, e) => s + e.points, 0);
+      const off = new Set(c.standingExtrasOff.map((o) => o.extraId));
+      const standing = c.person.intensityStandingExtras.map((e) => e.extra).filter((e) => !off.has(e.id) && counts(e)).reduce((s, e) => s + e.points, 0);
+      const abuseValue = a.abuseStep ? (p.role === "SELF" ? a.abuseStep.valueSelf : a.abuseStep.valueReceives) : null;
+      const v = photoActValue(strand, {
+        stepId: a.stepId, men: menPos, optionIds: a.options.map((o) => o.optionId), fills: a.fills,
+        exposure: a.exposure, details: a.details, mouthDeep: a.mouthDeep,
+        abuse: abuseValue != null ? { value: abuseValue, dehumanising: a.dehumanising } : null,
+      }, {
+        role: p.role,
+        placeStepId: p.placeStepId,
+        optionIds: p.options.map((o) => o.optionId),
+        counterRole: counterRoleOf(p.role, menPos.length, a.participants.filter((o) => o.contributionId !== p.contributionId).map((o) => o.role)),
+        signPoints: a.mediaItemId ? (signPoints.get(`${p.contributionId}:${a.mediaItemId}`) ?? 0) : 0,
+        extraPoints: own + standing + (p.role !== "SELF" ? relation : 0),
+      }, { cap, fillingPoints: (id) => fillings.get(id) ?? 0 });
+      const row = rows.get(p.contributionId)!;
+      row.acts.push({ photoActId: a.id, mediaItemId: a.mediaItemId, strandId: a.strandId, role: p.role, value: v.value, parts: v.parts });
+    }
+  }
+  for (const c of contributions) {
+    const row = rows.get(c.id)!;
+    const hasMax = c.intensityExtras.some((e) => e.extra.isMax);
+    row.sessionValue = hasMax ? max : row.acts.length ? Math.max(...row.acts.map((x) => x.value)) : null;
+    if (row.sessionValue == null && !row.acts.length) continue;
+    const list = out.get(c.sessionId) ?? [];
+    list.push(row);
+    out.set(c.sessionId, list);
+  }
+  return out;
+}
+
+/** A set's value per woman: acts on its photos, plus the photo-less acts of its sessions */
+export async function getSetSphereValues(setId: string): Promise<{ personId: string; value: number }[]> {
+  const [sessions, photos] = await Promise.all([
+    prisma.setSession.findMany({ where: { setId }, select: { sessionId: true } }),
+    prisma.setMediaItem.findMany({ where: { setId }, select: { mediaItemId: true } }),
+  ]);
+  const inSet = new Set(photos.map((p) => p.mediaItemId));
+  const values = await getSphereValues(sessions.map((s) => s.sessionId));
+  const best = new Map<string, number>();
+  for (const rows of values.values()) for (const r of rows) for (const a of r.acts) {
+    if (a.mediaItemId && !inSet.has(a.mediaItemId)) continue;
+    best.set(r.personId, Math.max(best.get(r.personId) ?? 0, a.value));
+  }
+  return [...best].map(([personId, value]) => ({ personId, value }));
+}
+
+/** A person's peak over her sessions, and the session it comes from */
+export async function getPersonSpherePeak(personId: string): Promise<{ value: number; sessionId: string } | null> {
+  const sessions = await prisma.sessionContribution.findMany({ where: { personId }, select: { sessionId: true } });
+  const values = await getSphereValues([...new Set(sessions.map((s) => s.sessionId))]);
+  let peak: { value: number; sessionId: string } | null = null;
+  for (const [sessionId, rows] of values) for (const r of rows) {
+    if (r.personId !== personId || r.sessionValue == null) continue;
+    if (!peak || r.sessionValue > peak.value) peak = { value: r.sessionValue, sessionId };
+  }
+  return peak;
+}

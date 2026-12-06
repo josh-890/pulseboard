@@ -660,3 +660,8 @@ Next: the build in slices. The catalogue, ladders, scenarios and the current pic
 **S1 built (2026-12-07):** the catalogue and PhotoAct tables (migration `20261207090000_intensity_spheres`, seeded
 with the values above — 11 strands, 36 steps, 23 modifiers with 53 options, 6 fillings, 34 presets), the catalogue
 reader and the photo-act service with its role-schema checks. Nothing reads them in the app yet (S2 values, S3 card).
+
+**S2a built (2026-12-07):** the value of a photo act in TypeScript (`src/lib/photo-act-value.ts`) and the session /
+set / person aggregation (`photo-act-value-service.ts`); tested against every value decided in this round. The SQL
+mirror for the filters (S2b) comes with the views.
+
