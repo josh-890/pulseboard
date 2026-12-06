@@ -656,3 +656,7 @@ where the difference is certain to see; where it flows, it is a step or a modifi
      - For the user to look at: the 8 Exhibiting photos (now Presenting) and 7 Insertion + Stimulation photos.
 
 Next: the build in slices. The catalogue, ladders, scenarios and the current picker stay in place until the migration.
+
+**S1 built (2026-12-07):** the catalogue and PhotoAct tables (migration `20261207090000_intensity_spheres`, seeded
+with the values above — 11 strands, 36 steps, 23 modifiers with 53 options, 6 fillings, 34 presets), the catalogue
+reader and the photo-act service with its role-schema checks. Nothing reads them in the app yet (S2 values, S3 card).

@@ -1,0 +1,72 @@
+// Intensity spheres (ADR-0036 round 6, 2026-12-06): the rules that live outside the step table. Pure — shared by
+// the services, the rating card and (from S2 on) the value calculation and its SQL mirror.
+
+export const SPHERES = ["DISPLAY", "USE", "SEXUAL", "ABUSE"] as const;
+export type Sphere = (typeof SPHERES)[number];
+
+export const PHOTO_ACT_ROLES = ["SELF", "RECEIVES", "GIVES", "BOTH"] as const;
+export type PhotoActRoleName = (typeof PHOTO_ACT_ROLES)[number];
+
+export const OPENINGS = ["PUSSY", "ANUS", "MOUTH"] as const;
+export type Opening = (typeof OPENINGS)[number];
+
+/** "Several at once": two or more people in the counter role, staggered (2 → +1 · 3–4 → +1.5 · 5+ → +2) */
+export function severalPoints(counterRole: number): number {
+  if (counterRole >= 5) return 2;
+  if (counterRole >= 3) return 1.5;
+  if (counterRole >= 2) return 1;
+  return 0;
+}
+
+/** A second man in the same opening (DVP / DAP) carries the stretch on top of the person: +2 per extra man */
+export const SAME_OPENING_POINTS = 2;
+/** A deep mouth inside a multi-penetration (pure Oral keeps its Deep +1) */
+export const MOUTH_DEEP_POINTS = 0.5;
+/** The anus filled by anything in a penetration */
+export const PENETRATION_ANUS_POINTS = 1.5;
+
+/** The value a step gives a role; null where the role does not exist on it */
+export type StepValues = { valueSelf: number | null; valueReceives: number | null; valueGives: number | null };
+export function stepValueFor(step: StepValues, role: PhotoActRoleName): number | null {
+  if (role === "SELF") return step.valueSelf;
+  if (role === "RECEIVES") return step.valueReceives;
+  if (role === "GIVES") return step.valueGives;
+  if (step.valueReceives == null || step.valueGives == null) return null;
+  return Math.max(step.valueReceives, step.valueGives);
+}
+
+/** The roles a step offers to these people: alone only herself; with others what its cells allow */
+export function rolesOpen(
+  step: StepValues & { bothAllowed: boolean; needsOthers: boolean },
+  others: number,
+  opts: { selfWithOthers?: boolean } = {},
+): PhotoActRoleName[] {
+  if (others === 0) return step.needsOthers || step.valueSelf == null ? [] : ["SELF"];
+  const out: PhotoActRoleName[] = [];
+  if (opts.selfWithOthers && step.valueSelf != null) out.push("SELF");
+  if (step.valueReceives != null) out.push("RECEIVES");
+  if (step.valueGives != null) out.push("GIVES");
+  if (step.bothAllowed && step.valueReceives != null && step.valueGives != null) out.push("BOTH");
+  return out;
+}
+
+/** A preset's ready combination, stored on IntensityPreset.payload */
+export type PresetPayload = {
+  /** [modifier name, option name] */
+  options: [string, string][];
+  /** The role of each chosen woman, in the order chosen */
+  roles: PhotoActRoleName[];
+  /** [opening, index of the chosen man (0 = the first) | filling name] */
+  fills: [Opening, number | string][];
+  mouthDeep: boolean;
+};
+
+export function parsePresetPayload(raw: unknown): PresetPayload {
+  const p = (raw && typeof raw === "object" ? raw : {}) as Partial<PresetPayload>;
+  return {
+    options: Array.isArray(p.options) ? (p.options.filter((x) => Array.isArray(x) && x.length === 2) as [string, string][]) : [],
+    roles: Array.isArray(p.roles) ? (p.roles.filter((r) => (PHOTO_ACT_ROLES as readonly string[]).includes(r)) as PhotoActRoleName[]) : [],
+    fills: Array.isArray(p.fills) ? (p.fills.filter((f) => Array.isArray(f) && (OPENINGS as readonly string[]).includes(f[0])) as [Opening, number | string][]) : [],
+    mouthDeep: p.mouthDeep === true,
+  };
+}

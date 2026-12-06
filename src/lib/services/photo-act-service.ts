@@ -1,0 +1,185 @@
+import { prisma } from "@/lib/db";
+import type { Prisma } from "@/generated/prisma/client";
+import { OPENINGS, rolesOpen, type Opening, type PhotoActRoleName } from "@/lib/intensity-spheres";
+
+// A rated act (ADR-0036 round 6, S1): one pass of the rating card — a transaction on a photo, with the women in it
+// and their roles, the men (by M-position), the modifiers and, in a penetration, what fills each opening. Written
+// whole in one transaction and checked against the strand's role schema and the step's role cells.
+
+export type PhotoActInput = {
+  sessionId: string;
+  /** null: a session-level act without a photo */
+  mediaItemId: string | null;
+  strandId: string;
+  /** null only for an OPENINGS strand */
+  stepId: string | null;
+  participants: { contributionId: string; role: PhotoActRoleName; placeStepId?: string | null; optionIds?: string[] }[];
+  /** M-positions of the men in this act */
+  men: number[];
+  optionIds: string[];
+  fills?: { opening: Opening; manPosition?: number | null; fillingId?: string | null }[];
+  exposure?: number | null;
+  details?: number | null;
+  exposureChecked?: boolean;
+  abuseStepId?: string | null;
+  dehumanising?: boolean;
+  mouthDeep?: boolean;
+};
+
+export class PhotoActError extends Error {}
+const fail = (msg: string): never => {
+  throw new PhotoActError(msg);
+};
+
+async function validate(db: Prisma.TransactionClient, input: PhotoActInput) {
+  const session = await db.session.findUnique({ where: { id: input.sessionId }, select: { id: true, menOnCamera: true } });
+  if (!session) fail("Session not found");
+  if (input.mediaItemId) {
+    const m = await db.mediaItem.findUnique({ where: { id: input.mediaItemId }, select: { sessionId: true } });
+    if (!m || m.sessionId !== input.sessionId) fail("The photo does not belong to the session");
+  }
+  const strand = await db.intensityStrand.findUnique({
+    where: { id: input.strandId },
+    include: { steps: true, modifiers: { include: { options: { select: { id: true, needsMen: true } } } } },
+  });
+  if (!strand) return fail("Strand not found");
+
+  // People: women are the participants (contributions of this session), men their M-positions
+  if (!input.participants.length) fail("Choose who takes part");
+  const contribIds = input.participants.map((p) => p.contributionId);
+  if (new Set(contribIds).size !== contribIds.length) fail("A woman is chosen twice");
+  const contribs = await db.sessionContribution.findMany({ where: { id: { in: contribIds } }, select: { id: true, sessionId: true } });
+  if (contribs.length !== contribIds.length || contribs.some((c) => c.sessionId !== input.sessionId)) fail("A participant is not in the session");
+  if (new Set(input.men).size !== input.men.length || input.men.some((n) => !Number.isInteger(n) || n < 1)) fail("Men are M-positions 1, 2 …");
+  if (session!.menOnCamera != null && input.men.some((n) => n > session!.menOnCamera!)) fail(`The session has ${session!.menOnCamera} men on camera`);
+  const women = input.participants.length, men = input.men.length, others = women + men - 1;
+  if (strand.minWomen != null && women < strand.minWomen) fail(`${strand.name} needs ${strand.minWomen} woman/women`);
+  if (strand.maxWomen != null && women > strand.maxWomen) fail(`${strand.name} takes at most ${strand.maxWomen} woman/women`);
+  if (strand.minMen != null && men < strand.minMen) fail(`${strand.name} needs a man`);
+  if (strand.minOthers != null && others < strand.minOthers) fail(`${strand.name} needs another person`);
+
+  // Step and roles
+  let step = null as (typeof strand.steps)[number] | null;
+  if (strand.kind === "OPENINGS") {
+    if (input.stepId) step = strand.steps.find((s) => s.id === input.stepId) ?? fail("The step is not of this strand");
+    if (input.participants.some((p) => p.role !== "RECEIVES")) fail("In a penetration she receives");
+  } else {
+    if (!input.stepId) fail("Choose a step");
+    step = strand.steps.find((s) => s.id === input.stepId) ?? fail("The step is not of this strand");
+    const open = rolesOpen(step!, others, { selfWithOthers: strand.sphere === "DISPLAY" || strand.sphere === "ABUSE" });
+    for (const p of input.participants) if (!open.includes(p.role)) fail(`${p.role.toLowerCase()} is not possible on ${step!.name} with these people`);
+    if (strand.kind === "PLACES") {
+      for (const p of input.participants) if (p.placeStepId && !strand.steps.some((s) => s.id === p.placeStepId)) fail("The place is not of this strand");
+    } else if (input.participants.some((p) => p.placeStepId)) fail("A place belongs to a Finish");
+  }
+
+  // Modifiers
+  const optionOf = new Map(strand.modifiers.flatMap((m) => m.options.map((o) => [o.id, { mod: m, opt: o }] as const)));
+  const chosen = new Set(input.optionIds);
+  for (const id of input.optionIds) {
+    const hit = optionOf.get(id) ?? fail("A modifier is not of this strand");
+    if (hit!.mod.perPerson) fail(`${hit!.mod.name} belongs to a person, not the act`);
+    if (hit!.opt.needsMen && men === 0) fail("That option needs a man");
+    if (hit!.mod.requiresOptionId && !chosen.has(hit!.mod.requiresOptionId)) fail(`${hit!.mod.name} needs its condition`);
+  }
+  for (const m of strand.modifiers) {
+    const n = m.options.filter((o) => chosen.has(o.id)).length;
+    if ((m.kind === "ONE" || m.kind === "TOGGLE") && n > 1) fail(`${m.name}: one only`);
+  }
+  for (const p of input.participants) for (const id of p.optionIds ?? []) {
+    const hit = optionOf.get(id) ?? fail("A modifier is not of this strand");
+    if (!hit!.mod.perPerson) fail(`${hit!.mod.name} belongs to the act, not a person`);
+  }
+
+  // Fillings (penetration only)
+  const fills = input.fills ?? [];
+  if (strand.kind !== "OPENINGS" && fills.length) fail("Fillings belong to a penetration");
+  if (strand.kind === "OPENINGS") {
+    for (const f of fills) {
+      if (!(OPENINGS as readonly string[]).includes(f.opening)) fail("Unknown opening");
+      if ((f.manPosition == null) === (f.fillingId == null)) fail("An opening is filled by a man or a filling");
+      if (f.manPosition != null && !input.men.includes(f.manPosition)) fail(`M${f.manPosition} is not in the act`);
+      if (f.fillingId != null && f.opening === "MOUTH") fail("The mouth takes a man");
+    }
+    if (!fills.some((f) => f.manPosition != null && f.opening !== "MOUTH")) fail("A man in her pussy or anus");
+    const fillingIds = [...new Set(fills.flatMap((f) => (f.fillingId ? [f.fillingId] : [])))];
+    if (fillingIds.length && (await db.intensityFilling.count({ where: { id: { in: fillingIds } } })) !== fillingIds.length) fail("Unknown filling");
+  }
+
+  if (input.abuseStepId) {
+    const a = await db.intensityStep.findUnique({ where: { id: input.abuseStepId }, select: { strand: { select: { sphere: true } } } });
+    if (a?.strand.sphere !== "ABUSE") fail("The frame is an Abuse treatment");
+  }
+  if (input.exposure != null && !(Number.isInteger(input.exposure) && input.exposure >= 0 && input.exposure <= 3)) fail("Exposure is 0–3");
+  if (input.details != null && !(Number.isInteger(input.details) && input.details >= 0 && input.details <= 6)) fail("Details is 0–6");
+}
+
+function children(input: PhotoActInput) {
+  return {
+    participants: {
+      create: input.participants.map((p) => ({
+        contributionId: p.contributionId,
+        role: p.role,
+        placeStepId: p.placeStepId ?? null,
+        options: { create: (p.optionIds ?? []).map((optionId) => ({ optionId })) },
+      })),
+    },
+    men: { create: input.men.map((position) => ({ position })) },
+    options: { create: input.optionIds.map((optionId) => ({ optionId })) },
+    fills: { create: (input.fills ?? []).map((f) => ({ opening: f.opening, manPosition: f.manPosition ?? null, fillingId: f.fillingId ?? null })) },
+  };
+}
+
+function scalars(input: PhotoActInput) {
+  return {
+    sessionId: input.sessionId,
+    mediaItemId: input.mediaItemId,
+    strandId: input.strandId,
+    stepId: input.stepId,
+    exposure: input.exposure ?? null,
+    details: input.details ?? null,
+    exposureChecked: input.exposureChecked ?? true,
+    abuseStepId: input.abuseStepId ?? null,
+    dehumanising: input.dehumanising ?? false,
+    mouthDeep: input.mouthDeep ?? false,
+  };
+}
+
+const INCLUDE = {
+  participants: { include: { options: { select: { optionId: true } } } },
+  men: { select: { position: true }, orderBy: { position: "asc" } },
+  options: { select: { optionId: true } },
+  fills: { select: { opening: true, manPosition: true, fillingId: true } },
+} satisfies Prisma.PhotoActInclude;
+
+export type PhotoActRow = Prisma.PhotoActGetPayload<{ include: typeof INCLUDE }>;
+
+export async function createPhotoAct(input: PhotoActInput): Promise<PhotoActRow> {
+  return prisma.$transaction(async (tx) => {
+    await validate(tx, input);
+    return tx.photoAct.create({ data: { ...scalars(input), ...children(input) }, include: INCLUDE });
+  });
+}
+
+export async function updatePhotoAct(id: string, input: PhotoActInput): Promise<PhotoActRow> {
+  return prisma.$transaction(async (tx) => {
+    const cur = await tx.photoAct.findUnique({ where: { id }, select: { sessionId: true, isAnchor: true } });
+    if (!cur) fail("Act not found");
+    if (cur!.sessionId !== input.sessionId) fail("An act stays in its session");
+    await validate(tx, input);
+    await tx.photoActParticipant.deleteMany({ where: { photoActId: id } });
+    await tx.photoActMan.deleteMany({ where: { photoActId: id } });
+    await tx.photoActOption.deleteMany({ where: { photoActId: id } });
+    await tx.photoActFill.deleteMany({ where: { photoActId: id } });
+    return tx.photoAct.update({ where: { id }, data: { ...scalars(input), ...children(input) }, include: INCLUDE });
+  });
+}
+
+export async function deletePhotoAct(id: string): Promise<void> {
+  await prisma.photoAct.delete({ where: { id } });
+}
+
+/** The acts of one photo, or of a whole session (photo-less ones included) */
+export async function listPhotoActs(where: { mediaItemId: string } | { sessionId: string }): Promise<PhotoActRow[]> {
+  return prisma.photoAct.findMany({ where, include: INCLUDE, orderBy: { createdAt: "asc" } });
+}

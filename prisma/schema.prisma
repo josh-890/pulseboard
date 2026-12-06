@@ -1186,6 +1186,8 @@ model Session {
   menOnCamera     Int?
   /// Each man on camera: a note to tell them apart and his relation to the women (2026-12-03)
   men             SessionMan[]
+  /// Rated acts on its photos, as transactions (ADR-0036 round 6, 2026-12-06)
+  photoActs       PhotoAct[]
   projectId       String?
   project         Project?      @relation(fields: [projectId], references: [id])
   labelId         String?
@@ -1415,6 +1417,8 @@ model MediaItem {
   backgroundPersons MediaItemBackgroundPerson[]
   actEvidence       ContributionActMedia[]
   intensitySigns    ContributionMediaSign[]
+  /// Rated acts on this photo (ADR-0036 round 6)
+  photoActs         PhotoAct[]
   /// Used as a tag's example (ADR-0042)
   tagExamples       TagExample[]
   /// Pose sketches traced on this photo — provenance only (2026-12-05)
@@ -1501,6 +1505,8 @@ model SessionContribution {
   intensitySigns    ContributionMediaSign[]
   /// The person's standing extras switched off for this session
   standingExtrasOff ContributionStandingExtraOff[]
+  /// Her part in rated acts (ADR-0036 round 6)
+  photoActRoles     PhotoActParticipant[]
 
   @@unique([sessionId, personId, roleDefinitionId])
   @@index([resolvedAliasId])
@@ -2131,6 +2137,8 @@ model IntensityExtra {
   sessionMen        SessionMan[]
   /// Relationship roles worth this between women (2026-12-03)
   relationshipRoles RelationshipRole[]
+  /// Spheres it does not count in (ADR-0036 round 6)
+  spheresOff        IntensityExtraSphereOff[]
   createdAt         DateTime                       @default(now())
 }
 
@@ -2182,6 +2190,8 @@ model PersonIntensityExtra {
   person    Person         @relation(fields: [personId], references: [id], onDelete: Cascade)
   extraId   String
   extra     IntensityExtra @relation(fields: [extraId], references: [id], onDelete: Cascade)
+  /// Why the person carries it — an intensity trait of the person (ADR-0036 round 6)
+  reason    String?
   createdAt DateTime       @default(now())
 
   @@id([personId, extraId])
@@ -2362,6 +2372,318 @@ model ContributionActMedia {
 // CONTENT chain (session → set → image) that ranks the picker and presets the
 // filter source. A WORKFLOW group holds to-do markers: never inherited, kept
 // out of descriptive facets.
+// ─── Intensity spheres (ADR-0036 round 6, 2026-12-06) ─────────────────────────
+// Sphere → strand → step, roles, a step table (Self · receives · gives · + Man), modifiers, fillings and presets;
+// a rated act is a transaction on a photo (PhotoAct). Built next to the scenario/act model, which stays until the
+// migration (S6) and its retirement (S8).
+
+/// The top-level division of a photo's act — fixed by design
+enum IntensitySphere {
+  DISPLAY
+  USE
+  SEXUAL
+  ABUSE
+}
+
+/// How a strand is rated: a ladder of steps, the fillings of the openings, or a place per receiving woman
+enum IntensityStrandKind {
+  STEPS
+  OPENINGS
+  PLACES
+}
+
+enum IntensityModifierKind {
+  TOGGLE
+  ONE
+  MULTI
+}
+
+/// A person's position in a photo act
+enum PhotoActRole {
+  SELF
+  RECEIVES
+  GIVES
+  BOTH
+}
+
+enum PhotoActOpening {
+  PUSSY
+  ANUS
+  MOUTH
+}
+
+/// A base within a sphere whose difference is certain to see
+model IntensityStrand {
+  id              String                @id @default(cuid())
+  sphere          IntensitySphere
+  name            String
+  hint            String?
+  sortOrder       Int                   @default(0)
+  kind            IntensityStrandKind   @default(STEPS)
+  /// Exposure × Details points (4 × 7); null = no presentation (Abuse)
+  matrix          Json?
+  /// What each Exposure grade means here — 4 texts
+  exposureAnchors Json?
+  /// The role schema's limits on the people chosen; null = no limit
+  minWomen        Int?
+  maxWomen        Int?
+  minMen          Int?
+  minOthers       Int?
+  steps           IntensityStep[]
+  modifiers       IntensityModifier[]
+  presets         IntensityPreset[]
+  photoActs       PhotoAct[]
+  createdAt       DateTime              @default(now())
+
+  @@unique([sphere, name])
+}
+
+/// A boundary of one sphere, on the common scale
+model IntensitySphereBoundary {
+  id          String          @id @default(cuid())
+  sphere      IntensitySphere
+  value       Float
+  title       String
+  description String?
+  steps       IntensityStep[]
+  createdAt   DateTime        @default(now())
+
+  @@unique([sphere, value])
+}
+
+/// A grade within a strand, with its value per role (null = the role does not exist here)
+model IntensityStep {
+  id            String                   @id @default(cuid())
+  strandId      String
+  strand        IntensityStrand          @relation(fields: [strandId], references: [id], onDelete: Cascade)
+  /// D1 … — short, unique in its strand
+  code          String
+  name          String
+  description   String?
+  sortOrder     Int                      @default(0)
+  valueSelf     Float?
+  valueReceives Float?
+  valueGives    Float?
+  /// Added when a man is among the others (both roles)
+  manBonus      Float                    @default(0)
+  /// "Both" (each gives and receives) is offered
+  bothAllowed   Boolean                  @default(true)
+  /// Only with another person (Kissing)
+  needsOthers   Boolean                  @default(false)
+  boundaryId    String?
+  boundary      IntensitySphereBoundary? @relation(fields: [boundaryId], references: [id], onDelete: SetNull)
+  presets       IntensityPreset[]
+  photoActs     PhotoAct[]               @relation("PhotoActStep")
+  abuseFrames   PhotoAct[]               @relation("PhotoActAbuse")
+  places        PhotoActParticipant[]
+  createdAt     DateTime                 @default(now())
+
+  @@unique([strandId, code])
+}
+
+/// A modifier of a strand: a toggle, one of a group, or several (the highest counts)
+model IntensityModifier {
+  id               String                    @id @default(cuid())
+  strandId         String
+  strand           IntensityStrand           @relation(fields: [strandId], references: [id], onDelete: Cascade)
+  name             String
+  hint             String?
+  kind             IntensityModifierKind     @default(ONE)
+  /// A load on her body: counts for herself / the receiver, never for the giver
+  load             Boolean                   @default(false)
+  /// Counts for the giver only (Deep)
+  giverOnly        Boolean                   @default(false)
+  /// Belongs to the person, not the act (Climax: per receiving woman)
+  perPerson        Boolean                   @default(false)
+  /// The step range it applies on, by the steps' sortOrder; null = all
+  fromStep         Int?
+  toStep           Int?
+  /// Offered only while this option is chosen (Throat ← Region Mouth)
+  requiresOptionId String?
+  requiresOption   IntensityModifierOption?  @relation("ModifierRequires", fields: [requiresOptionId], references: [id], onDelete: SetNull)
+  /// One option must be chosen — no "—" (Oral: the target)
+  required         Boolean                   @default(false)
+  /// Its value is still open (shown with "?")
+  isTbd            Boolean                   @default(false)
+  sortOrder        Int                       @default(0)
+  options          IntensityModifierOption[]
+  createdAt        DateTime                  @default(now())
+
+  @@unique([strandId, name])
+}
+
+model IntensityModifierOption {
+  id                 String                       @id @default(cuid())
+  modifierId         String
+  modifier           IntensityModifier            @relation(fields: [modifierId], references: [id], onDelete: Cascade)
+  name               String
+  /// For herself and the receiver
+  points             Float                        @default(0)
+  /// For the receiver when it differs from herself (an anal origin counts for the one expelling, not the receiver)
+  pointsReceiver     Float?
+  /// For the giver; null = the same
+  pointsGiver        Float?
+  /// For the giver when a man is the counterpart (Rimming)
+  pointsGiverMan     Float?
+  /// Needs a man among the people chosen (Cum, Penis)
+  needsMen           Boolean                      @default(false)
+  isDefault          Boolean                      @default(false)
+  hint               String?
+  sortOrder          Int                          @default(0)
+  tags               IntensityModifierOptionTag[]
+  requiredBy         IntensityModifier[]          @relation("ModifierRequires")
+  photoActs          PhotoActOption[]
+  participantOptions PhotoActParticipantOption[]
+  createdAt          DateTime                     @default(now())
+
+  @@unique([modifierId, name])
+}
+
+/// A tag an option implies (references only — never written to the photo)
+model IntensityModifierOptionTag {
+  optionId        String
+  option          IntensityModifierOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
+  tagDefinitionId String
+  tagDefinition   TagDefinition           @relation(fields: [tagDefinitionId], references: [id], onDelete: Cascade)
+
+  @@id([optionId, tagDefinitionId])
+  @@index([tagDefinitionId])
+}
+
+/// What can fill an opening besides a man, by load class
+model IntensityFilling {
+  id         String         @id @default(cuid())
+  name       String         @unique
+  /// light 0.5 · heavy 1 · extreme 2
+  loadPoints Float
+  sortOrder  Int            @default(0)
+  fills      PhotoActFill[]
+  createdAt  DateTime       @default(now())
+}
+
+/// A familiar name that sets a ready combination in the rating card — a shortcut, not a stored act
+model IntensityPreset {
+  id         String          @id @default(cuid())
+  name       String          @unique
+  aliases    String[]        @default([])
+  strandId   String
+  strand     IntensityStrand @relation(fields: [strandId], references: [id], onDelete: Cascade)
+  stepId     String?
+  step       IntensityStep?  @relation(fields: [stepId], references: [id], onDelete: SetNull)
+  /// Modifiers (option names), roles and fillings — see src/lib/intensity-spheres.ts
+  payload    Json            @default("{}")
+  minMen     Int?
+  minWomen   Int?
+  exactWomen Int?
+  minOthers  Int?
+  maxOthers  Int?
+  sortOrder  Int             @default(0)
+  createdAt  DateTime        @default(now())
+}
+
+/// A sphere an extra does not count in (replaces the scenario exclusions)
+model IntensityExtraSphereOff {
+  extraId String
+  extra   IntensityExtra  @relation(fields: [extraId], references: [id], onDelete: Cascade)
+  sphere  IntensitySphere
+
+  @@id([extraId, sphere])
+}
+
+/// A rated act: one pass of the rating card — a transaction on a photo (null photo: a session-level act)
+model PhotoAct {
+  id              String                      @id @default(cuid())
+  sessionId       String
+  session         Session                     @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  mediaItemId     String?
+  mediaItem       MediaItem?                  @relation(fields: [mediaItemId], references: [id], onDelete: Cascade)
+  strandId        String
+  strand          IntensityStrand             @relation(fields: [strandId], references: [id], onDelete: Restrict)
+  /// Null for an OPENINGS strand (the fillings decide)
+  stepId          String?
+  step            IntensityStep?              @relation("PhotoActStep", fields: [stepId], references: [id], onDelete: Restrict)
+  /// Exposure grade 0–3 (null: Clear) and Details size 0–6 (null: M)
+  exposure        Int?
+  details         Int?
+  exposureChecked Boolean                     @default(true)
+  /// The Abuse frame: the treatment step ticked on top; the highest counts
+  abuseStepId     String?
+  abuseStep       IntensityStep?              @relation("PhotoActAbuse", fields: [abuseStepId], references: [id], onDelete: SetNull)
+  dehumanising    Boolean                     @default(false)
+  /// A deep mouth inside a multi-penetration
+  mouthDeep       Boolean                     @default(false)
+  isAnchor        Boolean                     @default(false)
+  participants    PhotoActParticipant[]
+  men             PhotoActMan[]
+  options         PhotoActOption[]
+  fills           PhotoActFill[]
+  createdAt       DateTime                    @default(now())
+  updatedAt       DateTime                    @updatedAt
+
+  @@index([sessionId])
+  @@index([mediaItemId])
+  @@index([stepId])
+}
+
+/// A woman in a photo act, with her role (and her place, in a PLACES strand)
+model PhotoActParticipant {
+  photoActId     String
+  photoAct       PhotoAct                    @relation(fields: [photoActId], references: [id], onDelete: Cascade)
+  contributionId String
+  contribution   SessionContribution         @relation(fields: [contributionId], references: [id], onDelete: Cascade)
+  role           PhotoActRole
+  placeStepId    String?
+  placeStep      IntensityStep?              @relation(fields: [placeStepId], references: [id], onDelete: SetNull)
+  options        PhotoActParticipantOption[]
+
+  @@id([photoActId, contributionId])
+  @@index([contributionId])
+}
+
+/// A modifier that belongs to one woman in the act (Climax)
+model PhotoActParticipantOption {
+  photoActId     String
+  contributionId String
+  participant    PhotoActParticipant     @relation(fields: [photoActId, contributionId], references: [photoActId, contributionId], onDelete: Cascade)
+  optionId       String
+  option         IntensityModifierOption @relation(fields: [optionId], references: [id], onDelete: Restrict)
+
+  @@id([photoActId, contributionId, optionId])
+}
+
+/// A man in a photo act, by his M-position in the session
+model PhotoActMan {
+  photoActId String
+  photoAct   PhotoAct @relation(fields: [photoActId], references: [id], onDelete: Cascade)
+  position   Int
+
+  @@id([photoActId, position])
+}
+
+/// A modifier of the act (a toggle is its single option)
+model PhotoActOption {
+  photoActId String
+  photoAct   PhotoAct                @relation(fields: [photoActId], references: [id], onDelete: Cascade)
+  optionId   String
+  option     IntensityModifierOption @relation(fields: [optionId], references: [id], onDelete: Restrict)
+
+  @@id([photoActId, optionId])
+  @@index([optionId])
+}
+
+/// What fills an opening in a penetration: a man (M-position) or a filling
+model PhotoActFill {
+  id          String            @id @default(cuid())
+  photoActId  String
+  photoAct    PhotoAct          @relation(fields: [photoActId], references: [id], onDelete: Cascade)
+  opening     PhotoActOpening
+  manPosition Int?
+  fillingId   String?
+  filling     IntensityFilling? @relation(fields: [fillingId], references: [id], onDelete: Restrict)
+
+  @@index([photoActId])
+}
+
 enum TagDomain {
   PERSON
   CONTENT
@@ -2447,6 +2769,8 @@ model TagDefinition {
   extraParents       TagExtraParent[]     @relation("TagExtraParentChild")
   /// Actlets that imply this tag (2026-11-29)
   actletTags         IntensityActletTag[]
+  /// Modifier options that imply this tag (ADR-0036 round 6)
+  intensityOptionTags IntensityModifierOptionTag[]
   extraChildren      TagExtraParent[]     @relation("TagExtraParentParent")
   confusables        TagConfusable[]      @relation("TagConfusableA")
   confusedBy         TagConfusable[]      @relation("TagConfusableB")
