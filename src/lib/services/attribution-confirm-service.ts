@@ -32,6 +32,7 @@ import {
 import {
   archiveFieldsFromFolder,
   confirmArchiveFolderLink,
+  dropRivalSuggestions,
   parseFolderParticipantRaw,
 } from '@/lib/services/archive-service'
 import { buildUrl } from '@/lib/media-url'
@@ -929,6 +930,7 @@ export async function linkFolderToStagingSet(
       ...archiveFields,
     },
   })
+  await dropRivalSuggestions(folderId, { setId: null, stagingSetId })
 
   const [attributions, staging] = await Promise.all([
     prisma.archiveFolderAttribution.findMany({

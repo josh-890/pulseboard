@@ -2,7 +2,7 @@ import { prisma } from '@/lib/db'
 import { cascadeDeleteSet } from './cascade-helpers'
 import { mergeSessionsInTx } from './session-service'
 import { normalizeForSearch } from '@/lib/normalize'
-import type { SetType } from '@/generated/prisma/client'
+import { ArchiveLinkStatus, type SetType } from '@/generated/prisma/client'
 
 /**
  * Merge-eligibility decision for two Sets (ADR-0020 Phase 4).
@@ -360,6 +360,40 @@ export async function mergeSetRecords(
       SET "matchedSetId" = ${survivingId}
       WHERE "matchedSetId" = ${absorbedId}
     `
+
+    // Archive links follow the set (2026-12-06). Left behind, the foreign key only
+    // nulled them: a confirmed folder linked to nothing, and the surviving set
+    // without its folder — the matcher never looks at a confirmed link again.
+    const survivingConfirmed = await tx.archiveLink.findFirst({
+      where: { setId: survivingId, status: ArchiveLinkStatus.CONFIRMED },
+      select: { archiveFolderId: true },
+    })
+    if (!survivingConfirmed) {
+      await tx.archiveLink.updateMany({
+        where: { setId: absorbedId, status: ArchiveLinkStatus.CONFIRMED },
+        data: { setId: survivingId },
+      })
+    }
+    const nowConfirmed =
+      survivingConfirmed ??
+      (await tx.archiveLink.findFirst({
+        where: { setId: survivingId, status: ArchiveLinkStatus.CONFIRMED },
+        select: { archiveFolderId: true },
+      }))
+    if (nowConfirmed) {
+      // The set has its folder: the remaining suggestions are settled
+      await tx.archiveLink.deleteMany({
+        where: { setId: { in: [absorbedId, survivingId] }, status: ArchiveLinkStatus.SUGGESTED },
+      })
+    } else {
+      await tx.archiveLink.updateMany({
+        where: { setId: absorbedId, status: ArchiveLinkStatus.SUGGESTED },
+        data: { setId: survivingId },
+      })
+    }
+    // Both confirmed on the same path (the guard above lets only that through):
+    // the absorbed one is a duplicate record of the same folder and is nulled by
+    // the foreign key, as before.
 
     // Delete absorbed coherence snapshot
     await tx.$executeRaw`

@@ -1918,6 +1918,45 @@ async function _computeRelativePath(fullPath: string, isVideo: boolean): Promise
  *
  * Only processes folders that have no CONFIRMED ArchiveLink yet.
  */
+/**
+ * Store the matcher's suggestion for a folder — never over a confirmed link.
+ *
+ * The pass loads its folders once and then works through tens of thousands of
+ * them for up to two hours; a link you confirm meanwhile is somebody's decision
+ * the pass has not seen. It used to `upsert` blindly and turned 139 confirmed
+ * links on xpulse back into suggestions (2026-12-06) — the promoted sets lost
+ * their folder and the upload agent passed them by. The write is now conditional
+ * in the database: only a SUGGESTED row is updated, and a new row is created only
+ * when the folder has none (a confirmed row makes the insert collide). Returns
+ * whether the suggestion was stored.
+ */
+export async function writeArchiveSuggestion(
+  folderId: string,
+  target: { setId: string } | { stagingSetId: string },
+  confidence: string,
+  tenant: string,
+): Promise<boolean> {
+  const data = {
+    setId: 'setId' in target ? target.setId : null,
+    stagingSetId: 'stagingSetId' in target ? target.stagingSetId : null,
+    status: ArchiveLinkStatus.SUGGESTED,
+    confidence,
+  }
+  const { count } = await prisma.archiveLink.updateMany({
+    where: { archiveFolderId: folderId, status: ArchiveLinkStatus.SUGGESTED },
+    data,
+  })
+  if (count > 0) return true
+  try {
+    await prisma.archiveLink.create({ data: { archiveFolderId: folderId, tenant, ...data } })
+    return true
+  } catch (err) {
+    // The folder has a link after all — confirmed since the pass loaded it
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') return false
+    throw err
+  }
+}
+
 export async function runMatchingPass(
   tenant: string,
   onProgress?: (p: { processed: number; total: number; suggested: number }) => Promise<void> | void,
@@ -2069,11 +2108,8 @@ export async function runMatchingPass(
       const best = await firstClaimable(rankArchiveCandidates(scored), stagingCands)
 
       if (best) {
-        await prisma.archiveLink.upsert({
-          where: { archiveFolderId: folder.id },
-          create: { archiveFolderId: folder.id, stagingSetId: best.id, status: 'SUGGESTED', confidence: best.confidence, tenant },
-          update: { stagingSetId: best.id, setId: null, status: 'SUGGESTED', confidence: best.confidence },
-        })
+        // Confirmed since the pass loaded it: your decision stands, nothing to do
+        if (!(await writeArchiveSuggestion(folder.id, { stagingSetId: best.id }, best.confidence, tenant))) continue
         // The displaced folder loses its suggestion here. It keeps whatever else
         // it could match on the next pass; it is not re-queued now, because the
         // pass streams folders once and re-entrancy would buy little: the link it
@@ -2147,11 +2183,7 @@ export async function runMatchingPass(
       }))
       const best = await firstClaimable(rankArchiveCandidates(scored), setCands)
       if (best) {
-        await prisma.archiveLink.upsert({
-          where: { archiveFolderId: folder.id },
-          create: { archiveFolderId: folder.id, setId: best.id, status: 'SUGGESTED', confidence: best.confidence, tenant },
-          update: { setId: best.id, stagingSetId: null, status: 'SUGGESTED', confidence: best.confidence },
-        })
+        if (!(await writeArchiveSuggestion(folder.id, { setId: best.id }, best.confidence, tenant))) continue
         await prisma.archiveLink.deleteMany({
           where: { setId: best.id, status: ArchiveLinkStatus.SUGGESTED, archiveFolderId: { not: folder.id } },
         })
@@ -2328,20 +2360,14 @@ export async function runMatchingPassForItem(
   const best = pickBestArchiveCandidate(scored)
   if (!best) return { matched: false }
 
-  const fid = best.id
-  if (type === 'staging') {
-    await prisma.archiveLink.upsert({
-      where: { archiveFolderId: fid },
-      create: { archiveFolderId: fid, stagingSetId: id, status: 'SUGGESTED', confidence: best.confidence, tenant },
-      update: { stagingSetId: id, setId: null, status: 'SUGGESTED', confidence: best.confidence },
-    })
-  } else {
-    await prisma.archiveLink.upsert({
-      where: { archiveFolderId: fid },
-      create: { archiveFolderId: fid, setId: id, status: 'SUGGESTED', confidence: best.confidence, tenant },
-      update: { setId: id, stagingSetId: null, status: 'SUGGESTED', confidence: best.confidence },
-    })
-  }
+  // The folder may have been confirmed elsewhere since the query: then no match
+  const stored = await writeArchiveSuggestion(
+    best.id,
+    type === 'staging' ? { stagingSetId: id } : { setId: id },
+    best.confidence,
+    tenant,
+  )
+  if (!stored) return { matched: false }
   return { matched: true, confidence: best.confidence }
 }
 
@@ -3526,6 +3552,27 @@ export async function confirmArchiveFolderLink(
     },
   })
   step('upsert')
+  await dropRivalSuggestions(folderId, { setId: confirmedSetId, stagingSetId: confirmedStagingId })
+}
+
+/**
+ * A confirmed link settles the target: other folders' suggestions for the same
+ * set go. Left standing, they travelled with the promotion and the set page hid
+ * the confirmed path behind a "possible match" (2026-12-06).
+ */
+export async function dropRivalSuggestions(
+  folderId: string,
+  target: { setId: string | null; stagingSetId: string | null },
+  db: Prisma.TransactionClient | typeof prisma = prisma,
+): Promise<void> {
+  const or = [
+    ...(target.setId ? [{ setId: target.setId }] : []),
+    ...(target.stagingSetId ? [{ stagingSetId: target.stagingSetId }] : []),
+  ]
+  if (or.length === 0) return
+  await db.archiveLink.deleteMany({
+    where: { status: ArchiveLinkStatus.SUGGESTED, archiveFolderId: { not: folderId }, OR: or },
+  })
 }
 
 // ─── Suggestion lookup for Set detail page ──────────────────────────────────
@@ -3550,6 +3597,11 @@ export type ArchiveSuggestionForSet = {
 export async function getArchiveSuggestionsForSet(
   setId: string,
 ): Promise<ArchiveSuggestionForSet[]> {
+  // A set with a confirmed folder has no open question: a leftover suggestion
+  // used to hide the confirmed path on the set page (2026-12-06)
+  const confirmed = await prisma.archiveLink.count({ where: { setId, status: ArchiveLinkStatus.CONFIRMED } })
+  if (confirmed > 0) return []
+
   // Direct: folders with SUGGESTED link to this set
   const direct = await prisma.archiveLink.findMany({
     where: { setId, status: 'SUGGESTED' },
