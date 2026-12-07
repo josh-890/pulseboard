@@ -32,6 +32,13 @@ import {
   moveOption,
   getOptionUsage,
   deleteOption,
+  createPreset,
+  updatePreset,
+  movePreset,
+  deletePreset,
+  updateStrandMatrix,
+  updateStrandAnchors,
+  type PresetInput,
   type ModifierKind,
   type ModifierPatch,
   type OptionPatch,
@@ -140,4 +147,24 @@ export async function getOptionUsageAction(id: string) {
 }
 export async function deleteOptionAction(id: string, moveToId: string | null) {
   return run(() => deleteOption(id, moveToId));
+}
+
+export async function createPresetAction(input: PresetInput) {
+  return run(async () => ({ id: (await createPreset(input)).id }));
+}
+export async function updatePresetAction(id: string, patch: Partial<PresetInput>) {
+  return run(() => updatePreset(id, patch));
+}
+export async function movePresetAction(id: string, dir: -1 | 1) {
+  return run(() => movePreset(id, dir));
+}
+export async function deletePresetAction(id: string) {
+  return run(() => deletePreset(id));
+}
+
+export async function updateStrandMatrixAction(id: string, matrix: number[][] | null) {
+  return run(() => updateStrandMatrix(id, matrix));
+}
+export async function updateStrandAnchorsAction(id: string, anchors: string[]) {
+  return run(() => updateStrandAnchors(id, anchors));
 }

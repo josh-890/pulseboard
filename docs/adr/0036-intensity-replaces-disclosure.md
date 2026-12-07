@@ -708,3 +708,7 @@ info panel read the photo acts too — S5 is complete.
 **S4a / S4b built (2026-12-07):** the editor with strands, steps, roles, fillings and boundaries (S4a), then modifiers
 and options (S4b). Preset payloads name modifiers and options; since names such as Region repeat across strands, a
 rename rewrites only the strand's own presets.
+
+**S4c built (2026-12-07):** presets are recorded in the rating card's own zones with sample people; a recorded preset
+names a modifier only where it departs from its defaults, and every seeded preset records back to the same card
+state. The matrix and the Exposure texts are edited per strand.

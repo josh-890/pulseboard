@@ -76,3 +76,28 @@ test("adds a modifier with an option and sets its points", async ({ page }) => {
     `SELECT o.points FROM "IntensityModifierOption" o JOIN "IntensityModifier" m ON m.id = o."modifierId" WHERE m."strandId" = $1 AND o.name = 'Hard'`, [STRAND],
   )).rows[0]?.points).toBe(1.5);
 });
+
+test("records a preset in the card and edits the matrix", async ({ page }) => {
+  await page.goto(`/settings/catalogs/intensity?part=${STRAND}&tab=presets`);
+  const editor = page.getByTestId("spheres-editor").first();
+  await editor.getByRole("button", { name: "Preset", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByTestId("preset-card")).toBeVisible();
+  await dialog.getByLabel("Preset name").fill(`Se preset ${RUN}`);
+  await dialog.getByLabel("Preset aliases").fill("first alias, second");
+  await dialog.getByLabel("Limit Others ≤").selectOption("0");
+  await expect(dialog.getByTestId("fit-1-1")).toHaveAttribute("data-fits", "false");
+  await expect(dialog.getByTestId("fit-1-0")).toHaveAttribute("data-fits", "true");
+  await dialog.getByRole("button", { name: "Save as preset" }).click();
+  await expect.poll(async () => (await db.query(`SELECT aliases, "maxOthers" FROM "IntensityPreset" WHERE "strandId" = $1`, [STRAND])).rows[0]).toEqual({ aliases: ["first alias", "second"], maxOthers: 0 });
+  await expect(editor.getByTestId(`preset-Se preset ${RUN}`)).toBeVisible();
+
+  // Matrix: switch it on, Emphasised × L = 1
+  await editor.getByRole("tab", { name: "Matrix" }).click();
+  await editor.getByLabel("Exposure and Details on this strand").click();
+  const cell = editor.getByLabel("Emphasised × L");
+  await expect(cell).toBeVisible();
+  await cell.fill("1");
+  await cell.press("Enter");
+  await expect.poll(async () => (await db.query(`SELECT matrix FROM "IntensityStrand" WHERE id = $1`, [STRAND])).rows[0]?.matrix?.[2]?.[4]).toBe(1);
+});

@@ -271,3 +271,69 @@ export function describeAct(cat: SpheresCatalog, s: CardState): string {
   return `${sphereName(strand.sphere)} · ${strand.name}${step && strand.kind !== "OPENINGS" ? ` · ${step.name}` : ""}`;
 }
 export const sphereName = (sp: Sphere) => ({ DISPLAY: "Display", USE: "Use", SEXUAL: "Sexual", ABUSE: "Abuse" })[sp];
+
+// ── Presets recorded in the card (S4c) ────────────────────────────────────────
+export type PresetLimits = SpheresPreset["limits"];
+/** A sample person's id in the preset recorder: W1, W2 … (the men are M1, M2 … as on a photo) */
+export const sampleWoman = (i: number) => `W${i + 1}`;
+
+/** The people a preset is recorded or shown with: enough for its roles, men and limits */
+export function presetSample(limits: PresetLimits, payload: SpheresPreset["payload"]): { women: number; men: number } {
+  const menInFills = Math.max(0, ...payload.fills.map(([, f]) => (typeof f === "number" ? f + 1 : 0)));
+  let women = Math.max(1, limits.exactWomen ?? 0, limits.minWomen ?? 0, payload.roles.length);
+  const men = Math.max(limits.minMen ?? 0, menInFills);
+  if (limits.minOthers != null && women + men - 1 < limits.minOthers) women = limits.minOthers - men + 1;
+  return { women: Math.min(women, 3), men: Math.min(men, 3) };
+}
+
+/** A card with sample people on a strand (and step) */
+export function sampleState(cat: SpheresCatalog, people: { women: number; men: number }, strandId?: string, stepId?: string | null): CardState {
+  const strand = (strandId && strandById(cat, strandId)) || cat.strands[0]!;
+  const base: CardState = {
+    women: Array.from({ length: people.women }, (_, i) => sampleWoman(i)),
+    men: Array.from({ length: people.men }, (_, i) => i + 1),
+    sides: {}, strandId: strand.id, stepId: null, options: [], personOptions: {}, places: {}, fills: [],
+    exposure: null, details: null, abuseOn: false, abuseStepId: null, dehumanising: false, mouthDeep: false,
+  };
+  return normalise(cat, toStrand(cat, base, strand.id, stepId));
+}
+
+/** The preset a card state makes: options by name (a modifier left at its defaults is not named), the roles when one
+ * was chosen, the fillings by man index or filling name */
+export function toPresetPayload(cat: SpheresCatalog, s: CardState): { strandId: string; stepId: string | null; payload: SpheresPreset["payload"] } {
+  const strand = strandById(cat, s.strandId)!;
+  const options: [string, string][] = [];
+  for (const m of strand.modifiers) {
+    const chosen = m.options.filter((o) => s.options.includes(o.id));
+    const defaults = m.options.filter((o) => o.isDefault);
+    const same = chosen.length === defaults.length && chosen.every((o) => o.isDefault);
+    if (!same) for (const o of chosen) options.push([m.name, o.name]);
+  }
+  const roles = s.women.some((c) => s.sides[c]) ? s.women.map((c) => sideOf(cat, s, c)) : [];
+  const fills: [Opening, number | string][] = strand.kind !== "OPENINGS" ? [] : s.fills.flatMap((f): [Opening, number | string][] => {
+    if (f.manPosition != null) { const i = s.men.indexOf(f.manPosition); return i >= 0 ? [[f.opening, i]] : []; }
+    const fl = cat.fillings.find((x) => x.id === f.fillingId);
+    return fl ? [[f.opening, fl.name]] : [];
+  });
+  return { strandId: strand.id, stepId: strand.kind === "OPENINGS" ? null : s.stepId, payload: { options, roles, fills, mouthDeep: strand.kind === "OPENINGS" && s.mouthDeep } };
+}
+
+/** Limits proposed from the people a preset was recorded with — the user adjusts them */
+export function suggestLimits(s: CardState): PresetLimits {
+  const w = s.women.length, m = s.men.length;
+  return {
+    minMen: m > 0 ? m : null,
+    minWomen: null,
+    exactWomen: m > 0 && w === 1 ? 1 : null,
+    minOthers: m === 0 && w >= 2 ? 1 : null,
+    maxOthers: null,
+  };
+}
+
+/** Where a preset would be offered: women 1–3 × men 0–3, with the strand's own limits */
+export function presetFitGrid(strand: SpheresStrand, limits: PresetLimits): boolean[][] {
+  return [1, 2, 3].map((women) => [0, 1, 2, 3].map((men) => {
+    const p: People = { women, men, others: women + men - 1 };
+    return presetFits({ limits } as SpheresPreset, p) && strandFits(strand, p);
+  }));
+}

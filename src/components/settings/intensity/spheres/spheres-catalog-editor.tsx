@@ -12,7 +12,8 @@ import { SpheresStepsTab } from "./spheres-steps-tab";
 import { SpheresRolesTab, STRAND_KINDS } from "./spheres-roles-tab";
 import { SpheresFillingsPanel } from "./spheres-fillings-panel";
 import { SpheresBoundariesPanel } from "./spheres-boundaries-panel";
-import { SpheresStrandPreview } from "./spheres-strand-preview";
+import { SpheresPresetsTab } from "./spheres-presets-tab";
+import { SpheresMatrixTab } from "./spheres-matrix-tab";
 import { SpheresModifiersTab } from "./spheres-modifiers-tab";
 import { SpheresTextInput } from "./spheres-text-input";
 import { useSpheresEdit } from "./use-spheres-edit";
@@ -21,6 +22,8 @@ export type SpheresCatalogEditorProps = {
   catalog: SpheresCatalog;
   /** Acts per strand */
   usage: Record<string, number>;
+  /** The top of the scale (colours, the cap in the preset card) */
+  max: number;
   /** The panels both models share: extras, signs, relations, Max */
   shared: { id: string; label: string; node: ReactNode }[];
 };
@@ -41,7 +44,7 @@ const ITEM = "flex w-full items-center justify-between gap-2 rounded-md px-2 py-
 // The spheres catalogue editor (ADR-0036 round 6, S4 — grilled 2026-12-07): the spheres and their strands on the
 // left, then the catalogue's other parts; the chosen strand on the right with its tabs. `?part=` and `?tab=` keep
 // the place; on a phone the list and the detail take turns.
-export function SpheresCatalogEditor({ catalog, usage, shared }: SpheresCatalogEditorProps) {
+export function SpheresCatalogEditor({ catalog, usage, max, shared }: SpheresCatalogEditorProps) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -181,7 +184,8 @@ export function SpheresCatalogEditor({ catalog, usage, shared }: SpheresCatalogE
               {tab === "steps" && <SpheresStepsTab strand={strand} boundaries={catalog.boundaries} />}
               {tab === "roles" && <SpheresRolesTab strand={strand} used={usage[strand.id] ?? 0} />}
               {tab === "modifiers" && <SpheresModifiersTab strand={strand} />}
-              {(tab === "presets" || tab === "matrix") && <SpheresStrandPreview strand={strand} catalog={catalog} part={tab} />}
+              {tab === "presets" && <SpheresPresetsTab catalog={catalog} strand={strand} max={max} />}
+              {tab === "matrix" && <SpheresMatrixTab strand={strand} />}
             </div>
           </div>
         ) : part === "fillings" ? (

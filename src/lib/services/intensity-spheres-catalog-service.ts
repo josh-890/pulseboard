@@ -52,6 +52,8 @@ export type SpheresStrand = {
   hint: string | null;
   kind: "STEPS" | "OPENINGS" | "PLACES";
   matrix: number[][] | null;
+  /** What each Exposure grade means here — four texts */
+  exposureAnchors: string[] | null;
   limits: { minWomen: number | null; maxWomen: number | null; minMen: number | null; minOthers: number | null };
   steps: SpheresStep[];
   modifiers: SpheresModifier[];
@@ -98,6 +100,7 @@ export async function getSpheresCatalog(): Promise<SpheresCatalog> {
       hint: s.hint,
       kind: s.kind,
       matrix: asMatrix(s.matrix),
+      exposureAnchors: Array.isArray(s.exposureAnchors) && s.exposureAnchors.length === 4 ? (s.exposureAnchors as string[]) : null,
       limits: { minWomen: s.minWomen, maxWomen: s.maxWomen, minMen: s.minMen, minOthers: s.minOthers },
       steps: s.steps.map((t) => ({
         id: t.id,

@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db";
-import type { Prisma } from "@/generated/prisma/client";
+import { Prisma } from "@/generated/prisma/client";
 import type { Sphere } from "@/lib/intensity-spheres";
 import { diffValues, moveId, remapRange, type CatalogImpact } from "@/lib/intensity-spheres-editor";
 import { recomputeSphereValues } from "@/lib/services/photo-act-value-service";
@@ -448,4 +448,77 @@ export async function deleteOption(id: string, moveToId: string | null): Promise
     );
     await tx.intensityModifierOption.delete({ where: { id } });
   });
+}
+
+// ── Presets (S4c) — shortcuts, no value depends on them ───────────────────────
+export type PresetInput = {
+  name: string;
+  aliases: string[];
+  strandId: string;
+  stepId: string | null;
+  payload: Payload;
+  limits: { minMen: number | null; minWomen: number | null; exactWomen: number | null; minOthers: number | null; maxOthers: number | null };
+};
+
+function presetData(input: Partial<PresetInput>) {
+  for (const v of Object.values(input.limits ?? {})) {
+    if (v != null && (!Number.isInteger(v) || v < 0 || v > 9)) throw new Error("A limit is a whole number from 0 to 9");
+  }
+  return {
+    ...(input.name !== undefined && { name: required(input.name, "A name") }),
+    ...(input.aliases !== undefined && { aliases: [...new Set(input.aliases.map((a) => a.trim()).filter(Boolean))] }),
+    ...(input.strandId !== undefined && { strandId: input.strandId }),
+    ...(input.stepId !== undefined && { stepId: input.stepId }),
+    ...(input.payload !== undefined && { payload: input.payload }),
+    ...(input.limits ?? {}),
+  };
+}
+
+export async function createPreset(input: PresetInput): Promise<{ id: string }> {
+  const last = await prisma.intensityPreset.aggregate({ _max: { sortOrder: true } });
+  const data = presetData(input);
+  return prisma.intensityPreset.create({
+    data: { ...data, name: data.name!, strandId: input.strandId, sortOrder: (last._max.sortOrder ?? -1) + 1 },
+    select: { id: true },
+  });
+}
+
+export async function updatePreset(id: string, patch: Partial<PresetInput>): Promise<void> {
+  await prisma.intensityPreset.update({ where: { id }, data: presetData(patch) });
+}
+
+/** Up or down among the strand's presets */
+export async function movePreset(id: string, dir: -1 | 1): Promise<void> {
+  const { strandId } = await prisma.intensityPreset.findUniqueOrThrow({ where: { id }, select: { strandId: true } });
+  const list = await prisma.intensityPreset.findMany({ where: { strandId }, orderBy: { sortOrder: "asc" }, select: { id: true, sortOrder: true } });
+  const i = list.findIndex((p) => p.id === id);
+  const other = list[i + dir];
+  if (!other) return;
+  await prisma.$transaction([
+    prisma.intensityPreset.update({ where: { id }, data: { sortOrder: other.sortOrder } }),
+    prisma.intensityPreset.update({ where: { id: other.id }, data: { sortOrder: list[i]!.sortOrder } }),
+  ]);
+}
+
+export async function deletePreset(id: string): Promise<void> {
+  await prisma.intensityPreset.delete({ where: { id } });
+}
+
+// ── Matrix (S4c) ──────────────────────────────────────────────────────────────
+/** The strand's Exposure × Details points (4 × 7 half steps); null = no presentation here */
+export async function updateStrandMatrix(id: string, matrix: number[][] | null): Promise<EditResult> {
+  if (matrix) {
+    const ok = matrix.length === 4 && matrix.every((r) => r.length === 7 && r.every((v) => Number.isFinite(v) && Math.round(v * 2) === v * 2 && Math.abs(v) <= 10));
+    if (!ok) throw new Error("The matrix is 4 × 7 half steps");
+  }
+  return withImpact(async (tx) => {
+    await tx.intensityStrand.update({ where: { id }, data: { matrix: matrix ?? Prisma.JsonNull } });
+  });
+}
+
+/** What each Exposure grade means on this strand — four texts */
+export async function updateStrandAnchors(id: string, anchors: string[]): Promise<void> {
+  if (anchors.length !== 4) throw new Error("Four Exposure texts");
+  const clean4 = anchors.map((a) => a.trim());
+  await prisma.intensityStrand.update({ where: { id }, data: { exposureAnchors: clean4.some(Boolean) ? clean4 : Prisma.JsonNull } });
 }
