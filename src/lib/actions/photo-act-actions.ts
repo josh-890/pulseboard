@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { withTenantFromHeaders } from "@/lib/tenant-context";
 import { getSpheresCatalog, type SpheresCatalog } from "@/lib/services/intensity-spheres-catalog-service";
-import { createPhotoAct, deletePhotoAct, listPhotoActs, updatePhotoAct, type PhotoActInput, type PhotoActRow } from "@/lib/services/photo-act-service";
+import { createPhotoAct, createPhotoActs, deletePhotoAct, deletePhotoActs, listPhotoActs, updatePhotoAct, type PhotoActInput, type PhotoActRow } from "@/lib/services/photo-act-service";
 import { getRatingContext, type RatingContext } from "@/lib/services/photo-act-value-service";
 
 // The rating card (ADR-0036 round 6, S3): the catalogue, the acts of a session and what previews their values;
@@ -53,6 +53,46 @@ export async function deletePhotoActAction(id: string): Promise<{ success: boole
     } catch (err) {
       console.error("rating-card", err);
       return { success: false, error: err instanceof Error ? err.message : "Unexpected error" };
+    }
+  });
+}
+
+/** The same act on each of several photos (the gallery panel) */
+export async function savePhotoActsAction(inputs: PhotoActInput[]): Promise<{ success: true; acts: PhotoActRow[] } | { success: false; error: string }> {
+  return withTenantFromHeaders(async () => {
+    try {
+      const acts = await createPhotoActs(inputs);
+      for (const sessionId of new Set(inputs.map((i) => i.sessionId))) await revalidateSession(sessionId);
+      return { success: true as const, acts };
+    } catch (err) {
+      console.error("rating-card", err);
+      return { success: false as const, error: err instanceof Error ? err.message : "Unexpected error" };
+    }
+  });
+}
+
+export async function deletePhotoActsAction(ids: string[]): Promise<{ success: boolean; error?: string }> {
+  return withTenantFromHeaders(async () => {
+    try {
+      const sessions = await prisma.photoAct.findMany({ where: { id: { in: ids } }, distinct: ["sessionId"], select: { sessionId: true } });
+      await deletePhotoActs(ids);
+      for (const { sessionId } of sessions) await revalidateSession(sessionId);
+      return { success: true };
+    } catch (err) {
+      console.error("rating-card", err);
+      return { success: false, error: err instanceof Error ? err.message : "Unexpected error" };
+    }
+  });
+}
+
+/** The acts of a session with their cached values — the gallery panel's peaks and grouped list (S5b) */
+export async function getSessionPhotoActsAction(sessionId: string): Promise<{ success: true; acts: PhotoActRow[] } | { success: false; error: string }> {
+  return withTenantFromHeaders(async () => {
+    try {
+      return { success: true as const, acts: await listPhotoActs({ sessionId }) };
+    } catch (err) {
+      console.error("rating-card", err);
+      return { success: false as const, error: err instanceof Error ? err.message : "Unexpected error" };
     }
   });
 }

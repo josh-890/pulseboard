@@ -14,7 +14,7 @@ import type { Opening, PhotoActRoleName, Sphere } from "@/lib/intensity-spheres"
 import type { SpheresCatalog, SpheresModifier, SpheresStrand } from "@/lib/services/intensity-spheres-catalog-service";
 import type { PhotoActRow } from "@/lib/services/photo-act-service";
 import type { RatingContext } from "@/lib/services/photo-act-value-service";
-import { deletePhotoActAction, getRatingCardDataAction, savePhotoActAction } from "@/lib/actions/photo-act-actions";
+import { deletePhotoActAction, deletePhotoActsAction, getRatingCardDataAction, savePhotoActAction, savePhotoActsAction } from "@/lib/actions/photo-act-actions";
 import {
   applyPreset, describeAct, fromRow, normalise, peopleOf, presetFits, previewValues, rolesFor, searchActs, sideOf, sphereName,
   stateKey, stepFits, strandById, strandFits, strandsOf, toInput, toStrand, type CardState,
@@ -22,9 +22,13 @@ import {
 import { RatingCardLine as Line } from "./rating-card-line";
 
 export type RatingCardProps = {
-  item: GalleryItem;
+  /** One photo (the viewer) or several (the panel beside the gallery: the same act on each) */
+  items: GalleryItem[];
   intensity: PhotoIntensity;
-  onNext: () => void;
+  /** After "Set" on one photo: the next one (the viewer) */
+  onNext?: () => void;
+  /** After any save, delete or undo — the panel reloads its list */
+  onSaved?: () => void;
 };
 
 const ROLE_LABEL: Record<PhotoActRoleName, string> = { SELF: "herself", RECEIVES: "receives", GIVES: "gives", BOTH: "both" };
@@ -57,10 +61,15 @@ const label = "text-[10px] font-medium uppercase tracking-wider text-white/45";
 // The rating card (ADR-0036 round 6, S3): one pass = one act. ① who takes part (the women marked on the photo, the
 // session's men) → sphere → base → Steps | Presets → modifiers, direction per woman, the abuse frame and the signs →
 // the value per woman. "Set" saves the act and goes on; "Set & stay" saves and starts another act on the same photo.
-export function RatingCard({ item, intensity, onNext }: RatingCardProps) {
+export function RatingCard({ items, intensity, onNext, onSaved }: RatingCardProps) {
+  const item = items[0]!;
+  const multi = items.length > 1;
+  const itemsKey = items.map((x) => x.id).join(",");
   const on = intensity.peopleOn(item);
   const sessionId = on.sessionId;
-  const leads = on.leads;
+  const mixedSessions = multi && items.some((x) => intensity.peopleOn(x).sessionId !== sessionId);
+  // Several photos: only the women marked on every one of them
+  const leads = multi ? on.leads.filter((l) => items.every((x) => intensity.peopleOn(x).leads.some((m) => m.contributionId === l.contributionId))) : on.leads;
   const menCount = intensity.menOn(sessionId).men;
   const menNotes = useMemo(() => Object.fromEntries(intensity.menInfoOf(sessionId).map((m) => [m.position, m.note])), [intensity, sessionId]);
 
@@ -110,13 +119,14 @@ export function RatingCard({ item, intensity, onNext }: RatingCardProps) {
     }
     setEditingId(null);
     setQpOpen(true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per photo and catalogue
-  }, [item.id, catalog]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per photo (selection) and catalogue
+  }, [itemsKey, catalog]);
 
-  const photoActs = useMemo(() => (data?.acts ?? []).filter((a) => a.mediaItemId === item.id), [data, item.id]);
+  const photoActs = useMemo(() => (multi ? [] : (data?.acts ?? []).filter((a) => a.mediaItemId === item.id)), [data, item.id, multi]);
   const labelOf = useCallback((contributionId: string) => intensity.leadOf(contributionId)?.label.replace(/ \(.*\)$/, "") ?? "?", [intensity]);
 
   if (!sessionId) return <p className="p-3 text-xs text-white/60">This photo has no session — rating needs one.</p>;
+  if (mixedSessions) return <p className="p-3 text-xs text-white/60">These photos come from different sessions — rate one session at a time.</p>;
   if (loadError) return <p className="p-3 text-xs text-red-300">Could not load the rating card: {loadError}</p>;
   if (!catalog || !card) return <p className="flex items-center gap-2 p-3 text-xs text-white/60"><Loader2 size={14} className="animate-spin" /> Loading the rating card…</p>;
 
@@ -133,7 +143,7 @@ export function RatingCard({ item, intensity, onNext }: RatingCardProps) {
   const preview = previewValues(cat, st, {
     cap: ctx.cap,
     extrasOf: (c, sp) => ctx.extras[c]?.bySphere[sp] ?? 0,
-    signsOf: (c) => intensity.signsOn(item, c).reduce((s, x) => s + x.points, 0),
+    signsOf: (c) => (multi ? 0 : intensity.signsOn(item, c).reduce((s, x) => s + x.points, 0)),
     relationOf: (men) => (men.length ? Math.max(...men.map((m) => ctx.menRelation[m] ?? 0)) : 0),
   });
 
@@ -153,6 +163,22 @@ export function RatingCard({ item, intensity, onNext }: RatingCardProps) {
 
   const save = (stay: boolean) => {
     if (empty) { toast.error("Choose who takes part first"); return; }
+    if (multi) {
+      const inputs = items.map((x) => toInput(cat, st, sessionId, x.id));
+      startTransition(async () => {
+        const r = await savePhotoActsAction(inputs);
+        if (!r.success) { toast.error(r.error); return; }
+        setData((d) => (d ? { ...d, acts: [...d.acts, ...r.acts] } : d));
+        remember(st);
+        onSaved?.();
+        const made = r.acts.map((a) => a.id);
+        toast.success(`Set on ${items.length} photos: ${st.women.map(labelOf).join(" + ")} · ${describeAct(cat, st)}`, {
+          action: { label: "Undo", onClick: () => startTransition(async () => { await deletePhotoActsAction(made); setData((d) => (d ? { ...d, acts: d.acts.filter((a) => !made.includes(a.id)) } : d)); onSaved?.(); }) },
+        });
+        setIsSuggestion(true); // the same act stays ready for the next selection
+      });
+      return;
+    }
     const input = toInput(cat, st, sessionId, item.id);
     const before = editingId ? photoActs.find((a) => a.id === editingId) : null;
     startTransition(async () => {
@@ -160,6 +186,7 @@ export function RatingCard({ item, intensity, onNext }: RatingCardProps) {
       if (!r.success) { toast.error(r.error); return; }
       replaceAct(r.act);
       remember(st);
+      onSaved?.();
       const label = `${st.women.map(labelOf).join(" + ")} · ${describeAct(cat, st)}`;
       toast.success(`Set: ${label}`, {
         action: {
@@ -167,12 +194,13 @@ export function RatingCard({ item, intensity, onNext }: RatingCardProps) {
           onClick: () => startTransition(async () => {
             if (before) { const u = await savePhotoActAction(before.id, toInput(cat, fromRow(before), sessionId, item.id)); if (u.success) replaceAct(u.act); }
             else { await deletePhotoActAction(r.act.id); dropAct(r.act.id); }
+            onSaved?.();
           }),
         },
       });
       setEditingId(null);
       if (stay) { setCard({ ...fresh(cat), women: [] }); setIsSuggestion(false); setQpOpen(true); }
-      else { setSuggestion(st); onNext(); }
+      else { setSuggestion(st); if (onNext) onNext(); else { setCard({ ...st }); setIsSuggestion(true); } }
     });
   };
   const remove = () => {
@@ -182,10 +210,11 @@ export function RatingCard({ item, intensity, onNext }: RatingCardProps) {
       const r = await deletePhotoActAction(act.id);
       if (!r.success) { toast.error(r.error ?? "Could not delete"); return; }
       dropAct(act.id);
+      onSaved?.();
       setEditingId(null);
       setCard({ ...fresh(cat), women: [] });
       toast.success("Act deleted", {
-        action: { label: "Undo", onClick: () => startTransition(async () => { const u = await savePhotoActAction(null, toInput(cat, fromRow(act), sessionId, item.id)); if (u.success) replaceAct(u.act); }) },
+        action: { label: "Undo", onClick: () => startTransition(async () => { const u = await savePhotoActAction(null, toInput(cat, fromRow(act), sessionId, item.id)); if (u.success) replaceAct(u.act); onSaved?.(); }) },
       });
     });
   };
@@ -500,12 +529,13 @@ export function RatingCard({ item, intensity, onNext }: RatingCardProps) {
                 {st.women.map((c) => {
                   const lead = intensity.leadOf(c);
                   if (!lead) return null;
-                  const mine = new Set(intensity.signsOn(item, c).map((x) => x.id));
+                  // Several photos: a sign counts as set when it is on every one of them; a click sets or clears it on all
+                  const mine = new Set(intensity.signsOn(item, c).map((x) => x.id).filter((id) => items.every((x) => intensity.signsOn(x, c).some((y) => y.id === id))));
                   return (
                     <Line key={c} name={labelOf(c)}>
                       {signs.map((sg) => (
                         <button key={sg.id} type="button" aria-pressed={mine.has(sg.id)} className={chip(mine.has(sg.id))} title={`${sg.name} ${sgn(sg.points)} — lifts all her acts on this photo`}
-                          onClick={() => intensity.setSign([item], [lead.personId], sg.id, !mine.has(sg.id), true)}>{sg.name} <span className="text-white/40">{sgn(sg.points)}</span></button>
+                          onClick={() => intensity.setSign(items, [lead.personId], sg.id, !mine.has(sg.id), true)}>{sg.name} <span className="text-white/40">{sgn(sg.points)}</span></button>
                       ))}
                     </Line>
                   );
@@ -537,9 +567,9 @@ export function RatingCard({ item, intensity, onNext }: RatingCardProps) {
           <div className="flex items-center gap-1.5">
             <span className="min-w-0 flex-1 truncate text-[11px] text-white/50">{isSuggestion ? "The previous photo's act — Set takes it" : describeAct(cat, st)}</span>
             {editingId && <button type="button" onClick={remove} disabled={pending} className="rounded-md border border-red-400/60 px-2 py-1 text-[12px] text-red-300 hover:bg-red-500/10">Delete</button>}
-            <button type="button" onClick={() => save(true)} disabled={pending} title="Sets this act and stays on the photo for another act" className="rounded-md border border-white/20 px-2 py-1 text-[12px] hover:bg-white/10">Set &amp; stay</button>
-            <button type="button" onClick={() => save(false)} disabled={pending} title="Sets the act and goes to the next photo" className="rounded-md bg-sky-400 px-3 py-1 text-[12px] font-semibold text-black hover:bg-sky-300 [@media(pointer:coarse)]:py-2">
-              {pending ? <Loader2 size={13} className="animate-spin" /> : "Set"}
+            {!multi && <button type="button" onClick={() => save(true)} disabled={pending} title="Sets this act and stays on the photo for another act" className="rounded-md border border-white/20 px-2 py-1 text-[12px] hover:bg-white/10">Set &amp; stay</button>}
+            <button type="button" onClick={() => save(false)} disabled={pending} title={multi ? `Sets this act on each of the ${items.length} photos — one act per photo` : "Sets the act and goes to the next photo"} className="rounded-md bg-sky-400 px-3 py-1 text-[12px] font-semibold text-black hover:bg-sky-300 [@media(pointer:coarse)]:py-2">
+              {pending ? <Loader2 size={13} className="animate-spin" /> : multi ? `Set on ${items.length}` : "Set"}
             </button>
           </div>
         </div>

@@ -26,6 +26,9 @@ import type { SessionIntensity } from "@/lib/services/intensity-service";
 import type { GalleryItem, SimpleActionResult } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { IntensityActCheck } from "./intensity-act-check";
+import { SpherePanelLower } from "./sphere-panel-lower";
+import { SpherePeakStrip } from "./sphere-peak-strip";
+import { useSessionSphereActs } from "./use-session-sphere-acts";
 import { useIntensityPanel } from "./intensity-panel-provider";
 import { initialPanelState, personView, reducePanel, type PanelChange, type RestoreItem } from "./panel-state";
 import type { SessionIntensityCatalog } from "./types";
@@ -50,6 +53,9 @@ export function SessionIntensityPanel({ sessionId, contributions, catalog }: Ses
   const { setOpen } = useIntensityPanel();
   const router = useRouter();
   const rating = useRating();
+  // The spheres model (ADR-0036 round 6, S5b): peaks and the lower zone come from the photo acts
+  const spheres = catalog.model === "spheres";
+  const sphereActs = useSessionSphereActs(sessionId, spheres);
   const [state, apply] = useOptimistic(initialPanelState(contributions), reducePanel);
   // Men on camera (2026-12-01): the session's, follows the server's copy
   const said = contributions[0]?.menOnCamera ?? null;
@@ -151,75 +157,85 @@ export function SessionIntensityPanel({ sessionId, contributions, catalog }: Ses
 
   return (
     <PanelFrame onClose={() => setOpen(false)}>
-      <ul className="space-y-1" aria-label="Peak per person" data-testid="peak-strip">
-        {people.map((c) => {
-          const on = selected.includes(c.id);
-          const peak = peakOf(c);
-          const photo = peak?.mediaId ? rating?.photoById.get(peak.mediaId) : undefined;
-          const v = views.get(c.id)!;
-          return (
-            <li
-              key={c.id}
-              data-testid="peak-row"
-              className={cn("flex items-center gap-2 rounded-lg border px-1.5 py-1", on ? "border-primary/60 bg-primary/10" : "border-white/10")}
-            >
-              <button
-                type="button"
-                aria-pressed={on}
-                onClick={(e) => pick(c.id, e)}
-                title="Her acts below — ⇧ or Ctrl adds her to the chosen"
-                className="min-w-0 flex-1 truncate text-left text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
+      {spheres ? (
+        <SpherePeakStrip
+          people={people.map((c) => ({ id: c.id, name: c.person.name, icgId: c.person.icgId }))}
+          data={sphereActs.data}
+          max={catalog.max}
+          photoById={rating?.photoById ?? null}
+          onSelectPhoto={(id) => rating?.selectPhotos([id])}
+        />
+      ) : (
+        <ul className="space-y-1" aria-label="Peak per person" data-testid="peak-strip">
+          {people.map((c) => {
+            const on = selected.includes(c.id);
+            const peak = peakOf(c);
+            const photo = peak?.mediaId ? rating?.photoById.get(peak.mediaId) : undefined;
+            const v = views.get(c.id)!;
+            return (
+              <li
+                key={c.id}
+                data-testid="peak-row"
+                className={cn("flex items-center gap-2 rounded-lg border px-1.5 py-1", on ? "border-primary/60 bg-primary/10" : "border-white/10")}
               >
-                <span className="font-medium">{c.person.name}</span> <span className="text-muted-foreground">({c.person.icgId})</span>
-                {peak && (
-                  <span className="block truncate text-[11px] text-muted-foreground">
-                    {acts.get(peak.actId)?.name ?? "?"}
-                    {/* The relation on her peak, named (2026-12-03) */}
-                    {peak.mediaId && rating && (() => {
-                      const r = rating.intensity.relationFor(peak.mediaId, c.id, peak.actId);
-                      return r ? <span data-testid="peak-relation"> · {r.label} {formatPoints(r.points)}</span> : null;
-                    })()}
-                  </span>
-                )}
-              </button>
-              <IntensityHoverText side="bottom" text={v.totalExplain} className="shrink-0">
-                <span aria-label={(peak?.value ?? v.total) !== null ? `peak ${formatIntensity((peak?.value ?? v.total)!)}` : "no value"}>
-                  <IntensityValue value={peak?.value ?? v.total} max={catalog.max} />
-                </span>
-              </IntensityHoverText>
-              {peak &&
-                (photo ? (
-                  <button
-                    type="button"
-                    onClick={() => rating?.selectPhotos([photo.id])}
-                    aria-label={`The peak photo of ${c.label} — select it in the gallery`}
-                    title="Her peak photo — select it in the gallery"
-                    className="h-9 w-9 shrink-0 overflow-hidden rounded border border-white/15 hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element -- MinIO URL */}
-                    <img src={thumbOf(photo)} alt="" className="h-full w-full object-cover" />
-                  </button>
-                ) : (
-                  <span className="w-9 shrink-0 text-center text-[9px] leading-tight text-amber-600 dark:text-amber-400" title="Her peak act has no photo here">
-                    no photo
-                  </span>
-                ))}
-              {rating && (
                 <button
                   type="button"
-                  aria-pressed={focus === c.person.id}
-                  onClick={() => rating.setFocusPersonId(focus === c.person.id ? null : c.person.id)}
-                  aria-label={`Focus the gallery on ${c.label}`}
-                  title="Focus: her photos with acts stand out, the others dim"
-                  className={cn("shrink-0 rounded p-1 hover:bg-muted", focus === c.person.id ? "text-primary" : "text-muted-foreground")}
+                  aria-pressed={on}
+                  onClick={(e) => pick(c.id, e)}
+                  title="Her acts below — ⇧ or Ctrl adds her to the chosen"
+                  className="min-w-0 flex-1 truncate text-left text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
                 >
-                  <Crosshair size={13} aria-hidden />
+                  <span className="font-medium">{c.person.name}</span> <span className="text-muted-foreground">({c.person.icgId})</span>
+                  {peak && (
+                    <span className="block truncate text-[11px] text-muted-foreground">
+                      {acts.get(peak.actId)?.name ?? "?"}
+                      {/* The relation on her peak, named (2026-12-03) */}
+                      {peak.mediaId && rating && (() => {
+                        const r = rating.intensity.relationFor(peak.mediaId, c.id, peak.actId);
+                        return r ? <span data-testid="peak-relation"> · {r.label} {formatPoints(r.points)}</span> : null;
+                      })()}
+                    </span>
+                  )}
                 </button>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+                <IntensityHoverText side="bottom" text={v.totalExplain} className="shrink-0">
+                  <span aria-label={(peak?.value ?? v.total) !== null ? `peak ${formatIntensity((peak?.value ?? v.total)!)}` : "no value"}>
+                    <IntensityValue value={peak?.value ?? v.total} max={catalog.max} />
+                  </span>
+                </IntensityHoverText>
+                {peak &&
+                  (photo ? (
+                    <button
+                      type="button"
+                      onClick={() => rating?.selectPhotos([photo.id])}
+                      aria-label={`The peak photo of ${c.label} — select it in the gallery`}
+                      title="Her peak photo — select it in the gallery"
+                      className="h-9 w-9 shrink-0 overflow-hidden rounded border border-white/15 hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element -- MinIO URL */}
+                      <img src={thumbOf(photo)} alt="" className="h-full w-full object-cover" />
+                    </button>
+                  ) : (
+                    <span className="w-9 shrink-0 text-center text-[9px] leading-tight text-amber-600 dark:text-amber-400" title="Her peak act has no photo here">
+                      no photo
+                    </span>
+                  ))}
+                {rating && (
+                  <button
+                    type="button"
+                    aria-pressed={focus === c.person.id}
+                    onClick={() => rating.setFocusPersonId(focus === c.person.id ? null : c.person.id)}
+                    aria-label={`Focus the gallery on ${c.label}`}
+                    title="Focus: her photos with acts stand out, the others dim"
+                    className={cn("shrink-0 rounded p-1 hover:bg-muted", focus === c.person.id ? "text-primary" : "text-muted-foreground")}
+                  >
+                    <Crosshair size={13} aria-hidden />
+                  </button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
 
       {/* Men are not recorded as people: the session says how many are on camera (2026-12-01) */}
       <MenOnCameraField
@@ -313,7 +329,19 @@ export function SessionIntensityPanel({ sessionId, contributions, catalog }: Ses
       </div>
 
       {/* Zone 2: the picker for the gallery's selection — or the chosen person's acts */}
-      {rating && selection.length > 0 ? (
+      {spheres && rating ? (
+        <SpherePanelLower
+          people={people.map((c) => ({ id: c.id, name: c.person.name, icgId: c.person.icgId }))}
+          data={sphereActs.data}
+          max={catalog.max}
+          intensity={rating.intensity}
+          selection={selection}
+          photoById={rating.photoById}
+          onSelectPhotos={rating.selectPhotos}
+          onNextPhoto={() => rating.movePhoto(1)}
+          onSaved={() => { sphereActs.reload(); router.refresh(); }}
+        />
+      ) : rating && selection.length > 0 ? (
         <div className="space-y-1.5" data-testid="panel-picker">
           <div className="flex items-center gap-1.5">
             <span className="flex shrink-0 -space-x-2">

@@ -14,11 +14,13 @@ export type IntensitySummaryProps = {
   catalog: SessionIntensityCatalog;
   /** On a set: ticked acts whose photos are all elsewhere — they don't count here (2026-12-02) */
   excluded?: string[];
+  /** The spheres model (S5b): each woman's value from her photo acts, by contribution — replaces the acts' value */
+  spheres?: Record<string, { value: number; act: string | null }>;
 };
 
 // In the sidebar while the panel is closed: each person's intensity here, and
 // the way to open the panel beside the photos.
-export function IntensitySummary({ contributions, catalog, excluded = [] }: IntensitySummaryProps) {
+export function IntensitySummary({ contributions, catalog, excluded = [], spheres }: IntensitySummaryProps) {
   const acts = useMemo(
     () => new Map(catalog.scenarios.flatMap((s) => s.acts.map((a) => [a.id, { level: a.level, name: a.name, scenarioId: s.id, scenario: s.name }] as const))),
     [catalog.scenarios],
@@ -31,6 +33,22 @@ export function IntensitySummary({ contributions, catalog, excluded = [] }: Inte
       ) : (
         <ul className="space-y-1">
           {contributions.map((c) => {
+            if (spheres) {
+              const s = spheres[c.id];
+              return (
+                <li key={c.id} className="text-sm">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="min-w-0 truncate">
+                      {c.person.name} <span className="text-xs text-muted-foreground">({c.person.icgId})</span>
+                    </span>
+                    <span className="shrink-0" aria-label={s ? `intensity ${formatIntensity(s.value)}` : "no value"} title={s?.act ?? "No photo act yet"}>
+                      <IntensityValue value={s?.value ?? null} max={catalog.max} />
+                    </span>
+                  </div>
+                  {s?.act && <p className="truncate text-[11px] text-muted-foreground">{s.act}</p>}
+                </li>
+              );
+            }
             const p = state[c.id]!;
             const shown = { ...p, acts: p.acts.filter((a) => !a.id || !excluded.includes(a.id)) };
             const v = personView(shown, catalog, acts);

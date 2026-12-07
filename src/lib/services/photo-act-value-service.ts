@@ -228,3 +228,40 @@ export async function recomputeSphereValuesOfPerson(personId: string): Promise<v
   const rows = await prisma.sessionContribution.findMany({ where: { personId }, select: { sessionId: true } });
   await recomputeSphereValues(rows.map((r) => r.sessionId));
 }
+
+/** Each woman's value here from the cache (the sidebar summaries, S5b): her highest act — on a set only acts on its
+ * photos or on no photo — or Max with the Max extra; with the act it comes from */
+export type SphereSummary = Record<string, { value: number; act: string | null }>;
+export async function getSphereSummary(sessionIds: string[], setId?: string): Promise<SphereSummary> {
+  if (!sessionIds.length) return {};
+  const [rows, maxed, max] = await Promise.all([
+    prisma.photoActParticipant.findMany({
+      where: {
+        value: { not: null },
+        photoAct: {
+          sessionId: { in: sessionIds },
+          ...(setId && { OR: [{ mediaItemId: null }, { mediaItem: { setMediaItems: { some: { setId } } } }] }),
+        },
+      },
+      select: {
+        contributionId: true,
+        value: true,
+        photoAct: { select: { strand: { select: { name: true, sphere: true } }, step: { select: { name: true } }, abuseStep: { select: { name: true } } } },
+      },
+    }),
+    prisma.contributionExtra.findMany({ where: { extra: { isMax: true }, contribution: { sessionId: { in: sessionIds } } }, select: { contributionId: true } }),
+    getIntensityMax(),
+  ]);
+  const out: SphereSummary = {};
+  const title = (s: string) => s.charAt(0) + s.slice(1).toLowerCase();
+  for (const r of rows) {
+    if (out[r.contributionId] && out[r.contributionId]!.value >= r.value!) continue;
+    const a = r.photoAct;
+    out[r.contributionId] = {
+      value: r.value!,
+      act: `${title(a.strand.sphere)} · ${a.strand.name}${a.step ? ` · ${a.step.name}` : ""}${a.abuseStep ? ` + ${a.abuseStep.name}` : ""}`,
+    };
+  }
+  for (const m of maxed) out[m.contributionId] = { value: max, act: "Max" };
+  return out;
+}

@@ -176,6 +176,26 @@ export async function updatePhotoAct(id: string, input: PhotoActInput): Promise<
   }).then(async (row) => { await recomputeSphereValues([row.sessionId]); return row; });
 }
 
+/** The same act on several photos at once (the panel beside the gallery): one photo act each, in one transaction */
+export async function createPhotoActs(inputs: PhotoActInput[]): Promise<PhotoActRow[]> {
+  if (!inputs.length) return [];
+  const rows = await prisma.$transaction(async (tx) => {
+    const out: PhotoActRow[] = [];
+    for (const input of inputs) {
+      await validate(tx, input);
+      out.push(await tx.photoAct.create({ data: { ...scalars(input), ...children(input) }, include: INCLUDE }));
+    }
+    return out;
+  });
+  await recomputeSphereValues(rows.map((r) => r.sessionId));
+  return rows;
+}
+
+/** Several photo acts at once — Undo of a set on several photos */
+export async function deletePhotoActs(ids: string[]): Promise<void> {
+  await prisma.photoAct.deleteMany({ where: { id: { in: ids } } });
+}
+
 export async function deletePhotoAct(id: string): Promise<void> {
   await prisma.photoAct.delete({ where: { id } });
   // Deleting the act deletes its values with its participants — nothing else in the session moves

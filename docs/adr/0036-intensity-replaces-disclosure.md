@@ -680,3 +680,7 @@ every change that moves it — chosen over an SQL mirror so the rules live once;
 views per tenant (acts until the migration, then spheres; switching writes every value). Filters, set cards, rated and
 the person peak follow; the person Intensity tab and the session / set panels are a redesign still to grill (S5b).
 
+**S5b, panel built (2026-12-07; grilled: panel first, one act per photo for several, acts grouped when nothing is
+selected):** the gallery panel and the sidebar summaries read the photo acts in the spheres model; the person
+Intensity tab follows after its own grilling.
+
