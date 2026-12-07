@@ -11,6 +11,7 @@ const RUN = Date.now().toString(36);
 const SESSION = `e2e-session-spt-${RUN}`;
 const P = { id: `e2e-person-spt-${RUN}`, icg: `E2E-SPT-${RUN}`.toUpperCase(), name: `Ada ${RUN}`, c: `${SESSION}-c` };
 const PHOTO = { id: `${SESSION}-m1`, caption: `Spt photo ${RUN}` };
+const TRAIT = { id: `e2e-extra-spt-${RUN}`, name: `Taboo ${RUN}` };
 let modelBefore: string | null = null;
 
 test.describe.configure({ timeout: 90_000 });
@@ -35,6 +36,7 @@ test.beforeAll(async () => {
     [`pa-${RUN}`, SESSION, PHOTO.id],
   );
   await db.query(`INSERT INTO "PhotoActParticipant" ("photoActId", "contributionId", role, value) VALUES ($1, $2, 'SELF', 4)`, [`pa-${RUN}`, P.c]);
+  await db.query(`INSERT INTO "IntensityExtra" (id, name, points, "sortOrder") VALUES ($1, $2, 1, 999)`, [TRAIT.id, TRAIT.name]);
 });
 
 test.afterAll(async () => {
@@ -46,6 +48,7 @@ test.afterAll(async () => {
   await db.query(`DELETE FROM "Session" WHERE id = $1`, [SESSION]);
   await db.query(`DELETE FROM "PersonAlias" WHERE "personId" = $1`, [P.id]);
   await db.query(`DELETE FROM "Person" WHERE id = $1`, [P.id]);
+  await db.query(`DELETE FROM "IntensityExtra" WHERE id = $1`, [TRAIT.id]);
   await db.end();
 });
 
@@ -63,4 +66,22 @@ test("the sphere profile, the ladder and the course from the photo acts", async 
   await page.locator("section", { has: profile }).screenshot({ path: "test-results/sphere-person-tab.png" });
   await profile.getByRole("listitem", { name: /D7 Open/ }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
+});
+
+test("an intensity trait: set with its reason under Edit person, a hint in the header, read-only on the tab", async ({ page }) => {
+  await page.goto(`/people/${P.id}?tab=intensity`);
+  await page.locator("[data-edit-person-trigger]").first().click();
+  const traits = page.getByTestId("intensity-traits-fields");
+  await expect(traits).toBeVisible({ timeout: 15_000 });
+  await traits.getByRole("button", { name: new RegExp(TRAIT.name) }).click();
+  await traits.getByLabel(`Reason for ${TRAIT.name}`).fill("raised in a strict family");
+  await page.getByRole("button", { name: "Save Changes" }).click();
+  await expect.poll(async () => (await db.query(`SELECT reason FROM "PersonIntensityExtra" WHERE "personId" = $1`, [P.id])).rows[0]?.reason).toBe("raised in a strict family");
+  // every session of hers is lifted: 4 + 1
+  await expect.poll(async () => (await db.query(`SELECT value FROM "PhotoActParticipant" WHERE "contributionId" = $1`, [P.c])).rows[0]?.value).toBe(5);
+  const hint = page.getByTestId("intensity-trait").filter({ hasText: TRAIT.name }).first();
+  await expect(hint).toBeVisible();
+  await expect(hint).toHaveAttribute("title", /raised in a strict family/);
+  await expect(page.getByTestId("intensity-standing")).toContainText("raised in a strict family");
+  await expect(page.getByTestId("intensity-standing").getByRole("button")).toHaveCount(0);
 });

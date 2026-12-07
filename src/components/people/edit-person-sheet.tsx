@@ -40,6 +40,8 @@ import {
   type UpdatePersonInput,
 } from "@/lib/validations/person";
 import { EthnicityFields } from "@/components/people/ethnicity-fields";
+import { IntensityTraitsFields, type IntensityTraitDraft } from "@/components/people/intensity-traits-fields";
+import { setPersonTraitsAction } from "@/lib/actions/intensity-actions";
 import { CountryPicker } from "@/components/shared/country-picker";
 import { updatePerson } from "@/lib/actions/person-actions";
 import { PartialDateInput } from "@/components/shared/partial-date-input";
@@ -50,6 +52,8 @@ type PersonDetail = NonNullable<Awaited<ReturnType<typeof getPersonWithDetails>>
 
 type EditPersonSheetProps = {
   person: PersonDetail;
+  /** Intensity traits (ADR-0036 round 6, S7): what she can carry and what she carries, with the reasons */
+  traits?: { options: { id: string; name: string; points: number }[]; selected: { extraId: string; reason: string | null }[] };
 };
 
 function SectionHeader({ children }: { children: React.ReactNode }) {
@@ -61,9 +65,11 @@ function SectionHeader({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function EditPersonSheet({ person }: EditPersonSheetProps) {
+export function EditPersonSheet({ person, traits }: EditPersonSheetProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const initialTraits = (): IntensityTraitDraft[] => (traits?.selected ?? []).map((t) => ({ extraId: t.extraId, reason: t.reason ?? "" }));
+  const [traitDraft, setTraitDraft] = useState<IntensityTraitDraft[]>(initialTraits);
 
   const commonAlias = person.aliases.find((a) => a.isCommon);
 
@@ -130,6 +136,17 @@ export function EditPersonSheet({ person }: EditPersonSheetProps) {
   async function onSubmit(values: UpdatePersonInput) {
     const result = await updatePerson(values);
 
+    if (result.success && traits) {
+      const draft = traitDraft.map((t) => ({ extraId: t.extraId, reason: t.reason.trim() || null }));
+      if (JSON.stringify(draft) !== JSON.stringify(traits.selected.map((t) => ({ extraId: t.extraId, reason: t.reason })))) {
+        const r = await setPersonTraitsAction(person.id, draft);
+        if (!r.success) {
+          toast.error(r.error ?? "Could not save the intensity traits");
+          return;
+        }
+      }
+    }
+
     if (result.success) {
       toast.success("Person updated");
       setOpen(false);
@@ -151,7 +168,10 @@ export function EditPersonSheet({ person }: EditPersonSheetProps) {
   return (
     <Sheet open={open} onOpenChange={(v) => {
       setOpen(v);
-      if (v) form.reset(getDefaults());
+      if (v) {
+        form.reset(getDefaults());
+        setTraitDraft(initialTraits());
+      }
     }}>
       <Button size="sm" variant="outline" onClick={() => setOpen(true)} data-edit-person-trigger>
         <Pencil size={16} />
@@ -631,6 +651,10 @@ export function EditPersonSheet({ person }: EditPersonSheetProps) {
                       specificName="ethnicitySpecific"
                       className="col-span-2"
                     />
+
+                    {traits && (
+                      <IntensityTraitsFields options={traits.options} value={traitDraft} onChange={setTraitDraft} className="col-span-2" />
+                    )}
                   </div>
                 </section>
 

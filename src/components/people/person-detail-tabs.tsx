@@ -3,8 +3,8 @@
 import { TrailScope } from "@/components/shared/trail-scope";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { cn, computeAge, splitOptionLabel } from "@/lib/utils";
-import { DEFAULT_INTENSITY_MAX, formatIntensity, intensityColor } from "@/lib/intensity";
-import { PersonIntensityTab, type PersonIntensityData } from "@/components/people/intensity";
+import { DEFAULT_INTENSITY_MAX, formatIntensity, formatPoints, intensityColor } from "@/lib/intensity";
+import { PersonIntensityTab, type IntensityTrait, type PersonIntensityData } from "@/components/people/intensity";
 import { formatMeasurements } from "@/lib/utils/measurements";
 import type { getPersonWithDetails } from "@/lib/services/person-service";
 import type {
@@ -757,6 +757,8 @@ type HeroSharedProps = {
   intensityPeak?: number | null;
   intensityMean?: number | null;
   intensityMax: number;
+  /** Intensity traits of the person (ADR-0036 round 6, S7) — a hint next to the flag, the reason on hover */
+  intensityTraits?: IntensityTrait[];
   displayName: string;
   initials: string;
   age: number | null;
@@ -818,8 +820,9 @@ function EntityPills({ currentState, onAppearanceClick }: { currentState: Person
   );
 }
 
-function IdentityBlock({ person, displayName, age, heroAliases, onAliasesBadgeClick, nameSize = "text-2xl", earliestSessionYear, referenceSessionId, refMediaCount, section = "all", plausibilityCount = 0 }: {
+function IdentityBlock({ person, displayName, age, heroAliases, onAliasesBadgeClick, nameSize = "text-2xl", earliestSessionYear, referenceSessionId, refMediaCount, section = "all", plausibilityCount = 0, traits = [] }: {
   person: PersonData;
+  traits?: IntensityTrait[];
   displayName: string;
   age: number | null;
   heroAliases: HeroAliasSummary[];
@@ -920,6 +923,16 @@ function IdentityBlock({ person, displayName, age, heroAliases, onAliasesBadgeCl
             {findCountryByCode(person.nationality)?.name ?? person.nationality}
           </span>
         ) : (person.nationalityUnknown && <UnknownPill />)}
+        {traits.map((t) => (
+          <span
+            key={t.name}
+            title={`Intensity trait: ${t.name} ${formatPoints(t.points)} in every session${t.reason ? ` — ${t.reason}` : ""}`}
+            data-testid="intensity-trait"
+            className="inline-flex items-center rounded-full border border-amber-500/40 bg-amber-500/10 px-1.5 py-px text-[11px] text-amber-700 dark:text-amber-300"
+          >
+            {t.name}
+          </span>
+        ))}
         {person.sexAtBirth && (
           <span>{person.sexAtBirth === "female" ? "\u2640" : person.sexAtBirth === "male" ? "\u2642" : ""}</span>
         )}
@@ -1033,6 +1046,7 @@ function HeroDensityLayout(props: HeroSharedProps) {
               referenceSessionId={props.referenceSessionId}
               refMediaCount={props.refMediaCount}
               plausibilityCount={plausibilityCount}
+              traits={props.intensityTraits}
               section="top"
             />
           </div>
@@ -1079,6 +1093,7 @@ function HeroDensityLayout(props: HeroSharedProps) {
               referenceSessionId={props.referenceSessionId}
               refMediaCount={props.refMediaCount}
               plausibilityCount={plausibilityCount}
+              traits={props.intensityTraits}
               section="bottom"
             />
           </div>
@@ -1097,6 +1112,7 @@ function HeroDensityLayout(props: HeroSharedProps) {
             referenceSessionId={props.referenceSessionId}
             refMediaCount={props.refMediaCount}
             plausibilityCount={plausibilityCount}
+            traits={props.intensityTraits}
             section="all"
           />
           <div className="rounded-lg bg-white/[0.02] px-4 py-1">
@@ -1153,6 +1169,7 @@ function HeroCard({
   intensityPeak,
   intensityMean,
   intensityMax,
+  intensityTraits,
   referenceSessionId,
   refMediaCount,
   earliestSessionYear,
@@ -1171,6 +1188,7 @@ function HeroCard({
   intensityPeak?: number | null;
   intensityMean?: number | null;
   intensityMax: number;
+  intensityTraits?: IntensityTrait[];
   referenceSessionId?: string;
   refMediaCount?: number;
   earliestSessionYear?: number | null;
@@ -1229,6 +1247,7 @@ function HeroCard({
     intensityPeak,
     intensityMean,
     intensityMax,
+    intensityTraits,
     displayName,
     initials,
     age,
@@ -1876,6 +1895,7 @@ export function PersonDetailTabs({
         intensityPeak={intensityPeak}
         intensityMean={intensityMean}
         intensityMax={intensityMax}
+        intensityTraits={intensity?.standing?.traits}
         kpiCounts={{
           // The sessions they lead — not ones they only appear in (2026-10-24)
           sets: sessionWorkHistory?.filter((s) => s.lead).length ?? workHistory.length,

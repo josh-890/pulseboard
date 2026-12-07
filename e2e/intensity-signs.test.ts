@@ -120,16 +120,18 @@ test("the picker finds an actlet by a word of its tags; a sign on the photo lift
   await expect(info.getByRole("button", { name: /^Take this photo back/ })).toHaveCount(0);
 });
 
-test("an extra stands for the person in every session — set on her Intensity tab", async ({ page }) => {
+test("an extra stands for the person in every session — set under Edit person, shown on her Intensity tab", async ({ page }) => {
   await db.query(`INSERT INTO "ContributionAct" (id, "contributionId", "actId") VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`, [`${P.c}-a`, P.c, ACT.id]);
   await page.goto(`/people/${P.id}`);
-  await page.getByRole("tab", { name: /Intensity/ }).click();
-  const standing = page.getByTestId("intensity-standing");
-  await standing.getByRole("button", { name: new RegExp(TABOO.name) }).click();
+  await page.locator("[data-edit-person-trigger]").first().click();
+  const traits = page.getByTestId("intensity-traits-fields");
+  await traits.getByRole("button", { name: new RegExp(TABOO.name) }).click();
+  await page.getByRole("button", { name: "Save Changes" }).click();
   await expect
     .poll(async () => (await db.query(`SELECT 1 FROM "PersonIntensityExtra" WHERE "personId" = $1 AND "extraId" = $2`, [P.id, TABOO.id])).rowCount)
     .toBe(1);
-  await expect(standing.getByRole("button", { name: new RegExp(TABOO.name) })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("tab", { name: /Intensity/ }).click();
+  await expect(page.getByTestId("intensity-standing")).toContainText(TABOO.name);
 });
 
 test("the catalog lists signs and adds one", async ({ page }) => {

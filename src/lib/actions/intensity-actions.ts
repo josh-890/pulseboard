@@ -30,7 +30,7 @@ import {
   getSessionIntensity,
   setSignOnPhotos,
   undoSetSignOnPhotos,
-  setPersonStandingExtras,
+  setPersonTraits,
   setStandingExtraOff,
   setSessionMenOnCamera,
   setSessionMan,
@@ -270,11 +270,11 @@ export async function undoSetSignOnPhotosAction(undo: PhotoSignUndo) {
   });
 }
 
-/** The extras that stand for a person in every session (2026-11-30) — a cultural taboo */
-export async function setPersonStandingExtrasAction(personId: string, extraIds: string[]): Promise<SimpleActionResult> {
+/** Her intensity traits with their reasons (ADR-0036 round 6, S7) — saved from Edit person */
+export async function setPersonTraitsAction(personId: string, traits: { extraId: string; reason: string | null }[]): Promise<SimpleActionResult> {
   return withTenantFromHeaders(async () => {
     try {
-      await setPersonStandingExtras(personId, extraIds);
+      await setPersonTraits(personId, traits);
       revalidatePath(`/people/${personId}`);
       return { success: true };
     } catch (err) {

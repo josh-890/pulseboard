@@ -675,10 +675,36 @@ export async function setPersonStandingExtras(personId: string, extraIds: string
   await recomputeSphereValuesOfPerson(personId);
 }
 
-/** The extras standing for a person in every session (2026-11-30) */
-export async function getPersonStandingExtraIds(personId: string): Promise<string[]> {
-  const rows = await prisma.personIntensityExtra.findMany({ where: { personId }, select: { extraId: true } });
-  return rows.map((r) => r.extraId);
+/** A person's intensity traits (ADR-0036 round 6, S7): her standing extras with the reason she carries each */
+export async function getPersonTraits(personId: string): Promise<{ extraId: string; name: string; points: number; reason: string | null }[]> {
+  const rows = await prisma.personIntensityExtra.findMany({
+    where: { personId },
+    select: { extraId: true, reason: true, extra: { select: { name: true, points: true, sortOrder: true } } },
+  });
+  return rows
+    .sort((a, b) => a.extra.sortOrder - b.extra.sortOrder || a.extra.name.localeCompare(b.extra.name))
+    .map((r) => ({ extraId: r.extraId, name: r.extra.name, points: r.extra.points, reason: r.reason }));
+}
+
+/** The extras a person can carry as a trait: free ones — not Max, not grouped, not retired into a sign */
+export async function getTraitOptions(): Promise<{ id: string; name: string; points: number }[]> {
+  return prisma.intensityExtra.findMany({
+    where: { isMax: false, groupId: null, placeAsSignId: null },
+    orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+    select: { id: true, name: true, points: true },
+  });
+}
+
+/** Sets her traits with their reasons (Edit person); the values of her sessions follow */
+export async function setPersonTraits(personId: string, traits: { extraId: string; reason: string | null }[]): Promise<void> {
+  const ids = [...new Set(traits.map((t) => t.extraId))];
+  const before = await prisma.personIntensityExtra.findMany({ where: { personId }, select: { extraId: true, reason: true } });
+  await setPersonStandingExtras(personId, ids);
+  for (const t of traits) {
+    const reason = t.reason?.trim() || null;
+    if (before.find((b) => b.extraId === t.extraId)?.reason === reason) continue;
+    await prisma.personIntensityExtra.update({ where: { personId_extraId: { personId, extraId: t.extraId } }, data: { reason } });
+  }
 }
 
 /** Switches a standing extra of the person off for one session, or back on */

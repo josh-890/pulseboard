@@ -717,3 +717,7 @@ state. The matrix and the Exposure texts are edited per strand.
 modifiers with options, presets); ranges by step code, "only with" by [modifier, option]. The import is previewed,
 fingerprinted, never deletes, and keeps the steps and modifiers the file does not name after the file's own. S4 is
 complete.
+
+**S7 built (2026-12-07):** intensity traits are edited under Edit person (Origin) with their reason, shown as a pill
+next to the flag in the header (the reason on hover) and listed read-only on the Intensity tab; the per-session off
+switch stays.

@@ -12,7 +12,7 @@ import {
   deriveCurrentState,
   deriveAffiliations,
 } from "@/lib/services/person-service";
-import { getPersonActEvidence, getPersonIntensity, getPersonStandingExtraIds } from "@/lib/services/intensity-service";
+import { getPersonActEvidence, getPersonIntensity, getPersonTraits, getTraitOptions } from "@/lib/services/intensity-service";
 import { getIntensityCatalog } from "@/lib/services/intensity-catalog-service";
 import { getPersonSphereIntensity } from "@/lib/services/person-sphere-intensity-service";
 import type { PersonIntensityData } from "@/components/people/intensity";
@@ -209,7 +209,11 @@ export default async function PersonDetailPage({ params, searchParams }: PersonD
 
   // Intensity (ADR-0036): the header gauge and the tab — once the catalog has acts. The spheres model (S5b): the
   // spheres stand where the scenarios stood, the photo acts' descriptions where the acts stood, plus the profile
-  const spheres = intensityCatalog.model === "spheres" ? await getPersonSphereIntensity(id) : null;
+  const [spheres, personTraits, traitOptions] = await Promise.all([
+    intensityCatalog.model === "spheres" ? getPersonSphereIntensity(id) : null,
+    getPersonTraits(id),
+    getTraitOptions(),
+  ]);
   const intensity: PersonIntensityData | null = spheres
     ? {
         summary: spheres.summary,
@@ -220,13 +224,7 @@ export default async function PersonDetailPage({ params, searchParams }: PersonD
         evidence: spheres.evidence,
         evidenceItems: await getMediaGalleryItemsByIds([...new Set(Object.values(spheres.evidence).flat().map((p) => p.id))]),
         profile: spheres.profile,
-        standing: {
-          personId: id,
-          extras: intensityCatalog.extras
-            .filter((e) => !e.isMax && !e.groupId && !e.placeAsSignId)
-            .map((e) => ({ id: e.id, name: e.name, points: e.points })),
-          selected: await getPersonStandingExtraIds(id),
-        },
+        standing: { personId: id, traits: personTraits },
       }
     : intensityCatalog.scenarios.some((sc) => sc.acts.length > 0)
     ? {
@@ -248,14 +246,8 @@ export default async function PersonDetailPage({ params, searchParams }: PersonD
         evidence: personActEvidence,
         // The evidence photos for the tab's viewer (2026-11-28)
         evidenceItems: await getMediaGalleryItemsByIds([...new Set(Object.values(personActEvidence).flat().map((p) => p.id))]),
-        // Extras standing for her in every session (2026-11-30): free ones only — not Max, grouped or retired
-        standing: {
-          personId: id,
-          extras: intensityCatalog.extras
-            .filter((e) => !e.isMax && !e.groupId && !e.placeAsSignId)
-            .map((e) => ({ id: e.id, name: e.name, points: e.points })),
-          selected: await getPersonStandingExtraIds(id),
-        },
+        // Her intensity traits (S7): extras standing for her in every session, with their reasons
+        standing: { personId: id, traits: personTraits },
       }
     : null;
 
@@ -308,7 +300,7 @@ export default async function PersonDetailPage({ params, searchParams }: PersonD
         }
         actions={
           <>
-            <EditPersonSheet person={person} />
+            <EditPersonSheet person={person} traits={{ options: traitOptions, selected: personTraits }} />
             <PersonActionsMenu personId={id} onDelete={deletePerson.bind(null, id)} redirectTo="/people" />
           </>
         }

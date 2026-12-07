@@ -28,8 +28,13 @@ export type PersonIntensityData = {
   /** The evidence photos as gallery items — the tab's viewer (2026-11-28) */
   evidenceItems: GalleryItem[];
   /** Extras that stand for the person in every session (2026-11-30): those that can, and those set */
-  standing?: { personId: string; extras: { id: string; name: string; points: number }[]; selected: string[] };
+  /** Her intensity traits (ADR-0036 round 6, S7): extras standing for her in every session, each with its reason;
+   * edited under Edit person, shown here and in the header */
+  standing?: { personId: string; traits: IntensityTrait[] };
   /** The spheres model (ADR-0036 round 6, S5b): the profile per sphere and strand — the scenarios are the spheres,
    * the acts the photo acts' descriptions; the catalogue matrix gives way to it */
   profile?: SphereProfile;
 };
+
+/** An intensity trait of a person: a standing extra with the reason she carries it */
+export type IntensityTrait = { extraId: string; name: string; points: number; reason: string | null };
