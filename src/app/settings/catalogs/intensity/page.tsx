@@ -67,7 +67,7 @@ export default async function IntensityCatalogPage({ searchParams }: { searchPar
                 : "How intense it is for a person, mentally, to do an act in a scenario. Acts are ticked on a session, per person; extras raise the level. A person's page shows their peak."}
             </p>
           </div>
-          <IntensityCatalogTransfer />
+          {model === "acts" && <IntensityCatalogTransfer />}
         </div>
         <IntensityModelSwitch model={model} />
         {model === "spheres" ? (

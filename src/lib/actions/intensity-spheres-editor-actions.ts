@@ -45,6 +45,7 @@ import {
   type StepPatch,
   type StrandPatch,
 } from "@/lib/services/intensity-spheres-editor-service";
+import { applySpheresImport, previewSpheresImport } from "@/lib/services/intensity-spheres-transfer-service";
 
 // The spheres catalogue editor (ADR-0036 round 6, S4). Each action revalidates the whole app: values move everywhere.
 
@@ -167,4 +168,26 @@ export async function updateStrandMatrixAction(id: string, matrix: number[][] | 
 }
 export async function updateStrandAnchorsAction(id: string, anchors: string[]) {
   return run(() => updateStrandAnchors(id, anchors));
+}
+
+async function readJson(form: FormData): Promise<unknown> {
+  const file = form.get("file");
+  if (!(file instanceof File)) throw new Error("No file");
+  try {
+    return JSON.parse(await file.text());
+  } catch {
+    throw new Error("The file is not JSON");
+  }
+}
+export async function previewSpheresImportAction(form: FormData) {
+  return withTenantFromHeaders(async () => {
+    try {
+      return { success: true as const, preview: await previewSpheresImport(await readJson(form)) };
+    } catch (e) {
+      return { success: false as const, error: e instanceof Error ? e.message : "Could not read the file" };
+    }
+  });
+}
+export async function applySpheresImportAction(form: FormData) {
+  return run(async () => applySpheresImport(await readJson(form), String(form.get("fingerprint") ?? "")));
 }

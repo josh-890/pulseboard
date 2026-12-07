@@ -1,0 +1,258 @@
+// The spheres catalogue as a file (ADR-0036 round 6, S4d — grilled 2026-12-07): everything by names, so it moves
+// between tenants — strands by sphere and name, steps by code, modifiers and options by name, a modifier's range by
+// step codes and what it needs by [modifier, option], presets by name. The order in the file is the order.
+// An import adds and changes, it never deletes; it is previewed first. Pure — shared by the service and its tests.
+import { OPENINGS, PHOTO_ACT_ROLES, SPHERES, type Sphere } from "@/lib/intensity-spheres";
+
+export const SPHERES_FILE_KIND = "pulseboard.intensity-spheres";
+export const SPHERES_FILE_VERSION = 1;
+
+type Limits = { minMen: number | null; minWomen: number | null; exactWomen: number | null; minOthers: number | null; maxOthers: number | null };
+export type FileStep = {
+  code: string; name: string; description: string | null;
+  valueSelf: number | null; valueReceives: number | null; valueGives: number | null;
+  manBonus: number; bothAllowed: boolean; needsOthers: boolean;
+  /** The value of the sphere boundary it starts */
+  boundary: number | null;
+};
+export type FileOption = {
+  name: string; hint: string | null; points: number; pointsReceiver: number | null; pointsGiver: number | null; pointsGiverMan: number | null;
+  needsMen: boolean; isDefault: boolean;
+};
+export type FileModifier = {
+  name: string; hint: string | null; kind: "TOGGLE" | "ONE" | "MULTI";
+  load: boolean; giverOnly: boolean; perPerson: boolean; required: boolean; isTbd: boolean;
+  /** Step codes; null = from the first / to the last */
+  fromStep: string | null; toStep: string | null;
+  /** [modifier, option] of the same strand */
+  requires: [string, string] | null;
+  options: FileOption[];
+};
+export type FilePreset = {
+  name: string; aliases: string[]; step: string | null;
+  payload: { options: [string, string][]; roles: string[]; fills: [string, number | string][]; mouthDeep: boolean };
+  limits: Limits;
+};
+export type FileStrand = {
+  sphere: Sphere; name: string; hint: string | null; kind: "STEPS" | "OPENINGS" | "PLACES";
+  matrix: number[][] | null; exposureAnchors: string[] | null;
+  limits: { minWomen: number | null; maxWomen: number | null; minMen: number | null; minOthers: number | null };
+  steps: FileStep[]; modifiers: FileModifier[]; presets: FilePreset[];
+};
+export type SpheresFile = {
+  kind: typeof SPHERES_FILE_KIND;
+  version: number;
+  boundaries: { sphere: Sphere; value: number; title: string; description: string | null }[];
+  fillings: { name: string; loadPoints: number }[];
+  strands: FileStrand[];
+};
+
+// ── Reading a file ────────────────────────────────────────────────────────────
+class FileError extends Error {}
+const fail = (where: string, what: string): never => {
+  throw new FileError(`${where}: ${what}`);
+};
+const isObj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
+const str = (o: Record<string, unknown>, k: string, where: string): string => {
+  const v = o[k];
+  if (typeof v !== "string" || !v.trim()) return fail(where, `${k} must be a text`);
+  return v.trim();
+};
+const optStr = (o: Record<string, unknown>, k: string): string | null => (typeof o[k] === "string" && (o[k] as string).trim() ? (o[k] as string).trim() : null);
+const num = (o: Record<string, unknown>, k: string, where: string): number => {
+  const v = o[k];
+  if (typeof v !== "number" || !Number.isFinite(v)) return fail(where, `${k} must be a number`);
+  return v;
+};
+const optNum = (o: Record<string, unknown>, k: string, where: string): number | null => (o[k] == null ? null : num(o, k, where));
+const bool = (o: Record<string, unknown>, k: string): boolean => o[k] === true;
+const arr = (o: Record<string, unknown>, k: string, where: string): unknown[] => {
+  const v = o[k] ?? [];
+  if (!Array.isArray(v)) return fail(where, `${k} must be a list`);
+  return v;
+};
+const oneOf = <T extends string>(o: Record<string, unknown>, k: string, allowed: readonly T[], where: string): T => {
+  const v = o[k];
+  if (typeof v !== "string" || !(allowed as readonly string[]).includes(v)) return fail(where, `${k} must be one of ${allowed.join(", ")}`);
+  return v as T;
+};
+const unique = (names: string[], where: string, what: string) => {
+  const seen = new Set<string>();
+  for (const n of names) {
+    if (seen.has(n)) fail(where, `${what} “${n}” appears twice`);
+    seen.add(n);
+  }
+};
+
+/** Reads and checks a file; throws a message that names the place */
+export function parseSpheresFile(raw: unknown): SpheresFile {
+  try {
+    if (!isObj(raw) || raw.kind !== SPHERES_FILE_KIND) fail("File", "not a spheres catalogue export");
+    const f = raw as Record<string, unknown>;
+    if (f.version !== SPHERES_FILE_VERSION) fail("File", `version ${String(f.version)} is not supported`);
+    const boundaries = arr(f, "boundaries", "File").map((b, i) => {
+      const w = `Boundary ${i + 1}`;
+      if (!isObj(b)) return fail(w, "not an entry");
+      return { sphere: oneOf(b, "sphere", SPHERES, w), value: num(b, "value", w), title: str(b, "title", w), description: optStr(b, "description") };
+    });
+    const fillings = arr(f, "fillings", "File").map((x, i) => {
+      const w = `Filling ${i + 1}`;
+      if (!isObj(x)) return fail(w, "not an entry");
+      return { name: str(x, "name", w), loadPoints: num(x, "loadPoints", w) };
+    });
+    unique(fillings.map((x) => x.name), "Fillings", "the filling");
+    const strands = arr(f, "strands", "File").map((x, i): FileStrand => {
+      if (!isObj(x)) return fail(`Strand ${i + 1}`, "not an entry");
+      const w = `Strand ${typeof x.name === "string" ? x.name : i + 1}`;
+      const lim = isObj(x.limits) ? x.limits : {};
+      const matrix = x.matrix == null ? null : x.matrix;
+      if (matrix !== null && !(Array.isArray(matrix) && matrix.length === 4 && matrix.every((r) => Array.isArray(r) && r.length === 7 && r.every((v) => typeof v === "number")))) fail(w, "matrix must be 4 × 7 numbers");
+      const anchors = x.exposureAnchors == null ? null : x.exposureAnchors;
+      if (anchors !== null && !(Array.isArray(anchors) && anchors.length === 4 && anchors.every((a) => typeof a === "string"))) fail(w, "exposureAnchors must be 4 texts");
+      const steps = arr(x, "steps", w).map((s, j): FileStep => {
+        const ws = `${w} · step ${j + 1}`;
+        if (!isObj(s)) return fail(ws, "not an entry");
+        return {
+          code: str(s, "code", ws), name: str(s, "name", ws), description: optStr(s, "description"),
+          valueSelf: optNum(s, "valueSelf", ws), valueReceives: optNum(s, "valueReceives", ws), valueGives: optNum(s, "valueGives", ws),
+          manBonus: s.manBonus == null ? 0 : num(s, "manBonus", ws), bothAllowed: s.bothAllowed !== false, needsOthers: bool(s, "needsOthers"),
+          boundary: optNum(s, "boundary", ws),
+        };
+      });
+      unique(steps.map((s) => s.code), w, "the step code");
+      const modifiers = arr(x, "modifiers", w).map((m, j): FileModifier => {
+        if (!isObj(m)) return fail(`${w} · modifier ${j + 1}`, "not an entry");
+        const wm = `${w} · ${typeof m.name === "string" ? m.name : `modifier ${j + 1}`}`;
+        const options = arr(m, "options", wm).map((o, k): FileOption => {
+          const wo = `${wm} · option ${k + 1}`;
+          if (!isObj(o)) return fail(wo, "not an entry");
+          return {
+            name: str(o, "name", wo), hint: optStr(o, "hint"), points: num(o, "points", wo),
+            pointsReceiver: optNum(o, "pointsReceiver", wo), pointsGiver: optNum(o, "pointsGiver", wo), pointsGiverMan: optNum(o, "pointsGiverMan", wo),
+            needsMen: bool(o, "needsMen"), isDefault: bool(o, "isDefault"),
+          };
+        });
+        unique(options.map((o) => o.name), wm, "the option");
+        const req = m.requires;
+        const requires = Array.isArray(req) && req.length === 2 && req.every((r) => typeof r === "string") ? (req as [string, string]) : null;
+        const fromStep = optStr(m, "fromStep"), toStep = optStr(m, "toStep");
+        for (const c of [fromStep, toStep]) if (c && !steps.some((s) => s.code === c)) fail(wm, `step ${c} is not in the strand`);
+        return {
+          name: str(m, "name", wm), hint: optStr(m, "hint"), kind: oneOf(m, "kind", ["TOGGLE", "ONE", "MULTI"] as const, wm),
+          load: bool(m, "load"), giverOnly: bool(m, "giverOnly"), perPerson: bool(m, "perPerson"), required: bool(m, "required"), isTbd: bool(m, "isTbd"),
+          fromStep, toStep, requires, options,
+        };
+      });
+      unique(modifiers.map((m) => m.name), w, "the modifier");
+      for (const m of modifiers) {
+        if (m.requires && !modifiers.some((o) => o.name === m.requires![0] && o.name !== m.name && o.options.some((p) => p.name === m.requires![1]))) {
+          fail(`${w} · ${m.name}`, `it needs ${m.requires.join(" · ")}, which the strand does not have`);
+        }
+      }
+      const presets = arr(x, "presets", w).map((p, j): FilePreset => {
+        const wp = `${w} · preset ${j + 1}`;
+        if (!isObj(p)) return fail(wp, "not an entry");
+        const pl = isObj(p.payload) ? p.payload : {};
+        const pll = isObj(p.limits) ? p.limits : {};
+        const step = optStr(p, "step");
+        if (step && !steps.some((s) => s.code === step)) fail(wp, `step ${step} is not in the strand`);
+        return {
+          name: str(p, "name", wp),
+          aliases: arr(p, "aliases", wp).filter((a): a is string => typeof a === "string"),
+          step,
+          payload: {
+            options: (Array.isArray(pl.options) ? pl.options : []).filter((o): o is [string, string] => Array.isArray(o) && o.length === 2 && o.every((y) => typeof y === "string")),
+            roles: (Array.isArray(pl.roles) ? pl.roles : []).filter((r): r is string => (PHOTO_ACT_ROLES as readonly unknown[]).includes(r)),
+            fills: (Array.isArray(pl.fills) ? pl.fills : []).filter((y): y is [string, number | string] => Array.isArray(y) && (OPENINGS as readonly unknown[]).includes(y[0]) && (typeof y[1] === "number" || typeof y[1] === "string")),
+            mouthDeep: pl.mouthDeep === true,
+          },
+          limits: { minMen: optNum(pll, "minMen", wp), minWomen: optNum(pll, "minWomen", wp), exactWomen: optNum(pll, "exactWomen", wp), minOthers: optNum(pll, "minOthers", wp), maxOthers: optNum(pll, "maxOthers", wp) },
+        };
+      });
+      return {
+        sphere: oneOf(x, "sphere", SPHERES, w), name: str(x, "name", w), hint: optStr(x, "hint"), kind: oneOf(x, "kind", ["STEPS", "OPENINGS", "PLACES"] as const, w),
+        matrix: matrix as number[][] | null, exposureAnchors: anchors as string[] | null,
+        limits: { minWomen: optNum(lim, "minWomen", w), maxWomen: optNum(lim, "maxWomen", w), minMen: optNum(lim, "minMen", w), minOthers: optNum(lim, "minOthers", w) },
+        steps, modifiers, presets,
+      };
+    });
+    unique(strands.map((s) => `${s.sphere} ${s.name}`), "File", "the strand");
+    unique(strands.flatMap((s) => s.presets.map((p) => p.name)), "File", "the preset");
+    return { kind: SPHERES_FILE_KIND, version: SPHERES_FILE_VERSION, boundaries, fillings, strands };
+  } catch (e) {
+    if (e instanceof FileError) throw e;
+    throw new FileError(`File: ${e instanceof Error ? e.message : "cannot be read"}`);
+  }
+}
+
+// ── The plan ──────────────────────────────────────────────────────────────────
+export type SpheresChange = { kind: "add" | "change"; area: string; what: string; details: string[] };
+export type SpheresPlan = { changes: SpheresChange[]; unchanged: number };
+
+const show = (v: unknown): string => (v == null ? "—" : typeof v === "string" ? `“${v}”` : JSON.stringify(v));
+/** The fields that differ, as "field old → new" (lists and objects compared as JSON) */
+export function fieldChanges<T extends Record<string, unknown>>(before: T, after: T, skip: string[] = []): string[] {
+  const out: string[] = [];
+  for (const k of Object.keys(after)) {
+    if (skip.includes(k)) continue;
+    if (JSON.stringify(before[k] ?? null) !== JSON.stringify(after[k] ?? null)) out.push(`${k} ${show(before[k])} → ${show(after[k])}`);
+  }
+  return out;
+}
+
+const SPHERE_NAME: Record<Sphere, string> = { DISPLAY: "Display", USE: "Use", SEXUAL: "Sexual", ABUSE: "Abuse" };
+
+/** What an import would add and change against the current catalogue (never what it would delete — it does not) */
+export function planSpheresImport(current: SpheresFile, incoming: SpheresFile): SpheresPlan {
+  const changes: SpheresChange[] = [];
+  let unchanged = 0;
+  const note = (kind: SpheresChange["kind"], area: string, what: string, details: string[] = []) => changes.push({ kind, area, what, details });
+  const compare = <T extends Record<string, unknown>>(area: string, what: string, before: T | undefined, after: T, skip: string[] = []) => {
+    if (!before) return note("add", area, what);
+    const d = fieldChanges(before, after, skip);
+    if (d.length) note("change", area, what, d);
+    else unchanged++;
+  };
+
+  for (const b of incoming.boundaries) {
+    compare("Boundaries", `${SPHERE_NAME[b.sphere]} ${b.value} ${b.title}`, current.boundaries.find((x) => x.sphere === b.sphere && x.value === b.value), b);
+  }
+  for (const f of incoming.fillings) compare("Fillings", f.name, current.fillings.find((x) => x.name === f.name), f);
+  for (const s of incoming.strands) {
+    const area = `${SPHERE_NAME[s.sphere]} · ${s.name}`;
+    const cur = current.strands.find((x) => x.sphere === s.sphere && x.name === s.name);
+    compare(area, "strand", cur, s, ["steps", "modifiers", "presets"]);
+    if (!cur) {
+      if (s.steps.length || s.modifiers.length || s.presets.length) {
+        changes[changes.length - 1]!.details.push(`${s.steps.length} steps · ${s.modifiers.length} modifiers · ${s.presets.length} presets`);
+      }
+      continue;
+    }
+    const stepOrder = (list: FileStep[]) => list.map((x) => x.code).join(" ");
+    if (stepOrder(cur.steps.filter((x) => s.steps.some((y) => y.code === x.code))) !== stepOrder(s.steps.filter((x) => cur.steps.some((y) => y.code === x.code)))) {
+      note("change", area, "step order", [`${stepOrder(cur.steps)} → ${stepOrder(s.steps)}`]);
+    }
+    for (const st of s.steps) compare(area, `step ${st.code} ${st.name}`, cur.steps.find((x) => x.code === st.code), st);
+    for (const m of s.modifiers) {
+      const cm = cur.modifiers.find((x) => x.name === m.name);
+      compare(area, `modifier ${m.name}`, cm, m, ["options"]);
+      if (!cm) {
+        changes[changes.length - 1]!.details.push(`options ${m.options.map((o) => o.name).join(", ") || "—"}`);
+        continue;
+      }
+      for (const o of m.options) compare(area, `${m.name} · ${o.name}`, cm.options.find((x) => x.name === o.name), o);
+    }
+    for (const p of s.presets) compare(area, `preset ${p.name}`, cur.presets.find((x) => x.name === p.name), p);
+  }
+  // a preset that moves to another strand shows as added there; name it
+  for (const c of changes) {
+    if (c.kind !== "add" || !c.what.startsWith("preset ")) continue;
+    const name = c.what.slice(7);
+    const elsewhere = current.strands.find((s) => s.presets.some((p) => p.name === name));
+    if (elsewhere) {
+      c.kind = "change";
+      c.details.push(`moves from ${SPHERE_NAME[elsewhere.sphere]} · ${elsewhere.name}`);
+    }
+  }
+  return { changes, unchanged };
+}

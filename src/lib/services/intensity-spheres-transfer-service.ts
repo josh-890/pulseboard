@@ -1,0 +1,211 @@
+import { createHash } from "crypto";
+import { prisma } from "@/lib/db";
+import { Prisma } from "@/generated/prisma/client";
+import {
+  parseSpheresFile,
+  planSpheresImport,
+  SPHERES_FILE_KIND,
+  SPHERES_FILE_VERSION,
+  type SpheresFile,
+  type SpheresPlan,
+} from "@/lib/intensity-spheres-transfer";
+import { remapRange } from "@/lib/intensity-spheres-editor";
+import { getSpheresCatalog } from "@/lib/services/intensity-spheres-catalog-service";
+import { withImpact, type EditResult } from "@/lib/services/intensity-spheres-editor-service";
+
+// Export / import of the spheres catalogue (ADR-0036 round 6, S4d): a JSON file by names. The import is previewed
+// (what it adds and changes, and what blocks it) and applied in one transaction only if the catalogue is still the
+// one previewed (the fingerprint); it never deletes. Then every value is written again.
+
+export async function exportSpheres(): Promise<SpheresFile> {
+  const cat = await getSpheresCatalog();
+  const boundaries = await prisma.intensitySphereBoundary.findMany({ orderBy: [{ sphere: "asc" }, { value: "asc" }] });
+  return {
+    kind: SPHERES_FILE_KIND,
+    version: SPHERES_FILE_VERSION,
+    boundaries: boundaries.map((b) => ({ sphere: b.sphere, value: b.value, title: b.title, description: b.description })),
+    fillings: cat.fillings.map((f) => ({ name: f.name, loadPoints: f.loadPoints })),
+    strands: cat.strands.map((s) => {
+      const optionName = new Map(s.modifiers.flatMap((m) => m.options.map((o) => [o.id, [m.name, o.name] as [string, string]])));
+      const stepCode = (i: number | null) => (i == null ? null : (s.steps[i]?.code ?? null));
+      return {
+        sphere: s.sphere,
+        name: s.name,
+        hint: s.hint,
+        kind: s.kind,
+        matrix: s.matrix,
+        exposureAnchors: s.exposureAnchors,
+        limits: s.limits,
+        steps: s.steps.map((t) => ({
+          code: t.code, name: t.name, description: t.description,
+          valueSelf: t.valueSelf, valueReceives: t.valueReceives, valueGives: t.valueGives,
+          manBonus: t.manBonus, bothAllowed: t.bothAllowed, needsOthers: t.needsOthers,
+          boundary: t.boundary?.value ?? null,
+        })),
+        modifiers: s.modifiers.map((m) => ({
+          name: m.name, hint: m.hint, kind: m.kind, load: m.load, giverOnly: m.giverOnly, perPerson: m.perPerson, required: m.required, isTbd: m.isTbd,
+          fromStep: stepCode(m.fromStep), toStep: stepCode(m.toStep),
+          requires: m.requiresOptionId ? (optionName.get(m.requiresOptionId) ?? null) : null,
+          options: m.options.map((o) => ({
+            name: o.name, hint: o.hint, points: o.points, pointsReceiver: o.pointsReceiver, pointsGiver: o.pointsGiver, pointsGiverMan: o.pointsGiverMan,
+            needsMen: o.needsMen, isDefault: o.isDefault,
+          })),
+        })),
+        presets: cat.presets.filter((p) => p.strandId === s.id).map((p) => ({
+          name: p.name, aliases: p.aliases,
+          step: s.kind === "OPENINGS" ? null : (s.steps.find((t) => t.id === p.stepId)?.code ?? null),
+          payload: p.payload, limits: p.limits,
+        })),
+      };
+    }),
+  };
+}
+
+const fingerprintOf = (f: SpheresFile) => createHash("sha256").update(JSON.stringify(f)).digest("hex").slice(0, 16);
+
+export type SpheresImportPreview = SpheresPlan & { fingerprint: string; problems: string[] };
+
+/** What would block the import: a kind change on a strand that acts use, "several" → one with acts on two options */
+async function problemsOf(current: SpheresFile, incoming: SpheresFile): Promise<string[]> {
+  const problems: string[] = [];
+  const strands = await prisma.intensityStrand.findMany({ select: { id: true, sphere: true, name: true, kind: true, _count: { select: { photoActs: true } } } });
+  for (const s of incoming.strands) {
+    const cur = strands.find((x) => x.sphere === s.sphere && x.name === s.name);
+    if (cur && cur.kind !== s.kind && cur._count.photoActs) problems.push(`${s.name}: its kind cannot change while ${cur._count.photoActs} acts use it`);
+    const curFile = current.strands.find((x) => x.sphere === s.sphere && x.name === s.name);
+    for (const m of s.modifiers) {
+      const cm = curFile?.modifiers.find((x) => x.name === m.name);
+      if (!cur || !cm || cm.kind !== "MULTI" || m.kind === "MULTI") continue;
+      const [row] = await prisma.$queryRaw<{ n: bigint }[]>`
+        SELECT count(*) n FROM (
+          SELECT x."photoActId" FROM (
+            SELECT "photoActId", NULL::text AS c, "optionId" FROM "PhotoActOption"
+            UNION ALL SELECT "photoActId", "contributionId", "optionId" FROM "PhotoActParticipantOption"
+          ) x JOIN "IntensityModifierOption" o ON o.id = x."optionId" JOIN "IntensityModifier" md ON md.id = o."modifierId"
+          WHERE md."strandId" = ${cur.id} AND md.name = ${m.name}
+          GROUP BY x."photoActId", x.c HAVING count(*) > 1
+        ) t`;
+      const n = Number(row?.n ?? 0);
+      if (n) problems.push(`${s.name} · ${m.name}: ${n} acts carry several of its options — it stays “several”`);
+    }
+  }
+  return problems;
+}
+
+export async function previewSpheresImport(raw: unknown): Promise<SpheresImportPreview> {
+  const incoming = parseSpheresFile(raw);
+  const current = await exportSpheres();
+  return { ...planSpheresImport(current, incoming), fingerprint: fingerprintOf(current), problems: await problemsOf(current, incoming) };
+}
+
+const json = (v: unknown) => (v == null ? Prisma.JsonNull : (v as Prisma.InputJsonValue));
+
+export async function applySpheresImport(raw: unknown, fingerprint: string): Promise<EditResult> {
+  const incoming = parseSpheresFile(raw);
+  const current = await exportSpheres();
+  if (fingerprintOf(current) !== fingerprint) throw new Error("The catalogue changed since the preview — preview the file again");
+  const problems = await problemsOf(current, incoming);
+  if (problems.length) throw new Error(problems[0]);
+
+  return withImpact(async (tx) => {
+    // boundaries by sphere and value
+    const boundaryId = new Map<string, string>();
+    for (const b of incoming.boundaries) {
+      const row = await tx.intensitySphereBoundary.upsert({
+        where: { sphere_value: { sphere: b.sphere, value: b.value } },
+        create: b,
+        update: { title: b.title, description: b.description },
+        select: { id: true },
+      });
+      boundaryId.set(`${b.sphere}|${b.value}`, row.id);
+    }
+    for (const b of await tx.intensitySphereBoundary.findMany()) if (!boundaryId.has(`${b.sphere}|${b.value}`)) boundaryId.set(`${b.sphere}|${b.value}`, b.id);
+
+    // fillings by name, in the file's order (the others after)
+    const fillOrder = incoming.fillings.map((f) => f.name);
+    for (const [i, f] of incoming.fillings.entries()) {
+      await tx.intensityFilling.upsert({ where: { name: f.name }, create: { ...f, sortOrder: i }, update: { loadPoints: f.loadPoints, sortOrder: i } });
+    }
+    const otherFills = await tx.intensityFilling.findMany({ where: { name: { notIn: fillOrder } }, orderBy: { sortOrder: "asc" } });
+    for (const [i, f] of otherFills.entries()) await tx.intensityFilling.update({ where: { id: f.id }, data: { sortOrder: fillOrder.length + i } });
+
+    // strands by sphere and name, in the file's order (the others after)
+    const strandIds: string[] = [];
+    let presetOrder = 0;
+    for (const s of incoming.strands) {
+      const data = {
+        hint: s.hint, kind: s.kind, matrix: json(s.matrix), exposureAnchors: json(s.exposureAnchors),
+        minWomen: s.limits.minWomen, maxWomen: s.limits.maxWomen, minMen: s.limits.minMen, minOthers: s.limits.minOthers,
+      };
+      const strand = await tx.intensityStrand.upsert({
+        where: { sphere_name: { sphere: s.sphere, name: s.name } },
+        create: { sphere: s.sphere, name: s.name, ...data },
+        update: data,
+        select: { id: true },
+      });
+      strandIds.push(strand.id);
+
+      // steps by code: the file's order, then the strand's own; ranges of its own modifiers follow
+      const before = (await tx.intensityStep.findMany({ where: { strandId: strand.id }, orderBy: { sortOrder: "asc" }, select: { id: true, code: true } }));
+      const stepId = new Map(before.map((x) => [x.code, x.id]));
+      for (const st of s.steps) {
+        const { boundary, ...rest } = st;
+        const fields = { ...rest, boundaryId: boundary == null ? null : (boundaryId.get(`${s.sphere}|${boundary}`) ?? null) };
+        const id = stepId.get(st.code);
+        if (id) await tx.intensityStep.update({ where: { id }, data: fields });
+        else stepId.set(st.code, (await tx.intensityStep.create({ data: { strandId: strand.id, ...fields }, select: { id: true } })).id);
+      }
+      const after = [...s.steps.map((x) => stepId.get(x.code)!), ...before.filter((x) => !s.steps.some((y) => y.code === x.code)).map((x) => x.id)];
+      for (const [i, id] of after.entries()) await tx.intensityStep.update({ where: { id }, data: { sortOrder: i } });
+      const indexOf = (code: string | null) => (code == null ? null : after.indexOf(stepId.get(code)!));
+
+      // modifiers and options by name; ranges and "only with" once all exist
+      const mods = await tx.intensityModifier.findMany({ where: { strandId: strand.id }, include: { options: true } });
+      const modId = new Map(mods.map((m) => [m.name, m.id]));
+      const optId = new Map(mods.flatMap((m) => m.options.map((o) => [`${m.name}|${o.name}`, o.id])));
+      for (const [i, m] of s.modifiers.entries()) {
+        const fields = { hint: m.hint, kind: m.kind, load: m.load, giverOnly: m.giverOnly, perPerson: m.perPerson, required: m.required, isTbd: m.isTbd, sortOrder: i };
+        let id = modId.get(m.name);
+        if (id) await tx.intensityModifier.update({ where: { id }, data: fields });
+        else modId.set(m.name, (id = (await tx.intensityModifier.create({ data: { strandId: strand.id, name: m.name, ...fields }, select: { id: true } })).id));
+        for (const [k, o] of m.options.entries()) {
+          const key = `${m.name}|${o.name}`;
+          const oid = optId.get(key);
+          if (oid) await tx.intensityModifierOption.update({ where: { id: oid }, data: { ...o, sortOrder: k } });
+          else optId.set(key, (await tx.intensityModifierOption.create({ data: { modifierId: id, ...o, sortOrder: k }, select: { id: true } })).id);
+        }
+        const own = mods.find((x) => x.id === id);
+        const others = own ? own.options.filter((o) => !m.options.some((y) => y.name === o.name)) : [];
+        for (const [k, o] of others.entries()) await tx.intensityModifierOption.update({ where: { id: o.id }, data: { sortOrder: m.options.length + k } });
+      }
+      for (const m of s.modifiers) {
+        await tx.intensityModifier.update({
+          where: { id: modId.get(m.name)! },
+          data: { fromStep: indexOf(m.fromStep), toStep: indexOf(m.toStep), requiresOptionId: m.requires ? (optId.get(m.requires.join("|")) ?? null) : null },
+        });
+      }
+      const beforeIds = before.map((x) => x.id);
+      for (const [k, m] of mods.filter((x) => !s.modifiers.some((y) => y.name === x.name)).entries()) {
+        await tx.intensityModifier.update({ where: { id: m.id }, data: { ...remapRange(m, beforeIds, after), sortOrder: s.modifiers.length + k } });
+      }
+
+      // presets by name (a preset may move here from another strand)
+      for (const p of s.presets) {
+        const fields = {
+          strandId: strand.id, aliases: p.aliases, stepId: p.step ? (stepId.get(p.step) ?? null) : null,
+          payload: p.payload as Prisma.InputJsonValue, ...p.limits, sortOrder: presetOrder++,
+        };
+        await tx.intensityPreset.upsert({ where: { name: p.name }, create: { name: p.name, ...fields }, update: fields });
+      }
+    }
+    const presetNames = incoming.strands.flatMap((s) => s.presets.map((p) => p.name));
+    const otherPresets = await tx.intensityPreset.findMany({ where: { name: { notIn: presetNames } }, orderBy: { sortOrder: "asc" }, select: { id: true } });
+    for (const p of otherPresets) await tx.intensityPreset.update({ where: { id: p.id }, data: { sortOrder: presetOrder++ } });
+    const otherStrands = await tx.intensityStrand.findMany({ where: { id: { notIn: strandIds } }, orderBy: { sortOrder: "asc" }, select: { id: true } });
+    for (const [i, id] of [...strandIds, ...otherStrands.map((x) => x.id)].entries()) await tx.intensityStrand.update({ where: { id }, data: { sortOrder: i } });
+  }, { timeout: 120_000 });
+}
+
+export function spheresFileName(tenant: string): string {
+  return `intensity-spheres-${tenant}-${new Date().toISOString().slice(0, 10)}.json`;
+}

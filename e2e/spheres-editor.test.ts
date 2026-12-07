@@ -101,3 +101,17 @@ test("records a preset in the card and edits the matrix", async ({ page }) => {
   await cell.press("Enter");
   await expect.poll(async () => (await db.query(`SELECT matrix FROM "IntensityStrand" WHERE id = $1`, [STRAND])).rows[0]?.matrix?.[2]?.[4]).toBe(1);
 });
+
+test("imports a changed export with a preview", async ({ page, request }) => {
+  const file = await (await request.get("/api/intensity-spheres/export")).json();
+  const mine = file.strands.find((s: { name: string }) => s.name === `Se strand ${RUN}`);
+  mine.hint = `Imported ${RUN}`;
+  await page.goto(`/settings/catalogs/intensity?part=${STRAND}&tab=roles`);
+  const editor = page.getByTestId("spheres-editor").first();
+  await editor.getByLabel("Spheres catalogue file").setInputFiles({ name: "spheres.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(file)) });
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByTestId("spheres-import-changes")).toContainText(`hint`);
+  await expect(dialog.getByText(/^1 change,/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Apply" }).click();
+  await expect.poll(async () => (await db.query(`SELECT hint FROM "IntensityStrand" WHERE id = $1`, [STRAND])).rows[0]?.hint).toBe(`Imported ${RUN}`);
+});

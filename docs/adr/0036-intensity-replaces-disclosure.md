@@ -712,3 +712,8 @@ rename rewrites only the strand's own presets.
 **S4c built (2026-12-07):** presets are recorded in the rating card's own zones with sample people; a recorded preset
 names a modifier only where it departs from its defaults, and every seeded preset records back to the same card
 state. The matrix and the Exposure texts are edited per strand.
+
+**S4d built (2026-12-07):** the spheres catalogue moves as JSON by names (not Excel: it is nested — strands with steps,
+modifiers with options, presets); ranges by step code, "only with" by [modifier, option]. The import is previewed,
+fingerprinted, never deletes, and keeps the steps and modifiers the file does not name after the file's own. S4 is
+complete.

@@ -17,9 +17,9 @@ async function snapshot(): Promise<Map<string, number | null>> {
 }
 
 /** Runs a change in a transaction and recomputes every value, returning what moved */
-export async function withImpact(change: (tx: Tx) => Promise<void>): Promise<EditResult> {
+export async function withImpact(change: (tx: Tx) => Promise<void>, opts: { timeout?: number } = {}): Promise<EditResult> {
   const before = await snapshot();
-  await prisma.$transaction(change);
+  await prisma.$transaction(change, { timeout: opts.timeout ?? 15_000, maxWait: 10_000 });
   await recomputeSphereValues();
   return { impact: diffValues(before, await snapshot()) };
 }

@@ -16,6 +16,7 @@ import { SpheresPresetsTab } from "./spheres-presets-tab";
 import { SpheresMatrixTab } from "./spheres-matrix-tab";
 import { SpheresModifiersTab } from "./spheres-modifiers-tab";
 import { SpheresTextInput } from "./spheres-text-input";
+import { SpheresTransfer } from "./spheres-transfer";
 import { useSpheresEdit } from "./use-spheres-edit";
 
 export type SpheresCatalogEditorProps = {
@@ -81,6 +82,7 @@ export function SpheresCatalogEditor({ catalog, usage, max, shared }: SpheresCat
   return (
     <div className="glass flex min-h-[480px] flex-col gap-4 rounded-xl p-3 md:flex-row" data-testid="spheres-editor">
       <nav aria-label="Catalogue parts" className={cn("shrink-0 space-y-3 md:w-56", detailOpen && "hidden md:block")}>
+        <SpheresTransfer />
         {SPHERES.map((sp) => (
           <div key={sp}>
             <div className="px-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{sphereName(sp)}</div>
