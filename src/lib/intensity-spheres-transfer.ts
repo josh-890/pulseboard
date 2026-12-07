@@ -2,7 +2,8 @@
 // between tenants — strands by sphere and name, steps by code, modifiers and options by name, a modifier's range by
 // step codes and what it needs by [modifier, option], presets by name. The order in the file is the order.
 // An import adds and changes, it never deletes; it is previewed first. Pure — shared by the service and its tests.
-import { parsePresetPayload, SPHERES, type PresetPayload, type Sphere } from "@/lib/intensity-spheres";
+import { OPENINGS, parsePresetPayload, SPHERES, type Opening, type PresetPayload, type Sphere } from "@/lib/intensity-spheres";
+import { OBJECT_KINDS, parseObjectScale, type ObjectKind, type ObjectScale } from "@/lib/intensity-objects";
 
 export const SPHERES_FILE_KIND = "pulseboard.intensity-spheres";
 export const SPHERES_FILE_VERSION = 1;
@@ -26,6 +27,8 @@ export type FileModifier = {
   fromStep: string | null; toStep: string | null;
   /** [modifier, option] of the same strand */
   requires: [string, string] | null;
+  /** Offered only while this opening is filled (absent in older files: left as it is) */
+  requiresOpening?: Opening | null;
   options: FileOption[];
 };
 export type FilePreset = {
@@ -38,6 +41,14 @@ export type FileStrand = {
   matrix: number[][] | null; exposureAnchors: string[] | null;
   limits: { minWomen: number | null; maxWomen: number | null; minMen: number | null; minOthers: number | null };
   steps: FileStep[]; modifiers: FileModifier[]; presets: FilePreset[];
+  /** Absent in older files: left as it is */
+  objectPicker?: boolean;
+  anusPoints?: number | null;
+};
+export type FileObject = {
+  name: string; aliases: string[]; kind: ObjectKind; group: string | null;
+  diameterCm: number; lengthCm: number | null; form: number; texture: number; weird: number;
+  openings: Opening[]; isGeneric: boolean; hint: string | null;
 };
 export type SpheresFile = {
   kind: typeof SPHERES_FILE_KIND;
@@ -45,6 +56,10 @@ export type SpheresFile = {
   boundaries: { sphere: Sphere; value: number; title: string; description: string | null }[];
   fillings: { name: string; loadPoints: number }[];
   strands: FileStrand[];
+  /** The object catalogue (2026-12-07) — absent in older files */
+  objectGroups?: string[];
+  objects?: FileObject[];
+  objectScale?: ObjectScale;
 };
 
 // ── Reading a file ────────────────────────────────────────────────────────────
@@ -141,6 +156,7 @@ export function parseSpheresFile(raw: unknown): SpheresFile {
           name: str(m, "name", wm), hint: optStr(m, "hint"), kind: oneOf(m, "kind", ["TOGGLE", "ONE", "MULTI"] as const, wm),
           load: bool(m, "load"), giverOnly: bool(m, "giverOnly"), perPerson: bool(m, "perPerson"), required: bool(m, "required"), isTbd: bool(m, "isTbd"),
           fromStep, toStep, requires, options,
+          ...(m.requiresOpening !== undefined && { requiresOpening: m.requiresOpening == null ? null : oneOf(m, "requiresOpening", OPENINGS, wm) }),
         };
       });
       unique(modifiers.map((m) => m.name), w, "the modifier");
@@ -169,11 +185,33 @@ export function parseSpheresFile(raw: unknown): SpheresFile {
         matrix: matrix as number[][] | null, exposureAnchors: anchors as string[] | null,
         limits: { minWomen: optNum(lim, "minWomen", w), maxWomen: optNum(lim, "maxWomen", w), minMen: optNum(lim, "minMen", w), minOthers: optNum(lim, "minOthers", w) },
         steps, modifiers, presets,
+        ...(x.objectPicker !== undefined && { objectPicker: bool(x, "objectPicker") }),
+        ...(x.anusPoints !== undefined && { anusPoints: optNum(x, "anusPoints", w) }),
       };
     });
     unique(strands.map((s) => `${s.sphere} ${s.name}`), "File", "the strand");
     unique(strands.flatMap((s) => s.presets.map((p) => p.name)), "File", "the preset");
-    return { kind: SPHERES_FILE_KIND, version: SPHERES_FILE_VERSION, boundaries, fillings, strands };
+    const objectGroups = f.objectGroups === undefined ? undefined : arr(f, "objectGroups", "File").map((g, i) => (typeof g === "string" && g.trim() ? g.trim() : fail(`Object group ${i + 1}`, "must be a text")));
+    if (objectGroups) unique(objectGroups, "Object groups", "the group");
+    const objects = f.objects === undefined ? undefined : arr(f, "objects", "File").map((x, i): FileObject => {
+      if (!isObj(x)) return fail(`Object ${i + 1}`, "not an entry");
+      const w = `Object ${typeof x.name === "string" ? x.name : i + 1}`;
+      const grade = (k: string, lo: number, hi: number) => { const v = num(x, k, w); return Number.isInteger(v) && v >= lo && v <= hi ? v : fail(w, `${k} must be ${lo}–${hi}`); };
+      const openings = arr(x, "openings", w).filter((o): o is Opening => (OPENINGS as readonly string[]).includes(o as string));
+      const group = optStr(x, "group");
+      if (group && !(objectGroups ?? []).includes(group)) fail(w, `its group “${group}” is not in the file`);
+      return {
+        name: str(x, "name", w), aliases: arr(x, "aliases", w).filter((a): a is string => typeof a === "string"), kind: oneOf(x, "kind", OBJECT_KINDS, w), group,
+        diameterCm: num(x, "diameterCm", w), lengthCm: optNum(x, "lengthCm", w), form: grade("form", 1, 5), texture: grade("texture", 1, 5), weird: grade("weird", 0, 3),
+        openings: openings.length ? openings : [...OPENINGS], isGeneric: bool(x, "isGeneric"), hint: optStr(x, "hint"),
+      };
+    });
+    if (objects) unique(objects.map((o) => o.name), "Objects", "the object");
+    const objectScale = f.objectScale === undefined ? undefined : parseObjectScale(JSON.stringify(f.objectScale));
+    return {
+      kind: SPHERES_FILE_KIND, version: SPHERES_FILE_VERSION, boundaries, fillings, strands,
+      ...(objectGroups && { objectGroups }), ...(objects && { objects }), ...(objectScale && { objectScale }),
+    };
   } catch (e) {
     if (e instanceof FileError) throw e;
     throw new FileError(`File: ${e instanceof Error ? e.message : "cannot be read"}`);
@@ -213,6 +251,9 @@ export function planSpheresImport(current: SpheresFile, incoming: SpheresFile): 
     compare("Boundaries", `${SPHERE_NAME[b.sphere]} ${b.value} ${b.title}`, current.boundaries.find((x) => x.sphere === b.sphere && x.value === b.value), b);
   }
   for (const f of incoming.fillings) compare("Fillings", f.name, current.fillings.find((x) => x.name === f.name), f);
+  for (const g of incoming.objectGroups ?? []) if (!(current.objectGroups ?? []).includes(g)) note("add", "Object groups", g);
+  for (const o of incoming.objects ?? []) compare("Objects", o.name, current.objects?.find((x) => x.name === o.name), o);
+  if (incoming.objectScale) compare("Object scale", "scale", current.objectScale, incoming.objectScale);
   for (const s of incoming.strands) {
     const area = `${SPHERE_NAME[s.sphere]} · ${s.name}`;
     const cur = current.strands.find((x) => x.sphere === s.sphere && x.name === s.name);

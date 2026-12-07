@@ -1,0 +1,84 @@
+import "dotenv/config";
+import { test, expect } from "@playwright/test";
+import { Client } from "pg";
+
+// Objects (ADR-0036 amendment 2026-12-07) in the DEV DB, on own fixtures: an object is added in the catalogue and
+// shows its load per opening; a diameter change moves the value of the act that uses it; in the card (the preset
+// recorder of Penetration, nothing saved) the picker shows the groups and the chosen object raises the value.
+
+const db = new Client({ connectionString: process.env.DATABASE_URL });
+const RUN = Date.now().toString(36);
+const GROUP = `e2e-objgroup-${RUN}`;
+const OBJ = `e2e-obj-${RUN}`;
+const STRAND = `e2e-strand-ob-${RUN}`, STEP = `${STRAND}-1`;
+const PERSON = `e2e-person-ob-${RUN}`, SESSION = `e2e-session-ob-${RUN}`, C = `${SESSION}-c`, ACT = `${SESSION}-act`;
+const NEW = `E2E object ${RUN}`;
+
+test.describe.configure({ timeout: 90_000 });
+
+test.beforeAll(async () => {
+  await db.connect();
+  await db.query(`INSERT INTO "IntensityObjectGroup" (id, name, "sortOrder") VALUES ($1, $2, 999)`, [GROUP, `E2E group ${RUN}`]);
+  await db.query(`INSERT INTO "IntensityObject" (id, name, kind, "groupId", "diameterCm", form, texture, weird) VALUES ($1, $2, 'TOY', $3, 4.0, 2, 2, 0)`, [OBJ, `E2E dildo ${RUN}`, GROUP]);
+  // an Openings-like strand of its own that takes an object; the act: step 3 + a 4 cm object, vaginal (BI 4.6 → +0.5)
+  await db.query(`INSERT INTO "IntensityStrand" (id, sphere, name, kind, "sortOrder", "objectPicker") VALUES ($1, 'USE', $2, 'STEPS', 999, true)`, [STRAND, `Ob strand ${RUN}`]);
+  await db.query(`INSERT INTO "IntensityStep" (id, "strandId", code, name, "sortOrder", "valueSelf") VALUES ($1, $2, 'Q1', 'Q ${RUN}', 0, 3)`, [STEP, STRAND]);
+  await db.query(`INSERT INTO "Person" (id, "icgId", "sexAtBirth") VALUES ($1, $2, 'female')`, [PERSON, `E2E-OB-${RUN}`.toUpperCase()]);
+  await db.query(`INSERT INTO "Session" (id, name, "updatedAt") VALUES ($1, $2, now())`, [SESSION, `Ob session ${RUN}`]);
+  await db.query(`INSERT INTO "SessionContribution" (id, "sessionId", "personId", "roleDefinitionId") VALUES ($1, $2, $3, 'crd_model')`, [C, SESSION, PERSON]);
+  await db.query(`INSERT INTO "PhotoAct" (id, "sessionId", "strandId", "stepId", "objectId", "updatedAt") VALUES ($1, $2, $3, $4, $5, now())`, [ACT, SESSION, STRAND, STEP, OBJ]);
+  await db.query(`INSERT INTO "PhotoActParticipant" ("photoActId", "contributionId", role, value) VALUES ($1, $2, 'SELF', 3.5)`, [ACT, C]);
+});
+
+test.afterAll(async () => {
+  await db.query(`DELETE FROM "PhotoAct" WHERE "sessionId" = $1`, [SESSION]);
+  await db.query(`DELETE FROM "IntensityStrand" WHERE id = $1`, [STRAND]);
+  await db.query(`DELETE FROM "SessionContribution" WHERE id = $1`, [C]);
+  await db.query(`DELETE FROM "Session" WHERE id = $1`, [SESSION]);
+  await db.query(`DELETE FROM "Person" WHERE id = $1`, [PERSON]);
+  await db.query(`DELETE FROM "IntensityObject" WHERE id = $1 OR name = $2`, [OBJ, NEW]);
+  await db.query(`DELETE FROM "IntensityObjectGroup" WHERE id = $1`, [GROUP]);
+  await db.end();
+});
+
+const actValue = async () => (await db.query<{ value: number }>(`SELECT value FROM "PhotoActParticipant" WHERE "photoActId" = $1`, [ACT])).rows[0]?.value;
+
+test("adds an object, shows its load per opening, and a diameter change moves the act", async ({ page }) => {
+  await page.goto(`/settings/catalogs/intensity?part=objects`);
+  await page.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
+  const editor = page.getByTestId("spheres-editor").first();
+  const row = editor.getByTestId(`object-E2E dildo ${RUN}`);
+  await expect(row).toBeVisible({ timeout: 20_000 });
+  // 4 cm, form 2, texture 2: vaginal BI 4.6 (+0.5), anal 5.6 (+1)
+  await expect(row.getByText("V 4.6")).toBeVisible();
+  await expect(row.getByText("A 5.6")).toBeVisible();
+
+  // a new object in the group
+  await editor.getByLabel("New object name").fill(NEW);
+  await editor.getByLabel("New object diameter in cm").fill("6");
+  await editor.getByLabel("New object group").selectOption({ label: `E2E group ${RUN}` });
+  await editor.getByRole("button", { name: "Object", exact: true }).click();
+  await expect(editor.getByTestId(`object-${NEW}`)).toBeVisible();
+
+  // the dildo grows to 7.5 cm: vaginal BI 10, Extreme +2 → the act 3 + 2
+  const d = row.getByLabel(`Diameter of E2E dildo ${RUN} in cm`);
+  await d.fill("7.5");
+  await d.press("Enter");
+  await expect.poll(actValue).toBe(5);
+  await expect(row.getByText("V 10")).toBeVisible();
+});
+
+test("picks an object in the card by its group and the value follows", async ({ page }) => {
+  await page.goto(`/settings/catalogs/intensity?part=isr_sex_pen&tab=presets`);
+  await page.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
+  await page.getByRole("button", { name: "Edit DP" }).first().click();
+  const dialog = page.getByRole("dialog").first();
+  const before = await dialog.getByText(/^Pe Penetration/).textContent();
+  await dialog.getByRole("button", { name: /^Object in her anus/ }).click();
+  await dialog.getByRole("button", { name: new RegExp(`^E2E group ${RUN}`) }).click();
+  await dialog.getByRole("button", { name: new RegExp(`^E2E dildo ${RUN}`) }).click();
+  await expect(dialog.getByRole("button", { name: `Object in her anus: E2E dildo ${RUN}` })).toBeVisible();
+  await expect(dialog.getByText(/^Pe Penetration/)).not.toHaveText(before ?? "");
+  await expect(dialog.getByText(new RegExp(`E2E dildo ${RUN} \\(Ø`))).toBeVisible();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+});

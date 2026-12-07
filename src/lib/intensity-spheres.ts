@@ -56,7 +56,7 @@ export type PresetPayload = {
   options: [string, string][];
   /** The role of each chosen woman, in the order chosen */
   roles: PhotoActRoleName[];
-  /** [opening, index of the chosen man (0 = the first) | filling name] */
+  /** [opening, index of the chosen man (0 = the first) | object name (or an old filling name)] */
   fills: [Opening, number | string][];
   mouthDeep: boolean;
   // Recorded in the card (S4c fix 2026-12-07) — absent: the preset leaves the card's own as it is
@@ -69,6 +69,8 @@ export type PresetPayload = {
   personOptions?: [string, string][][];
   /** Each woman's own place step (Finish) by code, by her place in the order chosen */
   places?: (string | null)[];
+  /** The object by name (strands whose means is an object); null = none */
+  object?: string | null;
 };
 
 export function parsePresetPayload(raw: unknown): PresetPayload {
@@ -87,5 +89,6 @@ export function parsePresetPayload(raw: unknown): PresetPayload {
       personOptions: p.personOptions.map((list) => (Array.isArray(list) ? list.filter((x) => Array.isArray(x) && x.length === 2 && x.every((y) => typeof y === "string")) : [])),
     }),
     ...(Array.isArray(p.places) && { places: p.places.map((x) => (typeof x === "string" ? x : null)) }),
+    ...(p.object !== undefined && { object: typeof p.object === "string" ? p.object : null }),
   };
 }

@@ -18,7 +18,9 @@ export type PhotoActInput = {
   /** M-positions of the men in this act */
   men: number[];
   optionIds: string[];
-  fills?: { opening: Opening; manPosition?: number | null; fillingId?: string | null }[];
+  fills?: { opening: Opening; manPosition?: number | null; fillingId?: string | null; objectId?: string | null }[];
+  /** The object used, on a strand whose means is a catalogue object */
+  objectId?: string | null;
   exposure?: number | null;
   details?: number | null;
   exposureChecked?: boolean;
@@ -98,14 +100,18 @@ async function validate(db: Prisma.TransactionClient, input: PhotoActInput) {
   if (strand.kind === "OPENINGS") {
     for (const f of fills) {
       if (!(OPENINGS as readonly string[]).includes(f.opening)) fail("Unknown opening");
-      if ((f.manPosition == null) === (f.fillingId == null)) fail("An opening is filled by a man or a filling");
+      const things = [f.manPosition != null, f.fillingId != null, f.objectId != null].filter(Boolean).length;
+      if (things !== 1) fail("An opening is filled by a man or an object");
       if (f.manPosition != null && !input.men.includes(f.manPosition)) fail(`M${f.manPosition} is not in the act`);
-      if (f.fillingId != null && f.opening === "MOUTH") fail("The mouth takes a man");
+      if ((f.fillingId != null || f.objectId != null) && f.opening === "MOUTH") fail("The mouth takes a man");
     }
     if (!fills.some((f) => f.manPosition != null && f.opening !== "MOUTH")) fail("A man in her pussy or anus");
     const fillingIds = [...new Set(fills.flatMap((f) => (f.fillingId ? [f.fillingId] : [])))];
     if (fillingIds.length && (await db.intensityFilling.count({ where: { id: { in: fillingIds } } })) !== fillingIds.length) fail("Unknown filling");
   }
+  const objectIds = [...new Set([...(input.objectId ? [input.objectId] : []), ...fills.flatMap((f) => (f.objectId ? [f.objectId] : []))])];
+  if (objectIds.length && (await db.intensityObject.count({ where: { id: { in: objectIds } } })) !== objectIds.length) fail("Unknown object");
+  if (input.objectId && !strand.objectPicker) fail(`${strand.name} takes no object`);
 
   if (input.abuseStepId) {
     const a = await db.intensityStep.findUnique({ where: { id: input.abuseStepId }, select: { strand: { select: { sphere: true } } } });
@@ -127,7 +133,7 @@ function children(input: PhotoActInput) {
     },
     men: { create: input.men.map((position) => ({ position })) },
     options: { create: input.optionIds.map((optionId) => ({ optionId })) },
-    fills: { create: (input.fills ?? []).map((f) => ({ opening: f.opening, manPosition: f.manPosition ?? null, fillingId: f.fillingId ?? null })) },
+    fills: { create: (input.fills ?? []).map((f) => ({ opening: f.opening, manPosition: f.manPosition ?? null, fillingId: f.fillingId ?? null, objectId: f.objectId ?? null })) },
   };
 }
 
@@ -143,6 +149,7 @@ function scalars(input: PhotoActInput) {
     abuseStepId: input.abuseStepId ?? null,
     dehumanising: input.dehumanising ?? false,
     mouthDeep: input.mouthDeep ?? false,
+    objectId: input.objectId ?? null,
   };
 }
 
@@ -150,7 +157,7 @@ const INCLUDE = {
   participants: { include: { options: { select: { optionId: true } } } },
   men: { select: { position: true }, orderBy: { position: "asc" } },
   options: { select: { optionId: true } },
-  fills: { select: { opening: true, manPosition: true, fillingId: true } },
+  fills: { select: { opening: true, manPosition: true, fillingId: true, objectId: true } },
 } satisfies Prisma.PhotoActInclude;
 
 export type PhotoActRow = Prisma.PhotoActGetPayload<{ include: typeof INCLUDE }>;

@@ -10,6 +10,7 @@ import {
   type Opening,
   type PhotoActRoleName,
 } from "@/lib/intensity-spheres";
+import { describeLoad, objectLoad, objectLoadForRegion, type IntensityObjectLike, type ObjectScale } from "@/lib/intensity-objects";
 
 export type ValueStep = {
   id: string;
@@ -38,6 +39,8 @@ export type ValueModifier = {
   fromStep: number | null;
   toStep: number | null;
   requiresOptionId: string | null;
+  /** Offered only while this opening is filled */
+  requiresOpening?: Opening | null;
   options: ValueOption[];
 };
 export type ValueStrand = {
@@ -45,6 +48,10 @@ export type ValueStrand = {
   matrix: number[][] | null;
   steps: ValueStep[];
   modifiers: ValueModifier[];
+  /** The means is a catalogue object (its load by the act's region) */
+  objectPicker?: boolean;
+  /** A filled anus (Penetration); null → PENETRATION_ANUS_POINTS */
+  anusPoints?: number | null;
 };
 
 export type ValueAct = {
@@ -52,7 +59,9 @@ export type ValueAct = {
   /** M-positions of the men in the act */
   men: number[];
   optionIds: string[];
-  fills: { opening: Opening; manPosition: number | null; fillingId: string | null }[];
+  fills: { opening: Opening; manPosition: number | null; fillingId: string | null; objectId?: string | null }[];
+  /** The object used (strands with objectPicker) */
+  objectId?: string | null;
   exposure: number | null;
   details: number | null;
   /** The Abuse frame: its step's value for her role (receives, or herself when self-inflicted) */
@@ -76,6 +85,16 @@ export type ValueFor = {
 
 export type ActValue = { value: number; parts: string[]; valid: boolean };
 
+/** The loads an act reads from the catalogue: an object in an opening (or by region) */
+export type ValueContext = {
+  cap: number;
+  fillingPoints: (fillingId: string) => number;
+  /** An object in an opening → points and a line */
+  objectInOpening?: (objectId: string, opening: Opening) => { points: number; label: string };
+  /** An object by the act's chosen Region option names */
+  objectByRegion?: (objectId: string, regionNames: string[]) => { points: number; label: string };
+};
+
 const fmt = (v: number) => { const r = Math.round(v * 10) / 10; return Number.isInteger(r) ? String(r) : r.toFixed(1); };
 const sgn = (v: number) => (v > 0 ? `+${fmt(v)}` : v < 0 ? `−${fmt(-v)}` : "±0");
 
@@ -86,12 +105,13 @@ function optionPoints(o: ValueOption, role: PhotoActRoleName, hasMen: boolean): 
 }
 
 /** The modifiers that count for her on this act: applicability by step range, condition and role; MULTI = the highest */
-function modifierParts(strand: ValueStrand, step: ValueStep | null, chosen: Set<string>, role: PhotoActRoleName, hasMen: boolean) {
+function modifierParts(strand: ValueStrand, step: ValueStep | null, chosen: Set<string>, role: PhotoActRoleName, hasMen: boolean, filled: Set<Opening>) {
   const out: { name: string; points: number }[] = [];
   for (const m of strand.modifiers) {
     if (step && m.fromStep != null && step.sortOrder < m.fromStep) continue;
     if (step && m.toStep != null && step.sortOrder > m.toStep) continue;
     if (m.requiresOptionId && !chosen.has(m.requiresOptionId)) continue;
+    if (m.requiresOpening && !filled.has(m.requiresOpening)) continue;
     if (m.load && role === "GIVES") continue;
     if (m.giverOnly && role !== "GIVES" && role !== "BOTH") continue;
     const hits = m.options.filter((o) => chosen.has(o.id));
@@ -108,7 +128,7 @@ export function photoActValue(
   strand: ValueStrand,
   act: ValueAct,
   who: ValueFor,
-  ctx: { cap: number; fillingPoints: (fillingId: string) => number },
+  ctx: ValueContext,
 ): ActValue {
   const parts: string[] = [];
   const hasMen = act.men.length > 0;
@@ -125,11 +145,17 @@ export function photoActValue(
     if (!lowerMen.length || base == null) return { value: 0, parts: ["no man in pussy or anus"], valid: false };
     lv = base;
     parts.push(`${step!.code} ${step!.name} ${fmt(base)}`);
-    if (fillsOf("ANUS").length) { lv += PENETRATION_ANUS_POINTS; parts.push(`Anus ${sgn(PENETRATION_ANUS_POINTS)}`); }
+    if (fillsOf("ANUS").length) {
+      const p = strand.anusPoints ?? PENETRATION_ANUS_POINTS;
+      if (p) { lv += p; parts.push(`Anus ${sgn(p)}`); }
+    }
     for (const o of ["PUSSY", "ANUS"] as const) {
       const men = fillsOf(o).filter((f) => f.manPosition != null).length;
       if (men >= 2) { const p = SAME_OPENING_POINTS * (men - 1); lv += p; parts.push(`same opening (${o.toLowerCase()}) ${sgn(p)}`); }
-      for (const f of fillsOf(o)) if (f.fillingId) { const p = ctx.fillingPoints(f.fillingId); lv += p; parts.push(`filling in the ${o.toLowerCase()} ${sgn(p)}`); }
+      for (const f of fillsOf(o)) {
+        if (f.objectId && ctx.objectInOpening) { const l = ctx.objectInOpening(f.objectId, o); lv += l.points; parts.push(`${l.label} in the ${o.toLowerCase()} ${sgn(l.points)}`); }
+        else if (f.fillingId) { const p = ctx.fillingPoints(f.fillingId); lv += p; parts.push(`filling in the ${o.toLowerCase()} ${sgn(p)}`); }
+      }
     }
     const menIn = new Set(act.fills.flatMap((f) => (f.manPosition != null ? [f.manPosition] : [])));
     const sev = severalPoints(menIn.size);
@@ -149,7 +175,17 @@ export function photoActValue(
   }
 
   const chosen = new Set([...act.optionIds, ...(who.optionIds ?? [])]);
-  for (const m of modifierParts(strand, step, chosen, who.role, hasMen)) { lv += m.points; parts.push(`${m.name} ${sgn(m.points)}`); }
+  const filled = new Set(act.fills.map((f) => f.opening));
+  for (const m of modifierParts(strand, step, chosen, who.role, hasMen, filled)) { lv += m.points; parts.push(`${m.name} ${sgn(m.points)}`); }
+
+  // The object (a load on her body: not for the giver) — by the region chosen
+  if (strand.objectPicker && act.objectId && ctx.objectByRegion && who.role !== "GIVES") {
+    const region = strand.modifiers.find((m) => m.name === "Region");
+    const names = region ? region.options.filter((o) => chosen.has(o.id)).map((o) => o.name) : [];
+    const l = ctx.objectByRegion(act.objectId, names);
+    if (l.points) lv += l.points;
+    parts.push(`${l.label} ${sgn(l.points)}`);
+  }
 
   if (strand.matrix && who.role !== "GIVES") {
     const cell = strand.matrix[act.exposure ?? 1]?.[act.details ?? 3] ?? 0;
@@ -173,3 +209,27 @@ export function counterRoleOf(role: PhotoActRoleName, men: number, otherRoles: P
   if (role === "SELF") return 0;
   return men + otherRoles.filter((r) => r !== role || role === "BOTH").length;
 }
+
+/** The loads an act reads, for the value function — shared with the card (which builds the same from its catalogue) */
+export function valueContextOf(
+  cap: number,
+  c: { fillings: Map<string, number>; objects: Map<string, IntensityObjectLike & { name: string }>; scale: ObjectScale },
+): ValueContext {
+  return {
+    cap,
+    fillingPoints: (id) => c.fillings.get(id) ?? 0,
+    objectInOpening: (id, opening) => {
+      const o = c.objects.get(id);
+      if (!o) return { points: 0, label: "object" };
+      const l = objectLoad(o, opening, c.scale);
+      return { points: l.points, label: `${o.name} (${describeLoad(o, opening, l, c.scale)})` };
+    },
+    objectByRegion: (id, names) => {
+      const o = c.objects.get(id);
+      if (!o) return { points: 0, label: "object" };
+      const r = objectLoadForRegion(o, names, c.scale);
+      return { points: r.points, label: `${o.name} (${describeLoad(o, r.opening, r.load, c.scale)})` };
+    },
+  };
+}
+

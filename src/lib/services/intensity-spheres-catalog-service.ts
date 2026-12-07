@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
-import { parsePresetPayload, type PresetPayload, type Sphere } from "@/lib/intensity-spheres";
+import { parsePresetPayload, type Opening, type PresetPayload, type Sphere } from "@/lib/intensity-spheres";
+import { OBJECT_SCALE_KEY, parseObjectScale, type ObjectKind, type ObjectScale } from "@/lib/intensity-objects";
 
 // The catalogue of the intensity spheres (ADR-0036 round 6): strands with their steps, modifiers and options,
 // the fillings, the presets and the boundaries per sphere — what the rating card and the editor read.
@@ -41,6 +42,8 @@ export type SpheresModifier = {
   fromStep: number | null;
   toStep: number | null;
   requiresOptionId: string | null;
+  /** Offered only while this opening is filled */
+  requiresOpening: Opening | null;
   required: boolean;
   isTbd: boolean;
   options: SpheresOption[];
@@ -57,7 +60,30 @@ export type SpheresStrand = {
   limits: { minWomen: number | null; maxWomen: number | null; minMen: number | null; minOthers: number | null };
   steps: SpheresStep[];
   modifiers: SpheresModifier[];
+  /** The means is a catalogue object */
+  objectPicker: boolean;
+  /** A filled anus (Penetration); null = the default 1.5 */
+  anusPoints: number | null;
 };
+export type SpheresObject = {
+  id: string;
+  name: string;
+  aliases: string[];
+  kind: ObjectKind;
+  groupId: string | null;
+  diameterCm: number;
+  lengthCm: number | null;
+  form: number;
+  texture: number;
+  weird: number;
+  openings: Opening[];
+  isGeneric: boolean;
+  hint: string | null;
+  sortOrder: number;
+  /** How often it is used (acts and fillings) — the picker puts the most used first */
+  uses: number;
+};
+export type SpheresObjectGroup = { id: string; name: string; sortOrder: number };
 export type SpheresPreset = {
   id: string;
   name: string;
@@ -72,6 +98,9 @@ export type SpheresCatalog = {
   fillings: { id: string; name: string; loadPoints: number }[];
   presets: SpheresPreset[];
   boundaries: { id: string; sphere: Sphere; value: number; title: string; description: string | null }[];
+  objects: SpheresObject[];
+  objectGroups: SpheresObjectGroup[];
+  objectScale: ObjectScale;
 };
 
 function asMatrix(raw: unknown): number[][] | null {
@@ -80,7 +109,7 @@ function asMatrix(raw: unknown): number[][] | null {
 }
 
 export async function getSpheresCatalog(): Promise<SpheresCatalog> {
-  const [strands, fillings, presets, boundaries] = await Promise.all([
+  const [strands, fillings, presets, boundaries, objects, objectGroups, scaleRow] = await Promise.all([
     prisma.intensityStrand.findMany({
       orderBy: { sortOrder: "asc" },
       include: {
@@ -91,6 +120,9 @@ export async function getSpheresCatalog(): Promise<SpheresCatalog> {
     prisma.intensityFilling.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, name: true, loadPoints: true } }),
     prisma.intensityPreset.findMany({ orderBy: { sortOrder: "asc" } }),
     prisma.intensitySphereBoundary.findMany({ orderBy: [{ sphere: "asc" }, { value: "asc" }], select: { id: true, sphere: true, value: true, title: true, description: true } }),
+    prisma.intensityObject.findMany({ orderBy: [{ sortOrder: "asc" }, { name: "asc" }], include: { _count: { select: { acts: true, fills: true } } } }),
+    prisma.intensityObjectGroup.findMany({ orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true, sortOrder: true } }),
+    prisma.setting.findUnique({ where: { key: OBJECT_SCALE_KEY } }),
   ]);
   return {
     strands: strands.map((s) => ({
@@ -128,6 +160,7 @@ export async function getSpheresCatalog(): Promise<SpheresCatalog> {
         fromStep: m.fromStep,
         toStep: m.toStep,
         requiresOptionId: m.requiresOptionId,
+        requiresOpening: m.requiresOpening,
         required: m.required,
         isTbd: m.isTbd,
         options: m.options.map((o) => ({
@@ -142,6 +175,8 @@ export async function getSpheresCatalog(): Promise<SpheresCatalog> {
           hint: o.hint,
         })),
       })),
+      objectPicker: s.objectPicker,
+      anusPoints: s.anusPoints,
     })),
     fillings,
     presets: presets.map((p) => ({
@@ -154,5 +189,8 @@ export async function getSpheresCatalog(): Promise<SpheresCatalog> {
       limits: { minMen: p.minMen, minWomen: p.minWomen, exactWomen: p.exactWomen, minOthers: p.minOthers, maxOthers: p.maxOthers },
     })),
     boundaries,
+    objects: objects.map(({ _count, createdAt: _c, ...o }) => ({ ...o, uses: _count.acts + _count.fills })),
+    objectGroups,
+    objectScale: parseObjectScale(scaleRow?.value),
   };
 }

@@ -69,6 +69,21 @@ export function SpheresRolesTab({ strand, used }: SpheresRolesTabProps) {
           ))}
         </div>
       </div>
+      <div className="grid gap-2">
+        <span className="text-xs font-medium text-muted-foreground">Objects and openings</span>
+        {strand.kind !== "OPENINGS" && (
+          <label className="flex items-center gap-2 text-sm" title="The card offers the object catalogue instead of a Means modifier; its load counts by the Region chosen">
+            <input type="checkbox" checked={strand.objectPicker} onChange={() => patch({ objectPicker: !strand.objectPicker }, { objectPicker: strand.objectPicker }).catch(() => {})} />
+            The means is an object (load index by the region)
+          </label>
+        )}
+        {strand.kind === "OPENINGS" && (
+          <label className="flex items-center gap-2 text-sm" title="Added when the anus is filled (a man or an object); empty for the default 1.5">
+            <span>A filled anus</span>
+            <SpheresValueInput value={strand.anusPoints} label="Points of a filled anus" prefix="+" allowNull onCommit={(v) => patch({ anusPoints: v }, { anusPoints: strand.anusPoints })} />
+          </label>
+        )}
+      </div>
     </div>
   );
 }

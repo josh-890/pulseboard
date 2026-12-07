@@ -2433,6 +2433,10 @@ model IntensityStrand {
   modifiers       IntensityModifier[]
   presets         IntensityPreset[]
   photoActs       PhotoAct[]
+  /// The means is an object of the object catalogue (Openings, Stimulation) — 2026-12-07
+  objectPicker    Boolean               @default(false)
+  /// A filled anus (Penetration) — replaces the fixed +1.5; null = 1.5
+  anusPoints      Float?
   createdAt       DateTime              @default(now())
 
   @@unique([sphere, name])
@@ -2501,6 +2505,8 @@ model IntensityModifier {
   /// Offered only while this option is chosen (Throat ← Region Mouth)
   requiresOptionId String?
   requiresOption   IntensityModifierOption?  @relation("ModifierRequires", fields: [requiresOptionId], references: [id], onDelete: SetNull)
+  /// Offered only while this opening is filled (Penetration: Anal focus ← a filled anus)
+  requiresOpening  PhotoActOpening?
   /// One option must be chosen — no "—" (Oral: the target)
   required         Boolean                   @default(false)
   /// Its value is still open (shown with "?")
@@ -2561,6 +2567,49 @@ model IntensityFilling {
   createdAt  DateTime       @default(now())
 }
 
+enum IntensityObjectKind {
+  TOY
+  EVERYDAY
+  ABSURD
+  BODY
+}
+
+/// A group of the object picker: Dildos, Plugs, Bottles … (2026-12-07)
+model IntensityObjectGroup {
+  id        String            @id @default(cuid())
+  name      String            @unique
+  sortOrder Int               @default(0)
+  objects   IntensityObject[]
+  createdAt DateTime          @default(now())
+}
+
+/// An object brought into an opening, with its load index: diameter, form and texture (physical) and weird
+/// (mental) — ADR-0036 amendment 2026-12-07
+model IntensityObject {
+  id         String                @id @default(cuid())
+  name       String                @unique
+  aliases    String[]              @default([])
+  kind       IntensityObjectKind   @default(TOY)
+  groupId    String?
+  group      IntensityObjectGroup? @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  /// At its thickest, in cm
+  diameterCm Float
+  lengthCm   Float?
+  /// Form and texture 1–5 (→ 1/3/5/7/9 in the index)
+  form       Int                   @default(1)
+  texture    Int                   @default(1)
+  /// Weird 0–3: normal · strange · absurd · ridiculing
+  weird      Int                   @default(0)
+  /// The openings it is offered for
+  openings   PhotoActOpening[]     @default([PUSSY, ANUS, MOUTH])
+  isGeneric  Boolean               @default(false)
+  hint       String?
+  sortOrder  Int                   @default(0)
+  acts       PhotoAct[]
+  fills      PhotoActFill[]
+  createdAt  DateTime              @default(now())
+}
+
 /// A familiar name that sets a ready combination in the rating card — a shortcut, not a stored act
 model IntensityPreset {
   id         String          @id @default(cuid())
@@ -2617,9 +2666,13 @@ model PhotoAct {
   men             PhotoActMan[]
   options         PhotoActOption[]
   fills           PhotoActFill[]
+  /// The object used (strands with objectPicker)
+  objectId        String?
+  object          IntensityObject?            @relation(fields: [objectId], references: [id], onDelete: Restrict)
   createdAt       DateTime                    @default(now())
   updatedAt       DateTime                    @updatedAt
 
+  @@index([objectId])
   @@index([sessionId])
   @@index([mediaItemId])
   @@index([stepId])
@@ -2683,6 +2736,9 @@ model PhotoActFill {
   manPosition Int?
   fillingId   String?
   filling     IntensityFilling? @relation(fields: [fillingId], references: [id], onDelete: Restrict)
+  /// The object filling the opening (replaces fillingId, 2026-12-07)
+  objectId    String?
+  object      IntensityObject?  @relation(fields: [objectId], references: [id], onDelete: Restrict)
 
   @@index([photoActId])
 }

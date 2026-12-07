@@ -13,6 +13,8 @@ export type SpheresValueInputProps = {
   /** Whole numbers only (limits) */
   whole?: boolean;
   prefix?: string;
+  /** The largest value (default 10 — the scale); a diameter in cm goes higher */
+  max?: number;
   onCommit: (value: number | null) => Promise<unknown>;
   className?: string;
 };
@@ -21,14 +23,14 @@ const show = (v: number | null) => (v == null ? "" : String(v));
 
 // A value of the catalogue in 0.5 steps, saved on Enter or blur — once, so a change recomputes the values once;
 // Escape puts the old value back. Empty = "—" where that is allowed.
-export function SpheresValueInput({ value, label, allowNull, allowNegative, whole, prefix, onCommit, className }: SpheresValueInputProps) {
+export function SpheresValueInput({ value, label, allowNull, allowNegative, whole, prefix, max, onCommit, className }: SpheresValueInputProps) {
   const [text, setText] = useState(show(value));
   const [busy, setBusy] = useState(false);
   const cancelled = useRef(false);
   useEffect(() => setText(show(value)), [value]);
 
   const parse = (t: string) => {
-    const n = parseHalfStep(t, { allowNull, allowNegative });
+    const n = parseHalfStep(t, { allowNull, allowNegative, max });
     return n !== undefined && whole && n != null && !Number.isInteger(n) ? undefined : n;
   };
   const invalid = parse(text) === undefined;

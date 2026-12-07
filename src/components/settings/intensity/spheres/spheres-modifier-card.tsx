@@ -105,6 +105,18 @@ export function SpheresModifierCard({ strand, modifier: m, index }: SpheresModif
             {requirable.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
           </select>
         </label>
+        {strand.kind === "OPENINGS" && (
+          <label className="flex items-center gap-1" title="Offered only while this opening is filled (Anal focus ← a filled anus)">
+            <span className="text-muted-foreground">Only with filled</span>
+            <select className={SELECT} value={m.requiresOpening ?? ""} aria-label={`${m.name} needs a filled opening`}
+              onChange={(e) => patch({ requiresOpening: (e.target.value || null) as "PUSSY" | "ANUS" | "MOUTH" | null }, { requiresOpening: m.requiresOpening }).catch(() => {})}>
+              <option value="">— any</option>
+              <option value="PUSSY">pussy</option>
+              <option value="ANUS">anus</option>
+              <option value="MOUTH">mouth</option>
+            </select>
+          </label>
+        )}
         <SpheresTextInput value={m.hint} label={`Hint of ${m.name}`} placeholder="Hint…" optional onCommit={(v) => patch({ hint: v })} className="min-w-[12rem] flex-1 text-xs" />
       </div>
 

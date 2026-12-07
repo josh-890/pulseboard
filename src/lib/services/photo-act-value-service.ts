@@ -1,8 +1,10 @@
 import { prisma } from "@/lib/db";
+import type { Prisma } from "@/generated/prisma/client";
 import { intensityCap } from "@/lib/intensity";
 import { getIntensityMax } from "@/lib/services/intensity-catalog-service";
-import { counterRoleOf, photoActValue, type ValueStrand } from "@/lib/photo-act-value";
+import { counterRoleOf, photoActValue, valueContextOf, type ValueStrand } from "@/lib/photo-act-value";
 import type { PhotoActRoleName } from "@/lib/intensity-spheres";
+import { OBJECT_SCALE_KEY, parseObjectScale, type IntensityObjectLike, type ObjectScale } from "@/lib/intensity-objects";
 
 // Values of photo acts (ADR-0036 round 6, S2): per woman per act, then her session value (the highest act; the Max
 // extra sets Max), a set's value per woman (acts on its photos, plus photo-less acts of its sessions) and a person's
@@ -26,45 +28,64 @@ export type ContributionSphereValues = {
   sessionValue: number | null;
 };
 
-async function loadStrands(): Promise<{ strands: Map<string, ValueStrand & { sphere: string }>; fillings: Map<string, number> }> {
-  const [rows, fillings] = await Promise.all([
-    prisma.intensityStrand.findMany({
+type Db = Prisma.TransactionClient | typeof prisma;
+
+type ValueCatalogue = {
+  strands: Map<string, ValueStrand & { sphere: string }>;
+  fillings: Map<string, number>;
+  objects: Map<string, IntensityObjectLike & { name: string }>;
+  scale: ObjectScale;
+};
+
+async function loadStrands(db: Db = prisma): Promise<ValueCatalogue> {
+  const [rows, fillings, objects, scaleRow] = await Promise.all([
+    db.intensityStrand.findMany({
       include: {
         steps: { select: { id: true, code: true, name: true, sortOrder: true, valueSelf: true, valueReceives: true, valueGives: true, manBonus: true } },
         modifiers: { include: { options: { select: { id: true, name: true, points: true, pointsGiver: true, pointsReceiver: true, pointsGiverMan: true } } } },
       },
     }),
-    prisma.intensityFilling.findMany({ select: { id: true, loadPoints: true } }),
+    db.intensityFilling.findMany({ select: { id: true, loadPoints: true } }),
+    db.intensityObject.findMany({ select: { id: true, name: true, diameterCm: true, form: true, texture: true, weird: true } }),
+    db.setting.findUnique({ where: { key: OBJECT_SCALE_KEY } }),
   ]);
   const strands = new Map(rows.map((s) => [s.id, {
     sphere: s.sphere,
     kind: s.kind,
     matrix: Array.isArray(s.matrix) ? (s.matrix as number[][]) : null,
     steps: s.steps,
-    modifiers: s.modifiers.map((m) => ({ id: m.id, name: m.name, kind: m.kind, load: m.load, giverOnly: m.giverOnly, fromStep: m.fromStep, toStep: m.toStep, requiresOptionId: m.requiresOptionId, options: m.options })),
+    modifiers: s.modifiers.map((m) => ({ id: m.id, name: m.name, kind: m.kind, load: m.load, giverOnly: m.giverOnly, fromStep: m.fromStep, toStep: m.toStep, requiresOptionId: m.requiresOptionId, requiresOpening: m.requiresOpening, options: m.options })),
+    objectPicker: s.objectPicker,
+    anusPoints: s.anusPoints,
   }]));
-  return { strands, fillings: new Map(fillings.map((f) => [f.id, f.loadPoints])) };
+  return {
+    strands,
+    fillings: new Map(fillings.map((f) => [f.id, f.loadPoints])),
+    objects: new Map(objects.map((o) => [o.id, o])),
+    scale: parseObjectScale(scaleRow?.value),
+  };
 }
 
 /** Every rated woman of the given sessions with her acts and values */
-export async function getSphereValues(sessionIds: string[]): Promise<Map<string, ContributionSphereValues[]>> {
+/** `db`: a transaction sees its own writes (the data scripts' dry runs) */
+export async function getSphereValues(sessionIds: string[], db: Db = prisma): Promise<Map<string, ContributionSphereValues[]>> {
   const out = new Map<string, ContributionSphereValues[]>();
   if (!sessionIds.length) return out;
-  const [{ strands, fillings }, max, acts, contributions, men] = await Promise.all([
-    loadStrands(),
+  const [catalogue, max, acts, contributions, men] = await Promise.all([
+    loadStrands(db),
     getIntensityMax(),
-    prisma.photoAct.findMany({
+    db.photoAct.findMany({
       where: { sessionId: { in: sessionIds } },
       include: {
         participants: { include: { options: { select: { optionId: true } } } },
         men: { select: { position: true } },
         options: { select: { optionId: true } },
-        fills: { select: { opening: true, manPosition: true, fillingId: true } },
+        fills: { select: { opening: true, manPosition: true, fillingId: true, objectId: true } },
         abuseStep: { select: { valueSelf: true, valueReceives: true } },
       },
       orderBy: { createdAt: "asc" },
     }),
-    prisma.sessionContribution.findMany({
+    db.sessionContribution.findMany({
       where: { sessionId: { in: sessionIds } },
       select: {
         id: true, sessionId: true, personId: true,
@@ -73,12 +94,15 @@ export async function getSphereValues(sessionIds: string[]): Promise<Map<string,
         person: { select: { intensityStandingExtras: { select: { extra: { select: { id: true, points: true, spheresOff: { select: { sphere: true } } } } } } } },
       },
     }),
-    prisma.sessionMan.findMany({ where: { sessionId: { in: sessionIds } }, select: { sessionId: true, position: true, relationExtra: { select: { points: true } } } }),
+    db.sessionMan.findMany({ where: { sessionId: { in: sessionIds } }, select: { sessionId: true, position: true, relationExtra: { select: { points: true } } } }),
   ]);
+  const { strands } = catalogue;
   const cap = intensityCap(max);
+  const vctx = valueContextOf(cap, catalogue);
+
   const mediaIds = [...new Set(acts.flatMap((a) => (a.mediaItemId ? [a.mediaItemId] : [])))];
   const signs = mediaIds.length
-    ? await prisma.contributionMediaSign.findMany({ where: { mediaItemId: { in: mediaIds } }, select: { contributionId: true, mediaItemId: true, sign: { select: { points: true } } } })
+    ? await db.contributionMediaSign.findMany({ where: { mediaItemId: { in: mediaIds } }, select: { contributionId: true, mediaItemId: true, sign: { select: { points: true } } } })
     : [];
   const signPoints = new Map<string, number>();
   for (const s of signs) signPoints.set(`${s.contributionId}:${s.mediaItemId}`, (signPoints.get(`${s.contributionId}:${s.mediaItemId}`) ?? 0) + s.sign.points);
@@ -102,7 +126,7 @@ export async function getSphereValues(sessionIds: string[]): Promise<Map<string,
       const standing = c.person.intensityStandingExtras.map((e) => e.extra).filter((e) => !off.has(e.id) && counts(e)).reduce((s, e) => s + e.points, 0);
       const abuseValue = a.abuseStep ? (p.role === "SELF" ? a.abuseStep.valueSelf : a.abuseStep.valueReceives) : null;
       const v = photoActValue(strand, {
-        stepId: a.stepId, men: menPos, optionIds: a.options.map((o) => o.optionId), fills: a.fills,
+        stepId: a.stepId, men: menPos, optionIds: a.options.map((o) => o.optionId), fills: a.fills, objectId: a.objectId,
         exposure: a.exposure, details: a.details, mouthDeep: a.mouthDeep,
         abuse: abuseValue != null ? { value: abuseValue, dehumanising: a.dehumanising } : null,
       }, {
@@ -112,7 +136,7 @@ export async function getSphereValues(sessionIds: string[]): Promise<Map<string,
         counterRole: counterRoleOf(p.role, menPos.length, a.participants.filter((o) => o.contributionId !== p.contributionId).map((o) => o.role)),
         signPoints: a.mediaItemId ? (signPoints.get(`${p.contributionId}:${a.mediaItemId}`) ?? 0) : 0,
         extraPoints: own + standing + (p.role !== "SELF" ? relation : 0),
-      }, { cap, fillingPoints: (id) => fillings.get(id) ?? 0 });
+      }, vctx);
       const row = rows.get(p.contributionId)!;
       row.acts.push({ photoActId: a.id, mediaItemId: a.mediaItemId, strandId: a.strandId, role: p.role, value: v.value, parts: v.parts });
     }

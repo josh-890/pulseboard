@@ -12,6 +12,7 @@ import {
 import { remapRange } from "@/lib/intensity-spheres-editor";
 import { getSpheresCatalog } from "@/lib/services/intensity-spheres-catalog-service";
 import { withImpact, type EditResult } from "@/lib/services/intensity-spheres-editor-service";
+import { OBJECT_SCALE_KEY } from "@/lib/intensity-objects";
 
 // Export / import of the spheres catalogue (ADR-0036 round 6, S4d): a JSON file by names. The import is previewed
 // (what it adds and changes, and what blocks it) and applied in one transaction only if the catalogue is still the
@@ -36,6 +37,8 @@ export async function exportSpheres(): Promise<SpheresFile> {
         matrix: s.matrix,
         exposureAnchors: s.exposureAnchors,
         limits: s.limits,
+        objectPicker: s.objectPicker,
+        anusPoints: s.anusPoints,
         steps: s.steps.map((t) => ({
           code: t.code, name: t.name, description: t.description,
           valueSelf: t.valueSelf, valueReceives: t.valueReceives, valueGives: t.valueGives,
@@ -46,6 +49,7 @@ export async function exportSpheres(): Promise<SpheresFile> {
           name: m.name, hint: m.hint, kind: m.kind, load: m.load, giverOnly: m.giverOnly, perPerson: m.perPerson, required: m.required, isTbd: m.isTbd,
           fromStep: stepCode(m.fromStep), toStep: stepCode(m.toStep),
           requires: m.requiresOptionId ? (optionName.get(m.requiresOptionId) ?? null) : null,
+          requiresOpening: m.requiresOpening,
           options: m.options.map((o) => ({
             name: o.name, hint: o.hint, points: o.points, pointsReceiver: o.pointsReceiver, pointsGiver: o.pointsGiver, pointsGiverMan: o.pointsGiverMan,
             needsMen: o.needsMen, isDefault: o.isDefault,
@@ -58,6 +62,13 @@ export async function exportSpheres(): Promise<SpheresFile> {
         })),
       };
     }),
+    objectGroups: cat.objectGroups.map((g) => g.name),
+    objects: cat.objects.map((o) => ({
+      name: o.name, aliases: o.aliases, kind: o.kind, group: cat.objectGroups.find((g) => g.id === o.groupId)?.name ?? null,
+      diameterCm: o.diameterCm, lengthCm: o.lengthCm, form: o.form, texture: o.texture, weird: o.weird,
+      openings: o.openings, isGeneric: o.isGeneric, hint: o.hint,
+    })),
+    objectScale: cat.objectScale,
   };
 }
 
@@ -129,6 +140,25 @@ export async function applySpheresImport(raw: unknown, fingerprint: string): Pro
     const otherFills = await tx.intensityFilling.findMany({ where: { name: { notIn: fillOrder } }, orderBy: { sortOrder: "asc" } });
     for (const [i, f] of otherFills.entries()) await tx.intensityFilling.update({ where: { id: f.id }, data: { sortOrder: fillOrder.length + i } });
 
+    // object groups and objects by name, in the file's order (the others after); the scale when the file has one
+    const groupId = new Map((await tx.intensityObjectGroup.findMany()).map((g) => [g.name, g.id]));
+    if (incoming.objectGroups) {
+      for (const [i, name] of incoming.objectGroups.entries()) {
+        groupId.set(name, (await tx.intensityObjectGroup.upsert({ where: { name }, create: { name, sortOrder: i }, update: { sortOrder: i }, select: { id: true } })).id);
+      }
+      const others = await tx.intensityObjectGroup.findMany({ where: { name: { notIn: incoming.objectGroups } }, orderBy: { sortOrder: "asc" } });
+      for (const [i, g] of others.entries()) await tx.intensityObjectGroup.update({ where: { id: g.id }, data: { sortOrder: incoming.objectGroups.length + i } });
+    }
+    for (const [i, o] of (incoming.objects ?? []).entries()) {
+      const { group, ...fields } = o;
+      const data = { ...fields, groupId: group ? (groupId.get(group) ?? null) : null, sortOrder: i };
+      await tx.intensityObject.upsert({ where: { name: o.name }, create: data, update: data });
+    }
+    if (incoming.objectScale) {
+      const value = JSON.stringify(incoming.objectScale);
+      await tx.setting.upsert({ where: { key: OBJECT_SCALE_KEY }, create: { key: OBJECT_SCALE_KEY, value }, update: { value } });
+    }
+
     // strands by sphere and name, in the file's order (the others after)
     const strandIds: string[] = [];
     let presetOrder = 0;
@@ -136,6 +166,8 @@ export async function applySpheresImport(raw: unknown, fingerprint: string): Pro
       const data = {
         hint: s.hint, kind: s.kind, matrix: json(s.matrix), exposureAnchors: json(s.exposureAnchors),
         minWomen: s.limits.minWomen, maxWomen: s.limits.maxWomen, minMen: s.limits.minMen, minOthers: s.limits.minOthers,
+        ...(s.objectPicker !== undefined && { objectPicker: s.objectPicker }),
+        ...(s.anusPoints !== undefined && { anusPoints: s.anusPoints }),
       };
       const strand = await tx.intensityStrand.upsert({
         where: { sphere_name: { sphere: s.sphere, name: s.name } },
@@ -181,7 +213,10 @@ export async function applySpheresImport(raw: unknown, fingerprint: string): Pro
       for (const m of s.modifiers) {
         await tx.intensityModifier.update({
           where: { id: modId.get(m.name)! },
-          data: { fromStep: indexOf(m.fromStep), toStep: indexOf(m.toStep), requiresOptionId: m.requires ? (optId.get(m.requires.join("|")) ?? null) : null },
+          data: {
+            fromStep: indexOf(m.fromStep), toStep: indexOf(m.toStep), requiresOptionId: m.requires ? (optId.get(m.requires.join("|")) ?? null) : null,
+            ...(m.requiresOpening !== undefined && { requiresOpening: m.requiresOpening }),
+          },
         });
       }
       const beforeIds = before.map((x) => x.id);

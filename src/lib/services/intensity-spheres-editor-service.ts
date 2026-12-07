@@ -44,6 +44,10 @@ export type StrandPatch = Partial<{
   maxWomen: number | null;
   minMen: number | null;
   minOthers: number | null;
+  /** The means is a catalogue object */
+  objectPicker: boolean;
+  /** A filled anus (Penetration); null = 1.5 */
+  anusPoints: number | null;
 }>;
 
 export async function createStrand(input: { sphere: Sphere; name: string; kind: "STEPS" | "OPENINGS" | "PLACES" }): Promise<{ id: string }> {
@@ -70,6 +74,7 @@ export async function updateStrand(id: string, patch: StrandPatch): Promise<Edit
     const v = patch[k];
     if (v != null && (!Number.isInteger(v) || v < 0 || v > 9)) throw new Error("A limit is a whole number from 0 to 9");
   }
+  if (patch.anusPoints != null && !(Math.abs(patch.anusPoints * 10 - Math.round(patch.anusPoints * 10)) < 1e-9 && Math.abs(patch.anusPoints) <= 10)) throw new Error("Anus points go in steps of 0.1");
   return withImpact(async (tx) => {
     await tx.intensityStrand.update({
       where: { id },
@@ -301,6 +306,7 @@ export type ModifierPatch = Partial<{
   fromStep: number | null;
   toStep: number | null;
   requiresOptionId: string | null;
+  requiresOpening: "PUSSY" | "ANUS" | "MOUTH" | null;
   required: boolean;
   isTbd: boolean;
 }>;

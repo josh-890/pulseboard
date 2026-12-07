@@ -52,13 +52,13 @@ export async function getPersonSphereIntensity(personId: string): Promise<Person
             placeStepId: true,
             photoAct: {
               select: {
-                id: true, strandId: true, stepId: true, exposure: true, details: true, abuseStepId: true, dehumanising: true, mouthDeep: true,
+                id: true, strandId: true, stepId: true, exposure: true, details: true, abuseStepId: true, dehumanising: true, mouthDeep: true, objectId: true,
                 mediaItemId: true, createdAt: true,
                 mediaItem: { select: { id: true, variants: true, fileRef: true, focalX: true, focalY: true } },
                 participants: { select: { contributionId: true, role: true, placeStepId: true, options: { select: { optionId: true } } } },
                 men: { select: { position: true } },
                 options: { select: { optionId: true } },
-                fills: { select: { opening: true, manPosition: true, fillingId: true } },
+                fills: { select: { opening: true, manPosition: true, fillingId: true, objectId: true } },
               },
             },
           },

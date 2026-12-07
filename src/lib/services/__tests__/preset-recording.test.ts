@@ -28,6 +28,25 @@ describe("preset recording", () => {
     }
   });
 
+  it("records the object of an act and of a filling, and sets it again (2026-12-07)", () => {
+    const obj = { id: "obj-dildo", name: "Test dildo", aliases: [], kind: "TOY" as const, groupId: null, diameterCm: 4, lengthCm: null, form: 2, texture: 2, weird: 0, openings: ["PUSSY", "ANUS", "MOUTH"] as ("PUSSY" | "ANUS" | "MOUTH")[], isGeneric: false, hint: null, sortOrder: 0, uses: 0 };
+    const c: SpheresCatalog = { ...cat, objects: [obj], strands: cat.strands.map((x) => (x.name === "Openings" ? { ...x, objectPicker: true } : x)) };
+    const openings = c.strands.find((x) => x.name === "Openings")!;
+    const s = { ...sampleState(c, { women: 1, men: 0 }, openings.id), objectId: obj.id };
+    const out = toPresetPayload(c, s);
+    expect(out.payload.object).toBe("Test dildo");
+    const back = applyPreset(c, sampleState(c, { women: 1, men: 0 }, openings.id), { ...cat.presets[0]!, ...out });
+    expect(back.objectId).toBe(obj.id);
+
+    const pen = c.strands.find((x) => x.name === "Penetration")!;
+    const p = sampleState(c, { women: 1, men: 1 }, pen.id);
+    const withFill = { ...p, fills: [...p.fills, { opening: "ANUS" as const, manPosition: null, fillingId: null, objectId: obj.id }] };
+    const rec = toPresetPayload(c, withFill);
+    expect(rec.payload.fills).toContainEqual(["ANUS", "Test dildo"]);
+    const again = applyPreset(c, sampleState(c, { women: 1, men: 1 }, pen.id), { ...cat.presets[0]!, ...rec });
+    expect(again.fills.find((f) => f.opening === "ANUS")?.objectId).toBe(obj.id);
+  });
+
   it("proposes limits from the people and shows where the preset fits", () => {
     const pen = cat.strands.find((s) => s.name === "Penetration")!;
     const dp = cat.presets.find((p) => p.name === "DP")!;

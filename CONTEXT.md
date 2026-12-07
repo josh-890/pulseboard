@@ -461,8 +461,24 @@ A position in an act's transaction — herself · receives · gives · both. Eac
 A familiar name (Blowjob, Spitroast, DP, Gaping …) that sets a ready combination of sphere, strand, step, openings, roles and modifiers in the card — a shortcut, not a stored act.
 _Avoid_: confusing it with the retired catalog presets of 2026-10-24 (bundles of ticks).
 
-**Filling** / **load class**:
-In a penetration, what fills each opening — a man (M1 …) or an object, whose load class (light +0.5 · heavy +1 · extreme +2) is its surcharge. Replaces the **Double** actlet.
+**Filling**:
+In a penetration, what fills each opening — a man (M1 …) or an **object**. Replaces the **Double** actlet. (Its
+old load classes light / heavy / extreme gave way to the object's load, 2026-12-07.)
+
+**Object** / **load index (BI)** (2026-12-07):
+What she takes in an opening besides a man — toy, everyday or absurd object, fingers, fist — from the object
+catalogue, grouped for the picker. Its **BI** = D (diameter against the opening's cm table: vaginal · anal · mouth)
++ form and texture (five grades each); a class table turns the BI into points. Chosen as the means of Openings and
+Stimulation and as a filling.
+_Avoid_: "size class", "large toy" (the old options it replaced).
+
+**Weird** (2026-12-07):
+The object's mental axis, apart from the BI: normal · strange · absurd · ridiculing. Not humiliation as the act's
+purpose — that is the Abuse frame.
+
+**Anal focus** (2026-12-07):
+A toggle in each strand with Region Anus (and in a penetration while the anus is filled): the act centres on her
+anus. Sits on top of the graded Anus option; together they replaced the flat +1.5.
 
 **Intensity traits of the person**:
 The new name and place for standing extras (Cultural Taboo): edited with nationality and ethnicity, with a reason.

@@ -14,6 +14,7 @@ import {
   stateKey, stepFits, strandById, strandFits, strandsOf, toStrand, type CardState,
 } from "./rating-card-model";
 import { RatingCardLine as Line } from "./rating-card-line";
+import { ObjectPicker } from "./object-picker";
 
 export type RatingCardBodyProps = {
   cat: SpheresCatalog;
@@ -70,6 +71,7 @@ export function RatingCardBody({ cat, st, update, labelOf, max, cap, isSuggestio
   const applicable = (m: SpheresModifier) =>
     (!step || m.fromStep == null || step.sortOrder >= m.fromStep) && (!step || m.toStep == null || step.sortOrder <= m.toStep)
     && (!m.requiresOptionId || st.options.includes(m.requiresOptionId))
+    && (!m.requiresOpening || st.fills.some((f) => f.opening === m.requiresOpening))
     && (!m.giverOnly || st.women.some((c) => ["GIVES", "BOTH"].includes(sideOf(cat, st, c))));
   const setOption = (m: SpheresModifier, optId: string | null) => {
     const others = st.options.filter((o) => !m.options.some((x) => x.id === o));
@@ -164,6 +166,7 @@ export function RatingCardBody({ cat, st, update, labelOf, max, cap, isSuggestio
                       ...(pr.payload.exposure === undefined && { exposure: t.exposure }),
                       ...(pr.payload.details === undefined && { details: t.details }),
                       ...(pr.payload.abuse === undefined && { abuseOn: t.abuseOn, abuseStepId: t.abuseStepId, dehumanising: t.dehumanising }),
+                      ...(pr.payload.object === undefined && { objectId: t.objectId }),
                     });
               return (
                 <button key={pr.id} type="button" aria-pressed={active} onClick={() => update(t)} title={`${pr.name} — sets the combination; adjust it below`} className={chip(active)}>
@@ -200,6 +203,10 @@ export function RatingCardBody({ cat, st, update, labelOf, max, cap, isSuggestio
               })}
               {o === "MOUTH"
                 ? <button type="button" aria-pressed={st.mouthDeep} className={chip(st.mouthDeep)} title="Into the throat, inside a multi-penetration +0.5" onClick={() => update({ ...st, mouthDeep: !st.mouthDeep })}>Deep +0.5</button>
+                : cat.objects.length
+                ? <ObjectPicker key={o} objects={cat.objects} groups={cat.objectGroups} scale={cat.objectScale} opening={o} label={`Object in her ${o.toLowerCase()}`}
+                    value={fills.find((x) => x.objectId)?.objectId ?? null}
+                    onChange={(id) => update({ ...st, fills: [...st.fills.filter((x) => !(x.opening === o && (x.fillingId || x.objectId))), ...(id ? [{ opening: o, manPosition: null, fillingId: null, objectId: id }] : [])] })} />
                 : cat.fillings.map((f) => {
                   const inIt = fills.some((x) => x.fillingId === f.id);
                   return <button key={f.id} type="button" aria-pressed={inIt} className={chip(inIt)} title={`${f.name} in her ${o.toLowerCase()} — load ${sgn(f.loadPoints)}`}
@@ -208,7 +215,14 @@ export function RatingCardBody({ cat, st, update, labelOf, max, cap, isSuggestio
             </Line>
           );
         })}
-        {strand.modifiers.filter((m) => !m.perPerson && applicable(m) && !(oralCombo && m.name === "Target")).map((m) => (
+        {strand.objectPicker && (
+          <Line name="Object">
+            <ObjectPicker objects={cat.objects} groups={cat.objectGroups} scale={cat.objectScale} label="Object"
+              regionNames={strand.modifiers.find((m) => m.name === "Region")?.options.filter((o) => st.options.includes(o.id)).map((o) => o.name) ?? []}
+              value={st.objectId ?? null} onChange={(id) => update({ ...st, objectId: id })} />
+          </Line>
+        )}
+        {strand.modifiers.filter((m) => !m.perPerson && applicable(m) && !(oralCombo && m.name === "Target") && !(strand.objectPicker && m.name === "Means")).map((m) => (
           <Line key={m.id} name={m.name}>
             {m.kind !== "TOGGLE" && !m.required && <button type="button" className={chip(!st.options.some((o) => m.options.some((x) => x.id === o)), "text-white/50")} onClick={() => setOption(m, null)} title="Nothing said">—</button>}
             {m.options.filter((o) => !o.needsMen || people.men > 0).map((o) => {

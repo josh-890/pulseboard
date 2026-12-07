@@ -732,3 +732,37 @@ it, and a 0–100 judgement would be false precision, since a rating never types
 values (steps, options, fillings, matrix, extras, signs, relations) go in 0.1 steps, a photo act's value is rounded
 to one decimal and shows it where it has one. Open, to watch with more ratings: whether values crowd under the
 cap (then the way modifiers add up needs a look, not the resolution). The old act levels keep their half steps.
+
+**Objects and the anus (2026-12-07, user: geometry, form and texture of toys and objects carry much of the
+insertion's burden).** Grilled against a load-index table the user found (diameter, form, texture, 0–10 each).
+- **The object replaces the size options.** The Means options of Openings and Stimulation (Toy / Large toy /
+  Everyday / Absurd object, fingers) and the Penetration fillings (Toy / Large / Huge / Fist) become one **object
+  catalogue**. Its entries are researched, grouped for the picker, and include fingers and fist as Body entries. The
+  steps (Stretch limit, Beyond limit) stay her relative limit; the object is absolute.
+- **Load index BI = D + 0.2·(F−1) + 0.1·(T−1)**, at most 10. The source's weighted mean (0.5D + 0.3F + 0.2T) was
+  rejected: it rates a 7.5 cm smooth toy "medium".
+  - D comes from the diameter at the thickest point, against a cm table **per opening**: vaginal, anal (D 10 from
+    about 6 cm) and mouth.
+  - Form and texture have five grades each (counted as 1/3/5/7/9); ten grades would be false precision on a photo.
+- **BI → points by a class table**: up to 4 → 0 · Medium +0.5 · High +1 · Very high +1.5 · Extreme +2. All of it is
+  one editable scale (Setting `intensity-object-scale`); saving it writes every value again.
+- **Weird** is a second, mental axis on the object (normal · strange +0.5 · absurd +1 · ridiculing +1.5), apart from
+  the BI. Humiliation as the purpose of the act stays the Abuse frame.
+- **The anus, graded:** the flat +1.5 (in 8 places, and fixed in code for a penetration) mixed taboo with stretch and
+  ignored size. Now:
+  - the stretch comes from the object through the anal D table;
+  - the Anus options are graded per strand by what happens: Showing +0.5 · On the body +0.5 · Stimulation +1 ·
+    Openings +1, the others as they were;
+  - a penetration's anus points are catalogue data (`IntensityStrand.anusPoints`, 1.5).
+- **Rejected after discussion: habituation.** The idea was that the taboo fades once she has crossed it, by the order
+  of her sessions or a "First time" marker. Dropped as too much machinery for its gain. The database never holds all
+  of a model's sessions, so "first" would be guessed.
+- **Anal focus** takes its place. It is a toggle (+0.5) in each strand with Region Anus, offered only with Anus, and
+  in a penetration only while the anus is filled (`IntensityModifier.requiresOpening`). It marks an act that centres
+  on her anus.
+- Deferred:
+  - a man's size through the same D table;
+  - a per-act weird override;
+  - reference photos of an object.
+
+The data step is `scripts/intensity-objects.ts`. Its dry run rolls back and lists every value that moves.

@@ -46,6 +46,11 @@ import {
   type StrandPatch,
 } from "@/lib/services/intensity-spheres-editor-service";
 import { applySpheresImport, previewSpheresImport } from "@/lib/services/intensity-spheres-transfer-service";
+import {
+  createObject, createObjectGroup, deleteObject, deleteObjectGroup, getObjectUsage, moveObjectGroup, renameObjectGroup,
+  updateObject, updateObjectScale, type ObjectInput, type ObjectPatch,
+} from "@/lib/services/intensity-objects-service";
+import type { ObjectScale } from "@/lib/intensity-objects";
 
 // The spheres catalogue editor (ADR-0036 round 6, S4). Each action revalidates the whole app: values move everywhere.
 
@@ -190,4 +195,33 @@ export async function previewSpheresImportAction(form: FormData) {
 }
 export async function applySpheresImportAction(form: FormData) {
   return run(async () => applySpheresImport(await readJson(form), String(form.get("fingerprint") ?? "")));
+}
+
+// ── Objects (2026-12-07) ──────────────────────────────────────────────────────
+export async function createObjectAction(input: ObjectInput) {
+  return run(async () => ({ id: (await createObject(input)).id }));
+}
+export async function updateObjectAction(id: string, patch: ObjectPatch) {
+  return run(async () => (await updateObject(id, patch)) ?? {});
+}
+export async function getObjectUsageAction(id: string) {
+  return run(async () => ({ usage: await getObjectUsage(id) }));
+}
+export async function deleteObjectAction(id: string, moveToId: string | null) {
+  return run(() => deleteObject(id, moveToId));
+}
+export async function createObjectGroupAction(name: string) {
+  return run(async () => ({ id: (await createObjectGroup(name)).id }));
+}
+export async function renameObjectGroupAction(id: string, name: string) {
+  return run(() => renameObjectGroup(id, name));
+}
+export async function moveObjectGroupAction(id: string, dir: -1 | 1) {
+  return run(() => moveObjectGroup(id, dir));
+}
+export async function deleteObjectGroupAction(id: string) {
+  return run(() => deleteObjectGroup(id));
+}
+export async function updateObjectScaleAction(scale: ObjectScale) {
+  return run(() => updateObjectScale(scale));
 }
