@@ -1,0 +1,60 @@
+import "dotenv/config";
+import { test, expect } from "@playwright/test";
+import { Client } from "pg";
+
+// The spheres catalogue editor (ADR-0036 round 6, S4a) on its own strand in the DEV DB: a value saves and the toast
+// names the act that moved; a step in use is deleted by moving its act to another step. The page is opened in the
+// model the dev DB is on (the editor sits in the fold in the acts model).
+
+const db = new Client({ connectionString: process.env.DATABASE_URL });
+const RUN = Date.now().toString(36);
+const STRAND = `e2e-strand-se-${RUN}`;
+const S1 = `${STRAND}-1`, S2 = `${STRAND}-2`;
+const PERSON = `e2e-person-se-${RUN}`, SESSION = `e2e-session-se-${RUN}`, C = `${SESSION}-c`, ACT = `${SESSION}-act`;
+
+test.describe.configure({ timeout: 90_000 });
+
+test.beforeAll(async () => {
+  await db.connect();
+  await db.query(`INSERT INTO "IntensityStrand" (id, sphere, name, kind, "sortOrder") VALUES ($1, 'DISPLAY', $2, 'STEPS', 999)`, [STRAND, `Se strand ${RUN}`]);
+  await db.query(`INSERT INTO "IntensityStep" (id, "strandId", code, name, "sortOrder", "valueSelf") VALUES ($1, $3, 'Y1', 'Low ${RUN}', 0, 1), ($2, $3, 'Y2', 'High ${RUN}', 1, 2)`, [S1, S2, STRAND]);
+  await db.query(`INSERT INTO "Person" (id, "icgId", "sexAtBirth") VALUES ($1, $2, 'female')`, [PERSON, `E2E-SE-${RUN}`.toUpperCase()]);
+  await db.query(`INSERT INTO "Session" (id, name, "updatedAt") VALUES ($1, $2, now())`, [SESSION, `Se session ${RUN}`]);
+  await db.query(`INSERT INTO "SessionContribution" (id, "sessionId", "personId", "roleDefinitionId") VALUES ($1, $2, $3, 'crd_model')`, [C, SESSION, PERSON]);
+  await db.query(`INSERT INTO "PhotoAct" (id, "sessionId", "strandId", "stepId", "updatedAt") VALUES ($1, $2, $3, $4, now())`, [ACT, SESSION, STRAND, S1]);
+  await db.query(`INSERT INTO "PhotoActParticipant" ("photoActId", "contributionId", role, value) VALUES ($1, $2, 'SELF', 1)`, [ACT, C]);
+});
+
+test.afterAll(async () => {
+  await db.query(`DELETE FROM "PhotoAct" WHERE "sessionId" = $1`, [SESSION]);
+  await db.query(`DELETE FROM "IntensityStrand" WHERE id = $1`, [STRAND]);
+  await db.query(`DELETE FROM "SessionContribution" WHERE id = $1`, [C]);
+  await db.query(`DELETE FROM "Session" WHERE id = $1`, [SESSION]);
+  await db.query(`DELETE FROM "Person" WHERE id = $1`, [PERSON]);
+  await db.end();
+});
+
+const actState = async () =>
+  (await db.query<{ step: string; value: number }>(`SELECT pa."stepId" step, p.value FROM "PhotoAct" pa JOIN "PhotoActParticipant" p ON p."photoActId" = pa.id WHERE pa.id = $1`, [ACT])).rows[0];
+
+test("edits a step value and deletes a step in use by moving its act", async ({ page }) => {
+  await page.goto(`/settings/catalogs/intensity?part=${STRAND}&tab=steps`);
+  await page.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
+  const editor = page.getByTestId("spheres-editor").filter({ has: page.getByRole("tab", { name: "Steps" }) }).first();
+  await expect(editor.getByTestId("step-Y1")).toBeVisible({ timeout: 20_000 });
+
+  // Y1 Self 1 → 1.5: saved, recomputed, the toast names it
+  const self = editor.getByLabel("Self of Y1");
+  await self.fill("1.5");
+  await self.press("Enter");
+  await expect.poll(actState).toEqual({ step: S1, value: 1.5 });
+  await expect(page.getByText(/1→1\.5: 1/)).toBeVisible();
+
+  // Delete Y1: used by the act → move it to Y2
+  await editor.getByRole("button", { name: "Delete Y1" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText(/Used in 1 act/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Move & delete" }).click();
+  await expect.poll(actState).toEqual({ step: S2, value: 2 });
+  await expect(editor.getByTestId("step-Y1")).toHaveCount(0);
+});

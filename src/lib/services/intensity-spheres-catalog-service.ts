@@ -2,7 +2,7 @@ import { prisma } from "@/lib/db";
 import { parsePresetPayload, type PresetPayload, type Sphere } from "@/lib/intensity-spheres";
 
 // The catalogue of the intensity spheres (ADR-0036 round 6): strands with their steps, modifiers and options,
-// the fillings, the presets and the boundaries per sphere — what the rating card reads.
+// the fillings, the presets and the boundaries per sphere — what the rating card and the editor read.
 
 export type SpheresStep = {
   id: string;
@@ -16,6 +16,7 @@ export type SpheresStep = {
   manBonus: number;
   bothAllowed: boolean;
   needsOthers: boolean;
+  boundaryId: string | null;
   boundary: { value: number; title: string } | null;
 };
 export type SpheresOption = {
@@ -68,6 +69,7 @@ export type SpheresCatalog = {
   strands: SpheresStrand[];
   fillings: { id: string; name: string; loadPoints: number }[];
   presets: SpheresPreset[];
+  boundaries: { id: string; sphere: Sphere; value: number; title: string; description: string | null }[];
 };
 
 function asMatrix(raw: unknown): number[][] | null {
@@ -76,7 +78,7 @@ function asMatrix(raw: unknown): number[][] | null {
 }
 
 export async function getSpheresCatalog(): Promise<SpheresCatalog> {
-  const [strands, fillings, presets] = await Promise.all([
+  const [strands, fillings, presets, boundaries] = await Promise.all([
     prisma.intensityStrand.findMany({
       orderBy: { sortOrder: "asc" },
       include: {
@@ -86,6 +88,7 @@ export async function getSpheresCatalog(): Promise<SpheresCatalog> {
     }),
     prisma.intensityFilling.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, name: true, loadPoints: true } }),
     prisma.intensityPreset.findMany({ orderBy: { sortOrder: "asc" } }),
+    prisma.intensitySphereBoundary.findMany({ orderBy: [{ sphere: "asc" }, { value: "asc" }], select: { id: true, sphere: true, value: true, title: true, description: true } }),
   ]);
   return {
     strands: strands.map((s) => ({
@@ -108,6 +111,7 @@ export async function getSpheresCatalog(): Promise<SpheresCatalog> {
         manBonus: t.manBonus,
         bothAllowed: t.bothAllowed,
         needsOthers: t.needsOthers,
+        boundaryId: t.boundaryId,
         boundary: t.boundary,
       })),
       modifiers: s.modifiers.map((m) => ({
@@ -146,5 +150,6 @@ export async function getSpheresCatalog(): Promise<SpheresCatalog> {
       payload: parsePresetPayload(p.payload),
       limits: { minMen: p.minMen, minWomen: p.minWomen, exactWomen: p.exactWomen, minOthers: p.minOthers, maxOthers: p.maxOthers },
     })),
+    boundaries,
   };
 }

@@ -688,3 +688,19 @@ Intensity tab follows after its own grilling.
 course and ladder kept, translated; the catalogue matrix gives way):** the spheres model is now what every view reads,
 except the gallery tiles' crown and focus.
 
+
+**S5b, tiles (2026-12-07):** the tile pill, crown, focus, Rated / Unrated, the Level sort, the viewer's act pill and the
+info panel read the photo acts too — S5 is complete.
+
+**S4 grilled (2026-12-07) — the catalogue editor:**
+- Fully structural: strands (sphere, kind, role limits), steps, modifiers with all their flags, options, fillings,
+  boundaries, presets and the matrix are edited in the app; every change recomputes the value cache.
+- Deleting something in use asks where its acts go ("Move to…", same strand or modifier; an option may go to none);
+  a strand in use cannot be deleted.
+- Layout: spheres and strands on the left (then fillings, boundaries, extras, signs, relations, Max), the chosen strand
+  on the right with Steps · Modifiers · Presets · Matrix · Roles.
+- Saving is inline; a toast names the impact (how many acts changed value) with Undo.
+- A preset is recorded in the real rating card with sample people; its limits (when the name is offered) are a row of
+  their own with a fit grid women × men. Presets keep names; a rename rewrites them.
+- In the spheres model the old board is folded away as legacy until S8.
+- Export / import covers the spheres catalogue by names (adds and updates, never deletes, preview first).
