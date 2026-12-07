@@ -38,4 +38,29 @@ describe("preset recording", () => {
     expect(grid[0]).toEqual([false, false, true, true]); // one woman: from two men
     expect(grid[1]).toEqual([false, false, false, false]); // exactly one woman
   });
+
+  it("keeps every setting of the card: several options, Exposure × Details, the abuse frame, her own options", () => {
+    const display = cat.strands.find((x) => x.name === "Showing herself")!;
+    const region = display.modifiers.find((m) => m.name === "Region")!;
+    const ids = (names: string[]) => region.options.filter((o) => names.includes(o.name)).map((o) => o.id);
+    const physical = cat.strands.find((x) => x.name === "Physical")!;
+    let s = sampleState(cat, { women: 1, men: 0 }, display.id, display.steps.find((x) => x.code === "D7")!.id);
+    s = { ...s, options: ids(["Pussy", "Anus"]), exposure: 2, details: 5, abuseOn: true, abuseStepId: physical.steps[0]!.id };
+    const rec = toPresetPayload(cat, s);
+    expect(rec.payload).toMatchObject({ options: [["Region", "Pussy"], ["Region", "Anus"]], exposure: 2, details: 5, abuse: { strand: "Physical", step: physical.steps[0]!.code } });
+    // applied to a card that was somewhere else
+    const elsewhere = { ...sampleState(cat, { women: 1, men: 0 }, display.id), exposure: 0, details: 1 };
+    const applied = applyPreset(cat, elsewhere, { id: "x", name: "x", aliases: [], limits: { minMen: null, minWomen: null, exactWomen: null, minOthers: null, maxOthers: null }, ...rec });
+    expect(stateKey(applied)).toBe(stateKey(s));
+
+    // Climax is hers, not the act's
+    const stim = cat.strands.find((x) => x.name === "Stimulation")!;
+    const orgasm = stim.modifiers.find((m) => m.name === "Climax")!.options.find((o) => o.name === "Orgasm")!;
+    let t = sampleState(cat, { women: 1, men: 0 }, stim.id, stim.steps.find((x) => x.code === "St4")!.id);
+    t = { ...t, personOptions: { [t.women[0]!]: [orgasm.id] } };
+    const recT = toPresetPayload(cat, t);
+    expect(recT.payload.personOptions).toEqual([[["Climax", "Orgasm"]]]);
+    const back = applyPreset(cat, sampleState(cat, { women: 1, men: 0 }, stim.id), { id: "y", name: "y", aliases: [], limits: { minMen: null, minWomen: null, exactWomen: null, minOthers: null, maxOthers: null }, ...recT });
+    expect(back.personOptions).toEqual({ [t.women[0]!]: [orgasm.id] });
+  });
 });

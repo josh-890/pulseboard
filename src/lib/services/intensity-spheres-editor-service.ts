@@ -258,16 +258,28 @@ export async function deleteFilling(id: string, moveToId: string | null): Promis
 }
 
 // ── Presets (rewrites) ────────────────────────────────────────────────────────
-type Payload = { options: [string, string][]; roles: string[]; fills: [string, number | string][]; mouthDeep: boolean };
+type Payload = {
+  options: [string, string][];
+  roles: string[];
+  fills: [string, number | string][];
+  mouthDeep: boolean;
+  personOptions?: [string, string][][];
+  [key: string]: unknown;
+};
 
-/** Rewrites every preset's payload (of one strand, when given) through `fn`; only the changed ones are written */
+/**
+ * Rewrites every preset's payload (of one strand, when given) through `fn`; only the changed ones are written. The
+ * fields `fn` does not touch stay (exposure, details, abuse, places); a rewrite of the option pairs applies to each
+ * woman's own options too.
+ */
 export async function renameInPresets(tx: Tx, fn: (p: Payload) => Payload, strandId?: string): Promise<void> {
   const presets = await tx.intensityPreset.findMany({ where: strandId ? { strandId } : undefined, select: { id: true, payload: true } });
   for (const pr of presets) {
     const raw = (pr.payload ?? {}) as Partial<Payload>;
-    const p: Payload = { options: raw.options ?? [], roles: raw.roles ?? [], fills: raw.fills ?? [], mouthDeep: raw.mouthDeep === true };
+    const p: Payload = { ...raw, options: raw.options ?? [], roles: raw.roles ?? [], fills: raw.fills ?? [], mouthDeep: raw.mouthDeep === true };
     const next = fn(p);
-    if (JSON.stringify(next) !== JSON.stringify(p)) await tx.intensityPreset.update({ where: { id: pr.id }, data: { payload: next } });
+    if (p.personOptions) next.personOptions = p.personOptions.map((list) => fn({ ...p, options: list }).options);
+    if (JSON.stringify(next) !== JSON.stringify(p)) await tx.intensityPreset.update({ where: { id: pr.id }, data: { payload: next as Prisma.InputJsonValue } });
   }
 }
 
@@ -469,7 +481,7 @@ function presetData(input: Partial<PresetInput>) {
     ...(input.aliases !== undefined && { aliases: [...new Set(input.aliases.map((a) => a.trim()).filter(Boolean))] }),
     ...(input.strandId !== undefined && { strandId: input.strandId }),
     ...(input.stepId !== undefined && { stepId: input.stepId }),
-    ...(input.payload !== undefined && { payload: input.payload }),
+    ...(input.payload !== undefined && { payload: input.payload as Prisma.InputJsonValue }),
     ...(input.limits ?? {}),
   };
 }

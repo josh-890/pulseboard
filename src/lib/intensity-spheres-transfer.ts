@@ -2,7 +2,7 @@
 // between tenants — strands by sphere and name, steps by code, modifiers and options by name, a modifier's range by
 // step codes and what it needs by [modifier, option], presets by name. The order in the file is the order.
 // An import adds and changes, it never deletes; it is previewed first. Pure — shared by the service and its tests.
-import { OPENINGS, PHOTO_ACT_ROLES, SPHERES, type Sphere } from "@/lib/intensity-spheres";
+import { parsePresetPayload, SPHERES, type PresetPayload, type Sphere } from "@/lib/intensity-spheres";
 
 export const SPHERES_FILE_KIND = "pulseboard.intensity-spheres";
 export const SPHERES_FILE_VERSION = 1;
@@ -30,7 +30,7 @@ export type FileModifier = {
 };
 export type FilePreset = {
   name: string; aliases: string[]; step: string | null;
-  payload: { options: [string, string][]; roles: string[]; fills: [string, number | string][]; mouthDeep: boolean };
+  payload: PresetPayload;
   limits: Limits;
 };
 export type FileStrand = {
@@ -160,12 +160,7 @@ export function parseSpheresFile(raw: unknown): SpheresFile {
           name: str(p, "name", wp),
           aliases: arr(p, "aliases", wp).filter((a): a is string => typeof a === "string"),
           step,
-          payload: {
-            options: (Array.isArray(pl.options) ? pl.options : []).filter((o): o is [string, string] => Array.isArray(o) && o.length === 2 && o.every((y) => typeof y === "string")),
-            roles: (Array.isArray(pl.roles) ? pl.roles : []).filter((r): r is string => (PHOTO_ACT_ROLES as readonly unknown[]).includes(r)),
-            fills: (Array.isArray(pl.fills) ? pl.fills : []).filter((y): y is [string, number | string] => Array.isArray(y) && (OPENINGS as readonly unknown[]).includes(y[0]) && (typeof y[1] === "number" || typeof y[1] === "string")),
-            mouthDeep: pl.mouthDeep === true,
-          },
+          payload: parsePresetPayload(pl),
           limits: { minMen: optNum(pll, "minMen", wp), minWomen: optNum(pll, "minWomen", wp), exactWomen: optNum(pll, "exactWomen", wp), minOthers: optNum(pll, "minOthers", wp), maxOthers: optNum(pll, "maxOthers", wp) },
         };
       });

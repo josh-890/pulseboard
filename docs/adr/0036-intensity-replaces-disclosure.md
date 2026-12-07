@@ -721,3 +721,8 @@ complete.
 **S7 built (2026-12-07):** intensity traits are edited under Edit person (Origin) with their reason, shown as a pill
 next to the flag in the header (the reason on hover) and listed read-only on the Intensity tab; the per-session off
 switch stays.
+
+**Preset fix (2026-12-07):** applying a preset cleared a "several" modifier's default for each option it named, so
+Region Pussy + Anus came back as Anus alone; a named modifier is now cleared once. A recorded preset also keeps
+Exposure × Details, the abuse frame (by strand name and step code) and each woman's own options and place; a preset
+without them (the seeded ones) leaves the card's own as they are.

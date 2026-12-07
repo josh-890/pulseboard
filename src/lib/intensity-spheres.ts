@@ -59,6 +59,16 @@ export type PresetPayload = {
   /** [opening, index of the chosen man (0 = the first) | filling name] */
   fills: [Opening, number | string][];
   mouthDeep: boolean;
+  // Recorded in the card (S4c fix 2026-12-07) — absent: the preset leaves the card's own as it is
+  /** Exposure grade 0–3 / Details size 0–6; null = the default (Clear, M) */
+  exposure?: number | null;
+  details?: number | null;
+  /** The abuse frame by [strand name, step code]; null = off */
+  abuse?: { strand: string; step: string; dehumanising: boolean } | null;
+  /** Each woman's own options (Climax), by her place in the order chosen */
+  personOptions?: [string, string][][];
+  /** Each woman's own place step (Finish) by code, by her place in the order chosen */
+  places?: (string | null)[];
 };
 
 export function parsePresetPayload(raw: unknown): PresetPayload {
@@ -68,5 +78,14 @@ export function parsePresetPayload(raw: unknown): PresetPayload {
     roles: Array.isArray(p.roles) ? (p.roles.filter((r) => (PHOTO_ACT_ROLES as readonly string[]).includes(r)) as PhotoActRoleName[]) : [],
     fills: Array.isArray(p.fills) ? (p.fills.filter((f) => Array.isArray(f) && (OPENINGS as readonly string[]).includes(f[0])) as [Opening, number | string][]) : [],
     mouthDeep: p.mouthDeep === true,
+    ...(p.exposure !== undefined && { exposure: typeof p.exposure === "number" ? p.exposure : null }),
+    ...(p.details !== undefined && { details: typeof p.details === "number" ? p.details : null }),
+    ...(p.abuse !== undefined && {
+      abuse: p.abuse && typeof p.abuse.strand === "string" && typeof p.abuse.step === "string" ? { strand: p.abuse.strand, step: p.abuse.step, dehumanising: p.abuse.dehumanising === true } : null,
+    }),
+    ...(Array.isArray(p.personOptions) && {
+      personOptions: p.personOptions.map((list) => (Array.isArray(list) ? list.filter((x) => Array.isArray(x) && x.length === 2 && x.every((y) => typeof y === "string")) : [])),
+    }),
+    ...(Array.isArray(p.places) && { places: p.places.map((x) => (typeof x === "string" ? x : null)) }),
   };
 }

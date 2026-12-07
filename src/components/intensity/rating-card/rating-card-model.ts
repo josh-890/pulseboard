@@ -180,23 +180,54 @@ export function presetFits(pr: SpheresPreset, p: People): boolean {
 
 export function applyPreset(cat: SpheresCatalog, s: CardState, pr: SpheresPreset): CardState {
   const strand = strandById(cat, pr.strandId)!;
+  const pl = pr.payload;
   let out = toStrand(cat, s, strand.id, pr.stepId);
   const options = new Set(out.options);
-  for (const [modName, optName] of pr.payload.options) {
+  // a modifier the preset names starts empty once — then every option it names is added ("several": Pussy + Anus)
+  const cleared = new Set<string>();
+  for (const [modName, optName] of pl.options) {
     const mod = strand.modifiers.find((m) => m.name === modName);
     const o = mod?.options.find((x) => x.name === optName);
     if (!mod || !o) continue;
+    if (!cleared.has(mod.id)) {
+      for (const x of mod.options) options.delete(x.id);
+      cleared.add(mod.id);
+    }
     if (mod.kind !== "MULTI") for (const x of mod.options) options.delete(x.id);
-    else for (const x of mod.options) if (x.isDefault) options.delete(x.id);
     options.add(o.id);
   }
   const sides: Record<string, PhotoActRoleName> = {};
-  pr.payload.roles.forEach((r, i) => { const c = s.women[i]; if (c) sides[c] = r; });
-  const fills: CardFill[] = pr.payload.fills.flatMap(([opening, f]): CardFill[] => {
+  pl.roles.forEach((r, i) => { const c = s.women[i]; if (c) sides[c] = r; });
+  const fills: CardFill[] = pl.fills.flatMap(([opening, f]): CardFill[] => {
     if (typeof f === "number") { const man = s.men[f]; return man ? [{ opening, manPosition: man, fillingId: null }] : []; }
     const fl = cat.fillings.find((x) => x.name === f); return fl ? [{ opening, manPosition: null, fillingId: fl.id }] : [];
   });
-  out = { ...out, options: [...options], sides, fills: strand.kind === "OPENINGS" ? fills : [], mouthDeep: pr.payload.mouthDeep };
+  out = { ...out, options: [...options], sides, fills: strand.kind === "OPENINGS" ? fills : [], mouthDeep: pl.mouthDeep };
+  if (pl.exposure !== undefined) out = { ...out, exposure: pl.exposure };
+  if (pl.details !== undefined) out = { ...out, details: pl.details };
+  if (pl.abuse !== undefined) {
+    const ab = pl.abuse && cat.strands.find((x) => x.sphere === "ABUSE" && x.name === pl.abuse!.strand)?.steps.find((x) => x.code === pl.abuse!.step);
+    out = ab ? { ...out, abuseOn: true, abuseStepId: ab.id, dehumanising: pl.abuse!.dehumanising } : { ...out, abuseOn: false, abuseStepId: null, dehumanising: false };
+  }
+  if (pl.personOptions) {
+    const personOptions: Record<string, string[]> = {};
+    pl.personOptions.forEach((list, i) => {
+      const c = s.women[i];
+      if (!c) return;
+      const ids = list.flatMap(([m, o]) => strand.modifiers.find((x) => x.name === m)?.options.filter((x) => x.name === o).map((x) => x.id) ?? []);
+      if (ids.length) personOptions[c] = ids;
+    });
+    out = { ...out, personOptions };
+  }
+  if (pl.places) {
+    const places: Record<string, string> = {};
+    pl.places.forEach((code, i) => {
+      const c = s.women[i];
+      const st = code ? strand.steps.find((x) => x.code === code) : null;
+      if (c && st) places[c] = st.id;
+    });
+    out = { ...out, places };
+  }
   return normalise(cat, out);
 }
 
@@ -304,6 +335,7 @@ export function toPresetPayload(cat: SpheresCatalog, s: CardState): { strandId: 
   const strand = strandById(cat, s.strandId)!;
   const options: [string, string][] = [];
   for (const m of strand.modifiers) {
+    if (m.perPerson) continue;
     const chosen = m.options.filter((o) => s.options.includes(o.id));
     const defaults = m.options.filter((o) => o.isDefault);
     const same = chosen.length === defaults.length && chosen.every((o) => o.isDefault);
@@ -315,7 +347,25 @@ export function toPresetPayload(cat: SpheresCatalog, s: CardState): { strandId: 
     const fl = cat.fillings.find((x) => x.id === f.fillingId);
     return fl ? [[f.opening, fl.name]] : [];
   });
-  return { strandId: strand.id, stepId: strand.kind === "OPENINGS" ? null : s.stepId, payload: { options, roles, fills, mouthDeep: strand.kind === "OPENINGS" && s.mouthDeep } };
+  const optionPair = (id: string): [string, string][] => {
+    for (const m of strand.modifiers) { const o = m.options.find((x) => x.id === id); if (o) return [[m.name, o.name]]; }
+    return [];
+  };
+  const personOptions = s.women.map((c) => (s.personOptions[c] ?? []).flatMap(optionPair));
+  const places = s.women.map((c) => strand.steps.find((x) => x.id === s.places[c])?.code ?? null);
+  const abuseStep = s.abuseOn && s.abuseStepId ? cat.strands.filter((x) => x.sphere === "ABUSE").flatMap((x) => x.steps.map((st) => ({ strand: x.name, step: st }))).find((x) => x.step.id === s.abuseStepId) : null;
+  return {
+    strandId: strand.id,
+    stepId: strand.kind === "OPENINGS" ? null : s.stepId,
+    payload: {
+      options, roles, fills, mouthDeep: strand.kind === "OPENINGS" && s.mouthDeep,
+      // what the card shows is what the preset sets: the matrix where the strand has one, the abuse frame (or none)
+      ...(strand.matrix && { exposure: s.exposure, details: s.details }),
+      abuse: abuseStep ? { strand: abuseStep.strand, step: abuseStep.step.code, dehumanising: s.dehumanising } : null,
+      ...(personOptions.some((l) => l.length) && { personOptions }),
+      ...(strand.kind === "PLACES" && places.some(Boolean) && { places }),
+    },
+  };
 }
 
 /** Limits proposed from the people a preset was recorded with — the user adjusts them */

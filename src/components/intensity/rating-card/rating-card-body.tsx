@@ -158,7 +158,13 @@ export function RatingCardBody({ cat, st, update, labelOf, max, cap, isSuggestio
             {presets.length ? presets.map((pr) => {
               const t = applyPreset(cat, st, pr);
               const v = previewValues(cat, t, { cap: cap, extrasOf: () => 0, signsOf: () => 0, relationOf: () => 0 })[0]?.value ?? 0;
-              const active = stateKey(t) === stateKey({ ...st, exposure: t.exposure, details: t.details });
+              // what the preset leaves to the card counts as matching
+                    const active = stateKey(t) === stateKey({
+                      ...st,
+                      ...(pr.payload.exposure === undefined && { exposure: t.exposure }),
+                      ...(pr.payload.details === undefined && { details: t.details }),
+                      ...(pr.payload.abuse === undefined && { abuseOn: t.abuseOn, abuseStepId: t.abuseStepId, dehumanising: t.dehumanising }),
+                    });
               return (
                 <button key={pr.id} type="button" aria-pressed={active} onClick={() => update(t)} title={`${pr.name} — sets the combination; adjust it below`} className={chip(active)}>
                   {pr.name}<span className="rounded px-1 font-mono text-[10px] text-black" style={{ background: intensityColor(v, max) }}>{fmt(v)}</span>
