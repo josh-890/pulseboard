@@ -726,3 +726,9 @@ switch stays.
 Region Pussy + Anus came back as Anus alone; a named modifier is now cleared once. A recorded preset also keeps
 Exposure × Details, the abuse frame (by strand name and step code) and each woman's own options and place; a preset
 without them (the seeded ones) leaves the card's own as they are.
+
+**Tenths (2026-12-07, user: the many details are pressed into 0–10):** the scale stays 0–10 — ×10 would only rename
+it, and a 0–100 judgement would be false precision, since a rating never types a number. Instead the catalogue's
+values (steps, options, fillings, matrix, extras, signs, relations) go in 0.1 steps, a photo act's value is rounded
+to one decimal and shows it where it has one. Open, to watch with more ratings: whether values crowd under the
+cap (then the way modifiers add up needs a look, not the resolution). The old act levels keep their half steps.

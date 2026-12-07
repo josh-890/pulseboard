@@ -32,7 +32,7 @@ const LIMITS: { key: keyof PresetLimits; label: string; hint: string }[] = [
   { key: "maxOthers", label: "Others ≤", hint: "At most this many others (0 = she alone)" },
 ];
 const SELECT = "h-8 rounded-md border border-white/15 bg-muted/30 px-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-ring";
-const fmt = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
+const fmt = (v: number) => { const r = Math.round(v * 10) / 10; return Number.isInteger(r) ? String(r) : r.toFixed(1); };
 
 // A preset is recorded in the real rating card (S4c, grilled 2026-12-07): sample people W1… and M1…, the
 // combination set as when rating; its limits — when the name is offered — are a row of their own, proposed from the

@@ -227,9 +227,9 @@ function checkStep(value: number, what: string) {
   if (!isIntensityStep(value)) throw new Error(`${what} must be 0 or more, in steps of 0.5.`);
 }
 
-/** An extra's points: half steps, below zero too (a circumstance that makes it easier) */
+/** An extra's points: tenths (since 2026-12-07), below zero too (a circumstance that makes it easier) */
 function checkPoints(value: number) {
-  if (!isPointsStep(value)) throw new Error("Points go in steps of 0.5, from −20 to +20.");
+  if (!isPointsStep(value)) throw new Error("Points go in steps of 0.1, from −20 to +20.");
 }
 
 /**

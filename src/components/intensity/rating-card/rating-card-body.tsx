@@ -40,7 +40,7 @@ const ORAL_COMBOS: { name: string; side: PhotoActRoleName; target: "Genital" | "
   { name: "Rimming · she receives", side: "RECEIVES", target: "Anus", hint: "He on her anus" },
   { name: "69", side: "BOTH", target: "Genital", hint: "Both at once; the higher side counts" },
 ];
-const fmt = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
+const fmt = (v: number) => { const r = Math.round(v * 10) / 10; return Number.isInteger(r) ? String(r) : r.toFixed(1); };
 const sgn = (v: number) => (v > 0 ? `+${fmt(v)}` : v < 0 ? `−${fmt(-v)}` : "±0");
 const readLocal = (k: string, d: string) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
 const writeLocal = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* private window */ } };

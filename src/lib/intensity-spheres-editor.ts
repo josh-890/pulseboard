@@ -53,12 +53,12 @@ export function describeImpact(impact: CatalogImpact): string {
   return [head, ...parts].join(" · ") + (impact.moves.length > 3 ? " …" : "");
 }
 
-/** A value of the table: 0.5 steps; negative only where allowed */
+/** A value of the catalogue: tenths (since 2026-12-07; 0.5 before); negative only where allowed */
 export function parseHalfStep(text: string, opts: { allowNull?: boolean; allowNegative?: boolean } = {}): number | null | undefined {
   const t = text.trim().replace(",", ".").replace("−", "-");
   if (t === "" || t === "—" || t === "-") return opts.allowNull ? null : undefined;
   const n = Number(t);
-  if (!Number.isFinite(n) || Math.round(n * 2) !== n * 2) return undefined;
+  if (!Number.isFinite(n) || Math.abs(Math.round(n * 10) - n * 10) > 1e-9) return undefined;
   if (n < 0 && !opts.allowNegative) return undefined;
   if (Math.abs(n) > 10) return undefined;
   return n;

@@ -80,7 +80,7 @@ export function IntensityStepInput({ value, label, prefix, onCommit, max, allowN
         inputMode="decimal"
         min={allowNegative ? -INTENSITY_MAX_RANGE.max : 0}
         max={max}
-        step={INTENSITY_STEP}
+        step={allowNegative ? 0.1 : INTENSITY_STEP}
         value={text}
         aria-label={label}
         aria-invalid={invalid || undefined}

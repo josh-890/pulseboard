@@ -520,8 +520,8 @@ export async function deletePreset(id: string): Promise<void> {
 /** The strand's Exposure × Details points (4 × 7 half steps); null = no presentation here */
 export async function updateStrandMatrix(id: string, matrix: number[][] | null): Promise<EditResult> {
   if (matrix) {
-    const ok = matrix.length === 4 && matrix.every((r) => r.length === 7 && r.every((v) => Number.isFinite(v) && Math.round(v * 2) === v * 2 && Math.abs(v) <= 10));
-    if (!ok) throw new Error("The matrix is 4 × 7 half steps");
+    const ok = matrix.length === 4 && matrix.every((r) => r.length === 7 && r.every((v) => Number.isFinite(v) && Math.abs(Math.round(v * 10) - v * 10) < 1e-9 && Math.abs(v) <= 10));
+    if (!ok) throw new Error("The matrix is 4 × 7 values in tenths");
   }
   return withImpact(async (tx) => {
     await tx.intensityStrand.update({ where: { id }, data: { matrix: matrix ?? Prisma.JsonNull } });

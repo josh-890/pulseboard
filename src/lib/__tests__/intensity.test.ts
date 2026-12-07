@@ -45,6 +45,8 @@ describe("sessionIntensity / format / steps", () => {
   });
   it("formats", () => {
     expect(formatIntensity(7)).toBe("7");
+    expect(formatIntensity(6.3)).toBe("6.3"); // tenths since 2026-12-07
+    expect(formatIntensity(0.1 + 0.2)).toBe("0.3");
     expect(formatIntensity(6.5)).toBe("6.5");
   });
   it("accepts 0.5 steps only", () => {
@@ -183,7 +185,8 @@ describe("negative points (2026-10-23)", () => {
   });
   it("are half steps, below zero too", () => {
     expect(isPointsStep(-1.5)).toBe(true);
-    expect(isPointsStep(-1.3)).toBe(false);
+    expect(isPointsStep(-1.3)).toBe(true); // tenths since 2026-12-07
+    expect(isPointsStep(-1.35)).toBe(false);
     expect(isIntensityStep(-1)).toBe(false); // levels stay 0 or more
     expect(formatPoints(-1)).toBe("−1");
     expect(formatPoints(0.5)).toBe("+0.5");

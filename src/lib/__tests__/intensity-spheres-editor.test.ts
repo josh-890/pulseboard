@@ -45,7 +45,8 @@ describe("impact", () => {
 describe("parseHalfStep", () => {
   it("reads half steps, empty as none where allowed", () => {
     expect(parseHalfStep("5,5")).toBe(5.5);
-    expect(parseHalfStep("5.3")).toBeUndefined();
+    expect(parseHalfStep("5.3")).toBe(5.3); // tenths since 2026-12-07
+    expect(parseHalfStep("5.35")).toBeUndefined();
     expect(parseHalfStep("")).toBeUndefined();
     expect(parseHalfStep("", { allowNull: true })).toBeNull();
     expect(parseHalfStep("-1")).toBeUndefined();

@@ -230,10 +230,10 @@ describe("the order of extras (2026-10-23)", () => {
 });
 
 describe("an extra's points (2026-10-23)", () => {
-  it("go below zero in half steps", async () => {
+  it("go below zero in tenths", async () => {
     await updateIntensityExtra(ids.rain!, { points: -1.5 });
     expect((await prisma.intensityExtra.findUniqueOrThrow({ where: { id: ids.rain! } })).points).toBe(-1.5);
-    await expect(updateIntensityExtra(ids.rain!, { points: -1.3 })).rejects.toThrow("steps of 0.5");
+    await expect(updateIntensityExtra(ids.rain!, { points: -1.35 })).rejects.toThrow("steps of 0.1");
     await expect(updateIntensityExtra(ids.rain!, { points: -21 })).rejects.toThrow("from −20 to +20");
     await updateIntensityExtra(ids.rain!, { points: 1 });
   });

@@ -65,10 +65,10 @@ describe("actlets", () => {
     ids.actlet = a.id;
   });
 
-  it("refuse a group of another act and points off the 0.5 grid", async () => {
+  it("refuse a group of another act and points off the 0.1 grid", async () => {
     const foreign = await createIntensityActletGroup(ids.other!, "Elsewhere");
     await expect(updateIntensityActlet(ids.actlet!, { groupId: foreign.id })).rejects.toThrow("another act");
-    await expect(createIntensityActlet(ids.act!, "Odd", 0.3)).rejects.toThrow("steps of 0.5");
+    await expect(createIntensityActlet(ids.act!, "Odd", 0.35)).rejects.toThrow("steps of 0.1");
   });
 
   it("refuse a group that would leave a photo with two of it", async () => {

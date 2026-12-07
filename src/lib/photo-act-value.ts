@@ -76,7 +76,7 @@ export type ValueFor = {
 
 export type ActValue = { value: number; parts: string[]; valid: boolean };
 
-const fmt = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
+const fmt = (v: number) => { const r = Math.round(v * 10) / 10; return Number.isInteger(r) ? String(r) : r.toFixed(1); };
 const sgn = (v: number) => (v > 0 ? `+${fmt(v)}` : v < 0 ? `−${fmt(-v)}` : "±0");
 
 function optionPoints(o: ValueOption, role: PhotoActRoleName, hasMen: boolean): number {
@@ -164,7 +164,8 @@ export function photoActValue(
     parts.push(`abuse frame ${fmt(av)}`);
     value = Math.max(value, av); // the treatment sets the value, the highest counts
   }
-  return { value, parts, valid };
+  // catalogue values go in tenths (2026-12-07): round off what adding them leaves (0.1 + 0.2)
+  return { value: Math.round(value * 10) / 10, parts, valid };
 }
 
 /** Her counter role on an act: the men (her counterpart) and the women whose role differs from hers */

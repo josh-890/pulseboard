@@ -53,11 +53,11 @@ export function isIntensityStep(value: number): boolean {
 }
 
 /**
- * True for an extra's points: 0.5 steps, below zero too — a circumstance that
- * makes an act easier takes points off (2026-10-23)
+ * True for the points of an extra, a sign or a relation: tenths since 2026-12-07 (0.5 steps before), below zero
+ * too — a circumstance that makes an act easier takes points off (2026-10-23)
  */
 export function isPointsStep(value: number): boolean {
-  return Number.isFinite(value) && Math.abs(value) <= INTENSITY_MAX_RANGE.max && Number.isInteger(value / INTENSITY_STEP);
+  return Number.isFinite(value) && Math.abs(value) <= INTENSITY_MAX_RANGE.max && Math.abs(Math.round(value * 10) - value * 10) < 1e-9;
 }
 
 /** The extras an act carries: the inherited ones with its own departures applied */
@@ -199,12 +199,13 @@ export function sessionIntensity(actValues: number[], sessionExtras: IntensityEx
   return actValues.length ? Math.max(...actValues) : null;
 }
 
-/** "7", "6.5", "10" */
+/** "7", "6.5", "6.3", "10" — one decimal where there is one (values go in tenths since 2026-12-07) */
 export function formatIntensity(value: number): string {
-  return Number.isInteger(value) ? String(value) : value.toFixed(1);
+  const v = Math.round(value * 10) / 10;
+  return Number.isInteger(v) ? String(v) : v.toFixed(1);
 }
 
-/** An extra's points with their sign: "+1", "+0.5", "−1", "±0" */
+/** An extra's points with their sign: "+1", "+0.3", "−1", "±0" */
 export function formatPoints(points: number): string {
   if (points === 0) return "±0";
   return `${points < 0 ? "−" : "+"}${formatIntensity(Math.abs(points))}`;
