@@ -10,6 +10,13 @@ import {
   deleteStrand,
   getStepUsage,
   moveStep,
+  createModifier,
+  createOption,
+  updateModifier,
+  updateOption,
+  deleteOption,
+  deleteModifier,
+  getOptionUsage,
   updateFilling,
   updateStep,
 } from "@/lib/services/intensity-spheres-editor-service";
@@ -85,5 +92,50 @@ describe("spheres catalogue editor", () => {
 
   it("keeps a strand while acts use it", async () => {
     await expect(deleteStrand(ids.strand!)).rejects.toThrow(/1 acts use this strand/);
+  });
+});
+
+describe("spheres catalogue editor — modifiers (S4b)", () => {
+  const sub: Record<string, string> = {};
+  beforeAll(async () => {
+    // a second strand with a modifier of the same name: its presets must stay as they are
+    sub.other = (await createStrand({ sphere: "USE", name: `${RUN} other`, kind: "STEPS" })).id;
+    sub.mod = (await createModifier(ids.strand!, { name: "Grip", kind: "MULTI" })).id;
+    sub.otherMod = (await createModifier(sub.other!, { name: "Grip", kind: "MULTI" })).id;
+    sub.a = (await createOption(sub.mod!, { name: "Soft", points: 0 })).id;
+    sub.b = (await createOption(sub.mod!, { name: "Hard", points: 1 })).id;
+    await createOption(sub.otherMod!, { name: "Soft", points: 0 });
+    await prisma.intensityPreset.create({ data: { name: `${RUN} mine`, strandId: ids.strand!, payload: { options: [["Grip", "Soft"]], roles: [], fills: [], mouthDeep: false } } });
+    await prisma.intensityPreset.create({ data: { name: `${RUN} theirs`, strandId: sub.other!, payload: { options: [["Grip", "Soft"]], roles: [], fills: [], mouthDeep: false } } });
+    const act = await prisma.photoAct.findFirstOrThrow({ where: { sessionId: ids.session } });
+    sub.act = act.id;
+    await prisma.photoActOption.createMany({ data: [{ photoActId: act.id, optionId: sub.a! }, { photoActId: act.id, optionId: sub.b! }] });
+  });
+  const payload = async (name: string) => (await prisma.intensityPreset.findUniqueOrThrow({ where: { name: `${RUN} ${name}` } })).payload;
+
+  it("renames a modifier and an option in its own strand's presets only", async () => {
+    await updateModifier(sub.mod!, { name: "Hold" });
+    await updateOption(sub.a!, { name: "Gentle" });
+    expect(await payload("mine")).toMatchObject({ options: [["Hold", "Gentle"]] });
+    expect(await payload("theirs")).toMatchObject({ options: [["Grip", "Soft"]] });
+  });
+
+  it("keeps “several” while an act carries two of its options", async () => {
+    await expect(updateModifier(sub.mod!, { kind: "ONE" })).rejects.toThrow(/1 acts carry several/);
+  });
+
+  it("recomputes an option's points and moves its acts when it is deleted", async () => {
+    const { impact } = await updateOption(sub.b!, { points: 1.5 });
+    expect(impact.changed).toBe(1);
+    expect(await getOptionUsage(sub.a!)).toEqual({ acts: 1, presets: 1 });
+    await deleteOption(sub.a!, sub.b!); // the act already has Hard: Gentle just goes
+    expect((await prisma.photoActOption.findMany({ where: { photoActId: sub.act } })).map((o) => o.optionId)).toEqual([sub.b]);
+    expect(await payload("mine")).toMatchObject({ options: [["Hold", "Hard"]] });
+  });
+
+  it("deletes a modifier: acts and presets lose it", async () => {
+    await deleteModifier(sub.mod!);
+    expect(await prisma.photoActOption.count({ where: { photoActId: sub.act } })).toBe(0);
+    expect(await payload("mine")).toMatchObject({ options: [] });
   });
 });

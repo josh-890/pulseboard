@@ -22,6 +22,19 @@ import {
   updateFilling,
   updateStep,
   updateStrand,
+  createModifier,
+  updateModifier,
+  moveModifier,
+  getModifierUsage,
+  deleteModifier,
+  createOption,
+  updateOption,
+  moveOption,
+  getOptionUsage,
+  deleteOption,
+  type ModifierKind,
+  type ModifierPatch,
+  type OptionPatch,
   type StepPatch,
   type StrandPatch,
 } from "@/lib/services/intensity-spheres-editor-service";
@@ -95,4 +108,36 @@ export async function getFillingUsageAction(id: string) {
 }
 export async function deleteFillingAction(id: string, moveToId: string | null) {
   return run(() => deleteFilling(id, moveToId));
+}
+
+export async function createModifierAction(strandId: string, input: { name: string; kind: ModifierKind }) {
+  return run(async () => ({ id: (await createModifier(strandId, input)).id }));
+}
+export async function updateModifierAction(id: string, patch: ModifierPatch) {
+  return run(() => updateModifier(id, patch));
+}
+export async function moveModifierAction(id: string, dir: -1 | 1) {
+  return run(() => moveModifier(id, dir));
+}
+export async function getModifierUsageAction(id: string) {
+  return run(async () => ({ usage: await getModifierUsage(id) }));
+}
+export async function deleteModifierAction(id: string) {
+  return run(() => deleteModifier(id));
+}
+
+export async function createOptionAction(modifierId: string, input: { name: string; points: number }) {
+  return run(async () => ({ id: (await createOption(modifierId, input)).id }));
+}
+export async function updateOptionAction(id: string, patch: OptionPatch) {
+  return run(() => updateOption(id, patch));
+}
+export async function moveOptionAction(id: string, dir: -1 | 1) {
+  return run(() => moveOption(id, dir));
+}
+export async function getOptionUsageAction(id: string) {
+  return run(async () => ({ usage: await getOptionUsage(id) }));
+}
+export async function deleteOptionAction(id: string, moveToId: string | null) {
+  return run(() => deleteOption(id, moveToId));
 }

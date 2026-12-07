@@ -58,3 +58,21 @@ test("edits a step value and deletes a step in use by moving its act", async ({ 
   await expect.poll(actState).toEqual({ step: S2, value: 2 });
   await expect(editor.getByTestId("step-Y1")).toHaveCount(0);
 });
+
+test("adds a modifier with an option and sets its points", async ({ page }) => {
+  await page.goto(`/settings/catalogs/intensity?part=${STRAND}&tab=modifiers`);
+  const editor = page.getByTestId("spheres-editor").first();
+  await editor.getByLabel("New modifier name").fill("Grip");
+  await editor.getByRole("button", { name: "Modifier", exact: true }).click();
+  const card = editor.getByTestId("modifier-Grip");
+  await expect(card).toBeVisible();
+  await card.getByLabel("New option of Grip").fill("Hard");
+  await card.getByRole("button", { name: "Option", exact: true }).click();
+  const points = card.getByLabel("Points of Hard");
+  await expect(points).toBeVisible();
+  await points.fill("1.5");
+  await points.press("Enter");
+  await expect.poll(async () => (await db.query(
+    `SELECT o.points FROM "IntensityModifierOption" o JOIN "IntensityModifier" m ON m.id = o."modifierId" WHERE m."strandId" = $1 AND o.name = 'Hard'`, [STRAND],
+  )).rows[0]?.points).toBe(1.5);
+});

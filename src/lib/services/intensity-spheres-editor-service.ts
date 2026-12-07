@@ -260,9 +260,9 @@ export async function deleteFilling(id: string, moveToId: string | null): Promis
 // ── Presets (rewrites) ────────────────────────────────────────────────────────
 type Payload = { options: [string, string][]; roles: string[]; fills: [string, number | string][]; mouthDeep: boolean };
 
-/** Rewrites every preset's payload through `fn`; only the changed ones are written */
-export async function renameInPresets(tx: Tx, fn: (p: Payload) => Payload): Promise<void> {
-  const presets = await tx.intensityPreset.findMany({ select: { id: true, payload: true } });
+/** Rewrites every preset's payload (of one strand, when given) through `fn`; only the changed ones are written */
+export async function renameInPresets(tx: Tx, fn: (p: Payload) => Payload, strandId?: string): Promise<void> {
+  const presets = await tx.intensityPreset.findMany({ where: strandId ? { strandId } : undefined, select: { id: true, payload: true } });
   for (const pr of presets) {
     const raw = (pr.payload ?? {}) as Partial<Payload>;
     const p: Payload = { options: raw.options ?? [], roles: raw.roles ?? [], fills: raw.fills ?? [], mouthDeep: raw.mouthDeep === true };
@@ -275,4 +275,177 @@ export async function renameInPresets(tx: Tx, fn: (p: Payload) => Payload): Prom
 export async function getStrandUsage(): Promise<Record<string, number>> {
   const rows = await prisma.photoAct.groupBy({ by: ["strandId"], _count: { _all: true } });
   return Object.fromEntries(rows.map((r) => [r.strandId, r._count._all]));
+}
+
+// ── Modifiers (S4b) ───────────────────────────────────────────────────────────
+export type ModifierKind = "TOGGLE" | "ONE" | "MULTI";
+export type ModifierPatch = Partial<{
+  name: string;
+  hint: string | null;
+  kind: ModifierKind;
+  load: boolean;
+  giverOnly: boolean;
+  perPerson: boolean;
+  fromStep: number | null;
+  toStep: number | null;
+  requiresOptionId: string | null;
+  required: boolean;
+  isTbd: boolean;
+}>;
+
+/** Acts that carry two or more options of the modifier — they forbid "one of" */
+async function actsWithSeveral(modifierId: string): Promise<number> {
+  const [row] = await prisma.$queryRaw<{ n: bigint }[]>`
+    SELECT count(*) n FROM (
+      SELECT x."photoActId" FROM (
+        SELECT "photoActId", NULL::text AS "contributionId", "optionId" FROM "PhotoActOption"
+        UNION ALL SELECT "photoActId", "contributionId", "optionId" FROM "PhotoActParticipantOption"
+      ) x JOIN "IntensityModifierOption" o ON o.id = x."optionId"
+      WHERE o."modifierId" = ${modifierId}
+      GROUP BY x."photoActId", x."contributionId" HAVING count(*) > 1
+    ) t`;
+  return Number(row?.n ?? 0);
+}
+
+export async function createModifier(strandId: string, input: { name: string; kind: ModifierKind }): Promise<{ id: string }> {
+  const n = await prisma.intensityModifier.count({ where: { strandId } });
+  const name = required(input.name, "A name");
+  return prisma.intensityModifier.create({
+    // a toggle is its one option, named like it
+    data: { strandId, name, kind: input.kind, sortOrder: n, ...(input.kind === "TOGGLE" && { options: { create: { name, points: 0 } } }) },
+    select: { id: true },
+  });
+}
+
+export async function updateModifier(id: string, patch: ModifierPatch): Promise<EditResult> {
+  const old = await prisma.intensityModifier.findUniqueOrThrow({ where: { id }, select: { name: true, kind: true, strandId: true, options: { select: { id: true } } } });
+  if (patch.kind && patch.kind !== "MULTI" && old.kind === "MULTI") {
+    const n = await actsWithSeveral(id);
+    if (n) throw new Error(`${n} acts carry several of its options — it stays “several”`);
+  }
+  if (patch.requiresOptionId && old.options.some((o) => o.id === patch.requiresOptionId)) throw new Error("It cannot require its own option");
+  if (patch.fromStep != null && patch.toStep != null && patch.fromStep > patch.toStep) throw new Error("The range starts after it ends");
+  return withImpact(async (tx) => {
+    const name = patch.name !== undefined ? required(patch.name, "A name") : undefined;
+    await tx.intensityModifier.update({
+      where: { id },
+      data: { ...patch, ...(name && { name }), ...(patch.hint !== undefined && { hint: clean(patch.hint) }) },
+    });
+    if (name && name !== old.name) {
+      await renameInPresets(tx, (p) => ({ ...p, options: p.options.map(([m, o]) => [m === old.name ? name : m, o]) }), old.strandId);
+    }
+  });
+}
+
+export async function moveModifier(id: string, dir: -1 | 1): Promise<void> {
+  const { strandId } = await prisma.intensityModifier.findUniqueOrThrow({ where: { id }, select: { strandId: true } });
+  const ids = (await prisma.intensityModifier.findMany({ where: { strandId }, orderBy: { sortOrder: "asc" }, select: { id: true } })).map((m) => m.id);
+  const i = ids.indexOf(id);
+  if (!ids[i + dir]) return;
+  await prisma.$transaction(moveId(ids, id, i + dir).map((mid, n) => prisma.intensityModifier.update({ where: { id: mid }, data: { sortOrder: n } })));
+}
+
+async function optionUsage(optionIds: string[]): Promise<number> {
+  if (!optionIds.length) return 0;
+  const [row] = await prisma.$queryRaw<{ n: bigint }[]>`
+    SELECT count(DISTINCT "photoActId") n FROM (
+      SELECT "photoActId" FROM "PhotoActOption" WHERE "optionId" = ANY(${optionIds}::text[])
+      UNION ALL SELECT "photoActId" FROM "PhotoActParticipantOption" WHERE "optionId" = ANY(${optionIds}::text[])
+    ) x`;
+  return Number(row?.n ?? 0);
+}
+async function presetsNaming(strandId: string, modifier: string, option?: string): Promise<number> {
+  const presets = await prisma.intensityPreset.findMany({ where: { strandId }, select: { payload: true } });
+  return presets.filter((p) => ((p.payload as { options?: [string, string][] }).options ?? []).some(([m, o]) => m === modifier && (option === undefined || o === option))).length;
+}
+
+export async function getModifierUsage(id: string): Promise<StepUsage> {
+  const m = await prisma.intensityModifier.findUniqueOrThrow({ where: { id }, select: { name: true, strandId: true, options: { select: { id: true } } } });
+  return { acts: await optionUsage(m.options.map((o) => o.id)), presets: await presetsNaming(m.strandId, m.name) };
+}
+
+/** Deletes a modifier; the acts and presets that carry one of its options lose it */
+export async function deleteModifier(id: string): Promise<EditResult> {
+  const m = await prisma.intensityModifier.findUniqueOrThrow({ where: { id }, select: { name: true, strandId: true, options: { select: { id: true } } } });
+  const optionIds = m.options.map((o) => o.id);
+  return withImpact(async (tx) => {
+    await tx.photoActOption.deleteMany({ where: { optionId: { in: optionIds } } });
+    await tx.photoActParticipantOption.deleteMany({ where: { optionId: { in: optionIds } } });
+    await tx.intensityModifier.updateMany({ where: { requiresOptionId: { in: optionIds } }, data: { requiresOptionId: null } });
+    await renameInPresets(tx, (p) => ({ ...p, options: p.options.filter(([mod]) => mod !== m.name) }), m.strandId);
+    await tx.intensityModifier.delete({ where: { id } });
+  });
+}
+
+// ── Options (S4b) ─────────────────────────────────────────────────────────────
+export type OptionPatch = Partial<{
+  name: string;
+  hint: string | null;
+  points: number;
+  pointsReceiver: number | null;
+  pointsGiver: number | null;
+  pointsGiverMan: number | null;
+  needsMen: boolean;
+  isDefault: boolean;
+}>;
+
+export async function createOption(modifierId: string, input: { name: string; points: number }): Promise<{ id: string }> {
+  const n = await prisma.intensityModifierOption.count({ where: { modifierId } });
+  return prisma.intensityModifierOption.create({ data: { modifierId, name: required(input.name, "A name"), points: input.points, sortOrder: n }, select: { id: true } });
+}
+
+export async function updateOption(id: string, patch: OptionPatch): Promise<EditResult> {
+  const old = await prisma.intensityModifierOption.findUniqueOrThrow({
+    where: { id },
+    select: { name: true, modifierId: true, modifier: { select: { name: true, kind: true, strandId: true } } },
+  });
+  return withImpact(async (tx) => {
+    const name = patch.name !== undefined ? required(patch.name, "A name") : undefined;
+    // "one of" has one default at most
+    if (patch.isDefault && old.modifier.kind !== "MULTI") {
+      await tx.intensityModifierOption.updateMany({ where: { modifierId: old.modifierId, id: { not: id } }, data: { isDefault: false } });
+    }
+    await tx.intensityModifierOption.update({ where: { id }, data: { ...patch, ...(name && { name }), ...(patch.hint !== undefined && { hint: clean(patch.hint) }) } });
+    if (name && name !== old.name) {
+      await renameInPresets(tx, (p) => ({ ...p, options: p.options.map(([m, o]) => [m, m === old.modifier.name && o === old.name ? name : o]) }), old.modifier.strandId);
+    }
+  });
+}
+
+export async function moveOption(id: string, dir: -1 | 1): Promise<void> {
+  const { modifierId } = await prisma.intensityModifierOption.findUniqueOrThrow({ where: { id }, select: { modifierId: true } });
+  const ids = (await prisma.intensityModifierOption.findMany({ where: { modifierId }, orderBy: { sortOrder: "asc" }, select: { id: true } })).map((o) => o.id);
+  const i = ids.indexOf(id);
+  if (!ids[i + dir]) return;
+  await prisma.$transaction(moveId(ids, id, i + dir).map((oid, n) => prisma.intensityModifierOption.update({ where: { id: oid }, data: { sortOrder: n } })));
+}
+
+export async function getOptionUsage(id: string): Promise<StepUsage> {
+  const o = await prisma.intensityModifierOption.findUniqueOrThrow({ where: { id }, select: { name: true, modifier: { select: { name: true, strandId: true } } } });
+  return { acts: await optionUsage([id]), presets: await presetsNaming(o.modifier.strandId, o.modifier.name, o.name) };
+}
+
+/** Deletes an option; its acts and presets move to `moveToId` (same modifier) or lose it (null) */
+export async function deleteOption(id: string, moveToId: string | null): Promise<EditResult> {
+  const o = await prisma.intensityModifierOption.findUniqueOrThrow({ where: { id }, select: { name: true, modifierId: true, modifier: { select: { name: true, strandId: true } } } });
+  const target = moveToId ? await prisma.intensityModifierOption.findUnique({ where: { id: moveToId }, select: { name: true, modifierId: true } }) : null;
+  if (moveToId && (!target || target.modifierId !== o.modifierId || moveToId === id)) throw new Error("Move them to another option of this modifier");
+  return withImpact(async (tx) => {
+    if (target) {
+      await tx.$executeRaw`INSERT INTO "PhotoActOption" ("photoActId", "optionId") SELECT "photoActId", ${moveToId} FROM "PhotoActOption" WHERE "optionId" = ${id} ON CONFLICT DO NOTHING`;
+      await tx.$executeRaw`INSERT INTO "PhotoActParticipantOption" ("photoActId", "contributionId", "optionId") SELECT "photoActId", "contributionId", ${moveToId} FROM "PhotoActParticipantOption" WHERE "optionId" = ${id} ON CONFLICT DO NOTHING`;
+    }
+    await tx.photoActOption.deleteMany({ where: { optionId: id } });
+    await tx.photoActParticipantOption.deleteMany({ where: { optionId: id } });
+    await tx.intensityModifier.updateMany({ where: { requiresOptionId: id }, data: { requiresOptionId: target ? moveToId : null } });
+    await renameInPresets(
+      tx,
+      (p) => ({
+        ...p,
+        options: p.options.flatMap(([m, x]): [string, string][] => (m === o.modifier.name && x === o.name ? (target ? [[m, target.name]] : []) : [[m, x]])),
+      }),
+      o.modifier.strandId,
+    );
+    await tx.intensityModifierOption.delete({ where: { id } });
+  });
 }

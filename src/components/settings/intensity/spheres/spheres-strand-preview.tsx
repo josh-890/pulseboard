@@ -5,26 +5,13 @@ import type { SpheresCatalog, SpheresStrand } from "@/lib/services/intensity-sph
 export type SpheresStrandPreviewProps = {
   strand: SpheresStrand;
   catalog: SpheresCatalog;
-  part: "modifiers" | "presets" | "matrix";
+  part: "presets" | "matrix";
 };
 
 const pts = (n: number | null) => (n == null ? "" : n > 0 ? `+${n}` : String(n));
 
-// Read-only until its editor lands (S4b modifiers, S4c presets and the matrix).
+// Read-only until its editor lands (S4c: presets and the matrix).
 export function SpheresStrandPreview({ strand, catalog, part }: SpheresStrandPreviewProps) {
-  if (part === "modifiers") {
-    if (!strand.modifiers.length) return <p className="text-sm text-muted-foreground">No modifiers.</p>;
-    return (
-      <ul className="space-y-2 text-sm">
-        {strand.modifiers.map((m) => (
-          <li key={m.id}>
-            <span className="font-medium">{m.name}</span> <span className="text-xs text-muted-foreground">{m.kind.toLowerCase()}{m.load ? " · load" : ""}{m.giverOnly ? " · giver only" : ""}{m.perPerson ? " · per person" : ""}</span>
-            <div className="text-xs text-muted-foreground">{m.options.map((o) => `${o.name} ${pts(o.points)}${o.pointsGiver != null ? ` (gives ${pts(o.pointsGiver)})` : ""}`).join(" · ")}</div>
-          </li>
-        ))}
-      </ul>
-    );
-  }
   if (part === "presets") {
     const own = catalog.presets.filter((p) => p.strandId === strand.id);
     if (!own.length) return <p className="text-sm text-muted-foreground">No presets.</p>;

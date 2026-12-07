@@ -51,7 +51,8 @@ function sharedParts(catalog: IntensityCatalog) {
   ];
 }
 
-export default async function IntensityCatalogPage() {
+export default async function IntensityCatalogPage({ searchParams }: { searchParams: Promise<{ part?: string }> }) {
+  const { part } = await searchParams;
   return withTenantFromHeaders(async () => {
     const [catalog, model, spheres, usage] = await Promise.all([getIntensityCatalog(), getIntensityModel(), getSpheresCatalog(), getStrandUsage()]);
     const legacy = <IntensityCatalogEditor catalog={catalog} />;
@@ -80,7 +81,8 @@ export default async function IntensityCatalogPage() {
         ) : (
           <>
             {legacy}
-            <details className="glass rounded-xl px-4 py-3">
+            {/* open while a part is chosen: choosing one re-renders the page */}
+            <details className="glass rounded-xl px-4 py-3" open={!!part}>
               <summary className="cursor-pointer text-sm font-semibold text-muted-foreground">Spheres catalogue</summary>
               <div className="mt-4">
                 <SpheresCatalogEditor catalog={spheres} usage={usage} shared={[]} />

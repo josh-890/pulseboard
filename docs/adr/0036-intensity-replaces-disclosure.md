@@ -704,3 +704,7 @@ info panel read the photo acts too — S5 is complete.
   their own with a fit grid women × men. Presets keep names; a rename rewrites them.
 - In the spheres model the old board is folded away as legacy until S8.
 - Export / import covers the spheres catalogue by names (adds and updates, never deletes, preview first).
+
+**S4a / S4b built (2026-12-07):** the editor with strands, steps, roles, fillings and boundaries (S4a), then modifiers
+and options (S4b). Preset payloads name modifiers and options; since names such as Region repeat across strands, a
+rename rewrites only the strand's own presets.

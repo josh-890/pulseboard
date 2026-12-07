@@ -13,6 +13,7 @@ import { SpheresRolesTab, STRAND_KINDS } from "./spheres-roles-tab";
 import { SpheresFillingsPanel } from "./spheres-fillings-panel";
 import { SpheresBoundariesPanel } from "./spheres-boundaries-panel";
 import { SpheresStrandPreview } from "./spheres-strand-preview";
+import { SpheresModifiersTab } from "./spheres-modifiers-tab";
 import { SpheresTextInput } from "./spheres-text-input";
 import { useSpheresEdit } from "./use-spheres-edit";
 
@@ -179,7 +180,8 @@ export function SpheresCatalogEditor({ catalog, usage, shared }: SpheresCatalogE
             <div role="tabpanel">
               {tab === "steps" && <SpheresStepsTab strand={strand} boundaries={catalog.boundaries} />}
               {tab === "roles" && <SpheresRolesTab strand={strand} used={usage[strand.id] ?? 0} />}
-              {(tab === "modifiers" || tab === "presets" || tab === "matrix") && <SpheresStrandPreview strand={strand} catalog={catalog} part={tab} />}
+              {tab === "modifiers" && <SpheresModifiersTab strand={strand} />}
+              {(tab === "presets" || tab === "matrix") && <SpheresStrandPreview strand={strand} catalog={catalog} part={tab} />}
             </div>
           </div>
         ) : part === "fillings" ? (
