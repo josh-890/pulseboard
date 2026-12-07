@@ -1073,7 +1073,8 @@ The publisher's cover is not one of the set's photos. A file is either a **photo
   photo. The sheet says which: *The session shows the cover of …* or *its own pick* with **Back to the
   set's cover**.
 - **Duplicates:** when the real picture arrives, the 512 px stand-in made at promotion is deleted, and of
-  two identical cover-art files the larger one stays. Older duplicates: *Settings → System → Cover art
+  two identical cover-art files the larger one stays. Files named `Title-c` / `Title-c1` … are never
+  deleted as copies: the `-c1` is often the cover without its lettering, so both stay and `-c` is the cover. Older duplicates: *Settings → System → Cover art
   duplicates* lists them side by side (copies and stand-ins ticked, publisher crops of a photo not
   ticked); untick what should stay, then delete.
 - **Which file becomes the cover by itself:** `Title-c` first, then `Title-c1`, `Title-c2` … (all of them are cover

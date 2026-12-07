@@ -286,7 +286,14 @@ This agent does it unattended:
 .\archive-upload.ps1                # fill all of them
 .\archive-upload.ps1 -Limit 5       # a few at a time
 .\archive-upload.ps1 -SetId <id>    # one set
+.\archive-upload.ps1 -MissingCovers -DryRun   # filled sets missing their Title - c.jpg: which folders have one
+.\archive-upload.ps1 -MissingCovers           # send just those lead covers
 ```
+
+- **`-MissingCovers`** (2026-12-08, repair): until then a same-sized `-c1` arriving after the `-c` deleted it
+  as a "copy". The app lists filled photo sets without a lead cover file. The agent sends each folder's lone
+  `- c.jpg` (never a `-cN`), and only that file is let into a filled set. It becomes the cover unless you picked
+  one by hand. The run can be repeated: a set that already has its `-c` is no longer listed.
 
 - **Queue** (the app decides): a photo set with a CONFIRMED archive folder that is on
   disk and **not a stub**, which **never had images** (the cover copied in at

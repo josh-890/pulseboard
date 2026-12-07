@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/db";
 import { computeSha256 } from "@/lib/image-hash";
-import { completeArchiveUpload, getUploadWorklist, uploadArchiveImage } from "@/lib/services/archive-upload-service";
+import { completeArchiveUpload, getMissingLeadCoverWorklist, getUploadWorklist, uploadArchiveImage } from "@/lib/services/archive-upload-service";
 
 // The archive upload agent's queue (2026-10-10): promoted photo sets that never had
 // images, resumable when the agent was interrupted. Storage is not touched here —
@@ -245,3 +245,49 @@ describe("an incomplete copy", () => {
   });
 });
 
+describe("the lead cover (2026-12-08)", () => {
+  const send = (filename: string, extra: { leadCover?: boolean } = {}) =>
+    uploadArchiveImage({ setId: ids.covers, filename, mimeType: "image/jpeg", sortOrder: 0, buffer: Buffer.from(`${RUN}-${filename}`), ...extra });
+  // sorted in JS: the DB collation puts "c1" before "c."
+  const art = async () => (await prisma.mediaItem.findMany({
+    where: { setMediaItems: { some: { setId: ids.covers } } }, select: { id: true, filename: true },
+  })).sort((a, b) => (a.filename < b.filename ? -1 : 1));
+
+  it("survives a same-sized, near-identical -c1 arriving after it, and stays the cover", async () => {
+    await setWithFolder("covers");
+    await prisma.set.update({ where: { id: ids.covers }, data: { archiveUploadStartedAt: new Date() } });
+    // storage and dHash are mocked: every file is 4000×6000 with the same dHash — a "copy"
+    for (const name of ["Title - c.jpg", "Title - c1.jpg"]) {
+      const r = await send(name);
+      if (r.status !== "uploaded") throw new Error(`${name} not uploaded`);
+      created.media.push(r.mediaItemId);
+    }
+    const files = await art();
+    expect(files.map((f) => f.filename)).toEqual(["Title - c.jpg", "Title - c1.jpg"]);
+    const set = await prisma.set.findUniqueOrThrow({ where: { id: ids.covers } });
+    expect(set.coverMediaItemId).toBe(files[0]!.id);
+  });
+
+  it("lists a filled set without a -c, and lets only its -c in again", async () => {
+    await completeArchiveUpload(ids.covers, []);
+    const lead = (await art()).find((f) => f.filename === "Title - c.jpg")!;
+    expect((await getMissingLeadCoverWorklist({ setId: ids.covers }))).toEqual([]);
+    await prisma.setMediaItem.deleteMany({ where: { mediaItemId: lead.id } });
+    await prisma.set.update({ where: { id: ids.covers }, data: { coverMediaItemId: (await art())[0]!.id } });
+    await prisma.mediaItem.delete({ where: { id: lead.id } });
+
+    expect(await getMissingLeadCoverWorklist({ setId: ids.covers })).toEqual([
+      { setId: ids.covers, title: `${RUN} covers`, folderPath: `X:\\${RUN}\\covers` },
+    ]);
+    expect(await send("Title - 050.jpg", { leadCover: true })).toEqual({ status: "refused", reason: "not a lead cover file (Title-c.jpg)" });
+    expect(await send("Title - c2.jpg")).toEqual({ status: "refused", reason: "set already has (or had) images" });
+
+    const r = await send("Title - c.jpg", { leadCover: true });
+    if (r.status !== "uploaded") throw new Error("lead cover not uploaded");
+    created.media.push(r.mediaItemId);
+    const set = await prisma.set.findUniqueOrThrow({ where: { id: ids.covers }, select: { coverMediaItemId: true } });
+    expect(set.coverMediaItemId).toBe(r.mediaItemId);
+    expect((await art()).map((f) => f.filename)).toEqual(["Title - c.jpg", "Title - c1.jpg"]);
+    expect(await getMissingLeadCoverWorklist({ setId: ids.covers })).toEqual([]);
+  });
+});

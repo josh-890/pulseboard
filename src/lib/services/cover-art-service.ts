@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db";
 import type { PhotoVariants } from "@/lib/types";
 import { hammingDistance } from "@/lib/image-hash";
+import { isCoverArtFilename } from "@/lib/media-role";
 import { cascadeHardDeleteMediaItems, type TxClient } from "./cascade-helpers";
 
 /**
@@ -15,7 +16,7 @@ import { cascadeHardDeleteMediaItems, type TxClient } from "./cascade-helpers";
  */
 export const ART_COPY_MAX_BITS = 6;
 
-type Candidate = { id: string; phash: string | null; originalWidth: number; originalHeight: number };
+type Candidate = { id: string; phash: string | null; originalWidth: number; originalHeight: number; filename?: string };
 
 const pixels = (m: { originalWidth: number; originalHeight: number }) => m.originalWidth * m.originalHeight;
 
@@ -31,6 +32,7 @@ export function redundantArtCopies(kept: Candidate, others: readonly Candidate[]
       (o) =>
         o.id !== kept.id &&
         o.phash !== null &&
+        !(o.filename !== undefined && isCoverArtFilename(o.filename)) &&
         hammingDistance(kept.phash!, o.phash) <= ART_COPY_MAX_BITS &&
         pixels(o) <= pixels(kept),
     )
@@ -60,7 +62,7 @@ export async function absorbRedundantArt(
       phash: { not: null },
       ...(arrived.isArt ? {} : { isTransferredCover: true }),
     },
-    select: { id: true, phash: true, originalWidth: true, originalHeight: true },
+    select: { id: true, phash: true, originalWidth: true, originalHeight: true, filename: true },
   });
   const redundant = redundantArtCopies(arrived, art);
   if (redundant.length === 0) return [];

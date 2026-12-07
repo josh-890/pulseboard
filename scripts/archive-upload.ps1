@@ -35,10 +35,15 @@
     Process at most N sets this run.
 .PARAMETER DryRun
     List what would be uploaded; send nothing.
+.PARAMETER MissingCovers
+    Repair pass (2026-12-08): for filled sets without a lead cover file, send just the
+    folder's "Title - c.jpg" (the lone "c", not "-c1"). Until then a same-sized "-c1"
+    arriving after the "-c" deleted it as a copy. Combine with -DryRun, -Limit, -SetId.
 .EXAMPLE
     .\archive-upload.ps1 -DryRun
     .\archive-upload.ps1 -Limit 5
     .\archive-upload.ps1 -SetId cmabc123
+    .\archive-upload.ps1 -MissingCovers -DryRun
 .NOTES
     Requires PowerShell 7+. Reads ARCHIVE_BASE_URL / ARCHIVE_API_KEY / ARCHIVE_TENANT
     from the environment or a .env next to the script (same as archive-scan.ps1).
@@ -50,7 +55,8 @@ param(
     [string]$Tenant  = ($env:ARCHIVE_TENANT   ?? ""),
     [string]$SetId   = "",
     [int]$Limit      = 0,
-    [switch]$DryRun
+    [switch]$DryRun,
+    [switch]$MissingCovers
 )
 
 $ErrorActionPreference = "Stop"
@@ -101,6 +107,12 @@ function Test-DesignatedCover {
     param([System.IO.FileInfo]$File)
     return $File.Name -match $COVER_PATTERN
 }
+# The lead cover: the lone "c" ("Title - c.jpg"), the publisher's cover with its lettering
+$LEAD_COVER_PATTERN = '(^|[^a-z0-9])c\.(jpe?g|png|webp)$'
+function Test-LeadCover {
+    param([System.IO.FileInfo]$File)
+    return $File.Name -match $LEAD_COVER_PATTERN
+}
 
 # HttpClient, not Invoke-RestMethod -InFile: archive paths may contain [ and ],
 # which PowerShell paths read as wildcards; the bytes are read here and sent as is.
@@ -109,9 +121,9 @@ $client.Timeout = [TimeSpan]::FromMinutes(10)
 foreach ($k in $headers.Keys) { [void]$client.DefaultRequestHeaders.TryAddWithoutValidation($k, $headers[$k]) }
 
 function Send-Image {
-    param([string]$TargetSetId, [System.IO.FileInfo]$File, [string]$Mime, [int]$SortOrder)
+    param([string]$TargetSetId, [System.IO.FileInfo]$File, [string]$Mime, [int]$SortOrder, [switch]$LeadCover)
     $url = "$BaseUrl/api/archive/set-upload/$TargetSetId" +
-        "?filename=$([uri]::EscapeDataString($File.Name))&sortOrder=$SortOrder"
+        "?filename=$([uri]::EscapeDataString($File.Name))&sortOrder=$SortOrder" + $(if ($LeadCover) { "&leadCover=1" } else { "" })
     $content = [System.Net.Http.ByteArrayContent]::new([System.IO.File]::ReadAllBytes($File.FullName))
     $content.Headers.ContentType = [System.Net.Http.Headers.MediaTypeHeaderValue]::new($Mime)
     try {
@@ -174,6 +186,44 @@ if (-not $DryRun) {
 }
 
 try {
+    # ── Repair pass: lead covers lost to a same-sized -c1 (2026-12-08) ────────────
+    if ($MissingCovers) {
+        Write-Host "Archive upload — missing lead covers — base URL: $BaseUrl$(if ($Tenant) { " · tenant: $Tenant" })$(if ($DryRun) { ' (dry run)' })"
+        $query = @("missingCovers=1")
+        if ($SetId) { $query += "setId=$([uri]::EscapeDataString($SetId))" }
+        if ($Limit -gt 0) { $query += "limit=$Limit" }
+        $mcSets = @((Invoke-RestMethod -Uri "$BaseUrl/api/archive/upload-worklist?$($query -join '&')" -Headers $headers -Method Get).sets | Where-Object { $_ })
+        Write-Host "$($mcSets.Count) filled set(s) without a lead cover file — looking in their folders."
+        $mc = @{ found = 0; uploaded = 0; skipped = 0; failed = 0; noFile = 0; noFolder = 0 }
+        foreach ($s in $mcSets) {
+            $folder = [string]$s.folderPath
+            if (-not (Test-Path -LiteralPath $folder -PathType Container)) { $mc.noFolder++; continue }
+            $lead = @(Get-ChildItem -LiteralPath $folder -File -ErrorAction SilentlyContinue | Where-Object { Test-LeadCover $_ } |
+                Sort-Object { Get-NaturalKey $_.Name }) | Select-Object -First 1
+            if (-not $lead) { $mc.noFile++; continue }
+            $mc.found++
+            Write-Host "▶ $($s.title)  [$($s.setId)] · $($lead.Name)" -NoNewline
+            if ($DryRun) { Write-Host ""; continue }
+            try {
+                $r = Send-Image -TargetSetId $s.setId -File $lead -Mime $MimeByExt[$lead.Extension.ToLowerInvariant()] -SortOrder 0 -LeadCover
+            } catch {
+                $r = @{ status = "error"; reason = $_.Exception.Message }
+            }
+            switch ($r.status) {
+                "uploaded" { Write-Host "  ✓"; $mc.uploaded++ }
+                "skipped"  { Write-Host "  = already in the set"; $mc.skipped++ }
+                default    { Write-Host "  ✗ $($r.reason)"; $mc.failed++ }
+            }
+        }
+        Write-Host ""
+        Write-Host "── Summary ──"
+        Write-Host "  $($mc.found) lead cover(s) found · $($mc.noFile) folder(s) without one · $($mc.noFolder) folder(s) not on this machine"
+        if (-not $DryRun) { Write-Host "  $($mc.uploaded) uploaded · $($mc.skipped) already in the set · $($mc.failed) failed" }
+        $summary = if ($DryRun) { "missing covers: $($mc.found) found" } else { "missing covers: $($mc.uploaded) uploaded, $($mc.failed) failed" }
+        Send-AgentRun -Agent "archive-upload" -Summary $summary -Ok ($mc.failed -eq 0) -Details $mc
+        return
+    }
+
     # ── Worklist ──────────────────────────────────────────────────────────────────
     Write-Host "Archive upload — base URL: $BaseUrl$(if ($Tenant) { " · tenant: $Tenant" })$(if ($DryRun) { ' (dry run)' })"
     $query = @()
@@ -220,7 +270,7 @@ try {
         # Positions follow the names; a designated cover is sent first so it becomes the cover
         $order = @{}
         for ($i = 0; $i -lt $images.Count; $i++) { $order[$images[$i].FullName] = $i }
-        $cover = $images | Where-Object { Test-DesignatedCover $_ } | Select-Object -First 1
+        $cover = @($images | Where-Object { Test-LeadCover $_ }) + @($images | Where-Object { Test-DesignatedCover $_ }) | Select-Object -First 1
         $sendList = @(if ($cover) { $cover }) + @($images | Where-Object { -not $cover -or $_.FullName -ne $cover.FullName })
         if ($retry) {
             $sendList = @($sendList | Where-Object { $retry -contains $_.Name })

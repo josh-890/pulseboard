@@ -89,17 +89,17 @@ describe("cover art", () => {
     expect(await setCover()).toBe(ids.cfile);
   });
 
-  it("two copies of the cover art: the larger one stays and takes the cover", async () => {
+  it("two copies of named cover art: both stay — a file named by the cover rule is never deleted as a copy (2026-12-08)", async () => {
     await arrive("cfile2", "Title-c.jpg", "f000000000000001", 1200); // 1 bit from cfile, larger
-    expect(await exists(ids.cfile!)).toBe(false);
-    expect(await setCover()).toBe(ids.cfile2);
+    expect(await exists(ids.cfile!)).toBe(true);
+    expect(await setCover()).toBe(ids.cfile); // same rank: the cover stays
   });
 
   it("galleries, counts and the showcase see photos only; + photos lets art in", async () => {
     const photos = (await getSetMediaGallery(ids.set!)).map((i) => i.id).sort();
     expect(photos).toEqual([ids.p1, ids.p54].sort());
-    expect((await getSetMediaGallery(ids.set!, null, "art")).map((i) => i.id)).toEqual([ids.cfile2]);
-    expect((await getSessionMediaGallery(ids.session!, "art")).map((i) => i.id)).toEqual([ids.cfile2]);
+    expect((await getSetMediaGallery(ids.set!, null, "art")).map((i) => i.id).sort()).toEqual([ids.cfile, ids.cfile2].sort());
+    expect((await getSessionMediaGallery(ids.session!, "art")).map((i) => i.id).sort()).toEqual([ids.cfile, ids.cfile2].sort());
     const count = await prisma.set.findUniqueOrThrow({
       where: { id: ids.set! },
       select: { _count: { select: { setMediaItems: { where: { mediaItem: { OR: [{ role: "PHOTO" }, { artInPhotos: true }] } } } } } },

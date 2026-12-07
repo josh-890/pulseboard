@@ -31,6 +31,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ set
   const url = new URL(request.url)
   const filename = url.searchParams.get('filename') ?? ''
   const sortOrder = Number(url.searchParams.get('sortOrder') ?? '0') || 0
+  // ?leadCover=1: a Title-c.jpg sent again into a filled set (archive-upload.ps1 -MissingCovers)
+  const leadCover = url.searchParams.get('leadCover') === '1'
   const mimeType = (request.headers.get('content-type') ?? '').split(';')[0].trim()
   if (!filename) return NextResponse.json({ error: 'filename required' }, { status: 400 })
 
@@ -46,7 +48,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ set
 
   return runWithTenant(resolveTenant(request), async () => {
     try {
-      return NextResponse.json(await uploadArchiveImage({ setId, filename, mimeType, sortOrder, buffer, incomplete }))
+      return NextResponse.json(await uploadArchiveImage({ setId, filename, mimeType, sortOrder, buffer, incomplete, leadCover }))
     } catch (err) {
       console.error('[archive/set-upload] failed:', setId, filename, err)
       return NextResponse.json({ error: err instanceof Error ? err.message : 'Upload failed' }, { status: 500 })

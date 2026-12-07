@@ -112,3 +112,22 @@ gives way. `Title-c1`, `-c2` … (259 files) counted as photos.
    worse than their best named cover art: variant / import / same upload (ticked) and photo from another upload
    (not ticked — it may have been picked before picks were remembered). Apply switches the ticked sets; the
    others are marked chosen. Only a named file (`-c`, `-cN`) is ever proposed — never the stand-in over a photo.
+
+## Addendum 2026-12-08 — named cover art is never a copy
+
+**Problem.** Many archive folders hold `Title - c.jpg` and `Title - c1.jpg`. The `-c1` is often the same picture
+without the lettering, and often the same size. The agent sends `-c` first. When the `-c1` arrived, rule 5 saw a
+near copy with no more pixels than itself and deleted the `-c`. The `-c1` became the cover. On xpulse, 113 sets
+uploaded after 2026-11-18 have a `-c1` and no `-c`. Another 12 from before that date look the same, probably from
+the duplicates page, where equal sizes went by id. Every near-identical `-c`/`-c1` pair that survived was uploaded
+before the rule.
+
+**Decision.**
+1. A file named by the cover rule (`-c`, `-c1` …) is never deleted as a redundant copy, either on arrival
+   (`redundantArtCopies`) or on the duplicates page. Both files stay cover art. `-c` leads by `coverRank`.
+   Stand-ins and unnamed art copies are still absorbed. A named `-c` that is a crop of a photo is still listed
+   as *crop*.
+2. Repair: `archive-upload.ps1 -MissingCovers` asks for filled photo sets without a lead cover file
+   (`upload-worklist?missingCovers=1`). It sends each folder's `Title - c.jpg` with `leadCover=1`. The server
+   lets only a lone-`c` file into a filled set. It takes the cover by rank, unless the cover was picked by hand.
+3. The agent picks the lone `c` as its first file before any `-cN`, whatever the names sort to.

@@ -41,6 +41,12 @@ export function isCoverArtFilename(filename: string): boolean {
   return COVER_FILENAME.test(filename);
 }
 
+/** The lead cover file — "Title-c.jpg", the lone "c" (not "-c1"): the publisher's cover with its lettering. */
+export function isLeadCoverFilename(filename: string): boolean {
+  const m = COVER_FILENAME.exec(filename);
+  return m !== null && !m[1];
+}
+
 /** Ranks for the automatic cover — lower is better. */
 export const COVER_RANK = { namedArt: 0, otherArt: 1_000, photo: 2_000 } as const;
 

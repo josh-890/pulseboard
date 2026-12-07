@@ -12,7 +12,8 @@ import { refreshDashboardStats } from "./view-service";
  * A candidate is a cover-art file that a file of the same set copies: dHash at
  * most ART_COPY_MAX_BITS apart and at least as many pixels — the 512px archive
  * stand-in next to its real picture, or the smaller of two identical publisher
- * covers. Equal size: the later id goes, so a pair never loses both. Nothing is
+ * covers. Equal size: the later id goes, so a pair never loses both. A file named
+ * by the cover rule (`-c`, `-c1` …) is never listed as a copy of other art. Nothing is
  * deleted here without the list being looked at first.
  */
 
@@ -89,6 +90,8 @@ export async function findCoverDuplicates(onlyIds?: string[]): Promise<CoverDupl
       JOIN "MediaItem" o ON o.id = so."mediaItemId"
       WHERE a.role = 'COVER_ART' AND a."mediaType" = 'PHOTO' AND o."mediaType" = 'PHOTO'
         AND a.phash ~ '^[0-9a-f]{16}$' AND o.phash ~ '^[0-9a-f]{16}$'
+        -- a file named by the cover rule is never a copy of other cover art (2026-12-08)
+        AND NOT (o.role = 'COVER_ART' AND a.filename ~* '(^|[^a-z0-9])c[0-9]*[.](jpe?g|png|webp)$')
         AND (o."originalWidth" * o."originalHeight" > a."originalWidth" * a."originalHeight"
           OR (o."originalWidth" * o."originalHeight" = a."originalWidth" * a."originalHeight" AND o.id < a.id))
         ${scope}

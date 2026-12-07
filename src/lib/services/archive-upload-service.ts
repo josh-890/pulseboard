@@ -5,6 +5,7 @@ import { deleteMediaFiles, uploadPhotoToStorage } from "@/lib/media-upload";
 import type { PhotoVariants } from "@/lib/types";
 import { createMediaItemDirect, replaceMediaItemFile } from "./media-service";
 import { withoutArrived } from "./archive-upload-failed";
+import { isLeadCoverFilename } from "@/lib/media-role";
 
 // The archive upload agent (scripts/archive-upload.ps1, 2026-10-10): fills a
 // promoted photo set with the images of its archive folder, the same way a manual
@@ -88,6 +89,35 @@ export async function getUploadWorklist(opts: { setId?: string; limit?: number }
   });
 }
 
+/** A filled photo set whose lead cover (`Title-c.jpg`) may still be in its archive folder */
+export type MissingLeadCoverItem = { setId: string; title: string; folderPath: string };
+
+/**
+ * Sets to look for a lead cover in (2026-12-08): filled photo sets with a CONFIRMED
+ * folder on disk (not a stub, not a video set) and no lead cover file in the set.
+ * Until then a `-c1` arriving after a same-sized `-c` deleted it as a "copy"; the
+ * agent (`archive-upload.ps1 -MissingCovers`) sends the folder's `-c` again.
+ */
+export async function getMissingLeadCoverWorklist(opts: { setId?: string; limit?: number } = {}): Promise<MissingLeadCoverItem[]> {
+  const rows = await prisma.$queryRaw<MissingLeadCoverItem[]>`
+    SELECT s.id AS "setId", s.title, f."fullPath" AS "folderPath"
+    FROM "Set" s
+    JOIN "ArchiveLink" l ON l."setId" = s.id AND l.status = 'CONFIRMED'
+    JOIN archive_folder f ON f.id = l."archiveFolderId"
+    WHERE s."firstMediaAt" IS NOT NULL
+      AND f."isVideo" = false AND f."missingOnDisk" = false AND f."stubSince" IS NULL
+      AND (${opts.setId ?? null}::text IS NULL OR s.id = ${opts.setId ?? null})
+      AND EXISTS (SELECT 1 FROM "SetSession" ss WHERE ss."setId" = s.id AND ss."isPrimary")
+      AND NOT EXISTS (
+        SELECT 1 FROM "SetMediaItem" sm JOIN "MediaItem" m ON m.id = sm."mediaItemId"
+        WHERE sm."setId" = s.id AND m.filename ~* '(^|[^a-z0-9])c[.](jpe?g|png|webp)$'
+      )
+    ORDER BY s."createdAt"
+    LIMIT ${opts.limit && opts.limit > 0 ? opts.limit : 100000}
+  `;
+  return rows;
+}
+
 export type ArchiveImageResult =
   | { status: "uploaded"; mediaItemId: string; decodeIssue?: string; archiveRetry?: boolean; replaced?: boolean }
   | { status: "skipped"; reason: "already-in-set" }
@@ -121,8 +151,11 @@ export async function uploadArchiveImage(input: {
   sortOrder: number;
   buffer: Buffer;
   incomplete?: IncompleteBody;
+  /** The lead cover sent again into a filled set (`-MissingCovers`): only a `Title-c.jpg` is let in */
+  leadCover?: boolean;
 }): Promise<ArchiveImageResult> {
   if (!IMAGE_TYPES.has(input.mimeType)) return { status: "refused", reason: `not an image type: ${input.mimeType}` };
+  if (input.leadCover && !isLeadCoverFilename(input.filename)) return { status: "refused", reason: "not a lead cover file (Title-c.jpg)" };
   const set = await prisma.set.findUnique({
     where: { id: input.setId },
     select: {
@@ -146,7 +179,7 @@ export async function uploadArchiveImage(input: {
   if (existing && !repair) return { status: "skipped", reason: "already-in-set" };
 
   const agentRun = set.archiveUploadStartedAt !== null && set.archiveUploadDoneAt === null;
-  if (!repair && !agentRun) {
+  if (!repair && !agentRun && !input.leadCover) {
     // Only a set that never had images may be started — never fill a set you
     // have already worked on by hand
     if (set.firstMediaAt !== null) return { status: "refused", reason: "set already has (or had) images" };

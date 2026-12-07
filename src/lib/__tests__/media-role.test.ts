@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { coverRank, COVER_RANK, isCoverArtFilename, isPhotoItem } from "@/lib/media-role";
+import { coverRank, COVER_RANK, isCoverArtFilename, isLeadCoverFilename, isPhotoItem } from "@/lib/media-role";
 import { redundantArtCopies } from "@/lib/services/cover-art-service";
 
 // Cover art vs photo (ADR-0040)
@@ -48,6 +48,21 @@ describe("redundantArtCopies", () => {
   });
   it("never itself", () => {
     expect(redundantArtCopies(kept, [kept])).toEqual([]);
+  });
+  it("never a file named by the cover rule — the lead -c and its unlettered -c1 both stay (2026-12-08)", () => {
+    const named = (id: string, filename: string) => ({ ...f(id, "0000000000000000", 2000), filename });
+    expect(redundantArtCopies(kept, [named("c", "Title - c.jpg"), named("c1", "Title - c1.jpg")])).toEqual([]);
+    expect(redundantArtCopies(kept, [named("plain", "cover.jpg")])).toEqual(["plain"]);
+  });
+});
+
+describe("isLeadCoverFilename", () => {
+  it("is the lone c only", () => {
+    expect(isLeadCoverFilename("2009-04-20-MA Carol A - Boccoli - c.jpg")).toBe(true);
+    expect(isLeadCoverFilename("Title-C.JPG")).toBe(true);
+    expect(isLeadCoverFilename("Title - c1.jpg")).toBe(false);
+    expect(isLeadCoverFilename("Title - 001.jpg")).toBe(false);
+    expect(isLeadCoverFilename("abc.jpg")).toBe(false);
   });
 });
 
