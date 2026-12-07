@@ -14,7 +14,7 @@ import {
 } from "@/lib/services/person-service";
 import { getPersonActEvidence, getPersonIntensity, getPersonStandingExtraIds } from "@/lib/services/intensity-service";
 import { getIntensityCatalog } from "@/lib/services/intensity-catalog-service";
-import { getPersonSpherePeak } from "@/lib/services/photo-act-value-service";
+import { getPersonSphereIntensity } from "@/lib/services/person-sphere-intensity-service";
 import type { PersonIntensityData } from "@/components/people/intensity";
 import { getPersonReferenceSession } from "@/lib/services/session-service";
 import { getPersonMediaGallery, getPersonEntityMedia, getHeadshotsForPersons, getMediaGalleryItemsByIds } from "@/lib/services/media-service";
@@ -207,11 +207,30 @@ export default async function PersonDetailPage({ params, searchParams }: PersonD
     })),
   });
 
-  // Intensity (ADR-0036): the header gauge and the tab — once the catalog has acts
-  const intensity: PersonIntensityData | null = intensityCatalog.scenarios.some((sc) => sc.acts.length > 0)
+  // Intensity (ADR-0036): the header gauge and the tab — once the catalog has acts. The spheres model (S5b): the
+  // spheres stand where the scenarios stood, the photo acts' descriptions where the acts stood, plus the profile
+  const spheres = intensityCatalog.model === "spheres" ? await getPersonSphereIntensity(id) : null;
+  const intensity: PersonIntensityData | null = spheres
     ? {
-        // The spheres model (S5): the peak from the photo acts; the course below still shows the acts until its redesign
-        summary: intensityCatalog.model === "spheres" ? { ...personIntensity, peak: await getPersonSpherePeak(id) } : personIntensity,
+        summary: spheres.summary,
+        max: intensityCatalog.max,
+        scale: intensityCatalog.scale,
+        boundaries: intensityCatalog.boundaries.map((b) => ({ value: b.value, title: b.title, description: b.description })),
+        scenarios: spheres.scenarios,
+        evidence: spheres.evidence,
+        evidenceItems: await getMediaGalleryItemsByIds([...new Set(Object.values(spheres.evidence).flat().map((p) => p.id))]),
+        profile: spheres.profile,
+        standing: {
+          personId: id,
+          extras: intensityCatalog.extras
+            .filter((e) => !e.isMax && !e.groupId && !e.placeAsSignId)
+            .map((e) => ({ id: e.id, name: e.name, points: e.points })),
+          selected: await getPersonStandingExtraIds(id),
+        },
+      }
+    : intensityCatalog.scenarios.some((sc) => sc.acts.length > 0)
+    ? {
+        summary: personIntensity,
         max: intensityCatalog.max,
         scale: intensityCatalog.scale,
         boundaries: intensityCatalog.boundaries.map((b) => ({ value: b.value, title: b.title, description: b.description })),

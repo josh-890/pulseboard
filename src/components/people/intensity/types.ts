@@ -1,5 +1,6 @@
 import type { PersonIntensity } from "@/lib/intensity-person";
 import type { PersonActEvidence } from "@/lib/services/intensity-service";
+import type { SphereProfile } from "@/lib/services/person-sphere-intensity-service";
 import type { GalleryItem } from "@/lib/types";
 
 /** What the person page needs for the Intensity gauge and tab (ADR-0036) */
@@ -28,4 +29,7 @@ export type PersonIntensityData = {
   evidenceItems: GalleryItem[];
   /** Extras that stand for the person in every session (2026-11-30): those that can, and those set */
   standing?: { personId: string; extras: { id: string; name: string; points: number }[]; selected: string[] };
+  /** The spheres model (ADR-0036 round 6, S5b): the profile per sphere and strand — the scenarios are the spheres,
+   * the acts the photo acts' descriptions; the catalogue matrix gives way to it */
+  profile?: SphereProfile;
 };

@@ -10,6 +10,7 @@ import { IntensityHero } from "./intensity-hero";
 import { IntensityStandingExtras } from "./intensity-standing-extras";
 import { IntensityLadder } from "./intensity-ladder";
 import { IntensityMatrixView } from "./intensity-matrix-view";
+import { SphereProfile } from "./sphere-profile";
 import type { PersonIntensityData } from "./types";
 
 export type PersonIntensityTabProps = {
@@ -31,7 +32,9 @@ export function PersonIntensityTab({ data }: PersonIntensityTabProps) {
     return (
       <div className="space-y-3">
         <p className="rounded-2xl border border-dashed border-white/20 p-6 text-sm text-muted-foreground">
-          No intensity recorded yet — in a set&apos;s viewer press A to rate an act on the photo, or tick acts in a session&apos;s Intensity panel.
+          {data.profile
+            ? "No intensity recorded yet — in a set's viewer press A, or select photos beside the Intensity panel, to rate them with the card."
+            : "No intensity recorded yet — in a set's viewer press A to rate an act on the photo, or tick acts in a session's Intensity panel."}
         </p>
         {data.standing && <IntensityStandingExtras standing={data.standing} />}
       </div>
@@ -45,6 +48,15 @@ export function PersonIntensityTab({ data }: PersonIntensityTabProps) {
     <div className="space-y-6">
       <IntensityHero data={data} entries={entries} onOpen={setOpenAt} />
       {data.standing && <IntensityStandingExtras standing={data.standing} />}
+
+      {data.profile && (
+        <section className="space-y-2" aria-labelledby="intensity-profile-title">
+          <h3 id="intensity-profile-title" className="text-sm font-semibold">
+            Spheres <span className="font-normal text-muted-foreground">— how far, in which sphere</span>
+          </h3>
+          <SphereProfile profile={data.profile} max={data.max} onOpen={setOpenAt} />
+        </section>
+      )}
 
       <section className="space-y-2" aria-labelledby="intensity-pictures-title">
         <h3 id="intensity-pictures-title" className="text-sm font-semibold">
@@ -60,7 +72,7 @@ export function PersonIntensityTab({ data }: PersonIntensityTabProps) {
         <IntensityCourse data={data} />
       </section>
 
-      <section className="space-y-2">
+      {!data.profile && <section className="space-y-2">
         <button
           type="button"
           aria-expanded={catalogOpen === "open"}
@@ -77,7 +89,7 @@ export function PersonIntensityTab({ data }: PersonIntensityTabProps) {
             <IntensityMatrixView data={data} />
           </div>
         )}
-      </section>
+      </section>}
 
       {openAt && (
         <IntensityActViewer

@@ -684,3 +684,7 @@ the person peak follow; the person Intensity tab and the session / set panels ar
 selected):** the gallery panel and the sidebar summaries read the photo acts in the spheres model; the person
 Intensity tab follows after its own grilling.
 
+**S5b, person tab built (2026-12-07; grilled: the tab answers "how far, in which sphere"; profile = strand × steps;
+course and ladder kept, translated; the catalogue matrix gives way):** the spheres model is now what every view reads,
+except the gallery tiles' crown and focus.
+
