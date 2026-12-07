@@ -6,6 +6,7 @@ import type { GalleryItem } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { IntensityValue } from "./intensity-value";
 import { useRating } from "./rating-context";
+import { SpherePhotoSection } from "./sphere-photo-section";
 import type { PhotoIntensity } from "./use-photo-intensity";
 
 export type PhotoIntensitySectionProps = {
@@ -22,6 +23,11 @@ export type PhotoIntensitySectionProps = {
 // is evidence for marked. Changing anything is the picker's (A): taking the photo
 // back, signs, the men; the session's extras are the panel's beside the gallery.
 export function PhotoIntensitySection({ intensity, item, onRate }: PhotoIntensitySectionProps) {
+  if (intensity.spheres) return <SpherePhotoSection intensity={intensity} item={item} />;
+  return <ActsPhotoSection intensity={intensity} item={item} onRate={onRate} />;
+}
+
+function ActsPhotoSection({ intensity, item, onRate }: PhotoIntensitySectionProps) {
   const rating = useRating();
   const { leads, others } = intensity.peopleOn(item);
   const linked = new Set(intensity.linkedOn(item).map((l) => l.key));

@@ -86,7 +86,9 @@ export function RatingProvider({ data, cast, sessionId, setScoped = false, child
     const out = new Map<string, { lead: PhotoLead; peak: Peak | null }>();
     if (!intensity || !data) return out;
     const photos = setScoped ? new Set(items.map((it) => it.id)) : undefined;
-    for (const leads of Object.values(data.sessions)) for (const lead of leads) out.set(lead.contributionId, { lead, peak: intensity.peakFor(lead, { photos }) });
+    // The spheres model (S5b): from the photo acts' cached values
+    for (const leads of Object.values(data.sessions))
+      for (const lead of leads) out.set(lead.contributionId, { lead, peak: intensity.spheres ? intensity.spherePeakFor(lead, photos) : intensity.peakFor(lead, { photos }) });
     return out;
   }, [intensity, data, items, setScoped]);
   const peakTiles = useMemo(() => {

@@ -75,6 +75,10 @@ test("two photos selected get one act each; the panel groups them; Undo takes bo
   await expect(card.getByRole("button", { name: A.name, exact: true })).toHaveAttribute("aria-pressed", "true");
   await card.getByRole("button", { name: "Set on 2" }).click();
   await expect.poll(acts).toEqual(["1:D4:2", "2:D4:2"]);
+  // The tiles follow the photo acts: the pill with the value, the crown on her peak photo, nothing on the third
+  await expect(tile(page, 0).getByTestId("photo-intensity")).toHaveAttribute("aria-label", /Intensity 2 — Display · Showing herself · Showing/);
+  await expect(page.getByTestId("peak-crown")).toHaveCount(1);
+  await expect(tile(page, 2).getByTestId("photo-intensity")).toHaveCount(0);
 
   // Nothing selected: her acts grouped (one row, 2 photos) and the photo without an act; the peak follows
   await page.keyboard.press("Escape");

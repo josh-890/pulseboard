@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Gauge, X } from "lucide-react";
 import { PhotoActPicker } from "@/components/intensity/photo-act-picker";
 import { RatingCard } from "@/components/intensity/rating-card/rating-card";
@@ -25,6 +26,7 @@ export type LightboxRatePanelProps = {
 // closes it. Click the photo and the viewer's keys work again; A comes back.
 export function LightboxRatePanel({ intensity, item, onPrev, onNext, onClose, focusSignal, className }: LightboxRatePanelProps) {
   const ref = useRef<HTMLElement>(null);
+  const router = useRouter();
   // The new rating card (ADR-0036 round 6, S3) beside the current picker until the migration — remembered per browser
   // Default: the tenant's model (Settings); a choice made here wins in this browser
   const [newCard, setNewCard] = useState(() => {
@@ -73,7 +75,7 @@ export function LightboxRatePanel({ intensity, item, onPrev, onNext, onClose, fo
           <X size={14} aria-hidden="true" />
         </button>
       </div>
-      {newCard ? <RatingCard items={[item]} intensity={intensity} onNext={onNext} /> : <PhotoActPicker intensity={intensity} items={[item]} dark onPrev={onPrev} onNext={onNext} />}
+      {newCard ? <RatingCard items={[item]} intensity={intensity} onNext={onNext} onSaved={() => router.refresh()} /> : <PhotoActPicker intensity={intensity} items={[item]} dark onPrev={onPrev} onNext={onNext} />}
     </aside>
   );
 }

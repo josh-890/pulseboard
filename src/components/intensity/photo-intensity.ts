@@ -41,7 +41,14 @@ export type PhotoIntensityData = {
   evidenceMen?: Record<string, Record<string, number[]>>;
   /** Photo id → `contributionId:actId` → its presentation there (2026-12-04): Exposure grade, Details size */
   evidenceShown?: Record<string, Record<string, Presentation>>;
+  /** The spheres model (ADR-0036 round 6, S5b): photo id → each woman's photo acts there with her cached value; set
+   * only in the spheres model — the gallery's crown, focus, pill, filter and sort read it instead of the acts */
+  spheres?: Record<string, PhotoSphereAct[]>;
+  /** The spheres model: photo-less acts per contribution — they count for her peak everywhere */
+  spheresNoPhoto?: Record<string, PhotoSphereAct[]>;
 };
+
+export type PhotoSphereAct = { contributionId: string; value: number; act: string };
 
 /** The key of one act of one lead */
 export const actKey = (contributionId: string, actId: string) => `${contributionId}:${actId}`;

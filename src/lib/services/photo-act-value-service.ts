@@ -265,3 +265,34 @@ export async function getSphereSummary(sessionIds: string[], setId?: string): Pr
   for (const m of maxed) out[m.contributionId] = { value: max, act: "Max" };
   return out;
 }
+
+/** The gallery in the spheres model (S5b): photo id → each woman's acts there with her cached value; photo-less acts
+ * per contribution apart */
+export async function getPhotoSphereActs(sessionIds: string[]): Promise<{
+  byPhoto: Record<string, { contributionId: string; value: number; act: string }[]>;
+  noPhoto: Record<string, { contributionId: string; value: number; act: string }[]>;
+}> {
+  const byPhoto: Record<string, { contributionId: string; value: number; act: string }[]> = {};
+  const noPhoto: Record<string, { contributionId: string; value: number; act: string }[]> = {};
+  if (!sessionIds.length) return { byPhoto, noPhoto };
+  const rows = await prisma.photoActParticipant.findMany({
+    where: { value: { not: null }, photoAct: { sessionId: { in: sessionIds } } },
+    select: {
+      contributionId: true,
+      value: true,
+      photoAct: { select: { mediaItemId: true, strand: { select: { name: true, sphere: true } }, step: { select: { name: true } }, abuseStep: { select: { name: true } } } },
+    },
+  });
+  const title = (x: string) => x.charAt(0) + x.slice(1).toLowerCase();
+  for (const r of rows) {
+    const a = r.photoAct;
+    const entry = {
+      contributionId: r.contributionId,
+      value: r.value!,
+      act: `${title(a.strand.sphere)} · ${a.strand.name}${a.step ? ` · ${a.step.name}` : ""}${a.abuseStep ? ` + ${a.abuseStep.name}` : ""}`,
+    };
+    if (a.mediaItemId) (byPhoto[a.mediaItemId] ??= []).push(entry);
+    else (noPhoto[r.contributionId] ??= []).push(entry);
+  }
+  return { byPhoto, noPhoto };
+}

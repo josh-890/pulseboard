@@ -29,8 +29,11 @@ export function LightboxActPill({
   open,
   onToggle,
 }: LightboxActPillProps) {
-  const linked = intensity.linkedOn(item);
-  const names = linked.map((l) => `${l.act.name} — ${l.lead.label}`);
+  // The spheres model (S5b): the photo acts on it
+  const linked = intensity.spheres
+    ? intensity.sphereOn(item).map((x) => ({ name: x.act, who: x.lead.label }))
+    : intensity.linkedOn(item).map((l) => ({ name: l.act.name, who: l.lead.label }));
+  const names = linked.map((l) => `${l.name} — ${l.who}`);
   return (
     <>
       <Tooltip>

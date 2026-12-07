@@ -84,7 +84,7 @@ async function openSet(page: Page) {
   await page.goto(`/sets/${SET}`);
   const panel = page.getByRole("region", { name: "Intensity panel" });
   await expect(panel).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByRole("button", { name: PHOTOS[0]!.caption })).toBeVisible();
+  await expect(page.getByRole("button", { name: PHOTOS[0]!.caption, exact: true })).toBeVisible();
   return panel;
 }
 const tile = (page: Page, n: number) => page.locator(`[data-media-id="${PHOTOS[n]!.id}"]`);

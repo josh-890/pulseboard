@@ -600,8 +600,30 @@ export function usePhotoIntensity(
   );
 
   if (!data) return null;
+  // The spheres model (S5b): the photo acts' cached values, when the page sent them
+  const sphereData = data.spheres;
+  const sphereOn = (item: GalleryItem) =>
+    (sphereData?.[item.id] ?? []).flatMap((x) => {
+      const lead = leadByContribution.get(x.contributionId);
+      return lead ? [{ lead, value: x.value, act: x.act }] : [];
+    });
+  const spherePeakFor = (lead: PhotoLead, photos?: Set<string>): Peak | null => {
+    let best: Peak | null = null;
+    for (const [mediaId, list] of Object.entries(sphereData ?? {})) {
+      if (photos && !photos.has(mediaId)) continue;
+      for (const x of list) if (x.contributionId === lead.contributionId && (!best || x.value > best.value)) best = { value: x.value, actId: x.act, mediaId };
+    }
+    for (const x of data.spheresNoPhoto?.[lead.contributionId] ?? []) if (!best || x.value > best.value) best = { value: x.value, actId: x.act, mediaId: null };
+    return best;
+  };
   return {
     catalog: data.catalog,
+    /** The spheres model (S5b): whether the page sent the photo acts' values */
+    spheres: sphereData !== undefined,
+    /** Each woman's photo acts on a photo with her cached value (spheres model; [] otherwise) */
+    sphereOn,
+    /** A woman's peak from her photo acts — on a set only its photos (photo-less acts count everywhere) */
+    spherePeakFor,
     /** A lead's presentation on a photo act (2026-12-04): Exposure grade and Details size as said there */
     shownOn,
     /** Each man of a session told apart (2026-12-03): note and relation by M-position */

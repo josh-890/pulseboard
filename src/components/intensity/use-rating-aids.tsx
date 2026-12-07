@@ -55,7 +55,9 @@ export function useRatingAids(intensity: PhotoIntensity | null) {
   /** A person in focus: her photos with acts stay bright */
   const focus = rating?.focusPersonId ?? null;
   const tileDim =
-    intensity && focus ? (it: GalleryItem) => !intensity.linkedOn(it).some((l) => l.lead.personId === focus) : undefined;
+    intensity && focus
+      ? (it: GalleryItem) => !(intensity.spheres ? intensity.sphereOn(it) : intensity.linkedOn(it)).some((l) => l.lead.personId === focus)
+      : undefined;
 
   return { active, tileBadge, tileDim, filter: active ? filter : ("all" as RatedFilter), setFilter };
 }
@@ -63,14 +65,15 @@ export function useRatingAids(intensity: PhotoIntensity | null) {
 /** The highest act value on a photo — null when it shows none */
 export function photoLevel(intensity: PhotoIntensity | null, it: GalleryItem): number | null {
   if (!intensity) return null;
-  const linked = intensity.linkedOn(it);
+  const linked = intensity.spheres ? intensity.sphereOn(it) : intensity.linkedOn(it);
   return linked.length ? Math.max(...linked.map((l) => l.value)) : null;
 }
 
 /** Only rated or only unrated photos */
 export function filterRated<T extends GalleryItem>(items: T[], intensity: PhotoIntensity | null, filter: RatedFilter): T[] {
   if (filter === "all" || !intensity) return items;
-  return items.filter((it) => (intensity.linkedOn(it).length > 0) === (filter === "rated"));
+  const rated = (it: T) => (intensity.spheres ? intensity.sphereOn(it) : intensity.linkedOn(it)).length > 0;
+  return items.filter((it) => rated(it) === (filter === "rated"));
 }
 
 /** Rated photos highest first, the unrated after in their order */

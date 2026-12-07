@@ -6,6 +6,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { formatIntensity, formatPoints } from "@/lib/intensity";
 import type { GalleryItem } from "@/lib/types";
 import type { PhotoIntensity } from "./use-photo-intensity";
+import { SphereBadge } from "./sphere-badge";
 
 export type PhotoIntensityBadgeProps = {
   intensity: PhotoIntensity;
@@ -19,6 +20,7 @@ export type PhotoIntensityBadgeProps = {
 // level, act, column and whose. A photo without acts shows nothing. The same
 // pill sits on the photo in the viewer (switchable in the info panel).
 export function PhotoIntensityBadge({ intensity, item, size = "sm" }: PhotoIntensityBadgeProps) {
+  if (intensity.spheres) return <SphereBadge intensity={intensity} item={item} size={size} />;
   // Each act at the value its actlets on this photo lift it to (2026-11-29)
   const linked = intensity.linkedOn(item).sort((x, y) => y.value - x.value || x.act.name.localeCompare(y.act.name));
   if (linked.length === 0) return null;
