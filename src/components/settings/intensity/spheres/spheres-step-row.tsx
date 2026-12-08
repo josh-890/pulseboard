@@ -88,11 +88,15 @@ export function SpheresStepRow({ step: st, index, count, max, boundaries, open, 
             </label>
           </div>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <label className="flex items-center gap-1.5" title="“Both” (each gives and receives) is offered">
-              <input type="checkbox" checked={st.bothAllowed} aria-label={`Both offered on ${st.code}`} className="h-3.5 w-3.5 accent-primary"
-                onChange={(e) => onPatch({ bothAllowed: e.target.checked }, { bothAllowed: st.bothAllowed }).catch(() => {})} />
-              Both offered
-            </label>
+            {st.valueReceives != null && st.valueGives != null ? (
+              <label className="flex items-center gap-1.5" title="“Both” (each gives and receives) is offered">
+                <input type="checkbox" checked={st.bothAllowed} aria-label={`Both offered on ${st.code}`} className="h-3.5 w-3.5 accent-primary"
+                  onChange={(e) => onPatch({ bothAllowed: e.target.checked }, { bothAllowed: st.bothAllowed }).catch(() => {})} />
+                Both offered
+              </label>
+            ) : (
+              <span className="text-[11px] text-muted-foreground" title="“Both” — each gives and receives — needs a Receives and a Gives value">Both: needs Receives and Gives</span>
+            )}
             <label className="flex items-center gap-1.5" title="Only with another person (Kissing)">
               <input type="checkbox" checked={st.needsOthers} aria-label={`${st.code} needs another person`} className="h-3.5 w-3.5 accent-primary"
                 onChange={(e) => onPatch({ needsOthers: e.target.checked }, { needsOthers: st.needsOthers }).catch(() => {})} />
