@@ -45,6 +45,7 @@ test.afterAll(async () => {
   await db.query(`DELETE FROM "Session" WHERE id = $1`, [SESSION]);
   await db.query(`DELETE FROM "Person" WHERE id = $1`, [PERSON]);
   await db.query(`DELETE FROM "IntensityObject" WHERE id = $1 OR name = $2`, [OBJ, NEW]);
+  await db.query(`DELETE FROM "IntensityPreset" WHERE name = $1`, [`E2E strap-on ${RUN}`]);
   await db.query(`DELETE FROM "IntensityObjectGroup" WHERE name = $1`, [`E2E sub ${RUN}`]);
   await db.query(`DELETE FROM "IntensityObjectGroup" WHERE id = $1`, [GROUP]);
   await db.end();
@@ -149,4 +150,21 @@ test("picks an object in the card by its group and the value follows", async ({ 
   await expect(dialog.getByText(/^Pe Penetration/)).not.toHaveText(before ?? "");
   await expect(dialog.getByText(new RegExp(`E2E dildo ${RUN} \\(Ø`))).toBeVisible();
   await dialog.getByRole("button", { name: "Cancel" }).click();
+});
+
+test("records a strap-on in Penetration: one woman receives, the other gives (2026-12-08)", async ({ page }) => {
+  await page.goto(`/settings/catalogs/intensity?part=isr_sex_pen&tab=presets`);
+  const editor = page.getByTestId("spheres-editor").first();
+  await editor.getByRole("button", { name: "Preset", exact: true }).click();
+  const dialog = page.getByRole("dialog").first();
+  // a new Penetration preset starts with a man (one other person needed); then two women, no man
+  await expect(dialog.getByLabel("Sample men")).toHaveValue("1");
+  await dialog.getByLabel("Sample women").selectOption("2");
+  await dialog.getByLabel("Sample men").selectOption("0");
+  await dialog.getByRole("button", { name: "W2 · strap-on" }).first().click();
+  await expect(dialog.getByText(/gives 4\.5/).first()).toBeVisible();
+  await dialog.getByLabel("Preset name").fill(`E2E strap-on ${RUN}`);
+  await dialog.getByRole("button", { name: "Save as preset" }).click();
+  await expect.poll(async () => (await db.query(`SELECT payload FROM "IntensityPreset" WHERE name = $1`, [`E2E strap-on ${RUN}`])).rows[0]?.payload?.strapOns)
+    .toEqual([["PUSSY", 1, "Strap-on dildo"]]);
 });

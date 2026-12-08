@@ -35,7 +35,8 @@ export function stepReach(
   withMan: boolean,
   cap: number,
 ): StepReach {
-  const raw = strand.kind === "OPENINGS" ? (role === "RECEIVES" ? step.valueReceives : null) : stepValueFor(step, role);
+  // a penetration: she receives, or gives with a strap-on (2026-12-08)
+  const raw = strand.kind === "OPENINGS" ? (role === "RECEIVES" ? step.valueReceives : role === "GIVES" ? step.valueGives : null) : stepValueFor(step, role);
   const parts: ReachPart[] = [];
   const lowers: ReachPart[] = [];
   const people: ReachPart[] = [];
@@ -65,7 +66,7 @@ export function stepReach(
   const objectMax = Math.max(0, ...scale.classes.map((c) => c.points)) + Math.max(0, ...scale.weirdPoints);
   if (strand.objectPicker && role !== "GIVES" && objectMax > 0) parts.push({ label: "Object: load class + weird", points: tenth(objectMax), note: "the largest, weirdest" });
 
-  if (strand.kind === "OPENINGS") {
+  if (strand.kind === "OPENINGS" && role === "RECEIVES") {
     const anus = strand.anusPoints ?? PENETRATION_ANUS_POINTS;
     if (anus) parts.push({ label: "Anus filled", points: anus });
     const fill = Math.max(0, ...cat.fillings.map((f) => f.loadPoints), objectMax);

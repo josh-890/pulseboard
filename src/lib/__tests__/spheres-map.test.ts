@@ -58,7 +58,9 @@ describe("spheres map — a step's reach", () => {
     expect(r.parts.map((p) => p.label)).toEqual(["Anus filled", "Filling / object in an opening", "Deep mouth"]);
     expect(r.people.map((p) => p.label)).toContain("Same opening, per extra man");
     expect(stepReach(cat, st, step({ valueReceives: 5.5 }), "SELF", false, 9.5).base).toBeNull(); // never alone
-    expect(stepReach(cat, st, step({ valueReceives: 5.5 }), "GIVES", false, 9.5).base).toBeNull();
+    expect(stepReach(cat, st, step({ valueReceives: 5.5 }), "GIVES", false, 9.5).base).toBeNull(); // no giver value
+    const g = stepReach(cat, st, step({ valueReceives: 5.5, valueGives: 4.5 }), "GIVES", false, 9.5); // a strap-on
+    expect([g.base, g.parts.length]).toEqual([4.5, 0]);
   });
 });
 

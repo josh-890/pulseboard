@@ -5,7 +5,8 @@ import { counterRoleOf, photoActValue, valueContextOf, type ValueContext, type V
 import type { SpheresCatalog, SpheresPreset, SpheresStep, SpheresStrand } from "@/lib/services/intensity-spheres-catalog-service";
 import type { PhotoActInput } from "@/lib/services/photo-act-service";
 
-export type CardFill = { opening: Opening; manPosition: number | null; fillingId: string | null; objectId?: string | null };
+/** contributionId: a woman of the act penetrating with the object — a strap-on (2026-12-08) */
+export type CardFill = { opening: Opening; manPosition: number | null; fillingId: string | null; objectId?: string | null; contributionId?: string | null };
 export type CardState = {
   /** Contribution ids of the women in the act, in the order chosen */
   women: string[];
@@ -60,6 +61,8 @@ export function rolesFor(strand: SpheresStrand, step: SpheresStep | null, p: Peo
 export function sideOf(cat: SpheresCatalog, s: CardState, contributionId: string): PhotoActRoleName {
   const strand = strandById(cat, s.strandId);
   if (!strand) return "SELF";
+  // a penetration: the woman with a strap-on gives, the others receive (2026-12-08)
+  if (strand.kind === "OPENINGS") return s.fills.some((f) => f.contributionId === contributionId) ? "GIVES" : "RECEIVES";
   const step = strand.steps.find((x) => x.id === s.stepId) ?? null;
   const p = peopleOf(s);
   const open = rolesFor(strand, step, p);
@@ -105,9 +108,9 @@ export function normalise(cat: SpheresCatalog, s: CardState): CardState {
   }
   const needsMen = new Set(strand.modifiers.flatMap((m) => m.options.filter((o) => o.needsMen).map((o) => o.id)));
   if (!p.men && out.options.some((o) => needsMen.has(o))) out = { ...out, options: out.options.filter((o) => !needsMen.has(o)) };
-  const keptFills = out.fills.filter((f) => f.manPosition == null || out.men.includes(f.manPosition));
+  const keptFills = out.fills.filter((f) => (f.manPosition == null || out.men.includes(f.manPosition)) && (!f.contributionId || out.women.includes(f.contributionId)));
   if (keptFills.length !== out.fills.length) out = { ...out, fills: keptFills };
-  if (strand.kind === "OPENINGS" && out.men.length && !out.fills.some((f) => f.manPosition != null && f.opening !== "MOUTH")) {
+  if (strand.kind === "OPENINGS" && out.men.length && !out.fills.some((f) => (f.manPosition != null || f.contributionId) && f.opening !== "MOUTH")) {
     out = { ...out, fills: [{ opening: "PUSSY", manPosition: out.men[0]!, fillingId: null }, ...out.fills] };
   }
   // Exposure × Details always hold a pair where the strand has a matrix — left alone, its default (2026-12-08)
@@ -153,7 +156,7 @@ export type ActRowLike = {
   participants: { contributionId: string; role: PhotoActRoleName; placeStepId: string | null; options: { optionId: string }[] }[];
   men: { position: number }[];
   options: { optionId: string }[];
-  fills: { opening: Opening; manPosition: number | null; fillingId: string | null; objectId?: string | null }[];
+  fills: { opening: Opening; manPosition: number | null; fillingId: string | null; objectId?: string | null; contributionId?: string | null }[];
   objectId?: string | null;
 };
 export function fromRow(row: ActRowLike): CardState {
@@ -181,7 +184,7 @@ export function fromRow(row: ActRowLike): CardState {
 export function stateKey(s: CardState): string {
   const sorted = <T>(o: Record<string, T>) => Object.keys(o).sort().map((k) => [k, o[k]] as const);
   const personOptions = sorted(s.personOptions).filter(([, v]) => (v as string[]).length).map(([k, v]) => [k, [...(v as string[])].sort()]);
-  const fills = s.fills.map((f) => `${f.opening}:${f.manPosition ?? ""}:${f.fillingId ?? ""}:${f.objectId ?? ""}`).sort();
+  const fills = s.fills.map((f) => `${f.opening}:${f.manPosition ?? ""}:${f.fillingId ?? ""}:${f.objectId ?? ""}:${f.contributionId ?? ""}`).sort();
   return JSON.stringify([s.women, s.men, sorted(s.sides), s.strandId, s.stepId, [...s.options].sort(), personOptions, sorted(s.places), fills, s.exposure, s.details, s.abuseOn && s.abuseStepId, s.dehumanising, s.mouthDeep, s.objectId ?? null]);
 }
 
@@ -219,6 +222,11 @@ export function applyPreset(cat: SpheresCatalog, s: CardState, pr: SpheresPreset
     if (ob) return [{ opening, manPosition: null, fillingId: null, objectId: ob.id }];
     const fl = cat.fillings.find((x) => x.name === f); return fl ? [{ opening, manPosition: null, fillingId: fl.id }] : [];
   });
+  // a strap-on: [opening, the woman's place in the order chosen, the object]
+  for (const [opening, wi, objName] of pl.strapOns ?? []) {
+    const c = s.women[wi], ob = cat.objects.find((x) => x.name === objName);
+    if (c && ob) fills.push({ opening, manPosition: null, fillingId: null, objectId: ob.id, contributionId: c });
+  }
   out = { ...out, options: [...options], sides, fills: strand.kind === "OPENINGS" ? fills : [], mouthDeep: pl.mouthDeep };
   if (pl.object !== undefined) out = { ...out, objectId: strand.objectPicker && pl.object ? (cat.objects.find((x) => x.name === pl.object)?.id ?? null) : null };
   if (pl.exposure !== undefined) out = { ...out, exposure: pl.exposure };
@@ -337,7 +345,7 @@ export const sampleWoman = (i: number) => `W${i + 1}`;
 /** The people a preset is recorded or shown with: enough for its roles, men and limits */
 export function presetSample(limits: PresetLimits, payload: SpheresPreset["payload"]): { women: number; men: number } {
   const menInFills = Math.max(0, ...payload.fills.map(([, f]) => (typeof f === "number" ? f + 1 : 0)));
-  let women = Math.max(1, limits.exactWomen ?? 0, limits.minWomen ?? 0, payload.roles.length);
+  let women = Math.max(1, limits.exactWomen ?? 0, limits.minWomen ?? 0, payload.roles.length, ...(payload.strapOns ?? []).map(([, wi]) => wi + 1));
   const men = Math.max(limits.minMen ?? 0, menInFills);
   if (limits.minOthers != null && women + men - 1 < limits.minOthers) women = limits.minOthers - men + 1;
   return { women: Math.min(women, 3), men: Math.min(men, 3) };
@@ -368,7 +376,12 @@ export function toPresetPayload(cat: SpheresCatalog, s: CardState): { strandId: 
     if (!same) for (const o of chosen) options.push([m.name, o.name]);
   }
   const roles = s.women.some((c) => s.sides[c]) ? s.women.map((c) => sideOf(cat, s, c)) : [];
-  const fills: [Opening, number | string][] = strand.kind !== "OPENINGS" ? [] : s.fills.flatMap((f): [Opening, number | string][] => {
+  const strapOns: [Opening, number, string][] = strand.kind !== "OPENINGS" ? [] : s.fills.flatMap((f): [Opening, number, string][] => {
+    const i = f.contributionId ? s.women.indexOf(f.contributionId) : -1;
+    const ob = cat.objects.find((x) => x.id === f.objectId);
+    return i >= 0 && ob ? [[f.opening, i, ob.name]] : [];
+  });
+  const fills: [Opening, number | string][] = strand.kind !== "OPENINGS" ? [] : s.fills.filter((f) => !f.contributionId).flatMap((f): [Opening, number | string][] => {
     if (f.manPosition != null) { const i = s.men.indexOf(f.manPosition); return i >= 0 ? [[f.opening, i]] : []; }
     const ob = f.objectId ? cat.objects.find((x) => x.id === f.objectId) : null;
     if (ob) return [[f.opening, ob.name]];
@@ -387,6 +400,7 @@ export function toPresetPayload(cat: SpheresCatalog, s: CardState): { strandId: 
     stepId: strand.kind === "OPENINGS" ? null : s.stepId,
     payload: {
       options, roles, fills, mouthDeep: strand.kind === "OPENINGS" && s.mouthDeep,
+      ...(strapOns.length && { strapOns }),
       ...(strand.objectPicker && { object: cat.objects.find((x) => x.id === s.objectId)?.name ?? null }),
       // what the card shows is what the preset sets: the matrix where the strand has one, the abuse frame (or none)
       ...(strand.matrix && { exposure: s.exposure, details: s.details }),

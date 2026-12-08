@@ -82,7 +82,7 @@ export async function getSphereValues(sessionIds: string[], db: Db = prisma): Pr
         participants: { include: { options: { select: { optionId: true } } } },
         men: { select: { position: true } },
         options: { select: { optionId: true } },
-        fills: { select: { opening: true, manPosition: true, fillingId: true, objectId: true } },
+        fills: { select: { opening: true, manPosition: true, fillingId: true, objectId: true, contributionId: true } },
         abuseStep: { select: { valueSelf: true, valueReceives: true } },
       },
       orderBy: { createdAt: "asc" },

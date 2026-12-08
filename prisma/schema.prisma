@@ -1509,6 +1509,8 @@ model SessionContribution {
   standingExtrasOff ContributionStandingExtraOff[]
   /// Her part in rated acts (ADR-0036 round 6)
   photoActRoles     PhotoActParticipant[]
+  /// Openings she fills with a strap-on (2026-12-08)
+  photoActFills     PhotoActFill[]
 
   @@unique([sessionId, personId, roleDefinitionId])
   @@index([resolvedAliasId])
@@ -2773,8 +2775,12 @@ model PhotoActFill {
   /// The object filling the opening (replaces fillingId, 2026-12-07)
   objectId    String?
   object      IntensityObject?  @relation(fields: [objectId], references: [id], onDelete: Restrict)
+  /// A woman of the act penetrating with the object — a strap-on (2026-12-08); she gives
+  contributionId String?
+  contribution   SessionContribution? @relation(fields: [contributionId], references: [id], onDelete: Cascade)
 
   @@index([photoActId])
+  @@index([contributionId])
 }
 
 enum TagDomain {

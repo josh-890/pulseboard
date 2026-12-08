@@ -40,7 +40,13 @@ const fmt = (v: number) => { const r = Math.round(v * 10) / 10; return Number.is
 export function SpheresPresetRecorder({ catalog: cat, strandId, preset, max, onClose }: SpheresPresetRecorderProps) {
   const { save } = useSpheresEdit();
   const start = useMemo(() => {
-    if (!preset) return sampleState(cat, { women: 1, men: 0 }, strandId);
+    if (!preset) {
+      // people that fit the strand: its least women and men; a missing other person is a man (2026-12-08)
+      const l = cat.strands.find((x) => x.id === strandId)?.limits;
+      const women = Math.max(1, l?.minWomen ?? 0);
+      const men = Math.max(l?.minMen ?? 0, (l?.minOthers ?? 0) - (women - 1), 0);
+      return sampleState(cat, { women: Math.min(women, 3), men: Math.min(men, 3) }, strandId);
+    }
     return applyPreset(cat, sampleState(cat, presetSample(preset.limits, preset.payload), preset.strandId, preset.stepId), preset);
   }, [cat, preset, strandId]);
   const [st, setSt] = useState<CardState>(start);

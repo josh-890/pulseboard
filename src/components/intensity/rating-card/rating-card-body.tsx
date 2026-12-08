@@ -200,12 +200,35 @@ export function RatingCardBody({ cat, st, update, labelOf, max, cap, isSuggestio
                 return <button key={n} type="button" aria-pressed={inIt} className={chip(inIt)} title={`M${n} in her ${o.toLowerCase()} · two men in one opening = same opening (+2, sphere Use)`}
                   onClick={() => update({ ...st, fills: inIt ? st.fills.filter((f) => !(f.opening === o && f.manPosition === n)) : [...st.fills.filter((f) => f.manPosition !== n), { opening: o, manPosition: n, fillingId: null }] })}>M{n}</button>;
               })}
+              {o !== "MOUTH" && st.women.length >= 2 && st.women.map((c) => {
+                // a woman of the act with a strap-on (2026-12-08): she gives; one woman always receives
+                const mine = fills.find((f) => f.contributionId === c);
+                const receivers = st.women.filter((w) => !st.fills.some((f) => f.contributionId === w));
+                const lastReceiver = !mine && receivers.length === 1 && receivers[0] === c;
+                const strapOn = cat.objects.find((x) => x.name === "Strap-on dildo") ?? cat.objects.find((x) => x.openings.includes(o));
+                return (
+                  <span key={c} className="inline-flex items-center gap-1">
+                    <button type="button" aria-pressed={!!mine} disabled={lastReceiver || (!mine && !strapOn)} className={chip(!!mine)}
+                      title={lastReceiver ? "One woman receives" : `${labelOf(c)} with a strap-on in her ${o.toLowerCase()} — she gives`}
+                      onClick={() => update({ ...st, fills: mine
+                        ? st.fills.filter((f) => f !== mine)
+                        : [...st.fills.filter((f) => f.contributionId !== c), { opening: o, manPosition: null, fillingId: null, objectId: strapOn!.id, contributionId: c }] })}>
+                      {labelOf(c)} · strap-on
+                    </button>
+                    {mine && (
+                      <ObjectPicker objects={cat.objects} groups={cat.objectGroups} scale={cat.objectScale} opening={o} label={`Strap-on of ${labelOf(c)}`}
+                        value={mine.objectId ?? null}
+                        onChange={(id) => id && update({ ...st, fills: st.fills.map((f) => (f === mine ? { ...f, objectId: id } : f)) })} />
+                    )}
+                  </span>
+                );
+              })}
               {o === "MOUTH"
                 ? <button type="button" aria-pressed={st.mouthDeep} className={chip(st.mouthDeep)} title="Into the throat, inside a multi-penetration +0.5" onClick={() => update({ ...st, mouthDeep: !st.mouthDeep })}>Deep +0.5</button>
                 : cat.objects.length
                 ? <ObjectPicker key={o} objects={cat.objects} groups={cat.objectGroups} scale={cat.objectScale} opening={o} label={`Object in her ${o.toLowerCase()}`}
-                    value={fills.find((x) => x.objectId)?.objectId ?? null}
-                    onChange={(id) => update({ ...st, fills: [...st.fills.filter((x) => !(x.opening === o && (x.fillingId || x.objectId))), ...(id ? [{ opening: o, manPosition: null, fillingId: null, objectId: id }] : [])] })} />
+                    value={fills.find((x) => x.objectId && !x.contributionId)?.objectId ?? null}
+                    onChange={(id) => update({ ...st, fills: [...st.fills.filter((x) => !(x.opening === o && !x.contributionId && (x.fillingId || x.objectId))), ...(id ? [{ opening: o, manPosition: null, fillingId: null, objectId: id }] : [])] })} />
                 : cat.fillings.map((f) => {
                   const inIt = fills.some((x) => x.fillingId === f.id);
                   return <button key={f.id} type="button" aria-pressed={inIt} className={chip(inIt)} title={`${f.name} in her ${o.toLowerCase()} — load ${sgn(f.loadPoints)}`}

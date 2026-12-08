@@ -71,6 +71,8 @@ export type PresetPayload = {
   places?: (string | null)[];
   /** The object by name (strands whose means is an object); null = none */
   object?: string | null;
+  /** A woman with a strap-on (2026-12-08): [opening, her place in the order chosen, the object by name] */
+  strapOns?: [Opening, number, string][];
 };
 
 export function parsePresetPayload(raw: unknown): PresetPayload {
@@ -90,5 +92,8 @@ export function parsePresetPayload(raw: unknown): PresetPayload {
     }),
     ...(Array.isArray(p.places) && { places: p.places.map((x) => (typeof x === "string" ? x : null)) }),
     ...(p.object !== undefined && { object: typeof p.object === "string" ? p.object : null }),
+    ...(Array.isArray(p.strapOns) && {
+      strapOns: p.strapOns.filter((x): x is [Opening, number, string] => Array.isArray(x) && (OPENINGS as readonly unknown[]).includes(x[0]) && Number.isInteger(x[1]) && typeof x[2] === "string"),
+    }),
   };
 }

@@ -153,6 +153,26 @@ describe("a photo act", () => {
     await deletePhotoAct(act.id);
   });
 
+  it("a strap-on: one woman receives, the woman with it gives — Penetration · Gives (2026-12-08)", async () => {
+    const { getSphereValues } = await import("@/lib/services/photo-act-value-service");
+    const pen = strand("Penetration");
+    const strapOn = await prisma.intensityObject.findFirst({ where: { name: "Strap-on dildo" }, select: { id: true } });
+    if (!strapOn || pen.steps[0]?.valueGives == null) return; // the catalogue without objects or a giver value
+    const base = { sessionId: ids.session!, mediaItemId: null, strandId: pen.id, stepId: null, men: [] as number[], optionIds: [] as string[] };
+    // a giver without a strap-on, two receivers: refused
+    await expect(createPhotoAct({ ...base, participants: [{ contributionId: ids.cAda!, role: "RECEIVES" }, { contributionId: ids.cBel!, role: "GIVES" }], fills: [] })).rejects.toThrow(PhotoActError);
+    const act = await createPhotoAct({
+      ...base,
+      participants: [{ contributionId: ids.cAda!, role: "RECEIVES" }, { contributionId: ids.cBel!, role: "GIVES" }],
+      fills: [{ opening: "PUSSY", contributionId: ids.cBel!, objectId: strapOn.id }],
+    });
+    const rows = (await getSphereValues([ids.session!])).get(ids.session!)!;
+    const valueOf = (c: string) => rows.find((r) => r.contributionId === c)!.acts.find((a) => a.photoActId === act.id)!.value;
+    expect(valueOf(ids.cBel!)).toBe(pen.steps[0]!.valueGives); // the giver: her value, no loads
+    expect(valueOf(ids.cAda!)).toBeGreaterThanOrEqual(pen.steps[0]!.valueReceives!); // the receiver: base + the strap-on's load
+    await deletePhotoAct(act.id);
+  });
+
   it("the card holds the pair too: a new card starts on the default, a pair left alone follows a new strand", async () => {
     const { sampleState, toStrand } = await import("@/components/intensity/rating-card/rating-card-model");
     const show = strand("Showing herself"), open = strand("Openings");

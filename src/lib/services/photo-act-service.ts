@@ -19,7 +19,8 @@ export type PhotoActInput = {
   /** M-positions of the men in this act */
   men: number[];
   optionIds: string[];
-  fills?: { opening: Opening; manPosition?: number | null; fillingId?: string | null; objectId?: string | null }[];
+  /** contributionId: a woman of the act penetrating with the object — a strap-on (2026-12-08) */
+  fills?: { opening: Opening; manPosition?: number | null; fillingId?: string | null; objectId?: string | null; contributionId?: string | null }[];
   /** The object used, on a strand whose means is a catalogue object */
   objectId?: string | null;
   exposure?: number | null;
@@ -66,7 +67,13 @@ async function validate(db: Prisma.TransactionClient, input: PhotoActInput) {
   let step = null as (typeof strand.steps)[number] | null;
   if (strand.kind === "OPENINGS") {
     if (input.stepId) step = strand.steps.find((s) => s.id === input.stepId) ?? fail("The step is not of this strand");
-    if (input.participants.some((p) => p.role !== "RECEIVES")) fail("In a penetration she receives");
+    // one receives; a woman who gives penetrates with a strap-on (2026-12-08)
+    const strapOn = new Set((input.fills ?? []).flatMap((f) => (f.contributionId ? [f.contributionId] : [])));
+    if (input.participants.filter((p) => p.role === "RECEIVES").length !== 1) fail("In a penetration one woman receives");
+    for (const p of input.participants) {
+      if (p.role === "GIVES" && !strapOn.has(p.contributionId)) fail("A woman who gives fills an opening with a strap-on");
+      if (p.role !== "RECEIVES" && p.role !== "GIVES") fail("In a penetration she receives or gives");
+    }
   } else {
     if (!input.stepId) fail("Choose a step");
     step = strand.steps.find((s) => s.id === input.stepId) ?? fail("The step is not of this strand");
@@ -103,12 +110,17 @@ async function validate(db: Prisma.TransactionClient, input: PhotoActInput) {
   if (strand.kind === "OPENINGS") {
     for (const f of fills) {
       if (!(OPENINGS as readonly string[]).includes(f.opening)) fail("Unknown opening");
-      const things = [f.manPosition != null, f.fillingId != null, f.objectId != null].filter(Boolean).length;
-      if (things !== 1) fail("An opening is filled by a man or an object");
+      if (f.contributionId != null) {
+        if (!f.objectId || f.manPosition != null || f.fillingId != null) fail("A woman fills an opening with an object (a strap-on)");
+        if (!input.participants.some((p) => p.contributionId === f.contributionId && p.role === "GIVES")) fail("The woman with the strap-on gives");
+      } else {
+        const things = [f.manPosition != null, f.fillingId != null, f.objectId != null].filter(Boolean).length;
+        if (things !== 1) fail("An opening is filled by a man or an object");
+      }
       if (f.manPosition != null && !input.men.includes(f.manPosition)) fail(`M${f.manPosition} is not in the act`);
       if ((f.fillingId != null || f.objectId != null) && f.opening === "MOUTH") fail("The mouth takes a man");
     }
-    if (!fills.some((f) => f.manPosition != null && f.opening !== "MOUTH")) fail("A man in her pussy or anus");
+    if (!fills.some((f) => (f.manPosition != null || f.contributionId != null) && f.opening !== "MOUTH")) fail("A partner in her pussy or anus");
     const fillingIds = [...new Set(fills.flatMap((f) => (f.fillingId ? [f.fillingId] : [])))];
     if (fillingIds.length && (await db.intensityFilling.count({ where: { id: { in: fillingIds } } })) !== fillingIds.length) fail("Unknown filling");
   }
@@ -142,7 +154,7 @@ function children(input: PhotoActInput) {
     },
     men: { create: input.men.map((position) => ({ position })) },
     options: { create: input.optionIds.map((optionId) => ({ optionId })) },
-    fills: { create: (input.fills ?? []).map((f) => ({ opening: f.opening, manPosition: f.manPosition ?? null, fillingId: f.fillingId ?? null, objectId: f.objectId ?? null })) },
+    fills: { create: (input.fills ?? []).map((f) => ({ opening: f.opening, manPosition: f.manPosition ?? null, fillingId: f.fillingId ?? null, objectId: f.objectId ?? null, contributionId: f.contributionId ?? null })) },
   };
 }
 
@@ -166,7 +178,7 @@ const INCLUDE = {
   participants: { include: { options: { select: { optionId: true } } } },
   men: { select: { position: true }, orderBy: { position: "asc" } },
   options: { select: { optionId: true } },
-  fills: { select: { opening: true, manPosition: true, fillingId: true, objectId: true } },
+  fills: { select: { opening: true, manPosition: true, fillingId: true, objectId: true, contributionId: true } },
 } satisfies Prisma.PhotoActInclude;
 
 export type PhotoActRow = Prisma.PhotoActGetPayload<{ include: typeof INCLUDE }>;

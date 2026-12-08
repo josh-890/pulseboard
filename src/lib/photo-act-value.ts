@@ -60,7 +60,8 @@ export type ValueAct = {
   /** M-positions of the men in the act */
   men: number[];
   optionIds: string[];
-  fills: { opening: Opening; manPosition: number | null; fillingId: string | null; objectId?: string | null }[];
+  /** What fills each opening: a man, an object — or a woman of the act with an object (a strap-on, 2026-12-08) */
+  fills: { opening: Opening; manPosition: number | null; fillingId: string | null; objectId?: string | null; contributionId?: string | null }[];
   /** The object used (strands with objectPicker) */
   objectId?: string | null;
   exposure: number | null;
@@ -141,10 +142,19 @@ export function photoActValue(
   if (strand.kind === "OPENINGS") {
     // Every opening carries what fills it
     const fillsOf = (o: Opening) => act.fills.filter((f) => f.opening === o);
-    const lowerMen = [...fillsOf("PUSSY"), ...fillsOf("ANUS")].filter((f) => f.manPosition != null);
+    // a partner: a man, or a woman of the act with a strap-on
+    const isPartner = (f: ValueAct["fills"][number]) => f.manPosition != null || f.contributionId != null;
+    const lowerPartners = [...fillsOf("PUSSY"), ...fillsOf("ANUS")].filter(isPartner);
     step = act.stepId ? (strand.steps.find((s) => s.id === act.stepId) ?? null) : (strand.steps[0] ?? null);
+    if (who.role === "GIVES") {
+      // she penetrates with a strap-on: her own value, none of the loads (2026-12-08)
+      const give = step?.valueGives ?? null;
+      if (give == null || !lowerPartners.length) return { value: 0, parts: ["no value for the one who gives"], valid: false };
+      lv = give;
+      parts.push(`${step!.code} ${step!.name} gives ${fmt(give)}`);
+    } else {
     const base = step?.valueReceives ?? null;
-    if (!lowerMen.length || base == null) return { value: 0, parts: ["no man in pussy or anus"], valid: false };
+    if (!lowerPartners.length || base == null) return { value: 0, parts: ["no partner in pussy or anus"], valid: false };
     lv = base;
     parts.push(`${step!.code} ${step!.name} ${fmt(base)}`);
     if (fillsOf("ANUS").length) {
@@ -152,17 +162,18 @@ export function photoActValue(
       if (p) { lv += p; parts.push(`Anus ${sgn(p)}`); }
     }
     for (const o of ["PUSSY", "ANUS"] as const) {
-      const men = fillsOf(o).filter((f) => f.manPosition != null).length;
-      if (men >= 2) { const p = SAME_OPENING_POINTS * (men - 1); lv += p; parts.push(`same opening (${o.toLowerCase()}) ${sgn(p)}`); }
+      const partners = fillsOf(o).filter(isPartner).length;
+      if (partners >= 2) { const p = SAME_OPENING_POINTS * (partners - 1); lv += p; parts.push(`same opening (${o.toLowerCase()}) ${sgn(p)}`); }
       for (const f of fillsOf(o)) {
         if (f.objectId && ctx.objectInOpening) { const l = ctx.objectInOpening(f.objectId, o); lv += l.points; parts.push(`${l.label} in the ${o.toLowerCase()} ${sgn(l.points)}`); }
         else if (f.fillingId) { const p = ctx.fillingPoints(f.fillingId); lv += p; parts.push(`filling in the ${o.toLowerCase()} ${sgn(p)}`); }
       }
     }
-    const menIn = new Set(act.fills.flatMap((f) => (f.manPosition != null ? [f.manPosition] : [])));
-    const sev = severalPoints(menIn.size);
-    if (sev) { lv += sev; parts.push(`several (${menIn.size}) ${sgn(sev)}`); }
+    const partnersIn = new Set(act.fills.flatMap((f) => (f.manPosition != null ? [`m${f.manPosition}`] : f.contributionId ? [`w${f.contributionId}`] : [])));
+    const sev = severalPoints(partnersIn.size);
+    if (sev) { lv += sev; parts.push(`several (${partnersIn.size}) ${sgn(sev)}`); }
     if (act.mouthDeep && fillsOf("MOUTH").some((f) => f.manPosition != null)) { lv += MOUTH_DEEP_POINTS; parts.push(`deep mouth ${sgn(MOUTH_DEEP_POINTS)}`); }
+    }
   } else {
     const stepId = strand.kind === "PLACES" && who.placeStepId ? who.placeStepId : act.stepId;
     step = strand.steps.find((s) => s.id === stepId) ?? null;
