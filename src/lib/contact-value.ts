@@ -1,0 +1,163 @@
+// The contact model's value (2026-12-09): what the sentences of an act — who · action · where (person + site) · with
+// what — add to a woman's value on top of the step. Pure. For each of her sites the strongest contact counts (site ×
+// action points, its extras, and what fills an opening by its object load); what she does to others counts by the
+// giver's points; connections come from a table: another partner / object in the same opening, openings at once or
+// several partners at once (the higher of the two — they never stack), in turn.
+import type { Opening } from "@/lib/intensity-spheres";
+
+export type PersonRef = { woman: string } | { man: number };
+export type ContactLike = {
+  actor: PersonRef;
+  target: PersonRef;
+  siteId: string;
+  actionId: string;
+  objectId?: string | null;
+  instrument?: string | null;
+  extraOptionIds: string[];
+};
+
+export type ConnectionBonus = {
+  /** Each further partner (penis, hand, strap-on) in the same opening */
+  sameOpeningPartner: number;
+  /** Each further thing of her own in the same opening */
+  sameOpeningObject: number;
+  /** [openings filled at once, points] — the highest row reached */
+  openings: [number, number][];
+  /** [partners at once, points] — the highest row reached */
+  several: [number, number][];
+  inTurn: number;
+};
+export const DEFAULT_CONNECTION_BONUS: ConnectionBonus = {
+  sameOpeningPartner: 2, sameOpeningObject: 0.5, openings: [[2, 1], [3, 2]], several: [[2, 1], [3, 1.5], [5, 2]], inTurn: 0.5,
+};
+export const CONNECTION_BONUS_KEY = "intensity-connection-bonus";
+
+export function parseConnectionBonus(raw: string | null | undefined): ConnectionBonus {
+  try {
+    const p = JSON.parse(raw ?? "") as Partial<ConnectionBonus>;
+    const d = DEFAULT_CONNECTION_BONUS;
+    const rows = (x: unknown, fb: [number, number][]) =>
+      Array.isArray(x) && x.every((r) => Array.isArray(r) && r.length === 2 && r.every((v) => typeof v === "number")) ? (x as [number, number][]) : fb;
+    const n = (x: unknown, fb: number) => (typeof x === "number" && Number.isFinite(x) ? x : fb);
+    return {
+      sameOpeningPartner: n(p.sameOpeningPartner, d.sameOpeningPartner), sameOpeningObject: n(p.sameOpeningObject, d.sameOpeningObject),
+      openings: rows(p.openings, d.openings), several: rows(p.several, d.several), inTurn: n(p.inTurn, d.inTurn),
+    };
+  } catch {
+    return DEFAULT_CONNECTION_BONUS;
+  }
+}
+
+export type ContactCatalog = {
+  sites: Map<string, { name: string; opening: Opening | null }>;
+  actions: Map<string, { name: string; fills: boolean }>;
+  /** `${siteId}|${actionId}` */
+  siteActions: Map<string, { points: number; pointsGiver: number | null }>;
+  extraOptions: Map<string, { name: string; points: number; pointsGiver: number | null }>;
+  /** An object in an opening → its load points and a short label */
+  objectLoad: (objectId: string, opening: Opening) => { points: number; label: string };
+  objectName: (objectId: string) => string;
+  bonus: ConnectionBonus;
+};
+
+const fmt = (v: number) => { const r = Math.round(v * 10) / 10; return Number.isInteger(r) ? String(r) : r.toFixed(1); };
+const sgn = (v: number) => (v > 0 ? `+${fmt(v)}` : v < 0 ? `−${fmt(-v)}` : "±0");
+const isHer = (p: PersonRef, w: string) => "woman" in p && p.woman === w;
+const sameRef = (a: PersonRef, b: PersonRef) => ("woman" in a && "woman" in b && a.woman === b.woman) || ("man" in a && "man" in b && a.man === b.man);
+const refKey = (p: PersonRef) => ("woman" in p ? `w:${p.woman}` : `m:${p.man}`);
+const tableValue = (rows: [number, number][], n: number) => rows.filter(([at]) => n >= at).reduce((best, [, v]) => Math.max(best, v), 0);
+
+/** What the contacts add for this woman: her sites (strongest each), what she does to others, the connections */
+export function contactValue(contacts: ContactLike[], woman: string, cat: ContactCatalog, inTurn: number | null = null): { points: number; parts: string[] } {
+  const parts: string[] = [];
+  let points = 0;
+  const label = (c: ContactLike) => {
+    const site = cat.sites.get(c.siteId)?.name ?? "?", action = cat.actions.get(c.actionId)?.name ?? "?";
+    const by = "woman" in c.actor ? (c.actor.woman === woman ? "herself" : "a woman") : `M${c.actor.man}`;
+    const what = c.objectId ? cat.objectName(c.objectId) : (c.instrument ?? "");
+    return `${site} ${action} · ${by}${what ? ` · ${what}` : ""}`;
+  };
+
+  // what happens at her sites — the strongest per site
+  const best = new Map<string, { score: number; line: string }>();
+  for (const c of contacts) {
+    if (!isHer(c.target, woman)) continue;
+    const sa = cat.siteActions.get(`${c.siteId}|${c.actionId}`);
+    if (!sa) continue; // not possible at this site
+    let score = sa.points;
+    const bits: string[] = [];
+    for (const id of c.extraOptionIds) {
+      const o = cat.extraOptions.get(id);
+      if (o && o.points) { score += o.points; bits.push(`${o.name} ${sgn(o.points)}`); }
+    }
+    const opening = cat.sites.get(c.siteId)?.opening ?? null;
+    if (cat.actions.get(c.actionId)?.fills && c.objectId && opening) {
+      const l = cat.objectLoad(c.objectId, opening);
+      if (l.points) { score += l.points; bits.push(`${l.label} ${sgn(l.points)}`); }
+    }
+    const line = `${label(c)} ${sgn(score)}${bits.length ? ` (${[`site ${sgn(sa.points)}`, ...bits].join(", ")})` : ""}`;
+    const had = best.get(c.siteId);
+    if (!had || score > had.score) best.set(c.siteId, { score, line });
+  }
+  for (const b of best.values()) { points += b.score; parts.push(b.line); }
+
+  // what she does to others — the strongest per (person, site), by the giver's points
+  const given = new Map<string, { score: number; line: string }>();
+  for (const c of contacts) {
+    if (!isHer(c.actor, woman) || sameRef(c.actor, c.target)) continue;
+    const sa = cat.siteActions.get(`${c.siteId}|${c.actionId}`);
+    if (!sa) continue;
+    let score = sa.pointsGiver ?? 0;
+    for (const id of c.extraOptionIds) score += cat.extraOptions.get(id)?.pointsGiver ?? 0;
+    const key = `${refKey(c.target)}|${c.siteId}`;
+    const had = given.get(key);
+    if (!had || score > had.score) given.set(key, { score, line: `gives: ${label(c)} ${sgn(score)}` });
+  }
+  for (const g of given.values()) { if (g.score) { points += g.score; parts.push(g.line); } }
+
+  // connections at her openings
+  const fillsAt = new Map<string, ContactLike[]>();
+  for (const c of contacts) {
+    if (!isHer(c.target, woman) || !cat.actions.get(c.actionId)?.fills || !cat.sites.get(c.siteId)?.opening) continue;
+    fillsAt.set(c.siteId, [...(fillsAt.get(c.siteId) ?? []), c]);
+  }
+  for (const [siteId, fills] of fillsAt) {
+    if (fills.length < 2) continue;
+    const partners = fills.filter((f) => !isHer(f.actor, woman)).length;
+    const own = fills.length - partners;
+    // the first counts as the act itself; each further one adds
+    const extraPartners = Math.max(0, partners - 1);
+    const extraOwn = partners > 0 ? own : Math.max(0, own - 1);
+    const p = extraPartners * cat.bonus.sameOpeningPartner + extraOwn * cat.bonus.sameOpeningObject;
+    if (p) { points += p; parts.push(`same opening (${cat.sites.get(siteId)?.name}) ${sgn(p)}`); }
+  }
+  const openings = tableValue(cat.bonus.openings, fillsAt.size);
+  const partnersAtOnce = new Set(contacts.filter((c) => isHer(c.target, woman) && !isHer(c.actor, woman)).map((c) => refKey(c.actor))).size;
+  const several = tableValue(cat.bonus.several, partnersAtOnce);
+  // openings at once and several at once never stack: the higher counts
+  if (openings || several) {
+    const p = Math.max(openings, several);
+    points += p;
+    parts.push(openings >= several ? `${fillsAt.size} openings at once ${sgn(p)}` : `several (${partnersAtOnce}) ${sgn(p)}`);
+  }
+  if (inTurn != null && inTurn >= 2 && cat.bonus.inTurn) { points += cat.bonus.inTurn; parts.push(`in turn (${inTurn}) ${sgn(cat.bonus.inTurn)}`); }
+
+  return { points: Math.round(points * 10) / 10, parts };
+}
+
+/** The engine's catalogue from the loaded catalogue data and an object-load function */
+export function contactCatalogOf(
+  data: { sites: { id: string; name: string; opening: Opening | null }[]; actions: { id: string; name: string; fills: boolean; extraGroups: { options: { id: string; name: string; points: number; pointsGiver: number | null }[] }[] }[]; siteActions: { siteId: string; actionId: string; points: number; pointsGiver: number | null }[]; bonus: ConnectionBonus },
+  objectLoad: ContactCatalog["objectLoad"],
+  objectName: ContactCatalog["objectName"],
+): ContactCatalog {
+  return {
+    sites: new Map(data.sites.map((x) => [x.id, { name: x.name, opening: x.opening }])),
+    actions: new Map(data.actions.map((a) => [a.id, { name: a.name, fills: a.fills }])),
+    siteActions: new Map(data.siteActions.map((x) => [`${x.siteId}|${x.actionId}`, { points: x.points, pointsGiver: x.pointsGiver }])),
+    extraOptions: new Map(data.actions.flatMap((a) => a.extraGroups.flatMap((g) => g.options.map((o) => [o.id, { name: o.name, points: o.points, pointsGiver: o.pointsGiver }] as const)))),
+    objectLoad,
+    objectName,
+    bonus: data.bonus,
+  };
+}

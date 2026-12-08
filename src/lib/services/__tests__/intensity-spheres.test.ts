@@ -70,6 +70,16 @@ describe("the seeded catalogue", () => {
     expect(cat.presets.find((p) => p.name === "Spitroast")).toMatchObject({ payload: { fills: [["PUSSY", 0], ["MOUTH", 1]], roles: ["RECEIVES"] }, limits: { minMen: 2, exactWomen: 1 } });
   });
 
+  it("loads the contact model's catalogue (2026-12-09)", () => {
+    const k = cat.contacts;
+    expect(k.sites.find((x) => x.name === "Anus")).toMatchObject({ opening: "ANUS", owner: "WOMAN" });
+    const insert = k.actions.find((a) => a.name === "insert")!;
+    expect(insert.fills).toBe(true);
+    expect(k.siteActions.find((x) => x.siteId === k.sites.find((s) => s.name === "Anus")!.id && x.actionId === insert.id)).toMatchObject({ points: 1, pointsGiver: 0.5 });
+    expect(insert.extraGroups.map((g) => g.name)).toEqual(expect.arrayContaining(["Depth", "Depth · mouth", "Pace", "Condom"]));
+    expect(k.bonus.sameOpeningPartner).toBe(2);
+  });
+
   it("the pure rules", () => {
     expect([1, 2, 3, 4, 5, 8].map(severalPoints)).toEqual([0, 1, 1.5, 1.5, 2, 2]);
     expect(stepValueFor(step("Oral", "Or"), "BOTH")).toBe(5.5);

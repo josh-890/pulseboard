@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db";
 import { parsePresetPayload, type Opening, type PresetPayload, type Sphere } from "@/lib/intensity-spheres";
 import { parseConditions, type ModifierCondition } from "@/lib/modifier-conditions";
+import { CONNECTION_BONUS_KEY, parseConnectionBonus, type ConnectionBonus } from "@/lib/contact-value";
 import { getObjectTitleExamples } from "@/lib/services/intensity-object-example-service";
 import { OBJECT_SCALE_KEY, parseObjectScale, type ObjectKind, type ObjectScale } from "@/lib/intensity-objects";
 
@@ -98,6 +99,19 @@ export type SpheresPreset = {
   payload: PresetPayload;
   limits: { minMen: number | null; minWomen: number | null; exactWomen: number | null; minOthers: number | null; maxOthers: number | null };
 };
+/** The contact model's catalogue (2026-12-09): sites, actions, which action a site takes, the actions' extras */
+export type ContactSite = { id: string; name: string; owner: "WOMAN" | "MAN" | "BOTH"; opening: Opening | null; area: string; description: string | null };
+export type ContactAction = {
+  id: string; name: string; description: string | null; fills: boolean; instruments: string[];
+  extraGroups: { id: string; name: string; siteIds: string[]; withWhat: string[]; options: { id: string; name: string; points: number; pointsGiver: number | null }[] }[];
+};
+export type ContactCatalogData = {
+  sites: ContactSite[];
+  actions: ContactAction[];
+  siteActions: { siteId: string; actionId: string; points: number; pointsGiver: number | null }[];
+  bonus: ConnectionBonus;
+};
+
 export type SpheresCatalog = {
   strands: SpheresStrand[];
   fillings: { id: string; name: string; loadPoints: number }[];
@@ -106,6 +120,7 @@ export type SpheresCatalog = {
   objects: SpheresObject[];
   objectGroups: SpheresObjectGroup[];
   objectScale: ObjectScale;
+  contacts: ContactCatalogData;
 };
 
 function asMatrix(raw: unknown): number[][] | null {
@@ -114,7 +129,7 @@ function asMatrix(raw: unknown): number[][] | null {
 }
 
 export async function getSpheresCatalog(): Promise<SpheresCatalog> {
-  const [strands, fillings, presets, boundaries, objects, objectGroups, scaleRow, pictures] = await Promise.all([
+  const [strands, fillings, presets, boundaries, objects, objectGroups, scaleRow, pictures, sites, actions, siteActions, bonusRow] = await Promise.all([
     prisma.intensityStrand.findMany({
       orderBy: { sortOrder: "asc" },
       include: {
@@ -129,6 +144,13 @@ export async function getSpheresCatalog(): Promise<SpheresCatalog> {
     prisma.intensityObjectGroup.findMany({ orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true, sortOrder: true, parentId: true } }),
     prisma.setting.findUnique({ where: { key: OBJECT_SCALE_KEY } }),
     getObjectTitleExamples(),
+    prisma.intensitySite.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, name: true, owner: true, opening: true, area: true, description: true } }),
+    prisma.intensityAction.findMany({
+      orderBy: { sortOrder: "asc" },
+      include: { extraGroups: { orderBy: { sortOrder: "asc" }, include: { options: { orderBy: { sortOrder: "asc" }, select: { id: true, name: true, points: true, pointsGiver: true } } } } },
+    }),
+    prisma.intensitySiteAction.findMany({ select: { siteId: true, actionId: true, points: true, pointsGiver: true } }),
+    prisma.setting.findUnique({ where: { key: CONNECTION_BONUS_KEY } }),
   ]);
   return {
     strands: strands.map((s) => ({
@@ -197,5 +219,14 @@ export async function getSpheresCatalog(): Promise<SpheresCatalog> {
     objects: objects.map(({ _count, createdAt: _c, ...o }) => ({ ...o, uses: _count.acts + _count.fills, picture: pictures[o.id] ?? null })),
     objectGroups,
     objectScale: parseObjectScale(scaleRow?.value),
+    contacts: {
+      sites,
+      actions: actions.map((a) => ({
+        id: a.id, name: a.name, description: a.description, fills: a.fills, instruments: a.instruments,
+        extraGroups: a.extraGroups.map((g) => ({ id: g.id, name: g.name, siteIds: g.siteIds, withWhat: g.withWhat, options: g.options })),
+      })),
+      siteActions,
+      bonus: parseConnectionBonus(bonusRow?.value),
+    },
   };
 }

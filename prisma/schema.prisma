@@ -2416,6 +2416,114 @@ enum PhotoActOpening {
   MOUTH
 }
 
+// ── The contact model (2026-12-09): who · action · where (person + site) · with what ──────────────────────────────
+enum IntensitySiteOwner {
+  WOMAN
+  MAN
+  BOTH
+}
+
+/// A place on a body a contact happens at: an opening, the intimate area, the body
+model IntensitySite {
+  id          String                @id @default(cuid())
+  name        String                @unique
+  owner       IntensitySiteOwner    @default(WOMAN)
+  /// An opening reads the object load (BI) of what fills it, by this table
+  opening     PhotoActOpening?
+  /// "Openings" · "Intimate" · "Body"
+  area        String                @default("Body")
+  description String?
+  sortOrder   Int                   @default(0)
+  actions     IntensitySiteAction[]
+  contacts    PhotoActContact[]
+  createdAt   DateTime              @default(now())
+}
+
+/// What happens at a site: show, spread, touch, lick, insert, clamp …
+model IntensityAction {
+  id          String                      @id @default(cuid())
+  name        String                      @unique
+  description String?
+  /// It fills an opening: its object's load counts, and it counts for same opening / openings at once
+  fills       Boolean                     @default(false)
+  /// What it is done with, when that is not a catalogue object (clamps, tongue …); empty = objects
+  instruments String[]                    @default([])
+  sortOrder   Int                         @default(0)
+  sites       IntensitySiteAction[]
+  extraGroups IntensityActionExtraGroup[]
+  contacts    PhotoActContact[]
+  createdAt   DateTime                    @default(now())
+}
+
+/// The concept model: which action a site takes, and its points (for the one at whose site it happens; the giver)
+model IntensitySiteAction {
+  siteId      String
+  site        IntensitySite   @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  actionId    String
+  action      IntensityAction @relation(fields: [actionId], references: [id], onDelete: Cascade)
+  points      Float           @default(0)
+  /// For the one who acts on it; null = nothing
+  pointsGiver Float?
+
+  @@id([siteId, actionId])
+}
+
+/// An extra of an action (Depth, Loaded, Substance …) — one option at a time
+model IntensityActionExtraGroup {
+  id        String                       @id @default(cuid())
+  actionId  String
+  action    IntensityAction              @relation(fields: [actionId], references: [id], onDelete: Cascade)
+  name      String
+  /// Offered only at these sites; empty = every site of the action
+  siteIds   String[]                     @default([])
+  /// Offered only with these instruments / objects by name (Condom ← Penis); empty = always
+  withWhat  String[]                     @default([])
+  sortOrder Int                          @default(0)
+  options   IntensityActionExtraOption[]
+
+  @@unique([actionId, name])
+}
+
+model IntensityActionExtraOption {
+  id          String                    @id @default(cuid())
+  groupId     String
+  group       IntensityActionExtraGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  name        String
+  /// For the one at whose site it happens
+  points      Float                     @default(0)
+  /// For the one who acts; null = nothing
+  pointsGiver Float?
+  sortOrder   Int                       @default(0)
+
+  @@unique([groupId, name])
+}
+
+/// A sentence of a photo act: who · action · where (whose site) · with what (+ extras)
+model PhotoActContact {
+  id                   String           @id @default(cuid())
+  photoActId           String
+  photoAct             PhotoAct         @relation(fields: [photoActId], references: [id], onDelete: Cascade)
+  /// Who acts: a woman of the act, or a man by M-position
+  actorContributionId  String?
+  actorManPosition     Int?
+  /// Whose site: a woman of the act, or a man by M-position
+  targetContributionId String?
+  targetManPosition    Int?
+  siteId               String
+  site                 IntensitySite    @relation(fields: [siteId], references: [id], onDelete: Restrict)
+  actionId             String
+  action               IntensityAction  @relation(fields: [actionId], references: [id], onDelete: Restrict)
+  /// With what: a catalogue object (insert), or one of the action's instruments
+  objectId             String?
+  object               IntensityObject? @relation(fields: [objectId], references: [id], onDelete: Restrict)
+  instrument           String?
+  /// Chosen extra options (IntensityActionExtraOption ids)
+  extraOptionIds       String[]         @default([])
+  sortOrder            Int              @default(0)
+
+  @@index([photoActId])
+}
+
 /// A base within a sphere whose difference is certain to see
 model IntensityStrand {
   id              String                @id @default(cuid())
@@ -2442,6 +2550,8 @@ model IntensityStrand {
   photoActs       PhotoAct[]
   /// The means is an object of the object catalogue (Openings, Stimulation) — 2026-12-07
   objectPicker    Boolean               @default(false)
+  /// The strand reads contacts — who · action · where · with what — instead of Region / objects / fills (2026-12-09)
+  usesContacts    Boolean               @default(false)
   /// A filled anus (Penetration) — replaces the fixed +1.5; null = 1.5
   anusPoints      Float?
   createdAt       DateTime              @default(now())
@@ -2618,6 +2728,7 @@ model IntensityObject {
   acts       PhotoAct[]
   fills      PhotoActFill[]
   examples   IntensityObjectExample[]
+  contacts   PhotoActContact[]
   createdAt  DateTime              @default(now())
 }
 
@@ -2697,6 +2808,9 @@ model PhotoAct {
   dehumanising    Boolean                     @default(false)
   /// A deep mouth inside a multi-penetration
   mouthDeep       Boolean                     @default(false)
+  /// Several partners one after another: how many (null = no) — the contact model's act switch (2026-12-09)
+  inTurn          Int?
+  contacts        PhotoActContact[]
   isAnchor        Boolean                     @default(false)
   participants    PhotoActParticipant[]
   men             PhotoActMan[]
