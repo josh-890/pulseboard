@@ -2,7 +2,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/db";
 import { createPhotoAct, updatePhotoAct } from "@/lib/services/photo-act-service";
 import { createModifier, createStep, createStrand, updateStrand } from "@/lib/services/intensity-spheres-editor-service";
-import { createObject, deleteObject, getObjectUsage, updateObject } from "@/lib/services/intensity-objects-service";
+import {
+  createObject, createObjectGroup, deleteObject, deleteObjectGroup, getObjectUsage, moveObjectGroup, moveObjectsToGroup, setObjectGroupParent, updateObject,
+} from "@/lib/services/intensity-objects-service";
 
 // The object catalogue (2026-12-07) on its own strand and objects: an act carries an object whose load counts by
 // the region; changing the object's diameter moves the value; a delete moves its acts and presets first.
@@ -36,6 +38,8 @@ afterAll(async () => {
   await prisma.intensityPreset.deleteMany({ where: { name: { startsWith: RUN } } });
   await prisma.intensityStrand.deleteMany({ where: { name: { startsWith: RUN } } });
   await prisma.intensityObject.deleteMany({ where: { name: { startsWith: RUN } } });
+  await prisma.intensityObjectGroup.updateMany({ where: { name: { startsWith: RUN } }, data: { parentId: null } });
+  await prisma.intensityObjectGroup.deleteMany({ where: { name: { startsWith: RUN } } });
   await prisma.sessionContribution.deleteMany({ where: { sessionId: ids.session } });
   await prisma.session.deleteMany({ where: { id: ids.session } });
   await prisma.person.deleteMany({ where: { id: ids.ada } });
@@ -84,5 +88,41 @@ describe("objects", () => {
     expect(await value()).toBe(3); // 2 cm vaginal: BI 1 → 0
     const p = await prisma.intensityPreset.findUniqueOrThrow({ where: { name: `${RUN} preset` } });
     expect((p.payload as { object: string }).object).toBe(`${RUN} other`);
+  });
+});
+
+describe("object groups as a tree (2026-12-08)", () => {
+  const parentOf = async (id: string) => (await prisma.intensityObjectGroup.findUniqueOrThrow({ where: { id } })).parentId;
+  it("nests up to three levels, re-hangs, reorders among siblings, moves objects, and a delete moves its content up", async () => {
+    const top = (await createObjectGroup(`${RUN} everyday`)).id;
+    const mid = (await createObjectGroup(`${RUN} household`, top)).id;
+    const leaf = (await createObjectGroup(`${RUN} kitchen`, mid)).id;
+    await expect(createObjectGroup(`${RUN} too deep`, leaf)).rejects.toThrow(/3 levels/);
+    const candles = (await createObjectGroup(`${RUN} candles`, mid)).id;
+    expect(await parentOf(candles)).toBe(mid);
+
+    // siblings: kitchen, candles → candles first
+    await moveObjectGroup(candles, -1);
+    const order = await prisma.intensityObjectGroup.findMany({ where: { parentId: mid }, orderBy: { sortOrder: "asc" }, select: { id: true } });
+    expect(order.map((g) => g.id)).toEqual([candles, leaf]);
+
+    // never under its own subgroup; to the top and back
+    await expect(setObjectGroupParent(top, leaf)).rejects.toThrow(/itself/);
+    await setObjectGroupParent(candles, null);
+    expect(await parentOf(candles)).toBeNull();
+    await setObjectGroupParent(candles, mid);
+
+    // several objects at once
+    const spoon = (await createObject({ name: `${RUN} spoon`, kind: "EVERYDAY", groupId: null, diameterCm: 2, form: 1, texture: 1, weird: 0 })).id;
+    const pin = (await createObject({ name: `${RUN} pin`, kind: "EVERYDAY", groupId: null, diameterCm: 3, form: 1, texture: 1, weird: 0 })).id;
+    expect(await moveObjectsToGroup([spoon, pin], leaf)).toBe(2);
+
+    // deleting household: kitchen and candles under everyday; its own objects too
+    const loose = (await createObject({ name: `${RUN} loose`, kind: "EVERYDAY", groupId: mid, diameterCm: 2, form: 1, texture: 1, weird: 0 })).id;
+    await deleteObjectGroup(mid);
+    expect(await parentOf(leaf)).toBe(top);
+    expect(await parentOf(candles)).toBe(top);
+    expect((await prisma.intensityObject.findUniqueOrThrow({ where: { id: loose } })).groupId).toBe(top);
+    expect((await prisma.intensityObject.findUniqueOrThrow({ where: { id: spoon } })).groupId).toBe(leaf);
   });
 });

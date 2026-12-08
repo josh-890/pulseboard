@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { ancestry, childrenOf, MAX_GROUP_DEPTH, parentProblem } from "@/lib/object-groups";
 import { OBJECT_KINDS, OBJECT_SCALE_KEY, parseObjectScale, type ObjectKind, type ObjectScale } from "@/lib/intensity-objects";
 import { OPENINGS, type Opening } from "@/lib/intensity-spheres";
 import { renameInPresets, withImpact, type EditResult } from "@/lib/services/intensity-spheres-editor-service";
@@ -106,29 +107,63 @@ async function renameObjectInPresets(tx: Tx, from: string, to: string) {
   }));
 }
 
-// ── Groups ────────────────────────────────────────────────────────────────────
-export async function createObjectGroup(name: string): Promise<{ id: string }> {
+// ── Groups (a tree up to three levels deep, 2026-12-08) ────────────────────────
+const allGroups = (db: Tx | typeof prisma = prisma) => db.intensityObjectGroup.findMany({ select: { id: true, name: true, parentId: true, sortOrder: true } });
+
+/** A group — at the top, or under a parent (last among its siblings) */
+export async function createObjectGroup(name: string, parentId: string | null = null): Promise<{ id: string }> {
   const t = name.trim();
   if (!t) throw new Error("A name is required");
-  const last = await prisma.intensityObjectGroup.aggregate({ _max: { sortOrder: true } });
-  return prisma.intensityObjectGroup.create({ data: { name: t, sortOrder: (last._max.sortOrder ?? -1) + 1 }, select: { id: true } });
+  if (parentId) {
+    const groups = await allGroups();
+    if (!groups.some((g) => g.id === parentId)) throw new Error("Unknown parent group");
+    if (ancestry(groups, parentId).length >= MAX_GROUP_DEPTH) throw new Error(`Groups go ${MAX_GROUP_DEPTH} levels deep at most`);
+  }
+  const last = await prisma.intensityObjectGroup.aggregate({ where: { parentId }, _max: { sortOrder: true } });
+  return prisma.intensityObjectGroup.create({ data: { name: t, parentId, sortOrder: (last._max.sortOrder ?? -1) + 1 }, select: { id: true } });
 }
 export async function renameObjectGroup(id: string, name: string): Promise<void> {
   const t = name.trim();
   if (!t) throw new Error("A name is required");
   await prisma.intensityObjectGroup.update({ where: { id }, data: { name: t } });
 }
-export async function moveObjectGroup(id: string, dir: -1 | 1): Promise<void> {
-  const all = await prisma.intensityObjectGroup.findMany({ orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true } });
-  const i = all.findIndex((g) => g.id === id);
-  const j = i + dir;
-  if (i < 0 || j < 0 || j >= all.length) return;
-  [all[i], all[j]] = [all[j]!, all[i]!];
-  await prisma.$transaction(all.map((g, k) => prisma.intensityObjectGroup.update({ where: { id: g.id }, data: { sortOrder: k } })));
+/** Hangs a group (with its subgroups and objects) under another, or back to the top — last among its new siblings */
+export async function setObjectGroupParent(id: string, parentId: string | null): Promise<void> {
+  await prisma.$transaction(async (tx) => {
+    const groups = await allGroups(tx);
+    const problem = parentProblem(groups, id, parentId);
+    if (problem) throw new Error(problem);
+    const last = await tx.intensityObjectGroup.aggregate({ where: { parentId, id: { not: id } }, _max: { sortOrder: true } });
+    await tx.intensityObjectGroup.update({ where: { id }, data: { parentId, sortOrder: (last._max.sortOrder ?? -1) + 1 } });
+  });
 }
-/** Its objects stay, without a group */
+/** One place up or down among its siblings */
+export async function moveObjectGroup(id: string, dir: -1 | 1): Promise<void> {
+  const groups = await allGroups();
+  const me = groups.find((g) => g.id === id);
+  if (!me) return;
+  const siblings = childrenOf(groups, me.parentId);
+  const i = siblings.findIndex((g) => g.id === id);
+  const j = i + dir;
+  if (i < 0 || j < 0 || j >= siblings.length) return;
+  [siblings[i], siblings[j]] = [siblings[j]!, siblings[i]!];
+  await prisma.$transaction(siblings.map((g, k) => prisma.intensityObjectGroup.update({ where: { id: g.id }, data: { sortOrder: k } })));
+}
+/** Its objects and subgroups move one level up — to its parent, or out of any group at the top */
 export async function deleteObjectGroup(id: string): Promise<void> {
-  await prisma.intensityObjectGroup.delete({ where: { id } });
+  await prisma.$transaction(async (tx) => {
+    const g = await tx.intensityObjectGroup.findUniqueOrThrow({ where: { id }, select: { parentId: true } });
+    await tx.intensityObject.updateMany({ where: { groupId: id }, data: { groupId: g.parentId } });
+    const last = await tx.intensityObjectGroup.aggregate({ where: { parentId: g.parentId, id: { not: id } }, _max: { sortOrder: true } });
+    const kids = await tx.intensityObjectGroup.findMany({ where: { parentId: id }, orderBy: { sortOrder: "asc" }, select: { id: true } });
+    for (const [k, c] of kids.entries()) await tx.intensityObjectGroup.update({ where: { id: c.id }, data: { parentId: g.parentId, sortOrder: (last._max.sortOrder ?? -1) + 1 + k } });
+    await tx.intensityObjectGroup.delete({ where: { id } });
+  });
+}
+/** Several objects into one group (null = no group) */
+export async function moveObjectsToGroup(objectIds: string[], groupId: string | null): Promise<number> {
+  if (groupId && !(await prisma.intensityObjectGroup.findUnique({ where: { id: groupId }, select: { id: true } }))) throw new Error("Unknown group");
+  return (await prisma.intensityObject.updateMany({ where: { id: { in: objectIds } }, data: { groupId } })).count;
 }
 
 // ── The scale ─────────────────────────────────────────────────────────────────

@@ -48,7 +48,7 @@ import {
 } from "@/lib/services/intensity-spheres-editor-service";
 import { applySpheresImport, previewSpheresImport } from "@/lib/services/intensity-spheres-transfer-service";
 import {
-  createObject, createObjectGroup, deleteObject, deleteObjectGroup, getObjectUsage, moveObjectGroup, renameObjectGroup,
+  createObject, createObjectGroup, deleteObject, deleteObjectGroup, getObjectUsage, moveObjectGroup, moveObjectsToGroup, renameObjectGroup, setObjectGroupParent,
   updateObject, updateObjectScale, type ObjectInput, type ObjectPatch,
 } from "@/lib/services/intensity-objects-service";
 import type { ObjectScale } from "@/lib/intensity-objects";
@@ -214,14 +214,20 @@ export async function getObjectUsageAction(id: string) {
 export async function deleteObjectAction(id: string, moveToId: string | null) {
   return run(() => deleteObject(id, moveToId));
 }
-export async function createObjectGroupAction(name: string) {
-  return run(async () => ({ id: (await createObjectGroup(name)).id }));
+export async function createObjectGroupAction(name: string, parentId: string | null = null) {
+  return run(async () => ({ id: (await createObjectGroup(name, parentId)).id }));
 }
 export async function renameObjectGroupAction(id: string, name: string) {
   return run(() => renameObjectGroup(id, name));
 }
 export async function moveObjectGroupAction(id: string, dir: -1 | 1) {
   return run(() => moveObjectGroup(id, dir));
+}
+export async function setObjectGroupParentAction(id: string, parentId: string | null) {
+  return run(() => setObjectGroupParent(id, parentId));
+}
+export async function moveObjectsToGroupAction(objectIds: string[], groupId: string | null) {
+  return run(async () => { await moveObjectsToGroup(objectIds, groupId); });
 }
 export async function deleteObjectGroupAction(id: string) {
   return run(() => deleteObjectGroup(id));

@@ -88,7 +88,7 @@ export type SpheresObject = {
   /** Its first example (2026-12-08): the picture in the catalogue */
   picture: { url: string; crop: { x: number; y: number; w: number; h: number } } | null;
 };
-export type SpheresObjectGroup = { id: string; name: string; sortOrder: number };
+export type SpheresObjectGroup = { id: string; name: string; sortOrder: number; parentId: string | null };
 export type SpheresPreset = {
   id: string;
   name: string;
@@ -126,7 +126,7 @@ export async function getSpheresCatalog(): Promise<SpheresCatalog> {
     prisma.intensityPreset.findMany({ orderBy: { sortOrder: "asc" } }),
     prisma.intensitySphereBoundary.findMany({ orderBy: [{ sphere: "asc" }, { value: "asc" }], select: { id: true, sphere: true, value: true, title: true, description: true } }),
     prisma.intensityObject.findMany({ orderBy: [{ sortOrder: "asc" }, { name: "asc" }], include: { _count: { select: { acts: true, fills: true } } } }),
-    prisma.intensityObjectGroup.findMany({ orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true, sortOrder: true } }),
+    prisma.intensityObjectGroup.findMany({ orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true, sortOrder: true, parentId: true } }),
     prisma.setting.findUnique({ where: { key: OBJECT_SCALE_KEY } }),
     getObjectTitleExamples(),
   ]);

@@ -2581,11 +2581,18 @@ enum IntensityObjectKind {
 
 /// A group of the object picker: Dildos, Plugs, Bottles … (2026-12-07)
 model IntensityObjectGroup {
-  id        String            @id @default(cuid())
-  name      String            @unique
-  sortOrder Int               @default(0)
+  id        String                 @id @default(cuid())
+  name      String                 @unique
+  /// Its parent group (2026-12-08) — up to three levels: Everyday › Household › Kitchen; null = a top group
+  parentId  String?
+  parent    IntensityObjectGroup?  @relation("ObjectGroupTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children  IntensityObjectGroup[] @relation("ObjectGroupTree")
+  /// Among its siblings
+  sortOrder Int                    @default(0)
   objects   IntensityObject[]
-  createdAt DateTime          @default(now())
+  createdAt DateTime               @default(now())
+
+  @@index([parentId])
 }
 
 /// An object brought into an opening, with its load index: diameter, form and texture (physical) and weird

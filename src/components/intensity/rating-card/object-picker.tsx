@@ -4,6 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronRight, Plus, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { childrenOf, groupOptions } from "@/lib/object-groups";
 import { objectLoad, objectLoadForRegion, OBJECT_KIND_LABEL, OBJECT_KINDS, type ObjectKind, type ObjectScale } from "@/lib/intensity-objects";
 import type { Opening } from "@/lib/intensity-spheres";
 import type { SpheresObject, SpheresObjectGroup } from "@/lib/services/intensity-spheres-catalog-service";
@@ -49,7 +50,10 @@ export function ObjectPicker({ objects, groups, scale, value, onChange, opening,
   const order = (a: SpheresObject, b: SpheresObject) => Number(b.isGeneric) - Number(a.isGeneric) || b.uses - a.uses || a.sortOrder - b.sortOrder || a.name.localeCompare(b.name);
   const t = q.trim().toLowerCase();
   const hits = t ? offered.filter((o) => `${o.name} ${o.aliases.join(" ")}`.toLowerCase().includes(t)).sort(order).slice(0, 30) : [];
-  const byGroup = [...groups, { id: "", name: "Other", sortOrder: 9999 }].map((g) => ({ g, list: offered.filter((o) => (o.groupId ?? "") === g.id).sort(order) })).filter((x) => x.list.length);
+  // The groups as a tree (2026-12-08): a group shows when something under it is offered
+  const ownOf = (id: string) => offered.filter((o) => (o.groupId ?? "") === id).sort(order);
+  const countOf = (id: string): number => ownOf(id).length + childrenOf(groups, id).reduce((n, c) => n + countOf(c.id), 0);
+  const tops = [...childrenOf(groups, null), { id: "", name: "Other", sortOrder: 9999, parentId: null }].filter((g) => (g.id ? countOf(g.id) : ownOf("").length) > 0);
   const recentObjs = recent.map((id) => offered.find((o) => o.id === id)).filter((o): o is SpheresObject => !!o);
 
   const pick = (id: string | null) => {
@@ -72,6 +76,22 @@ export function ObjectPicker({ objects, groups, scale, value, onChange, opening,
         <span className="font-mono text-[11px] text-white/70">+{fmt(l.points)}</span>
         <span className="col-span-2 truncate text-[10px] text-white/45">Ø {fmt(o.diameterCm)} cm · {l.line}{o.weird ? ` · ${scale.weirdGrades[o.weird]}` : ""}</span>
       </button>
+    );
+  };
+
+  const groupNode = (g: SpheresObjectGroup, forceOpen = false): React.ReactNode => {
+    const kids = g.id ? childrenOf(groups, g.id).filter((k) => countOf(k.id) > 0) : [];
+    const own = ownOf(g.id);
+    const isOpen = forceOpen || openGroups.has(g.id);
+    return (
+      <div key={g.id || "other"}>
+        <button type="button" aria-expanded={isOpen} onClick={() => setOpenGroups((s) => { const n = new Set(s); if (n.has(g.id)) n.delete(g.id); else n.add(g.id); return n; })}
+          className="flex w-full items-center gap-1 rounded px-2 py-1 text-left text-[12px] font-semibold text-white/80 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60">
+          <ChevronRight size={12} className={cn("transition-transform duration-150 motion-reduce:transition-none", isOpen && "rotate-90")} aria-hidden />
+          {g.name}<span className="ml-auto font-mono text-[10px] text-white/40">{g.id ? countOf(g.id) : own.length}</span>
+        </button>
+        {isOpen && <div className="border-l border-white/10 pl-3 ml-2">{kids.map((k) => groupNode(k))}{own.map(row)}</div>}
+      </div>
     );
   };
 
@@ -107,20 +127,8 @@ export function ObjectPicker({ objects, groups, scale, value, onChange, opening,
                   {recentObjs.map(row)}
                 </div>
               )}
-              {byGroup.map(({ g, list }) => {
-                const isOpen = openGroups.has(g.id) || byGroup.length === 1;
-                return (
-                  <div key={g.id || "other"}>
-                    <button type="button" aria-expanded={isOpen} onClick={() => setOpenGroups((s) => { const n = new Set(s); if (n.has(g.id)) n.delete(g.id); else n.add(g.id); return n; })}
-                      className="flex w-full items-center gap-1 rounded px-2 py-1 text-left text-[12px] font-semibold text-white/80 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60">
-                      <ChevronRight size={12} className={cn("transition-transform duration-150 motion-reduce:transition-none", isOpen && "rotate-90")} aria-hidden />
-                      {g.name}<span className="ml-auto font-mono text-[10px] text-white/40">{list.length}</span>
-                    </button>
-                    {isOpen && <div className="pl-3">{list.map(row)}</div>}
-                  </div>
-                );
-              })}
-              {!byGroup.length && <p className="px-2 py-1 text-[11px] text-white/50">No objects yet — add one below or in Settings › Intensity › Objects.</p>}
+              {tops.map((g) => groupNode(g, tops.length === 1))}
+              {!tops.length && <p className="px-2 py-1 text-[11px] text-white/50">No objects yet — add one below or in Settings › Intensity › Objects.</p>}
             </>
           )}
           <div className="mt-1 border-t border-white/10 pt-1">
@@ -180,7 +188,7 @@ function NewObjectForm({ groups, scale, defaultName, onDone }: NewObjectFormProp
         </select>
         <select value={groupId} onChange={(e) => setGroupId(e.target.value)} aria-label="Group" className={field}>
           <option value="">No group</option>
-          {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+          {groupOptions(groups).map((o) => <option key={o.group.id} value={o.group.id}>{o.path}</option>)}
         </select>
       </div>
       <div className="grid grid-cols-[3.5rem_1fr] items-center gap-1">

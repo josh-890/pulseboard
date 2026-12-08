@@ -45,6 +45,7 @@ test.afterAll(async () => {
   await db.query(`DELETE FROM "Session" WHERE id = $1`, [SESSION]);
   await db.query(`DELETE FROM "Person" WHERE id = $1`, [PERSON]);
   await db.query(`DELETE FROM "IntensityObject" WHERE id = $1 OR name = $2`, [OBJ, NEW]);
+  await db.query(`DELETE FROM "IntensityObjectGroup" WHERE name = $1`, [`E2E sub ${RUN}`]);
   await db.query(`DELETE FROM "IntensityObjectGroup" WHERE id = $1`, [GROUP]);
   await db.end();
 });
@@ -111,6 +112,28 @@ test("takes a proposed photo as the object's example with a box around it, and r
   await expect.poll(async () => (await examples()).length).toBe(0);
 });
 
+test("adds a subgroup under a group and moves an object into it", async ({ page }) => {
+  await page.goto(`/settings/catalogs/intensity?part=objects`);
+  const editor = page.getByTestId("spheres-editor").first();
+  const group = editor.getByTestId(`object-group-E2E group ${RUN}`);
+  await group.getByRole("button", { name: `Settings of group E2E group ${RUN}` }).click();
+  await page.getByLabel(`New subgroup of E2E group ${RUN}`).fill(`E2E sub ${RUN}`);
+  await page.getByRole("button", { name: "Subgroup", exact: true }).click();
+  await expect.poll(async () => (await db.query(`SELECT "parentId" FROM "IntensityObjectGroup" WHERE name = $1`, [`E2E sub ${RUN}`])).rows[0]?.parentId).toBe(GROUP);
+  await page.keyboard.press("Escape");
+  // the group opened: its subgroup shows inside
+  await expect(group.getByTestId(`object-group-E2E sub ${RUN}`)).toBeVisible();
+
+  await group.getByRole("button", { name: `Settings of group E2E group ${RUN}` }).click();
+  await page.getByRole("button", { name: "Move objects…" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel(`Move E2E dildo ${RUN}`).check();
+  await dialog.getByLabel("Target group").selectOption({ label: `E2E group ${RUN} › E2E sub ${RUN}` });
+  await dialog.getByRole("button", { name: /^Move 1/ }).click();
+  await expect.poll(async () => (await db.query(`SELECT g.name FROM "IntensityObject" o JOIN "IntensityObjectGroup" g ON g.id = o."groupId" WHERE o.id = $1`, [OBJ])).rows[0]?.name).toBe(`E2E sub ${RUN}`);
+  await expect(group.getByTestId(`object-group-E2E sub ${RUN}`).getByTestId(`object-E2E dildo ${RUN}`)).toBeVisible();
+});
+
 test("picks an object in the card by its group and the value follows", async ({ page }) => {
   await page.goto(`/settings/catalogs/intensity?part=isr_sex_pen&tab=presets`);
   await page.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
@@ -119,6 +142,8 @@ test("picks an object in the card by its group and the value follows", async ({ 
   const before = await dialog.getByText(/^Pe Penetration/).textContent();
   await dialog.getByRole("button", { name: /^Object in her anus/ }).click();
   await dialog.getByRole("button", { name: new RegExp(`^E2E group ${RUN}`) }).click();
+  // the dildo sits in the subgroup since the test before: the picker nests the same way
+  await dialog.getByRole("button", { name: new RegExp(`^E2E sub ${RUN}`) }).click();
   await dialog.getByRole("button", { name: new RegExp(`^E2E dildo ${RUN}`) }).click();
   await expect(dialog.getByRole("button", { name: `Object in her anus: E2E dildo ${RUN}` })).toBeVisible();
   await expect(dialog.getByText(/^Pe Penetration/)).not.toHaveText(before ?? "");

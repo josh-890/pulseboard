@@ -64,6 +64,10 @@ export async function exportSpheres(): Promise<SpheresFile> {
       };
     }),
     objectGroups: cat.objectGroups.map((g) => g.name),
+    objectGroupParents: cat.objectGroups.flatMap((g): [string, string][] => {
+      const parent = g.parentId ? cat.objectGroups.find((x) => x.id === g.parentId)?.name : null;
+      return parent ? [[g.name, parent]] : [];
+    }),
     objects: cat.objects.map((o) => ({
       name: o.name, aliases: o.aliases, kind: o.kind, group: cat.objectGroups.find((g) => g.id === o.groupId)?.name ?? null,
       diameterCm: o.diameterCm, lengthCm: o.lengthCm, form: o.form, texture: o.texture, weird: o.weird,
@@ -149,6 +153,13 @@ export async function applySpheresImport(raw: unknown, fingerprint: string): Pro
       }
       const others = await tx.intensityObjectGroup.findMany({ where: { name: { notIn: incoming.objectGroups } }, orderBy: { sortOrder: "asc" } });
       for (const [i, g] of others.entries()) await tx.intensityObjectGroup.update({ where: { id: g.id }, data: { sortOrder: incoming.objectGroups.length + i } });
+      if (incoming.objectGroupParents) {
+        const parentOf = new Map(incoming.objectGroupParents);
+        for (const name of incoming.objectGroups) {
+          const p = parentOf.get(name);
+          await tx.intensityObjectGroup.update({ where: { id: groupId.get(name)! }, data: { parentId: p ? (groupId.get(p) ?? null) : null } });
+        }
+      }
     }
     for (const [i, o] of (incoming.objects ?? []).entries()) {
       const { group, ...fields } = o;

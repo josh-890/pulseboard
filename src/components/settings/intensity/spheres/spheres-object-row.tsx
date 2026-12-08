@@ -6,6 +6,7 @@ import { TagExampleImage } from "@/components/composer/tag-example-image";
 import type { SpheresObject, SpheresObjectGroup } from "@/lib/services/intensity-spheres-catalog-service";
 import { objectLoad, OBJECT_KIND_LABEL, OBJECT_KINDS, type ObjectKind, type ObjectScale } from "@/lib/intensity-objects";
 import { OPENINGS, type Opening } from "@/lib/intensity-spheres";
+import { groupOptions } from "@/lib/object-groups";
 import { intensityColor, intensityTextColor } from "@/lib/intensity";
 import { updateObjectAction } from "@/lib/actions/intensity-spheres-editor-actions";
 import { cn } from "@/lib/utils";
@@ -151,7 +152,7 @@ export function SpheresObjectRow({ object: o, scale, groups, open, onToggle, onD
                   <span className="text-muted-foreground">Group</span>
                   <select value={o.groupId ?? ""} aria-label={`Group of ${o.name}`} className={SELECT} onChange={(e) => run(() => updateObjectAction(o.id, { groupId: e.target.value || null }))}>
                     <option value="">—</option>
-                    {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+                    {groupOptions(groups).map((x) => <option key={x.group.id} value={x.group.id}>{x.path}</option>)}
                   </select>
                 </label>
                 <label className="flex items-center gap-1" title="For unknown objects: first in its group">

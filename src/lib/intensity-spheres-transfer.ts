@@ -60,6 +60,8 @@ export type SpheresFile = {
   strands: FileStrand[];
   /** The object catalogue (2026-12-07) — absent in older files */
   objectGroups?: string[];
+  /** [group, its parent] (2026-12-08) — absent: the groups keep their places */
+  objectGroupParents?: [string, string][];
   objects?: FileObject[];
   objectScale?: ObjectScale;
 };
@@ -201,6 +203,10 @@ export function parseSpheresFile(raw: unknown): SpheresFile {
     unique(strands.flatMap((s) => s.presets.map((p) => p.name)), "File", "the preset");
     const objectGroups = f.objectGroups === undefined ? undefined : arr(f, "objectGroups", "File").map((g, i) => (typeof g === "string" && g.trim() ? g.trim() : fail(`Object group ${i + 1}`, "must be a text")));
     if (objectGroups) unique(objectGroups, "Object groups", "the group");
+    const objectGroupParents = f.objectGroupParents === undefined ? undefined : arr(f, "objectGroupParents", "File").map((x, i): [string, string] => {
+      const ok = Array.isArray(x) && x.length === 2 && x.every((v) => typeof v === "string" && (objectGroups ?? []).includes(v));
+      return ok ? [x[0] as string, x[1] as string] : fail(`Object group parent ${i + 1}`, "must name two groups of the file");
+    });
     const objects = f.objects === undefined ? undefined : arr(f, "objects", "File").map((x, i): FileObject => {
       if (!isObj(x)) return fail(`Object ${i + 1}`, "not an entry");
       const w = `Object ${typeof x.name === "string" ? x.name : i + 1}`;
@@ -218,7 +224,7 @@ export function parseSpheresFile(raw: unknown): SpheresFile {
     const objectScale = f.objectScale === undefined ? undefined : parseObjectScale(JSON.stringify(f.objectScale));
     return {
       kind: SPHERES_FILE_KIND, version: SPHERES_FILE_VERSION, boundaries, fillings, strands,
-      ...(objectGroups && { objectGroups }), ...(objects && { objects }), ...(objectScale && { objectScale }),
+      ...(objectGroups && { objectGroups }), ...(objectGroupParents && { objectGroupParents }), ...(objects && { objects }), ...(objectScale && { objectScale }),
     };
   } catch (e) {
     if (e instanceof FileError) throw e;
@@ -260,6 +266,14 @@ export function planSpheresImport(current: SpheresFile, incoming: SpheresFile): 
   }
   for (const f of incoming.fillings) compare("Fillings", f.name, current.fillings.find((x) => x.name === f.name), f);
   for (const g of incoming.objectGroups ?? []) if (!(current.objectGroups ?? []).includes(g)) note("add", "Object groups", g);
+  if (incoming.objectGroupParents) {
+    const was = new Map((current.objectGroupParents ?? []).map(([g, p]) => [g, p]));
+    const now = new Map(incoming.objectGroupParents.map(([g, p]) => [g, p]));
+    for (const g of incoming.objectGroups ?? []) {
+      const a = was.get(g) ?? null, b = now.get(g) ?? null;
+      if (a !== b && (current.objectGroups ?? []).includes(g)) note("change", "Object groups", g, [`parent ${a ?? "—"} → ${b ?? "—"}`]);
+    }
+  }
   for (const o of incoming.objects ?? []) compare("Objects", o.name, current.objects?.find((x) => x.name === o.name), o);
   if (incoming.objectScale) compare("Object scale", "scale", current.objectScale, incoming.objectScale);
   for (const s of incoming.strands) {
