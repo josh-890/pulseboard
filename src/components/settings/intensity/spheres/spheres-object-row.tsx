@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronRight, Settings2, Trash2 } from "lucide-react";
+import { ChevronRight, Settings, Trash2 } from "lucide-react";
 import { TagExampleImage } from "@/components/composer/tag-example-image";
 import type { SpheresObject, SpheresObjectGroup } from "@/lib/services/intensity-spheres-catalog-service";
 import { objectLoad, OBJECT_KIND_LABEL, OBJECT_KINDS, type ObjectKind, type ObjectScale } from "@/lib/intensity-objects";
@@ -138,7 +138,7 @@ export function SpheresObjectRow({ object: o, scale, groups, open, onToggle, onD
             ))}
           </div>
           <div className="flex items-center gap-1">
-            <button type="button" className={cn(ICON_BTN, settings && "bg-muted/60 text-foreground")} aria-pressed={settings} aria-label={`Settings of ${o.name}`} title="Kind, group, generic" onClick={() => setSettings((s) => !s)}><Settings2 size={14} /></button>
+            <button type="button" className={cn(ICON_BTN, settings && "bg-muted/60 text-foreground")} aria-pressed={settings} aria-label={`Settings of ${o.name}`} title="Kind, group, generic" onClick={() => setSettings((s) => !s)}><Settings size={14} /></button>
             <button type="button" className={ICON_BTN} aria-label={`Delete ${o.name}`} title="Delete…" onClick={onDelete}><Trash2 size={14} /></button>
             {settings && (
               <span className="ml-2 flex flex-wrap items-center gap-3 text-xs" data-testid={`object-settings-${o.name}`}>

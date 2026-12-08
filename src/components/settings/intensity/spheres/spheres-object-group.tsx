@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowDown, ArrowUp, ChevronRight, MoveRight, Plus, Settings2, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronRight, MoveRight, Plus, Settings, Trash2 } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { SpheresObject, SpheresObjectGroup } from "@/lib/services/intensity-spheres-catalog-service";
 import type { ObjectScale } from "@/lib/intensity-objects";
@@ -75,7 +75,7 @@ export function SpheresObjectGroup(props: SpheresObjectGroupProps) {
             <button type="button" className={ICON_BTN} disabled={si < 0 || si === siblings.length - 1} aria-label={`Move group ${g.name} down`} onClick={() => run(() => moveObjectGroupAction(g.id, 1))}><ArrowDown size={14} /></button>
             <Popover>
               <PopoverTrigger asChild>
-                <button type="button" className={ICON_BTN} aria-label={`Settings of group ${g.name}`} title="Name, parent, subgroup, move objects, delete"><Settings2 size={14} /></button>
+                <button type="button" className={ICON_BTN} aria-label={`Settings of group ${g.name}`} title="Name, parent, subgroup, move objects, delete"><Settings size={14} /></button>
               </PopoverTrigger>
               <PopoverContent align="end" className="w-72 space-y-3 p-3">
                 <label className="block space-y-1 text-xs">

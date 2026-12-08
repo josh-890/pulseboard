@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { Plus, Search } from "lucide-react";
+import { Plus, Search, Settings } from "lucide-react";
 import type { SpheresCatalog, SpheresObject, SpheresObjectGroup as Group } from "@/lib/services/intensity-spheres-catalog-service";
 import { ancestry, childrenOf, groupOptions } from "@/lib/object-groups";
 import { createObjectAction, createObjectGroupAction, deleteObjectAction, getObjectUsageAction } from "@/lib/actions/intensity-spheres-editor-actions";
@@ -62,7 +62,9 @@ export function SpheresObjectsPanel({ catalog }: SpheresObjectsPanelProps) {
         What she takes in an opening, besides a man. Its load: the diameter at its thickest against the opening’s table
         (D), plus form and texture, gives the load index (BI); its class adds points, and weird adds its own. V · A · M
         show the points per opening (the BI on hover). The scale is under <em>Object scale</em>. Groups nest up to three
-        levels; ⚙ on a group adds a subgroup, hangs it under another or moves several objects at once.
+        levels;{" "}
+        <Settings size={13} className="inline-block align-[-2px]" aria-label="the settings button" /> on a group adds a subgroup, hangs it
+        under another or moves several objects at once.
       </p>
 
       <div className="flex flex-wrap items-center gap-2">

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { ArrowDown, ArrowUp, ChevronRight, Plus, Settings2, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronRight, Plus, Settings, Trash2 } from "lucide-react";
 import type { SpheresModifier, SpheresOption, SpheresStrand } from "@/lib/services/intensity-spheres-catalog-service";
 import {
   createOptionAction,
@@ -136,7 +136,7 @@ export function SpheresModifierCard({ strand, modifier: m, index, open, onToggle
           <span className="flex shrink-0 items-center">
             <button type="button" className={ICON_BTN} disabled={index === 0} aria-label={`Move modifier ${m.name} up`} onClick={() => run(() => moveModifierAction(m.id, -1))}><ArrowUp size={14} /></button>
             <button type="button" className={ICON_BTN} disabled={index === last} aria-label={`Move modifier ${m.name} down`} onClick={() => run(() => moveModifierAction(m.id, 1))}><ArrowDown size={14} /></button>
-            <button type="button" className={cn(ICON_BTN, settings && "bg-muted/60 text-foreground")} aria-pressed={settings} aria-label={`Settings of ${m.name}`} title="Name, kind, where it applies, flags, hint" onClick={() => setSettings((s) => !s)}><Settings2 size={14} /></button>
+            <button type="button" className={cn(ICON_BTN, settings && "bg-muted/60 text-foreground")} aria-pressed={settings} aria-label={`Settings of ${m.name}`} title="Name, kind, where it applies, flags, hint" onClick={() => setSettings((s) => !s)}><Settings size={14} /></button>
             <button type="button" className={ICON_BTN} aria-label={`Delete modifier ${m.name}`} title="Delete…" onClick={() => setDeleting("modifier")}><Trash2 size={14} /></button>
           </span>
         )}

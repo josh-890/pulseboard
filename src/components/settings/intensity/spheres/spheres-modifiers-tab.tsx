@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Plus } from "lucide-react";
+import { Plus, Settings } from "lucide-react";
 import type { SpheresStrand } from "@/lib/services/intensity-spheres-catalog-service";
 import { createModifierAction } from "@/lib/actions/intensity-spheres-editor-actions";
 import { SpheresModifierCard, MODIFIER_KINDS } from "./spheres-modifier-card";
@@ -21,7 +21,8 @@ export function SpheresModifiersTab({ strand }: SpheresModifiersTabProps) {
     <div className="space-y-3">
       {!strand.modifiers.length && <p className="text-sm text-muted-foreground">No modifiers yet.</p>}
       {strand.modifiers.length > 1 && (
-        <p className="text-xs text-muted-foreground">{strand.modifiers.length} modifiers — click one to edit its options; ⚙ holds its settings.</p>
+        <p className="text-xs text-muted-foreground">{strand.modifiers.length} modifiers — click one to edit its options;{" "}
+          <Settings size={12} className="inline-block align-[-2px]" aria-label="the settings button" /> holds its settings.</p>
       )}
       {strand.modifiers.map((m, i) => (
         <SpheresModifierCard key={m.id} strand={strand} modifier={m} index={i} open={isOpen(m)} onToggle={() => setOpen(isOpen(m) ? null : { id: m.id })} />
