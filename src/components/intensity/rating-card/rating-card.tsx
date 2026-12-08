@@ -13,7 +13,7 @@ import type { PhotoActRow } from "@/lib/services/photo-act-service";
 import type { RatingContext } from "@/lib/services/photo-act-value-service";
 import { deletePhotoActAction, deletePhotoActsAction, getRatingCardDataAction, savePhotoActAction, savePhotoActsAction } from "@/lib/actions/photo-act-actions";
 import {
-  describeAct, fromRow, normalise, previewValues, stateKey, toInput, toStrand, type CardState,
+  describeAct, fromRow, normalise, previewValues, sessionSlots, stateKey, toInput, toStrand, type CardState, type Slot,
 } from "./rating-card-model";
 import { RatingCardBody } from "./rating-card-body";
 import { RatingCardLine as Line } from "./rating-card-line";
@@ -40,6 +40,7 @@ const chip = (on: boolean, extra?: string) =>
 const zone = "space-y-2 border-b border-white/10 px-3 py-2.5";
 const label = "text-[10px] font-medium uppercase tracking-wider text-white/45";
 
+
 // The rating card (ADR-0036 round 6, S3): one pass = one act. ① who takes part (the women marked on the photo, the
 // session's men) → sphere → base → Steps | Presets → modifiers, direction per woman, the abuse frame and the signs →
 // the value per woman. "Set" saves the act and goes on; "Set & stay" saves and starts another act on the same photo.
@@ -62,7 +63,7 @@ export function RatingCard({ items, intensity, onNext, onSaved }: RatingCardProp
     let live = true;
     void getRatingCardDataAction(sessionId).then((r) => {
       if (!live) return;
-      if (r.success) { setData({ sessionId, catalog: r.catalog, acts: r.acts, context: r.context }); setLoadError(null); }
+      if (r.success) { setData({ sessionId, catalog: r.catalog, acts: r.acts, context: r.context }); setSlots(sessionSlots(r.acts)); setLoadError(null); }
       else setLoadError(r.error);
     });
     return () => { live = false; };
@@ -79,7 +80,7 @@ export function RatingCard({ items, intensity, onNext, onSaved }: RatingCardProp
   const [suggestion, setSuggestion] = useState<CardState | null>(null);
   const [isSuggestion, setIsSuggestion] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [slots, setSlots] = useState<{ key: string; state: CardState; used: number }[]>([]);
+  const [slots, setSlots] = useState<Slot[]>([]);
   const [qpOpen, setQpOpen] = useState(true);
   const [showAnchors, setShowAnchors] = useState(false);
   const [pending, startTransition] = useTransition();

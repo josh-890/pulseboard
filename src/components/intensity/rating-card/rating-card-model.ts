@@ -408,3 +408,25 @@ export function presetFitGrid(strand: SpheresStrand, limits: PresetLimits): bool
     return presetFits({ limits } as SpheresPreset, p) && strandFits(strand, p);
   }));
 }
+
+export type Slot = { key: string; state: CardState; used: number };
+/** An act as the card reads it, with when it was set */
+export type SlotAct = Parameters<typeof fromRow>[0] & { createdAt: Date | string };
+
+/**
+ * The quick picks a session opens with: its acts already set, one per distinct state (the women, the strand,
+ * the step and every choice), at most 9 — the most recently set ones, in the order they were first set.
+ */
+export function sessionSlots(acts: readonly SlotAct[]): Slot[] {
+  const byKey = new Map<string, Slot>();
+  for (const a of acts) {
+    const state = fromRow(a);
+    const key = stateKey(state);
+    const used = new Date(a.createdAt).getTime();
+    const had = byKey.get(key);
+    byKey.set(key, had ? { ...had, used: Math.max(had.used, used) } : { key, state, used });
+  }
+  const all = [...byKey.values()];
+  const keep = new Set([...all].sort((x, y) => y.used - x.used).slice(0, 9).map((x) => x.key));
+  return all.filter((x) => keep.has(x.key));
+}
