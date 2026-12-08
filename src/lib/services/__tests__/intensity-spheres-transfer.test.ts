@@ -61,6 +61,21 @@ describe("spheres transfer", () => {
     expect(again.changes).toEqual([]);
   });
 
+  it("keeps a modifier of its own the file does not name — with its options, without a range (2026-12-08)", async () => {
+    const local = await prisma.intensityModifier.create({
+      data: { strandId, name: `${RUN} local`, kind: "TOGGLE", sortOrder: 0, options: { create: [{ name: `${RUN} local`, points: 1 }] } },
+    });
+    const file: SpheresFile = JSON.parse(JSON.stringify(await exportSpheres()));
+    const s = mine(file);
+    s.modifiers = s.modifiers.filter((m) => m.name !== local.name);
+    s.steps[0]!.name = `${RUN} renamed`;
+    const preview = await previewSpheresImport(file);
+    await applySpheresImport(file, preview.fingerprint);
+    const kept = await prisma.intensityModifier.findUniqueOrThrow({ where: { id: local.id }, include: { options: true } });
+    expect(kept.options.map((o) => o.name)).toEqual([`${RUN} local`]);
+    expect(kept.sortOrder).toBe(s.modifiers.length); // after the file's modifiers
+  });
+
   it("refuses a stale preview and a broken file", async () => {
     const file = JSON.parse(JSON.stringify(await exportSpheres()));
     await expect(applySpheresImport(file, "stale")).rejects.toThrow(/changed since the preview/);

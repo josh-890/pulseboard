@@ -223,7 +223,7 @@ export async function applySpheresImport(raw: unknown, fingerprint: string): Pro
       }
       const beforeIds = before.map((x) => x.id);
       for (const [k, m] of mods.filter((x) => !s.modifiers.some((y) => y.name === x.name)).entries()) {
-        await tx.intensityModifier.update({ where: { id: m.id }, data: { ...remapRange(m, beforeIds, after), sortOrder: s.modifiers.length + k } });
+        await tx.intensityModifier.update({ where: { id: m.id }, data: { ...remapRange({ fromStep: m.fromStep, toStep: m.toStep }, beforeIds, after), sortOrder: s.modifiers.length + k } });
       }
 
       // presets by name (a preset may move here from another strand)

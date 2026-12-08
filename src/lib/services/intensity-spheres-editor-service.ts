@@ -125,7 +125,7 @@ async function reorderSteps(tx: Tx, strandId: string, before: string[], after: s
   for (const [i, id] of after.entries()) await tx.intensityStep.update({ where: { id }, data: { sortOrder: i } });
   const mods = await tx.intensityModifier.findMany({ where: { strandId, OR: [{ fromStep: { not: null } }, { toStep: { not: null } }] } });
   for (const m of mods) {
-    const r = remapRange(m, before, after);
+    const r = remapRange({ fromStep: m.fromStep, toStep: m.toStep }, before, after);
     if (r.fromStep !== m.fromStep || r.toStep !== m.toStep) await tx.intensityModifier.update({ where: { id: m.id }, data: r });
   }
 }
