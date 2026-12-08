@@ -72,11 +72,15 @@ export const defaultOptions = (strand: SpheresStrand) => strand.modifiers.flatMa
 /** Moves to a strand (and its first fitting step) with its default options */
 export function toStrand(cat: SpheresCatalog, s: CardState, strandId: string, stepId?: string | null): CardState {
   const strand = strandById(cat, strandId)!;
+  // A pair left at the old strand's default follows the new strand's default; one chosen stays
+  const was = strandById(cat, s.strandId);
+  const exposure = was && s.exposure === was.matrixDefault.exposure ? null : s.exposure;
+  const details = was && s.details === was.matrixDefault.details ? null : s.details;
   const p = peopleOf(s);
   const first = strand.steps.find((st) => stepFits(strand, st, p));
   const fills: CardFill[] = strand.kind === "OPENINGS" && s.men.length ? [{ opening: "PUSSY", manPosition: s.men[0]!, fillingId: null }] : [];
   // the object stays where the new strand takes one (Openings ↔ Stimulation)
-  return { ...s, strandId, stepId: strand.kind === "OPENINGS" ? null : (stepId ?? first?.id ?? null), options: defaultOptions(strand), personOptions: {}, places: {}, sides: {}, fills, mouthDeep: false, objectId: strand.objectPicker ? (s.objectId ?? null) : null };
+  return { ...s, exposure, details, strandId, stepId: strand.kind === "OPENINGS" ? null : (stepId ?? first?.id ?? null), options: defaultOptions(strand), personOptions: {}, places: {}, sides: {}, fills, mouthDeep: false, objectId: strand.objectPicker ? (s.objectId ?? null) : null };
 }
 
 /** Keeps the state possible with the people chosen: strand, step, options, fills */
@@ -106,6 +110,10 @@ export function normalise(cat: SpheresCatalog, s: CardState): CardState {
   if (strand.kind === "OPENINGS" && out.men.length && !out.fills.some((f) => f.manPosition != null && f.opening !== "MOUTH")) {
     out = { ...out, fills: [{ opening: "PUSSY", manPosition: out.men[0]!, fillingId: null }, ...out.fills] };
   }
+  // Exposure × Details always hold a pair where the strand has a matrix — left alone, its default (2026-12-08)
+  const exposure = strand.matrix ? (out.exposure ?? strand.matrixDefault.exposure) : null;
+  const details = strand.matrix ? (out.details ?? strand.matrixDefault.details) : null;
+  if (exposure !== out.exposure || details !== out.details) out = { ...out, exposure, details };
   return out;
 }
 

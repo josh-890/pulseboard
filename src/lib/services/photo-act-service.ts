@@ -119,6 +119,12 @@ async function validate(db: Prisma.TransactionClient, input: PhotoActInput) {
   }
   if (input.exposure != null && !(Number.isInteger(input.exposure) && input.exposure >= 0 && input.exposure <= 3)) fail("Exposure is 0–3");
   if (input.details != null && !(Number.isInteger(input.details) && input.details >= 0 && input.details <= 6)) fail("Details is 0–6");
+
+  // Exposure × Details are always stored where the strand has a matrix (2026-12-08): left open, the act confirms the
+  // default valid now — a later change of the default does not move it
+  return strand.matrix == null
+    ? { exposure: null, details: null }
+    : { exposure: input.exposure ?? strand.defaultExposure, details: input.details ?? strand.defaultDetails };
 }
 
 function children(input: PhotoActInput) {
@@ -164,8 +170,8 @@ export type PhotoActRow = Prisma.PhotoActGetPayload<{ include: typeof INCLUDE }>
 
 export async function createPhotoAct(input: PhotoActInput): Promise<PhotoActRow> {
   return prisma.$transaction(async (tx) => {
-    await validate(tx, input);
-    return tx.photoAct.create({ data: { ...scalars(input), ...children(input) }, include: INCLUDE });
+    const pair = await validate(tx, input);
+    return tx.photoAct.create({ data: { ...scalars(input), ...pair, ...children(input) }, include: INCLUDE });
   }).then(async (row) => { await recomputeSphereValues([row.sessionId]); return row; });
 }
 
@@ -174,12 +180,12 @@ export async function updatePhotoAct(id: string, input: PhotoActInput): Promise<
     const cur = await tx.photoAct.findUnique({ where: { id }, select: { sessionId: true, isAnchor: true } });
     if (!cur) fail("Act not found");
     if (cur!.sessionId !== input.sessionId) fail("An act stays in its session");
-    await validate(tx, input);
+    const pair = await validate(tx, input);
     await tx.photoActParticipant.deleteMany({ where: { photoActId: id } });
     await tx.photoActMan.deleteMany({ where: { photoActId: id } });
     await tx.photoActOption.deleteMany({ where: { photoActId: id } });
     await tx.photoActFill.deleteMany({ where: { photoActId: id } });
-    return tx.photoAct.update({ where: { id }, data: { ...scalars(input), ...children(input) }, include: INCLUDE });
+    return tx.photoAct.update({ where: { id }, data: { ...scalars(input), ...pair, ...children(input) }, include: INCLUDE });
   }).then(async (row) => { await recomputeSphereValues([row.sessionId]); return row; });
 }
 
@@ -189,8 +195,8 @@ export async function createPhotoActs(inputs: PhotoActInput[]): Promise<PhotoAct
   const rows = await prisma.$transaction(async (tx) => {
     const out: PhotoActRow[] = [];
     for (const input of inputs) {
-      await validate(tx, input);
-      out.push(await tx.photoAct.create({ data: { ...scalars(input), ...children(input) }, include: INCLUDE }));
+      const pair = await validate(tx, input);
+      out.push(await tx.photoAct.create({ data: { ...scalars(input), ...pair, ...children(input) }, include: INCLUDE }));
     }
     return out;
   });

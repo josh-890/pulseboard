@@ -86,7 +86,7 @@ export function SpheresMatrixTab({ strand }: SpheresMatrixTabProps) {
             </tbody>
           </table>
           <div className="mt-2 flex flex-wrap items-center gap-2 text-xs" data-testid="matrix-default">
-            <span className="text-muted-foreground">Default — what a photo act that names no pair gets, and where the card starts:</span>
+            <span className="text-muted-foreground">Default — where the card starts; every act keeps the pair it was saved with:</span>
             <select className={SELECT} value={def.exposure} aria-label="Default Exposure" onChange={(e) => setDefault(Number(e.target.value), def.details).catch(() => {})}>
               {EXPOSURE_GRADES.map((g, i) => <option key={g} value={i}>{g}</option>)}
             </select>

@@ -137,4 +137,30 @@ describe("a photo act", () => {
     await deletePhotoAct(solo.id);
     expect(await prisma.photoActParticipant.count({ where: { photoActId: solo.id } })).toBe(0);
   });
+
+  it("stores Exposure × Details always: left open, the strand's default valid now (2026-12-08)", async () => {
+    const show = strand("Showing herself");
+    const act = await createPhotoAct({
+      sessionId: ids.session!, mediaItemId: null, strandId: show.id, stepId: step("Showing herself", "D4").id,
+      participants: [{ contributionId: ids.cAda!, role: "SELF" }], men: [], optionIds: [],
+    });
+    expect([act.exposure, act.details]).toEqual([show.matrixDefault.exposure, show.matrixDefault.details]);
+    const chosen = await updatePhotoAct(act.id, {
+      sessionId: ids.session!, mediaItemId: null, strandId: show.id, stepId: step("Showing herself", "D4").id,
+      participants: [{ contributionId: ids.cAda!, role: "SELF" }], men: [], optionIds: [], exposure: 3, details: null,
+    });
+    expect([chosen.exposure, chosen.details]).toEqual([3, show.matrixDefault.details]);
+    await deletePhotoAct(act.id);
+  });
+
+  it("the card holds the pair too: a new card starts on the default, a pair left alone follows a new strand", async () => {
+    const { sampleState, toStrand } = await import("@/components/intensity/rating-card/rating-card-model");
+    const show = strand("Showing herself"), open = strand("Openings");
+    const s = sampleState(cat, { women: 1, men: 0 }, show.id);
+    expect([s.exposure, s.details]).toEqual([show.matrixDefault.exposure, show.matrixDefault.details]);
+    const moved = toStrand(cat, s, open.id);
+    expect([moved.exposure, moved.details]).toEqual([null, null]); // normalise fills Openings' own default
+    const kept = toStrand(cat, { ...s, exposure: (show.matrixDefault.exposure + 1) % 4 }, open.id);
+    expect(kept.exposure).toBe((show.matrixDefault.exposure + 1) % 4);
+  });
 });
