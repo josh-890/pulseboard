@@ -534,6 +534,16 @@ export async function updateStrandMatrix(id: string, matrix: number[][] | null):
   });
 }
 
+/** The pair an act that names none gets — every such act moves with it */
+export async function updateStrandMatrixDefault(id: string, exposure: number, details: number): Promise<EditResult> {
+  if (!(Number.isInteger(exposure) && exposure >= 0 && exposure <= 3 && Number.isInteger(details) && details >= 0 && details <= 6)) {
+    throw new Error("The default is an Exposure 0–3 and a Details 0–6");
+  }
+  return withImpact(async (tx) => {
+    await tx.intensityStrand.update({ where: { id }, data: { defaultExposure: exposure, defaultDetails: details } });
+  });
+}
+
 /** What each Exposure grade means on this strand — four texts */
 export async function updateStrandAnchors(id: string, anchors: string[]): Promise<void> {
   if (anchors.length !== 4) throw new Error("Four Exposure texts");

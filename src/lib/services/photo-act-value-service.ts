@@ -53,6 +53,7 @@ async function loadStrands(db: Db = prisma): Promise<ValueCatalogue> {
     sphere: s.sphere,
     kind: s.kind,
     matrix: Array.isArray(s.matrix) ? (s.matrix as number[][]) : null,
+    matrixDefault: { exposure: s.defaultExposure, details: s.defaultDetails },
     steps: s.steps,
     modifiers: s.modifiers.map((m) => ({ id: m.id, name: m.name, kind: m.kind, load: m.load, giverOnly: m.giverOnly, fromStep: m.fromStep, toStep: m.toStep, requiresOptionId: m.requiresOptionId, requiresOpening: m.requiresOpening, options: m.options })),
     objectPicker: s.objectPicker,

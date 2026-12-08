@@ -39,6 +39,7 @@ export async function exportSpheres(): Promise<SpheresFile> {
         limits: s.limits,
         objectPicker: s.objectPicker,
         anusPoints: s.anusPoints,
+        matrixDefault: [s.matrixDefault.exposure, s.matrixDefault.details] as [number, number],
         steps: s.steps.map((t) => ({
           code: t.code, name: t.name, description: t.description,
           valueSelf: t.valueSelf, valueReceives: t.valueReceives, valueGives: t.valueGives,
@@ -168,6 +169,7 @@ export async function applySpheresImport(raw: unknown, fingerprint: string): Pro
         minWomen: s.limits.minWomen, maxWomen: s.limits.maxWomen, minMen: s.limits.minMen, minOthers: s.limits.minOthers,
         ...(s.objectPicker !== undefined && { objectPicker: s.objectPicker }),
         ...(s.anusPoints !== undefined && { anusPoints: s.anusPoints }),
+        ...(s.matrixDefault !== undefined && { defaultExposure: s.matrixDefault[0], defaultDetails: s.matrixDefault[1] }),
       };
       const strand = await tx.intensityStrand.upsert({
         where: { sphere_name: { sphere: s.sphere, name: s.name } },

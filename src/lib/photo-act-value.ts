@@ -46,6 +46,8 @@ export type ValueModifier = {
 export type ValueStrand = {
   kind: "STEPS" | "OPENINGS" | "PLACES";
   matrix: number[][] | null;
+  /** The pair an act that names none gets; absent → Clear × M */
+  matrixDefault?: { exposure: number; details: number };
   steps: ValueStep[];
   modifiers: ValueModifier[];
   /** The means is a catalogue object (its load by the act's region) */
@@ -82,6 +84,9 @@ export type ValueFor = {
   /** Extras of the session that count here (relation, location, first time, standing traits), summed */
   extraPoints?: number;
 };
+
+/** Clear × M — the pair a strand starts with */
+export const MATRIX_DEFAULT = { exposure: 1, details: 3 } as const;
 
 export type ActValue = { value: number; parts: string[]; valid: boolean };
 
@@ -188,7 +193,8 @@ export function photoActValue(
   }
 
   if (strand.matrix && who.role !== "GIVES") {
-    const cell = strand.matrix[act.exposure ?? 1]?.[act.details ?? 3] ?? 0;
+    const def = strand.matrixDefault ?? MATRIX_DEFAULT;
+    const cell = strand.matrix[act.exposure ?? def.exposure]?.[act.details ?? def.details] ?? 0;
     if (cell) { lv += cell; parts.push(`presentation ${sgn(cell)}`); }
   }
   if (who.signPoints) { lv += who.signPoints; parts.push(`signs ${sgn(who.signPoints)}`); }

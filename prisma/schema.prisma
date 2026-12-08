@@ -2424,6 +2424,9 @@ model IntensityStrand {
   matrix          Json?
   /// What each Exposure grade means here — 4 texts
   exposureAnchors Json?
+  /// The pair an act that names none gets: Exposure 0–3, Details 0–6 (Clear × M until chosen) — 2026-12-08
+  defaultExposure Int                   @default(1)
+  defaultDetails  Int                   @default(3)
   /// The role schema's limits on the people chosen; null = no limit
   minWomen        Int?
   maxWomen        Int?

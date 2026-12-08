@@ -238,16 +238,16 @@ export function RatingCardBody({ cat, st, update, labelOf, max, cap, isSuggestio
           <>
             <Line name="Exposure">
               {EXPOSURE_GRADES.map((g, i) => (
-                <button key={g} type="button" aria-label={g} aria-pressed={(st.exposure ?? 1) === i} onClick={() => update({ ...st, exposure: i === 1 ? null : i })}
-                  title={`Exposure ${g}${i === 1 ? " (default)" : ""} — ${strand.sphere === "SEXUAL" ? "how explicit" : "how exposed, how wide spread"} · not for the giver`}
-                  className={cn("rounded-md border p-0.5", (st.exposure ?? 1) === i ? "border-sky-400 bg-sky-400/20" : "border-white/15")}><ExposureEyeIcon grade={i} className="h-6 w-6 [@media(pointer:coarse)]:h-8 [@media(pointer:coarse)]:w-8" /></button>
+                <button key={g} type="button" aria-label={g} aria-pressed={(st.exposure ?? strand.matrixDefault.exposure) === i} onClick={() => update({ ...st, exposure: i === strand.matrixDefault.exposure ? null : i })}
+                  title={`Exposure ${g}${i === strand.matrixDefault.exposure ? " (default)" : ""} — ${strand.sphere === "SEXUAL" ? "how explicit" : "how exposed, how wide spread"} · not for the giver`}
+                  className={cn("rounded-md border p-0.5", (st.exposure ?? strand.matrixDefault.exposure) === i ? "border-sky-400 bg-sky-400/20" : "border-white/15")}><ExposureEyeIcon grade={i} className="h-6 w-6 [@media(pointer:coarse)]:h-8 [@media(pointer:coarse)]:w-8" /></button>
               ))}
             </Line>
             <Line name="Details">
               {DETAILS_SIZES.map((d, i) => (
-                <button key={d} type="button" aria-label={d} aria-pressed={(st.details ?? 3) === i} onClick={() => update({ ...st, details: i === 3 ? null : i })}
-                  title={`Details ${d}${i === 3 ? " (default)" : ""} — ${DETAILS_HINTS[i]}`}
-                  className={cn("rounded-md border p-0.5", (st.details ?? 3) === i ? "border-sky-400 bg-sky-400/20" : "border-white/15")}><DetailsSizeIcon size={i} className="h-6 w-6 [@media(pointer:coarse)]:h-8 [@media(pointer:coarse)]:w-8" /></button>
+                <button key={d} type="button" aria-label={d} aria-pressed={(st.details ?? strand.matrixDefault.details) === i} onClick={() => update({ ...st, details: i === strand.matrixDefault.details ? null : i })}
+                  title={`Details ${d}${i === strand.matrixDefault.details ? " (default)" : ""} — ${DETAILS_HINTS[i]}`}
+                  className={cn("rounded-md border p-0.5", (st.details ?? strand.matrixDefault.details) === i ? "border-sky-400 bg-sky-400/20" : "border-white/15")}><DetailsSizeIcon size={i} className="h-6 w-6 [@media(pointer:coarse)]:h-8 [@media(pointer:coarse)]:w-8" /></button>
               ))}
             </Line>
           </>

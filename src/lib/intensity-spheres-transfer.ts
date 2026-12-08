@@ -44,6 +44,8 @@ export type FileStrand = {
   /** Absent in older files: left as it is */
   objectPicker?: boolean;
   anusPoints?: number | null;
+  /** [Exposure, Details] an act that names none gets — absent in older files: left as it is */
+  matrixDefault?: [number, number];
 };
 export type FileObject = {
   name: string; aliases: string[]; kind: ObjectKind; group: string | null;
@@ -67,6 +69,11 @@ class FileError extends Error {}
 const fail = (where: string, what: string): never => {
   throw new FileError(`${where}: ${what}`);
 };
+/** [Exposure 0–3, Details 0–6] */
+const matrixDefaultOf = (v: unknown, where: string): [number, number] =>
+  Array.isArray(v) && v.length === 2 && Number.isInteger(v[0]) && Number.isInteger(v[1]) && v[0] >= 0 && v[0] <= 3 && v[1] >= 0 && v[1] <= 6
+    ? [v[0] as number, v[1] as number]
+    : fail(where, "matrixDefault must be [Exposure 0–3, Details 0–6]");
 const isObj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
 const str = (o: Record<string, unknown>, k: string, where: string): string => {
   const v = o[k];
@@ -187,6 +194,7 @@ export function parseSpheresFile(raw: unknown): SpheresFile {
         steps, modifiers, presets,
         ...(x.objectPicker !== undefined && { objectPicker: bool(x, "objectPicker") }),
         ...(x.anusPoints !== undefined && { anusPoints: optNum(x, "anusPoints", w) }),
+        ...(x.matrixDefault !== undefined && { matrixDefault: matrixDefaultOf(x.matrixDefault, w) }),
       };
     });
     unique(strands.map((s) => `${s.sphere} ${s.name}`), "File", "the strand");

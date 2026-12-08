@@ -112,6 +112,16 @@ test("records a preset in the card and edits the matrix", async ({ page }) => {
   await cell.fill("1");
   await cell.press("Enter");
   await expect.poll(async () => (await db.query(`SELECT matrix FROM "IntensityStrand" WHERE id = $1`, [STRAND])).rows[0]?.matrix?.[2]?.[4]).toBe(1);
+
+  // The default pair (2026-12-08): Emphasised × L — the act that names no pair moves onto that cell (2 → 3)
+  const def = editor.getByTestId("matrix-default");
+  await def.getByLabel("Default Exposure").selectOption({ label: "Emphasised" });
+  await expect.poll(async () => (await db.query(`SELECT "defaultExposure" e FROM "IntensityStrand" WHERE id = $1`, [STRAND])).rows[0]?.e).toBe(2);
+  await def.getByLabel("Default Details").selectOption({ label: "L" });
+  await expect.poll(async () => (await db.query(`SELECT "defaultDetails" d FROM "IntensityStrand" WHERE id = $1`, [STRAND])).rows[0]?.d).toBe(4);
+  await expect.poll(async () => (await actState())?.value).toBe(3);
+  await expect(editor.locator("[data-default]")).toHaveCount(1);
+  await expect(def).toContainText("= 1 points");
 });
 
 test("imports a changed export with a preview", async ({ page, request }) => {

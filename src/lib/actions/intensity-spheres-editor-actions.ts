@@ -37,6 +37,7 @@ import {
   movePreset,
   deletePreset,
   updateStrandMatrix,
+  updateStrandMatrixDefault,
   updateStrandAnchors,
   type PresetInput,
   type ModifierKind,
@@ -170,6 +171,9 @@ export async function deletePresetAction(id: string) {
 
 export async function updateStrandMatrixAction(id: string, matrix: number[][] | null) {
   return run(() => updateStrandMatrix(id, matrix));
+}
+export async function updateStrandMatrixDefaultAction(id: string, exposure: number, details: number) {
+  return run(() => updateStrandMatrixDefault(id, exposure, details));
 }
 export async function updateStrandAnchorsAction(id: string, anchors: string[]) {
   return run(() => updateStrandAnchors(id, anchors));

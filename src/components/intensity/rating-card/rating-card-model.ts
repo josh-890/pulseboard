@@ -275,7 +275,7 @@ export type PreviewContext = {
   relationOf: (men: number[]) => number;
 };
 export function valueStrand(strand: SpheresStrand): ValueStrand {
-  return { kind: strand.kind, matrix: strand.matrix, steps: strand.steps, modifiers: strand.modifiers, objectPicker: strand.objectPicker, anusPoints: strand.anusPoints };
+  return { kind: strand.kind, matrix: strand.matrix, matrixDefault: strand.matrixDefault, steps: strand.steps, modifiers: strand.modifiers, objectPicker: strand.objectPicker, anusPoints: strand.anusPoints };
 }
 /** The loads the card reads — the same as the value service, from the card's catalogue */
 export function cardValueContext(cat: SpheresCatalog, cap: number): ValueContext {
