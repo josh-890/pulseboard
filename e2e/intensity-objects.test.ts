@@ -13,6 +13,7 @@ const OBJ = `e2e-obj-${RUN}`;
 const STRAND = `e2e-strand-ob-${RUN}`, STEP = `${STRAND}-1`;
 const PERSON = `e2e-person-ob-${RUN}`, SESSION = `e2e-session-ob-${RUN}`, C = `${SESSION}-c`, ACT = `${SESSION}-act`;
 const NEW = `E2E object ${RUN}`;
+const MEDIA = `${SESSION}-m1`;
 
 test.describe.configure({ timeout: 90_000 });
 
@@ -26,12 +27,19 @@ test.beforeAll(async () => {
   await db.query(`INSERT INTO "Person" (id, "icgId", "sexAtBirth") VALUES ($1, $2, 'female')`, [PERSON, `E2E-OB-${RUN}`.toUpperCase()]);
   await db.query(`INSERT INTO "Session" (id, name, "updatedAt") VALUES ($1, $2, now())`, [SESSION, `Ob session ${RUN}`]);
   await db.query(`INSERT INTO "SessionContribution" (id, "sessionId", "personId", "roleDefinitionId") VALUES ($1, $2, $3, 'crd_model')`, [C, SESSION, PERSON]);
-  await db.query(`INSERT INTO "PhotoAct" (id, "sessionId", "strandId", "stepId", "objectId", "updatedAt") VALUES ($1, $2, $3, $4, $5, now())`, [ACT, SESSION, STRAND, STEP, OBJ]);
+  // a photo of the act — proposed as the object's example
+  await db.query(
+    `INSERT INTO "MediaItem" (id, "sessionId", "mediaType", filename, "mimeType", size, "originalWidth", "originalHeight", "fileRef", "updatedAt")
+     VALUES ($1, $2, 'PHOTO', $3, 'image/jpeg', 1, 600, 900, 'e2e/none.jpg', now())`,
+    [MEDIA, SESSION, `${MEDIA}.jpg`],
+  );
+  await db.query(`INSERT INTO "PhotoAct" (id, "sessionId", "mediaItemId", "strandId", "stepId", "objectId", "updatedAt") VALUES ($1, $2, $3, $4, $5, $6, now())`, [ACT, SESSION, MEDIA, STRAND, STEP, OBJ]);
   await db.query(`INSERT INTO "PhotoActParticipant" ("photoActId", "contributionId", role, value) VALUES ($1, $2, 'SELF', 3.5)`, [ACT, C]);
 });
 
 test.afterAll(async () => {
   await db.query(`DELETE FROM "PhotoAct" WHERE "sessionId" = $1`, [SESSION]);
+  await db.query(`DELETE FROM "MediaItem" WHERE "sessionId" = $1`, [SESSION]);
   await db.query(`DELETE FROM "IntensityStrand" WHERE id = $1`, [STRAND]);
   await db.query(`DELETE FROM "SessionContribution" WHERE id = $1`, [C]);
   await db.query(`DELETE FROM "Session" WHERE id = $1`, [SESSION]);
@@ -45,27 +53,62 @@ const actValue = async () => (await db.query<{ value: number }>(`SELECT value FR
 
 test("adds an object, shows its load per opening, and a diameter change moves the act", async ({ page }) => {
   await page.goto(`/settings/catalogs/intensity?part=objects`);
-  await page.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
   const editor = page.getByTestId("spheres-editor").first();
+  // groups start closed: open ours
+  await editor.getByRole("button", { name: new RegExp(`^E2E group ${RUN}`) }).click();
   const row = editor.getByTestId(`object-E2E dildo ${RUN}`);
   await expect(row).toBeVisible({ timeout: 20_000 });
-  // 4 cm, form 2, texture 2: vaginal BI 4.6 (+0.5), anal 5.6 (+1)
-  await expect(row.getByText("V 4.6")).toBeVisible();
-  await expect(row.getByText("A 5.6")).toBeVisible();
+  // 4 cm, form 2, texture 2: vaginal BI 4.6 (+0.5), anal 5.6 (+1) — the points as pills, the BI on hover
+  await expect(row.getByTestId("load-V")).toHaveText("V +0.5");
+  await expect(row.getByTestId("load-V")).toHaveAttribute("title", /BI 4\.6/);
+  await expect(row.getByTestId("load-A")).toHaveText("A +1");
 
-  // a new object in the group
+  // a new object in the group — it opens at once
   await editor.getByLabel("New object name").fill(NEW);
   await editor.getByLabel("New object diameter in cm").fill("6");
   await editor.getByLabel("New object group").selectOption({ label: `E2E group ${RUN}` });
   await editor.getByRole("button", { name: "Object", exact: true }).click();
-  await expect(editor.getByTestId(`object-${NEW}`)).toBeVisible();
+  await expect(editor.getByTestId(`object-${NEW}`).getByLabel(`Diameter of ${NEW} in cm`)).toBeVisible();
 
-  // the dildo grows to 7.5 cm: vaginal BI 10, Extreme +2 → the act 3 + 2
+  // open the dildo (one at a time): it grows to 7.5 cm — vaginal BI 10, Extreme +2 → the act 3 + 2
+  await row.getByRole("button", { name: new RegExp(`E2E dildo ${RUN}`) }).first().click();
+  await expect(editor.getByTestId(`object-${NEW}`).getByLabel(`Diameter of ${NEW} in cm`)).toHaveCount(0);
   const d = row.getByLabel(`Diameter of E2E dildo ${RUN} in cm`);
   await d.fill("7.5");
   await d.press("Enter");
   await expect.poll(actValue).toBe(5);
-  await expect(row.getByText("V 10")).toBeVisible();
+  await expect(row.getByTestId("load-V")).toHaveText("V +2");
+
+  // form as a grade button: 3 bulbs
+  await row.getByRole("radiogroup", { name: "Form" }).getByRole("radio", { name: /^3 / }).click();
+  await expect.poll(async () => (await db.query(`SELECT form FROM "IntensityObject" WHERE id = $1`, [OBJ])).rows[0]?.form).toBe(3);
+});
+
+test("takes a proposed photo as the object's example with a box around it, and removes it", async ({ page }) => {
+  await page.goto(`/settings/catalogs/intensity?part=objects`);
+  const editor = page.getByTestId("spheres-editor").first();
+  await editor.getByRole("button", { name: new RegExp(`^E2E group ${RUN}`) }).click();
+  const row = editor.getByTestId(`object-E2E dildo ${RUN}`);
+  await row.getByRole("button", { name: new RegExp(`E2E dildo ${RUN}`) }).first().click();
+  // the photo of the act that carries it is proposed
+  await row.getByRole("button", { name: `Add an example of E2E dildo ${RUN}` }).click();
+  await page.getByRole("button", { name: "Take as example" }).first().click();
+  await expect(page.getByTestId("example-crop-save")).toBeDisabled();
+  const area = (await page.getByTestId("example-crop-box").boundingBox())!;
+  await page.mouse.move(area.x + area.width * 0.3, area.y + area.height * 0.3);
+  await page.mouse.down();
+  await page.mouse.move(area.x + area.width * 0.6, area.y + area.height * 0.6, { steps: 6 });
+  await page.mouse.up();
+  await page.getByTestId("example-crop-save").click();
+  const examples = async () => (await db.query(`SELECT "mediaItemId", "cropW", "cropH" FROM "IntensityObjectExample" WHERE "objectId" = $1`, [OBJ])).rows;
+  await expect.poll(async () => (await examples()).length).toBe(1);
+  const [ex] = await examples();
+  expect(ex.mediaItemId).toBe(MEDIA);
+  // square: the crop is as wide as high in pixels (600 × 900 photo)
+  expect(ex.cropW * 600).toBeCloseTo(ex.cropH * 900, 0);
+  await expect(row.getByRole("button", { name: `Remove example 1 of E2E dildo ${RUN}` })).toBeAttached();
+  await row.getByRole("button", { name: `Remove example 1 of E2E dildo ${RUN}` }).click({ force: true });
+  await expect.poll(async () => (await examples()).length).toBe(0);
 });
 
 test("picks an object in the card by its group and the value follows", async ({ page }) => {

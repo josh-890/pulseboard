@@ -1421,6 +1421,8 @@ model MediaItem {
   photoActs         PhotoAct[]
   /// Used as a tag's example (ADR-0042)
   tagExamples       TagExample[]
+  /// Used as an intensity object's example (2026-12-08)
+  objectExamples    IntensityObjectExample[]
   /// Pose sketches traced on this photo — provenance only (2026-12-05)
   poseSketches      PoseSketch[]
   /// Whom its tags describe (ADR-0043)
@@ -2610,7 +2612,33 @@ model IntensityObject {
   sortOrder  Int                   @default(0)
   acts       PhotoAct[]
   fills      PhotoActFill[]
+  examples   IntensityObjectExample[]
   createdAt  DateTime              @default(now())
+}
+
+/// An object's example (2026-12-08): one of the user's own photos with a crop, as the Tag examples (ADR-0042) —
+/// up to three per object, the first is its picture in the catalogue. Per tenant: not in the catalogue transfer.
+model IntensityObjectExample {
+  id          String          @id @default(cuid())
+  objectId    String
+  object      IntensityObject @relation(fields: [objectId], references: [id], onDelete: Cascade)
+  mediaItemId String
+  mediaItem   MediaItem       @relation(fields: [mediaItemId], references: [id], onDelete: Cascade)
+  /// The crop, fractions of the photo (0..1), square
+  cropX       Float           @default(0)
+  cropY       Float           @default(0)
+  cropW       Float           @default(1)
+  cropH       Float           @default(1)
+  /// The box drawn around the object the crop was made from
+  boxX        Float?
+  boxY        Float?
+  boxW        Float?
+  boxH        Float?
+  sortOrder   Int             @default(0)
+  createdAt   DateTime        @default(now())
+
+  @@unique([objectId, mediaItemId])
+  @@index([mediaItemId])
 }
 
 /// A familiar name that sets a ready combination in the rating card — a shortcut, not a stored act

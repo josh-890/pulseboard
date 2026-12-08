@@ -29,7 +29,7 @@ describe("preset recording", () => {
   });
 
   it("records the object of an act and of a filling, and sets it again (2026-12-07)", () => {
-    const obj = { id: "obj-dildo", name: "Test dildo", aliases: [], kind: "TOY" as const, groupId: null, diameterCm: 4, lengthCm: null, form: 2, texture: 2, weird: 0, openings: ["PUSSY", "ANUS", "MOUTH"] as ("PUSSY" | "ANUS" | "MOUTH")[], isGeneric: false, hint: null, sortOrder: 0, uses: 0 };
+    const obj = { id: "obj-dildo", name: "Test dildo", aliases: [], kind: "TOY" as const, groupId: null, diameterCm: 4, lengthCm: null, form: 2, texture: 2, weird: 0, openings: ["PUSSY", "ANUS", "MOUTH"] as ("PUSSY" | "ANUS" | "MOUTH")[], isGeneric: false, hint: null, sortOrder: 0, uses: 0, picture: null };
     const c: SpheresCatalog = { ...cat, objects: [obj], strands: cat.strands.map((x) => (x.name === "Openings" ? { ...x, objectPicker: true } : x)) };
     const openings = c.strands.find((x) => x.name === "Openings")!;
     const s = { ...sampleState(c, { women: 1, men: 0 }, openings.id), objectId: obj.id };

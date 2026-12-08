@@ -20,6 +20,8 @@ export type ExampleCropDialogProps = {
   initialBox?: Box | null;
   busy: boolean;
   onSave: (box: Box) => void;
+  /** What to draw the box around — the tag text by default */
+  description?: string;
 };
 
 const pct = (v: number) => `${v * 100}%`;
@@ -30,7 +32,7 @@ const pct = (v: number) => `${v * 100}%`;
  * the crop (dashed), so every tile of the path shows its subject at the same
  * size; the tile on the right shows the result. Draw again to replace the box.
  */
-export function ExampleCropDialog({ open, onOpenChange, tagName, photo, tileAspect, framing, initialBox, busy, onSave }: ExampleCropDialogProps) {
+export function ExampleCropDialog({ open, onOpenChange, tagName, photo, tileAspect, framing, initialBox, busy, onSave, description }: ExampleCropDialogProps) {
   const imageAspect = photo.width / Math.max(1, photo.height);
   const tile = aspectOf(tileAspect);
   const [box, setBox] = useState<Box | null>(initialBox ?? null);
@@ -50,8 +52,8 @@ export function ExampleCropDialog({ open, onOpenChange, tagName, photo, tileAspe
         <DialogHeader>
           <DialogTitle>Example for {tagName}</DialogTitle>
           <DialogDescription>
-            Draw a box tightly around the subject — the whole person, the face, or the garment. The tile is framed from
-            it the same way for every example.
+            {description ??
+              "Draw a box tightly around the subject — the whole person, the face, or the garment. The tile is framed from it the same way for every example."}
           </DialogDescription>
         </DialogHeader>
         <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-start sm:justify-center">

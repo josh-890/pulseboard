@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import { parsePresetPayload, type Opening, type PresetPayload, type Sphere } from "@/lib/intensity-spheres";
+import { getObjectTitleExamples } from "@/lib/services/intensity-object-example-service";
 import { OBJECT_SCALE_KEY, parseObjectScale, type ObjectKind, type ObjectScale } from "@/lib/intensity-objects";
 
 // The catalogue of the intensity spheres (ADR-0036 round 6): strands with their steps, modifiers and options,
@@ -84,6 +85,8 @@ export type SpheresObject = {
   sortOrder: number;
   /** How often it is used (acts and fillings) — the picker puts the most used first */
   uses: number;
+  /** Its first example (2026-12-08): the picture in the catalogue */
+  picture: { url: string; crop: { x: number; y: number; w: number; h: number } } | null;
 };
 export type SpheresObjectGroup = { id: string; name: string; sortOrder: number };
 export type SpheresPreset = {
@@ -111,7 +114,7 @@ function asMatrix(raw: unknown): number[][] | null {
 }
 
 export async function getSpheresCatalog(): Promise<SpheresCatalog> {
-  const [strands, fillings, presets, boundaries, objects, objectGroups, scaleRow] = await Promise.all([
+  const [strands, fillings, presets, boundaries, objects, objectGroups, scaleRow, pictures] = await Promise.all([
     prisma.intensityStrand.findMany({
       orderBy: { sortOrder: "asc" },
       include: {
@@ -125,6 +128,7 @@ export async function getSpheresCatalog(): Promise<SpheresCatalog> {
     prisma.intensityObject.findMany({ orderBy: [{ sortOrder: "asc" }, { name: "asc" }], include: { _count: { select: { acts: true, fills: true } } } }),
     prisma.intensityObjectGroup.findMany({ orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true, sortOrder: true } }),
     prisma.setting.findUnique({ where: { key: OBJECT_SCALE_KEY } }),
+    getObjectTitleExamples(),
   ]);
   return {
     strands: strands.map((s) => ({
@@ -192,7 +196,7 @@ export async function getSpheresCatalog(): Promise<SpheresCatalog> {
       limits: { minMen: p.minMen, minWomen: p.minWomen, exactWomen: p.exactWomen, minOthers: p.minOthers, maxOthers: p.maxOthers },
     })),
     boundaries,
-    objects: objects.map(({ _count, createdAt: _c, ...o }) => ({ ...o, uses: _count.acts + _count.fills })),
+    objects: objects.map(({ _count, createdAt: _c, ...o }) => ({ ...o, uses: _count.acts + _count.fills, picture: pictures[o.id] ?? null })),
     objectGroups,
     objectScale: parseObjectScale(scaleRow?.value),
   };
