@@ -13,6 +13,7 @@ import {
   applyPreset, peopleOf, presetFits, previewValues, rolesFor, searchActs, sideOf, sphereName,
   stateKey, stepFits, strandById, strandFits, strandsOf, toStrand, type CardState,
 } from "./rating-card-model";
+import { modifierApplies } from "@/lib/modifier-conditions";
 import { RatingCardLine as Line } from "./rating-card-line";
 import { ObjectPicker } from "./object-picker";
 
@@ -69,9 +70,7 @@ export function RatingCardBody({ cat, st, update, labelOf, max, cap, isSuggestio
   const presets = cat.presets.filter((pr) => pr.strandId === strand.id && presetFits(pr, people) && strandFits(strand, people));
   const hits = searchActs(cat, st, query);
   const applicable = (m: SpheresModifier) =>
-    (!step || m.fromStep == null || step.sortOrder >= m.fromStep) && (!step || m.toStep == null || step.sortOrder <= m.toStep)
-    && (!m.requiresOptionId || st.options.includes(m.requiresOptionId))
-    && (!m.requiresOpening || st.fills.some((f) => f.opening === m.requiresOpening))
+    modifierApplies(m, { stepId: step?.id ?? null, chosen: new Set(st.options), filled: new Set(st.fills.map((f) => f.opening)), men: st.men.length })
     && (!m.giverOnly || st.women.some((c) => ["GIVES", "BOTH"].includes(sideOf(cat, st, c))));
   const setOption = (m: SpheresModifier, optId: string | null) => {
     const others = st.options.filter((o) => !m.options.some((x) => x.id === o));

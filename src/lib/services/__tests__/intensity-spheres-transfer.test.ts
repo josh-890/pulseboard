@@ -39,7 +39,7 @@ describe("spheres transfer", () => {
     s.steps = [{ ...s.steps[0]!, code: "T0", name: `${RUN} T0`, valueSelf: 0.5 }, ...s.steps]; // a new first step
     s.steps = s.steps.filter((x) => x.code !== "T2"); // T2 not named: it stays, after the file's steps
     s.modifiers.push({ name: "Hold", hint: null, kind: "ONE", load: false, giverOnly: false, perPerson: false, required: false, isTbd: false,
-      fromStep: "T1", toStep: "T1", requires: null, options: [{ name: "Firm", hint: null, points: 1, pointsReceiver: null, pointsGiver: null, pointsGiverMan: null, needsMen: false, isDefault: false }] });
+      steps: ["T1"], when: [], options: [{ name: "Firm", hint: null, points: 1, pointsReceiver: null, pointsGiver: null, pointsGiverMan: null, needsMen: false, isDefault: false }] });
     s.presets.push({ name: `${RUN} grip`, aliases: ["g"], step: "T1", payload: { options: [["Hold", "Firm"]], roles: [], fills: [], mouthDeep: false },
       limits: { minMen: null, minWomen: null, exactWomen: null, minOthers: null, maxOthers: null } });
     const preview = await previewSpheresImport(file);
@@ -52,7 +52,8 @@ describe("spheres transfer", () => {
     const steps = await prisma.intensityStep.findMany({ where: { strandId }, orderBy: { sortOrder: "asc" }, select: { code: true, sortOrder: true, valueSelf: true } });
     expect(steps).toEqual([{ code: "T0", sortOrder: 0, valueSelf: 0.5 }, { code: "T1", sortOrder: 1, valueSelf: 1.5 }, { code: "T2", sortOrder: 2, valueSelf: null }]);
     const hold = await prisma.intensityModifier.findFirstOrThrow({ where: { strandId, name: "Hold" } });
-    expect({ from: hold.fromStep, to: hold.toStep }).toEqual({ from: 1, to: 1 }); // T1 by code
+    const t1 = await prisma.intensityStep.findFirstOrThrow({ where: { strandId, code: "T1" } });
+    expect(hold.stepIds).toEqual([t1.id]); // T1 by code
     const preset = await prisma.intensityPreset.findUniqueOrThrow({ where: { name: `${RUN} grip` }, include: { step: true } });
     expect(preset.step?.code).toBe("T1");
 
@@ -81,8 +82,23 @@ describe("spheres transfer", () => {
     await expect(applySpheresImport(file, "stale")).rejects.toThrow(/changed since the preview/);
     expect(() => parseSpheresFile({ kind: "something else" })).toThrow(/not a spheres catalogue export/);
     const bad = JSON.parse(JSON.stringify(file));
-    mine(bad).modifiers.push({ ...mine(bad).modifiers[0]!, name: "Broken", fromStep: "ZZ" });
+    mine(bad).modifiers.push({ ...mine(bad).modifiers[0]!, name: "Broken", steps: ["ZZ"] });
     expect(() => parseSpheresFile(bad)).toThrow(/step ZZ is not in the strand/);
+  });
+
+  it("reads an older file's range and requires into steps and conditions (2026-12-08)", async () => {
+    const file = JSON.parse(JSON.stringify(await exportSpheres()));
+    const s = mine(file);
+    const mods = s.modifiers as unknown[]; // an older file: no steps / when
+    mods.push({ name: "Grip", hint: null, kind: "TOGGLE", load: false, giverOnly: false, perPerson: false, required: false, isTbd: false,
+      options: [{ name: "Grip", hint: null, points: 0.5, pointsReceiver: null, pointsGiver: null, pointsGiverMan: null, needsMen: false, isDefault: false }] });
+    mods.push({ name: "Old", hint: null, kind: "TOGGLE", load: false, giverOnly: false, perPerson: false, required: false, isTbd: false,
+      fromStep: "T0", toStep: "T1", requires: ["Grip", "Grip"],
+      options: [{ name: "Old", hint: null, points: 1, pointsReceiver: null, pointsGiver: null, pointsGiverMan: null, needsMen: false, isDefault: false }] });
+    const parsed = parseSpheresFile(file);
+    const old = mine(parsed).modifiers.find((m) => m.name === "Old")!;
+    expect(old.steps).toEqual(["T0", "T1"]);
+    expect(old.when).toEqual([{ option: "Grip", of: ["Grip"] }]);
   });
 
   it("plans a preset moving between strands as a change", () => {

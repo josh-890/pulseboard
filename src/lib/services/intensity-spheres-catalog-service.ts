@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import { parsePresetPayload, type Opening, type PresetPayload, type Sphere } from "@/lib/intensity-spheres";
+import { parseConditions, type ModifierCondition } from "@/lib/modifier-conditions";
 import { getObjectTitleExamples } from "@/lib/services/intensity-object-example-service";
 import { OBJECT_SCALE_KEY, parseObjectScale, type ObjectKind, type ObjectScale } from "@/lib/intensity-objects";
 
@@ -40,11 +41,10 @@ export type SpheresModifier = {
   load: boolean;
   giverOnly: boolean;
   perPerson: boolean;
-  fromStep: number | null;
-  toStep: number | null;
-  requiresOptionId: string | null;
-  /** Offered only while this opening is filled */
-  requiresOpening: Opening | null;
+  /** The steps it applies on; empty = all (2026-12-08) */
+  stepIds: string[];
+  /** When it is offered — all must hold */
+  conditions: ModifierCondition[];
   required: boolean;
   isTbd: boolean;
   options: SpheresOption[];
@@ -164,10 +164,8 @@ export async function getSpheresCatalog(): Promise<SpheresCatalog> {
         load: m.load,
         giverOnly: m.giverOnly,
         perPerson: m.perPerson,
-        fromStep: m.fromStep,
-        toStep: m.toStep,
-        requiresOptionId: m.requiresOptionId,
-        requiresOpening: m.requiresOpening,
+        stepIds: m.stepIds,
+        conditions: parseConditions(m.conditions),
         required: m.required,
         isTbd: m.isTbd,
         options: m.options.map((o) => ({

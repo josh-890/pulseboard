@@ -6,10 +6,11 @@ import {
   planSpheresImport,
   SPHERES_FILE_KIND,
   SPHERES_FILE_VERSION,
+  type FileCondition,
   type SpheresFile,
   type SpheresPlan,
 } from "@/lib/intensity-spheres-transfer";
-import { remapRange } from "@/lib/intensity-spheres-editor";
+import type { ModifierCondition } from "@/lib/modifier-conditions";
 import { getSpheresCatalog } from "@/lib/services/intensity-spheres-catalog-service";
 import { withImpact, type EditResult } from "@/lib/services/intensity-spheres-editor-service";
 import { OBJECT_SCALE_KEY } from "@/lib/intensity-objects";
@@ -28,7 +29,6 @@ export async function exportSpheres(): Promise<SpheresFile> {
     fillings: cat.fillings.map((f) => ({ name: f.name, loadPoints: f.loadPoints })),
     strands: cat.strands.map((s) => {
       const optionName = new Map(s.modifiers.flatMap((m) => m.options.map((o) => [o.id, [m.name, o.name] as [string, string]])));
-      const stepCode = (i: number | null) => (i == null ? null : (s.steps[i]?.code ?? null));
       return {
         sphere: s.sphere,
         name: s.name,
@@ -48,9 +48,13 @@ export async function exportSpheres(): Promise<SpheresFile> {
         })),
         modifiers: s.modifiers.map((m) => ({
           name: m.name, hint: m.hint, kind: m.kind, load: m.load, giverOnly: m.giverOnly, perPerson: m.perPerson, required: m.required, isTbd: m.isTbd,
-          fromStep: stepCode(m.fromStep), toStep: stepCode(m.toStep),
-          requires: m.requiresOptionId ? (optionName.get(m.requiresOptionId) ?? null) : null,
-          requiresOpening: m.requiresOpening,
+          steps: m.stepIds.flatMap((id) => { const st = s.steps.find((x) => x.id === id); return st ? [st.code] : []; }),
+          when: m.conditions.flatMap((c): FileCondition[] => {
+            if (c.kind === "man") return [{ man: true }];
+            if (c.kind === "opening") return [{ opening: c.openings }];
+            const names = c.optionIds.flatMap((id) => { const n = optionName.get(id); return n ? [n] : []; });
+            return names.length ? [{ option: names[0]![0], of: names.map((n) => n[1]) }] : [];
+          }),
           options: m.options.map((o) => ({
             name: o.name, hint: o.hint, points: o.points, pointsReceiver: o.pointsReceiver, pointsGiver: o.pointsGiver, pointsGiverMan: o.pointsGiverMan,
             needsMen: o.needsMen, isDefault: o.isDefault,
@@ -202,7 +206,6 @@ export async function applySpheresImport(raw: unknown, fingerprint: string): Pro
       }
       const after = [...s.steps.map((x) => stepId.get(x.code)!), ...before.filter((x) => !s.steps.some((y) => y.code === x.code)).map((x) => x.id)];
       for (const [i, id] of after.entries()) await tx.intensityStep.update({ where: { id }, data: { sortOrder: i } });
-      const indexOf = (code: string | null) => (code == null ? null : after.indexOf(stepId.get(code)!));
 
       // modifiers and options by name; ranges and "only with" once all exist
       const mods = await tx.intensityModifier.findMany({ where: { strandId: strand.id }, include: { options: true } });
@@ -224,17 +227,20 @@ export async function applySpheresImport(raw: unknown, fingerprint: string): Pro
         for (const [k, o] of others.entries()) await tx.intensityModifierOption.update({ where: { id: o.id }, data: { sortOrder: m.options.length + k } });
       }
       for (const m of s.modifiers) {
+        const conditions = m.when.flatMap((c): ModifierCondition[] => {
+          if ("man" in c) return [{ kind: "man" }];
+          if ("opening" in c) return [{ kind: "opening", openings: c.opening }];
+          const optionIds = c.of.flatMap((o) => { const x = optId.get(`${c.option}|${o}`); return x ? [x] : []; });
+          return optionIds.length ? [{ kind: "option", modifierId: modId.get(c.option)!, optionIds }] : [];
+        });
         await tx.intensityModifier.update({
           where: { id: modId.get(m.name)! },
-          data: {
-            fromStep: indexOf(m.fromStep), toStep: indexOf(m.toStep), requiresOptionId: m.requires ? (optId.get(m.requires.join("|")) ?? null) : null,
-            ...(m.requiresOpening !== undefined && { requiresOpening: m.requiresOpening }),
-          },
+          data: { stepIds: m.steps.flatMap((code) => { const x = stepId.get(code); return x ? [x] : []; }), conditions: conditions as unknown as Prisma.InputJsonValue },
         });
       }
-      const beforeIds = before.map((x) => x.id);
+      // modifiers of its own the file does not name: after the file's (their steps are named by id — they stay)
       for (const [k, m] of mods.filter((x) => !s.modifiers.some((y) => y.name === x.name)).entries()) {
-        await tx.intensityModifier.update({ where: { id: m.id }, data: { ...remapRange({ fromStep: m.fromStep, toStep: m.toStep }, beforeIds, after), sortOrder: s.modifiers.length + k } });
+        await tx.intensityModifier.update({ where: { id: m.id }, data: { sortOrder: s.modifiers.length + k } });
       }
 
       // presets by name (a preset may move here from another strand)

@@ -33,7 +33,8 @@ beforeAll(async () => {
     ids[code] = (await createStep(ids.strand, { code, name: `${RUN} ${code}` })).id;
     await prisma.intensityStep.update({ where: { id: ids[code] }, data: { valueSelf: v } });
   }
-  ids.mod = (await prisma.intensityModifier.create({ data: { strandId: ids.strand!, name: `${RUN} mod`, fromStep: 1, toStep: 2 } })).id;
+  ids.mod = (await prisma.intensityModifier.create({ data: { strandId: ids.strand!, name: `${RUN} mod` } })).id;
+  await prisma.intensityModifier.update({ where: { id: ids.mod }, data: { stepIds: [ids.X2!, ids.X3!] } });
   ids.ada = (await prisma.person.create({ data: { icgId: `${RUN}-ADA`.toUpperCase(), sexAtBirth: "female" } })).id;
   ids.session = (await prisma.session.create({ data: { name: `${RUN} s` } })).id;
   ids.c = (await prisma.sessionContribution.create({ data: { sessionId: ids.session!, personId: ids.ada!, roleDefinitionId: "crd_model" } })).id;
@@ -61,10 +62,10 @@ describe("spheres catalogue editor", () => {
     expect(impact.moves).toContainEqual({ from: 2, to: 2.5, count: 1 });
   });
 
-  it("keeps a dense order and carries a modifier's range along", async () => {
-    await moveStep(ids.X1!, 2); // X2 X3 X1 — the range X2..X3 is now 0..1
+  it("keeps a dense order; a modifier names its steps by id, so a move leaves them", async () => {
+    await moveStep(ids.X1!, 2); // X2 X3 X1
     expect((await order()).map((s) => `${s.code}${s.sortOrder}`)).toEqual(["X20", "X31", "X12"]);
-    expect(await prisma.intensityModifier.findUniqueOrThrow({ where: { id: ids.mod }, select: { fromStep: true, toStep: true } })).toEqual({ fromStep: 0, toStep: 1 });
+    expect((await prisma.intensityModifier.findUniqueOrThrow({ where: { id: ids.mod } })).stepIds).toEqual([ids.X2, ids.X3]);
   });
 
   it("deletes a step in use only by moving its acts", async () => {
@@ -74,7 +75,7 @@ describe("spheres catalogue editor", () => {
     expect(await value()).toBe(3);
     expect(impact.moves).toContainEqual({ from: 2.5, to: 3, count: 1 });
     expect((await order()).map((s) => `${s.code}${s.sortOrder}`)).toEqual(["X30", "X11"]);
-    expect(await prisma.intensityModifier.findUniqueOrThrow({ where: { id: ids.mod }, select: { fromStep: true, toStep: true } })).toEqual({ fromStep: 0, toStep: 0 });
+    expect((await prisma.intensityModifier.findUniqueOrThrow({ where: { id: ids.mod } })).stepIds).toEqual([ids.X3]); // X2 left its set
   });
 
   it("rewrites the presets when a filling is renamed or deleted", async () => {

@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
 import { intensityCap } from "@/lib/intensity";
+import { parseConditions } from "@/lib/modifier-conditions";
 import { getIntensityMax } from "@/lib/services/intensity-catalog-service";
 import { counterRoleOf, photoActValue, valueContextOf, type ValueStrand } from "@/lib/photo-act-value";
 import type { PhotoActRoleName } from "@/lib/intensity-spheres";
@@ -55,7 +56,7 @@ async function loadStrands(db: Db = prisma): Promise<ValueCatalogue> {
     matrix: Array.isArray(s.matrix) ? (s.matrix as number[][]) : null,
     matrixDefault: { exposure: s.defaultExposure, details: s.defaultDetails },
     steps: s.steps,
-    modifiers: s.modifiers.map((m) => ({ id: m.id, name: m.name, kind: m.kind, load: m.load, giverOnly: m.giverOnly, fromStep: m.fromStep, toStep: m.toStep, requiresOptionId: m.requiresOptionId, requiresOpening: m.requiresOpening, options: m.options })),
+    modifiers: s.modifiers.map((m) => ({ id: m.id, name: m.name, kind: m.kind, load: m.load, giverOnly: m.giverOnly, stepIds: m.stepIds, conditions: parseConditions(m.conditions), options: m.options })),
     objectPicker: s.objectPicker,
     anusPoints: s.anusPoints,
   }]));

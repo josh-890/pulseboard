@@ -14,9 +14,11 @@ import {
 } from "@/lib/actions/intensity-spheres-editor-actions";
 import type { ModifierPatch } from "@/lib/services/intensity-spheres-editor-service";
 import { cn } from "@/lib/utils";
+import { describeCondition, describeSteps } from "@/lib/modifier-conditions";
 import { SpheresTextInput } from "./spheres-text-input";
 import { SpheresDeleteDialog } from "./spheres-delete-dialog";
 import { SpheresOptionRow, roleDiffs, signed } from "./spheres-option-row";
+import { SpheresModifierWhen } from "./spheres-modifier-when";
 import { useSpheresEdit } from "./use-spheres-edit";
 
 export type SpheresModifierCardProps = {
@@ -33,16 +35,21 @@ export const MODIFIER_KINDS = [
   { id: "MULTI", label: "Several", hint: "Any number of options; the highest counts" },
 ] as const;
 
+/** Who the points count for — load and giverOnly as one choice */
+const COUNTS_FOR = [
+  { id: "all", label: "Everyone in the act", hint: "Herself, the receiver and the giver" },
+  { id: "load", label: "Her and the receiver", hint: "A load on her body: never for the giver" },
+  { id: "giver", label: "The giver only", hint: "Deep, for the one who gives" },
+] as const;
 const FLAGS = [
-  { key: "load", label: "Load", chip: "load on her", hint: "A load on her body: counts for herself and the receiver, never for the giver" },
-  { key: "giverOnly", label: "Giver only", chip: "giver only", hint: "Counts for the giver only (Deep)" },
+  { key: "load", label: "Load", chip: "load on her", hint: "" },
+  { key: "giverOnly", label: "Giver only", chip: "giver only", hint: "" },
   { key: "perPerson", label: "Per person", chip: "per woman", hint: "Belongs to each woman, not to the act (Climax: per receiving woman)" },
   { key: "required", label: "Required", chip: "required", hint: "One option must be chosen — no “—” (Oral: the target)" },
   { key: "isTbd", label: "Value open", chip: "value open ?", hint: "Its value is still open — the card shows “?”" },
 ] as const;
 
 const KIND_CHIP: Record<SpheresModifier["kind"], string> = { TOGGLE: "toggle", ONE: "one of", MULTI: "several · highest counts" };
-const OPENING: Record<string, string> = { PUSSY: "pussy", ANUS: "anus", MOUTH: "mouth" };
 
 const ICON_BTN =
   "inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-muted/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-30";
@@ -53,17 +60,10 @@ const CHIP = "rounded-full border border-white/15 px-1.5 py-px text-[11px] leadi
 function behaviourChips(strand: SpheresStrand, m: SpheresModifier): string[] {
   const out = [KIND_CHIP[m.kind]];
   for (const f of FLAGS) if (m[f.key]) out.push(f.chip);
-  const code = (i: number | null) => (i == null ? null : strand.steps[i]?.code ?? `#${i + 1}`);
-  if (m.fromStep != null || m.toStep != null) {
-    const from = code(m.fromStep) ?? strand.steps[0]?.code ?? "";
-    const to = code(m.toStep) ?? strand.steps[strand.steps.length - 1]?.code ?? "";
-    out.push(from === to ? `only ${from}` : `${from}–${to}`);
-  }
-  if (m.requiresOptionId) {
-    const req = strand.modifiers.flatMap((x) => x.options.map((o) => ({ id: o.id, label: o.name }))).find((o) => o.id === m.requiresOptionId);
-    out.push(`only with ${req?.label ?? "an option"}`);
-  }
-  if (m.requiresOpening) out.push(`only with a filled ${OPENING[m.requiresOpening]}`);
+  const steps = describeSteps(m.stepIds, strand.steps);
+  if (steps) out.push(steps);
+  const optionName = new Map(strand.modifiers.flatMap((x) => x.options.map((o) => [o.id, o.name] as const)));
+  for (const c of m.conditions) out.push(describeCondition(c, (id) => optionName.get(id)));
   return out;
 }
 
@@ -84,7 +84,6 @@ export function SpheresModifierCard({ strand, modifier: m, index, open, onToggle
   const [settings, setSettings] = useState(false);
   const patch = (p: ModifierPatch, old?: ModifierPatch) => save(() => updateModifierAction(m.id, p), old ? () => updateModifierAction(m.id, old) : undefined);
   const last = strand.modifiers.length - 1;
-  const requirable = strand.modifiers.filter((x) => x.id !== m.id).flatMap((x) => x.options.map((o) => ({ id: o.id, label: `${x.name} · ${o.name}` })));
   const deletingOption = deleting && deleting !== "modifier" ? deleting : null;
   const loadUsage = useCallback(
     () => (deleting === "modifier" ? getModifierUsageAction(m.id) : getOptionUsageAction(deletingOption?.id ?? "")),
@@ -157,36 +156,28 @@ export function SpheresModifierCard({ strand, modifier: m, index, open, onToggle
                   {MODIFIER_KINDS.map((k) => <option key={k.id} value={k.id}>{k.label} — {k.hint}</option>)}
                 </select>
               </label>
-              <div className="flex flex-wrap items-center gap-2 sm:col-span-2" title="The steps it applies on">
-                <span className="w-16 text-muted-foreground">Applies</span>
-                <select className={SELECT} value={m.fromStep ?? ""} aria-label={`${m.name} applies from step`}
-                  onChange={(e) => patch({ fromStep: e.target.value === "" ? null : Number(e.target.value) }, { fromStep: m.fromStep }).catch(() => {})}>
-                  <option value="">from the first step</option>
-                  {strand.steps.map((s, i) => <option key={s.id} value={i}>from {s.code} {s.name}</option>)}
-                </select>
-                <select className={SELECT} value={m.toStep ?? ""} aria-label={`${m.name} applies to step`}
-                  onChange={(e) => patch({ toStep: e.target.value === "" ? null : Number(e.target.value) }, { toStep: m.toStep }).catch(() => {})}>
-                  <option value="">to the last step</option>
-                  {strand.steps.map((s, i) => <option key={s.id} value={i}>to {s.code} {s.name}</option>)}
-                </select>
-                <select className={SELECT} value={m.requiresOptionId ?? ""} aria-label={`${m.name} needs option`} title="Offered only while this option is chosen (Throat ← Region Mouth)"
-                  onChange={(e) => patch({ requiresOptionId: e.target.value || null }, { requiresOptionId: m.requiresOptionId }).catch(() => {})}>
-                  <option value="">always</option>
-                  {requirable.map((o) => <option key={o.id} value={o.id}>only with {o.label}</option>)}
-                </select>
-                {strand.kind === "OPENINGS" && (
-                  <select className={SELECT} value={m.requiresOpening ?? ""} aria-label={`${m.name} needs a filled opening`} title="Offered only while this opening is filled (Anal focus ← a filled anus)"
-                    onChange={(e) => patch({ requiresOpening: (e.target.value || null) as "PUSSY" | "ANUS" | "MOUTH" | null }, { requiresOpening: m.requiresOpening }).catch(() => {})}>
-                    <option value="">any opening</option>
-                    <option value="PUSSY">only with a filled pussy</option>
-                    <option value="ANUS">only with a filled anus</option>
-                    <option value="MOUTH">only with a filled mouth</option>
-                  </select>
-                )}
-              </div>
+              <SpheresModifierWhen
+                strand={strand}
+                modifier={m}
+                onSteps={(stepIds) => patch({ stepIds }, { stepIds: m.stepIds }).catch(() => {})}
+                onConditions={(conditions) => patch({ conditions }, { conditions: m.conditions }).catch(() => {})}
+              />
+              <fieldset className="space-y-1 sm:col-span-2" role="radiogroup" aria-label={`${m.name} counts for`}>
+                <legend className="mb-1 text-muted-foreground">Counts for</legend>
+                {COUNTS_FOR.map((c) => {
+                  const now = m.giverOnly ? "giver" : m.load ? "load" : "all";
+                  return (
+                    <label key={c.id} className="flex items-start gap-2">
+                      <input type="radio" name={`counts-${m.id}`} checked={now === c.id} className="mt-0.5 h-3.5 w-3.5 accent-primary" aria-label={`${m.name} counts for ${c.label}`}
+                        onChange={() => patch({ load: c.id === "load", giverOnly: c.id === "giver" }, { load: m.load, giverOnly: m.giverOnly }).catch(() => {})} />
+                      <span><span className="font-medium">{c.label}</span> <span className="text-muted-foreground">— {c.hint}</span></span>
+                    </label>
+                  );
+                })}
+              </fieldset>
               <fieldset className="space-y-1.5 sm:col-span-2">
                 <legend className="mb-1 text-muted-foreground">Behaviour</legend>
-                {FLAGS.map((f) => (
+                {FLAGS.filter((f) => f.key !== "load" && f.key !== "giverOnly").map((f) => (
                   <label key={f.key} className="flex items-start gap-2">
                     <input type="checkbox" checked={m[f.key]} className="mt-0.5 h-3.5 w-3.5 accent-primary" aria-label={`${f.label} (${m.name})`}
                       onChange={(e) => patch({ [f.key]: e.target.checked }, { [f.key]: m[f.key] }).catch(() => {})} />

@@ -310,13 +310,14 @@ export async function migrateObjects(tx: Tx): Promise<ObjectsReport> {
   // 6. Anal focus
   for (const s of strands) {
     if (s.modifiers.some((m) => m.name === ANAL_FOCUS.name)) continue;
-    const anus = s.modifiers.find((m) => m.name === "Region")?.options.find((o) => o.name === "Anus");
+    const region = s.modifiers.find((m) => m.name === "Region");
+    const anus = region?.options.find((o) => o.name === "Anus");
     if (!anus && s.kind !== "OPENINGS") continue;
     const last = s.modifiers.reduce((x, m) => Math.max(x, m.sortOrder), -1);
     await tx.intensityModifier.create({
       data: {
         strandId: s.id, name: ANAL_FOCUS.name, hint: ANAL_FOCUS.hint, kind: "TOGGLE", load: true, sortOrder: last + 1,
-        ...(anus ? { requiresOptionId: anus.id } : { requiresOpening: "ANUS" as const }),
+        conditions: (anus ? [{ kind: "option", modifierId: region!.id, optionIds: [anus.id] }] : [{ kind: "opening", openings: ["ANUS"] }]) as Prisma.InputJsonValue,
         options: { create: [{ name: ANAL_FOCUS.name, points: ANAL_FOCUS.points }] },
       },
     });

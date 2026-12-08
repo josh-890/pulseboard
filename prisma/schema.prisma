@@ -2504,14 +2504,11 @@ model IntensityModifier {
   giverOnly        Boolean                   @default(false)
   /// Belongs to the person, not the act (Climax: per receiving woman)
   perPerson        Boolean                   @default(false)
-  /// The step range it applies on, by the steps' sortOrder; null = all
-  fromStep         Int?
-  toStep           Int?
-  /// Offered only while this option is chosen (Throat ← Region Mouth)
-  requiresOptionId String?
-  requiresOption   IntensityModifierOption?  @relation("ModifierRequires", fields: [requiresOptionId], references: [id], onDelete: SetNull)
-  /// Offered only while this opening is filled (Penetration: Anal focus ← a filled anus)
-  requiresOpening  PhotoActOpening?
+  /// The steps it applies on (2026-12-08); empty = all
+  stepIds          String[]                  @default([])
+  /// When it is offered, all must hold (src/lib/modifier-conditions.ts): an option of another modifier, a filled
+  /// opening, a man present — replaces the single "requires" option / opening (2026-12-08)
+  conditions       Json                      @default("[]")
   /// One option must be chosen — no "—" (Oral: the target)
   required         Boolean                   @default(false)
   /// Its value is still open (shown with "?")
@@ -2542,7 +2539,6 @@ model IntensityModifierOption {
   hint               String?
   sortOrder          Int                          @default(0)
   tags               IntensityModifierOptionTag[]
-  requiredBy         IntensityModifier[]          @relation("ModifierRequires")
   photoActs          PhotoActOption[]
   participantOptions PhotoActParticipantOption[]
   createdAt          DateTime                     @default(now())

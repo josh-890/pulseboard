@@ -10,6 +10,7 @@ import {
   type Opening,
   type PhotoActRoleName,
 } from "@/lib/intensity-spheres";
+import { modifierApplies, type ModifierCondition } from "@/lib/modifier-conditions";
 import { describeLoad, objectLoad, objectLoadForRegion, type IntensityObjectLike, type ObjectScale } from "@/lib/intensity-objects";
 
 export type ValueStep = {
@@ -36,11 +37,9 @@ export type ValueModifier = {
   kind: "TOGGLE" | "ONE" | "MULTI";
   load: boolean;
   giverOnly: boolean;
-  fromStep: number | null;
-  toStep: number | null;
-  requiresOptionId: string | null;
-  /** Offered only while this opening is filled */
-  requiresOpening?: Opening | null;
+  /** The steps it applies on (empty = all) and when it is offered (2026-12-08) */
+  stepIds: string[];
+  conditions: ModifierCondition[];
   options: ValueOption[];
 };
 export type ValueStrand = {
@@ -110,13 +109,11 @@ export function optionPoints(o: ValueOption, role: PhotoActRoleName, hasMen: boo
 }
 
 /** The modifiers that count for her on this act: applicability by step range, condition and role; MULTI = the highest */
-function modifierParts(strand: ValueStrand, step: ValueStep | null, chosen: Set<string>, role: PhotoActRoleName, hasMen: boolean, filled: Set<Opening>) {
+function modifierParts(strand: ValueStrand, step: ValueStep | null, chosen: Set<string>, role: PhotoActRoleName, men: number, filled: Set<Opening>) {
+  const hasMen = men > 0;
   const out: { name: string; points: number }[] = [];
   for (const m of strand.modifiers) {
-    if (step && m.fromStep != null && step.sortOrder < m.fromStep) continue;
-    if (step && m.toStep != null && step.sortOrder > m.toStep) continue;
-    if (m.requiresOptionId && !chosen.has(m.requiresOptionId)) continue;
-    if (m.requiresOpening && !filled.has(m.requiresOpening)) continue;
+    if (!modifierApplies(m, { stepId: step?.id ?? null, chosen, filled, men })) continue;
     if (m.load && role === "GIVES") continue;
     if (m.giverOnly && role !== "GIVES" && role !== "BOTH") continue;
     const hits = m.options.filter((o) => chosen.has(o.id));
@@ -181,7 +178,7 @@ export function photoActValue(
 
   const chosen = new Set([...act.optionIds, ...(who.optionIds ?? [])]);
   const filled = new Set(act.fills.map((f) => f.opening));
-  for (const m of modifierParts(strand, step, chosen, who.role, hasMen, filled)) { lv += m.points; parts.push(`${m.name} ${sgn(m.points)}`); }
+  for (const m of modifierParts(strand, step, chosen, who.role, act.men.length, filled)) { lv += m.points; parts.push(`${m.name} ${sgn(m.points)}`); }
 
   // The object (a load on her body: not for the giver) — by the region chosen
   if (strand.objectPicker && act.objectId && ctx.objectByRegion && who.role !== "GIVES") {

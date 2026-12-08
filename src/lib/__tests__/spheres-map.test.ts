@@ -9,8 +9,8 @@ const step = (p: Partial<SpheresStep>): SpheresStep => ({
 });
 type OptIn = { name: string; points: number; pointsGiver?: number | null };
 const mod = (p: Omit<Partial<SpheresModifier>, "options"> & { options: OptIn[] }): SpheresModifier => ({
-  id: p.name ?? "m", name: "Region", hint: null, kind: "MULTI", load: false, giverOnly: false, perPerson: false, fromStep: null, toStep: null,
-  requiresOptionId: null, requiresOpening: null, required: false, isTbd: false, ...p,
+  id: p.name ?? "m", name: "Region", hint: null, kind: "MULTI", load: false, giverOnly: false, perPerson: false, stepIds: [], conditions: [],
+  required: false, isTbd: false, ...p,
   options: p.options.map((o) => ({ id: o.name, name: o.name, points: o.points, pointsGiver: o.pointsGiver ?? null, pointsReceiver: null, pointsGiverMan: null, needsMen: false, isDefault: false, hint: null })),
 });
 const strand = (p: Partial<SpheresStrand>): SpheresStrand => ({
@@ -44,11 +44,11 @@ describe("spheres map — a step's reach", () => {
   });
 
   it("+ Man raises the base by the step's bonus (not for herself alone); a step range limits a modifier", () => {
-    const st = strand({ modifiers: [mod({ name: "Seductive", kind: "TOGGLE", toStep: 2, options: [{ name: "Seductive", points: 0.5 }] })] });
+    const st = strand({ modifiers: [mod({ name: "Seductive", kind: "TOGGLE", stepIds: ["d1", "d2", "d3"], options: [{ name: "Seductive", points: 0.5 }] })] });
     const s = step({ valueReceives: 3.5, manBonus: 0.5 });
     expect(stepReach(cat, st, s, "RECEIVES", true, 9.5).base).toBe(4);
     expect(stepReach(cat, st, s, "RECEIVES", false, 9.5).parts).toEqual([]);
-    expect(stepReach(cat, st, step({ sortOrder: 1 }), "SELF", true, 9.5).parts.map((p) => p.label)).toEqual(["Seductive"]);
+    expect(stepReach(cat, st, step({ id: "d2", sortOrder: 1 }), "SELF", true, 9.5).parts.map((p) => p.label)).toEqual(["Seductive"]);
   });
 
   it("Penetration reads the receiver's value and carries the anus, a filling and the deep mouth", () => {

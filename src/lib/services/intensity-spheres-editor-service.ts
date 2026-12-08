@@ -1,7 +1,8 @@
 import { prisma } from "@/lib/db";
+import { parseConditions, withoutOptions, type ModifierCondition } from "@/lib/modifier-conditions";
 import { Prisma } from "@/generated/prisma/client";
 import type { Sphere } from "@/lib/intensity-spheres";
-import { diffValues, moveId, remapRange, type CatalogImpact } from "@/lib/intensity-spheres-editor";
+import { diffValues, moveId, type CatalogImpact } from "@/lib/intensity-spheres-editor";
 import { recomputeSphereValues } from "@/lib/services/photo-act-value-service";
 
 // The spheres catalogue editor (ADR-0036 round 6, S4 — grilled 2026-12-07): fully structural. Every change runs in
@@ -123,10 +124,11 @@ export type StepPatch = Partial<{
 /** Re-numbers the strand's steps in this order and carries the modifiers' ranges along */
 async function reorderSteps(tx: Tx, strandId: string, before: string[], after: string[]): Promise<void> {
   for (const [i, id] of after.entries()) await tx.intensityStep.update({ where: { id }, data: { sortOrder: i } });
-  const mods = await tx.intensityModifier.findMany({ where: { strandId, OR: [{ fromStep: { not: null } }, { toStep: { not: null } }] } });
-  for (const m of mods) {
-    const r = remapRange({ fromStep: m.fromStep, toStep: m.toStep }, before, after);
-    if (r.fromStep !== m.fromStep || r.toStep !== m.toStep) await tx.intensityModifier.update({ where: { id: m.id }, data: r });
+  // modifiers name their steps by id (2026-12-08): a step that is gone leaves their sets
+  const gone = before.filter((id) => !after.includes(id));
+  if (gone.length) {
+    const mods = await tx.intensityModifier.findMany({ where: { strandId, stepIds: { hasSome: gone } }, select: { id: true, stepIds: true } });
+    for (const m of mods) await tx.intensityModifier.update({ where: { id: m.id }, data: { stepIds: m.stepIds.filter((x) => !gone.includes(x)) } });
   }
 }
 const stepIds = async (tx: Tx, strandId: string) =>
@@ -303,10 +305,10 @@ export type ModifierPatch = Partial<{
   load: boolean;
   giverOnly: boolean;
   perPerson: boolean;
-  fromStep: number | null;
-  toStep: number | null;
-  requiresOptionId: string | null;
-  requiresOpening: "PUSSY" | "ANUS" | "MOUTH" | null;
+  /** The steps it applies on; empty = all */
+  stepIds: string[];
+  /** When it is offered — all must hold */
+  conditions: ModifierCondition[];
   required: boolean;
   isTbd: boolean;
 }>;
@@ -341,13 +343,30 @@ export async function updateModifier(id: string, patch: ModifierPatch): Promise<
     const n = await actsWithSeveral(id);
     if (n) throw new Error(`${n} acts carry several of its options — it stays “several”`);
   }
-  if (patch.requiresOptionId && old.options.some((o) => o.id === patch.requiresOptionId)) throw new Error("It cannot require its own option");
-  if (patch.fromStep != null && patch.toStep != null && patch.fromStep > patch.toStep) throw new Error("The range starts after it ends");
+  if (patch.stepIds) {
+    const n = await prisma.intensityStep.count({ where: { strandId: old.strandId, id: { in: patch.stepIds } } });
+    if (n !== new Set(patch.stepIds).size) throw new Error("A step is not of this strand");
+  }
+  if (patch.conditions) {
+    const others = await prisma.intensityModifier.findMany({ where: { strandId: old.strandId, id: { not: id } }, select: { id: true, options: { select: { id: true } } } });
+    for (const c of patch.conditions) {
+      if (c.kind !== "option") continue;
+      const m = others.find((x) => x.id === c.modifierId);
+      if (!m) throw new Error(c.modifierId === id ? "It cannot depend on its own options" : "The condition names a modifier of another strand");
+      if (!c.optionIds.length || c.optionIds.some((o) => !m.options.some((x) => x.id === o))) throw new Error("Choose at least one option of that modifier");
+    }
+  }
   return withImpact(async (tx) => {
     const name = patch.name !== undefined ? required(patch.name, "A name") : undefined;
+    const { conditions, ...rest } = patch;
     await tx.intensityModifier.update({
       where: { id },
-      data: { ...patch, ...(name && { name }), ...(patch.hint !== undefined && { hint: clean(patch.hint) }) },
+      data: {
+        ...rest,
+        ...(conditions && { conditions: conditions as unknown as Prisma.InputJsonValue }),
+        ...(name && { name }),
+        ...(patch.hint !== undefined && { hint: clean(patch.hint) }),
+      },
     });
     if (name && name !== old.name) {
       await renameInPresets(tx, (p) => ({ ...p, options: p.options.map(([m, o]) => [m === old.name ? name : m, o]) }), old.strandId);
@@ -389,10 +408,20 @@ export async function deleteModifier(id: string): Promise<EditResult> {
   return withImpact(async (tx) => {
     await tx.photoActOption.deleteMany({ where: { optionId: { in: optionIds } } });
     await tx.photoActParticipantOption.deleteMany({ where: { optionId: { in: optionIds } } });
-    await tx.intensityModifier.updateMany({ where: { requiresOptionId: { in: optionIds } }, data: { requiresOptionId: null } });
+    await rewriteConditions(tx, m.strandId, (c) => withoutOptions(c, new Set(optionIds)).filter((x) => !(x.kind === "option" && x.modifierId === id)));
     await renameInPresets(tx, (p) => ({ ...p, options: p.options.filter(([mod]) => mod !== m.name) }), m.strandId);
     await tx.intensityModifier.delete({ where: { id } });
   });
+}
+
+/** Rewrites the conditions of the strand's modifiers (an option deleted or moved, a modifier gone) */
+async function rewriteConditions(tx: Tx, strandId: string, fn: (c: ModifierCondition[]) => ModifierCondition[]): Promise<void> {
+  const mods = await tx.intensityModifier.findMany({ where: { strandId }, select: { id: true, conditions: true } });
+  for (const m of mods) {
+    const before = parseConditions(m.conditions);
+    const after = fn(before);
+    if (JSON.stringify(after) !== JSON.stringify(before)) await tx.intensityModifier.update({ where: { id: m.id }, data: { conditions: after as unknown as Prisma.InputJsonValue } });
+  }
 }
 
 // ── Options (S4b) ─────────────────────────────────────────────────────────────
@@ -455,7 +484,7 @@ export async function deleteOption(id: string, moveToId: string | null): Promise
     }
     await tx.photoActOption.deleteMany({ where: { optionId: id } });
     await tx.photoActParticipantOption.deleteMany({ where: { optionId: id } });
-    await tx.intensityModifier.updateMany({ where: { requiresOptionId: id }, data: { requiresOptionId: target ? moveToId : null } });
+    await rewriteConditions(tx, o.modifier.strandId, (c) => withoutOptions(c, new Set([id]), target ? { from: id, to: moveToId! } : undefined));
     await renameInPresets(
       tx,
       (p) => ({

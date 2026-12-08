@@ -48,7 +48,7 @@ function value(
 describe("Display", () => {
   it("rates showing herself", () => {
     expect(value("Showing herself", { step: "D4" })).toBe(2);
-    expect(value("Showing herself", { step: "D4", options: [opt("Showing herself", "Region", "Anus")] })).toBe(3.5);
+    expect(value("Showing herself", { step: "D4", options: [opt("Showing herself", "Region", "Anus")] })).toBe(2.5); // the anus graded: showing +0.5 (2026-12-07)
     expect(value("Showing herself", { step: "D4", exposure: 3, details: 5 })).toBe(3.5); // Maximal · XL
     expect(value("Showing herself", { step: "D2", options: [opt("Showing herself", "Seductive", "Seductive")] })).toBe(1);
     expect(value("Showing herself", { step: "D4", options: [opt("Showing herself", "Seductive", "Seductive")] })).toBe(2); // only D1–D3
@@ -64,12 +64,13 @@ describe("Display", () => {
 describe("Use", () => {
   it("rates openings and the giver's lower side", () => {
     expect(value("Openings", { step: "O1" })).toBe(3.5);
-    expect(value("Openings", { step: "O1", options: [opt("Openings", "Region", "Anus"), opt("Openings", "2nd opening", "light")] })).toBe(5.5);
-    expect(value("Openings", { step: "O1", role: "RECEIVES", options: [opt("Openings", "Means", "Large toy")] })).toBe(5);
-    expect(value("Openings", { step: "O1", role: "GIVES", options: [opt("Openings", "Means", "Large toy")] })).toBe(4.5); // a load is not the giver's
+    expect(value("Openings", { step: "O1", options: [opt("Openings", "Region", "Anus"), opt("Openings", "2nd opening", "light")] })).toBe(5); // anus +1 (graded)
+    // the means is an object now (intensity-objects.test); a load toggle shows the giver's side
+    expect(value("Openings", { step: "O1", role: "RECEIVES", options: [opt("Openings", "Several objects", "Several objects")] })).toBe(5);
+    expect(value("Openings", { step: "O1", role: "GIVES", options: [opt("Openings", "Several objects", "Several objects")] })).toBe(4.5); // a load is not the giver's
     expect(value("Openings", { step: "O2" })).toBe(6);
-    expect(value("Openings", { step: "O1", options: [opt("Openings", "Experimenting", "Experimenting")] })).toBe(4.5);
-    expect(value("Openings", { step: "O2", options: [opt("Openings", "Experimenting", "Experimenting")] })).toBe(7);
+    expect(value("Openings", { step: "O1", options: [opt("Openings", "Mood", "Experimenting")] })).toBe(4.5);
+    expect(value("Openings", { step: "O2", options: [opt("Openings", "Mood", "Experimenting")] })).toBe(7);
   });
   it("rates a facefuck, and Throat only with the mouth", () => {
     const mouth = opt("Openings", "Region", "Mouth"), throat = opt("Openings", "Throat", "Throat");

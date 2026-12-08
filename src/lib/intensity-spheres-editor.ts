@@ -1,24 +1,5 @@
 // The catalogue editor's pure rules (ADR-0036 round 6, S4). Steps keep a dense order 0..n-1 in their strand; a
-// modifier's range (fromStep / toStep) names steps by that order, so when the steps move, are added or deleted, the
-// range follows the steps at its ends — it covers the same steps, plus any new one put between them.
-
-export type StepRange = { fromStep: number | null; toStep: number | null };
-
-/**
- * The range after the steps changed order: `before` and `after` are the step ids in their order. An end step that
- * is gone gives way to its nearest neighbour inside the range; a range whose steps are all gone is null (all steps).
- */
-export function remapRange(range: StepRange, before: string[], after: string[]): StepRange {
-  if (range.fromStep == null && range.toStep == null) return range;
-  const from = range.fromStep ?? 0;
-  const to = range.toStep ?? before.length - 1;
-  const covered = before.slice(from, to + 1).map((id) => after.indexOf(id)).filter((i) => i >= 0);
-  if (!covered.length) return { fromStep: null, toStep: null };
-  return {
-    fromStep: range.fromStep == null ? null : Math.min(...covered),
-    toStep: range.toStep == null ? null : Math.max(...covered),
-  };
-}
+// modifier names the steps it applies on by id (2026-12-08, src/lib/modifier-conditions.ts).
 
 /** Moves one id to a new index */
 export function moveId(ids: string[], id: string, toIndex: number): string[] {

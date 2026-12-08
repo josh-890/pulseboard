@@ -23,14 +23,14 @@ export type FileOption = {
 export type FileModifier = {
   name: string; hint: string | null; kind: "TOGGLE" | "ONE" | "MULTI";
   load: boolean; giverOnly: boolean; perPerson: boolean; required: boolean; isTbd: boolean;
-  /** Step codes; null = from the first / to the last */
-  fromStep: string | null; toStep: string | null;
-  /** [modifier, option] of the same strand */
-  requires: [string, string] | null;
-  /** Offered only while this opening is filled (absent in older files: left as it is) */
-  requiresOpening?: Opening | null;
+  /** The step codes it applies on; empty = all (2026-12-08 — older files: fromStep / toStep, read into this) */
+  steps: string[];
+  /** When it is offered, by names (older files: requires / requiresOpening, read into this) */
+  when: FileCondition[];
   options: FileOption[];
 };
+/** A condition by names: one of these options of a modifier · one of these openings filled · a man present */
+export type FileCondition = { option: string; of: string[] } | { opening: Opening[] } | { man: true };
 export type FilePreset = {
   name: string; aliases: string[]; step: string | null;
   payload: PresetPayload;
@@ -157,22 +157,42 @@ export function parseSpheresFile(raw: unknown): SpheresFile {
           };
         });
         unique(options.map((o) => o.name), wm, "the option");
-        const req = m.requires;
-        const requires = Array.isArray(req) && req.length === 2 && req.every((r) => typeof r === "string") ? (req as [string, string]) : null;
-        const fromStep = optStr(m, "fromStep"), toStep = optStr(m, "toStep");
-        for (const c of [fromStep, toStep]) if (c && !steps.some((s) => s.code === c)) fail(wm, `step ${c} is not in the strand`);
+        // the steps: a list of codes, or an older file's range
+        let stepCodes: string[];
+        if (m.steps !== undefined) stepCodes = arr(m, "steps", wm).map((c) => (typeof c === "string" ? c : fail(wm, "steps must be codes")));
+        else {
+          const fromStep = optStr(m, "fromStep"), toStep = optStr(m, "toStep");
+          const a = fromStep ? steps.findIndex((s) => s.code === fromStep) : 0, b = toStep ? steps.findIndex((s) => s.code === toStep) : steps.length - 1;
+          stepCodes = fromStep || toStep ? steps.slice(Math.max(0, a), b + 1).map((s) => s.code) : [];
+        }
+        for (const c of stepCodes) if (!steps.some((s) => s.code === c)) fail(wm, `step ${c} is not in the strand`);
+        // the conditions: a list, or an older file's "requires" / "requiresOpening"
+        let when: FileCondition[];
+        if (m.when !== undefined) {
+          when = arr(m, "when", wm).map((c): FileCondition => {
+            if (!isObj(c)) return fail(wm, "a condition is not an entry");
+            if (typeof c.option === "string" && Array.isArray(c.of) && c.of.length && c.of.every((v) => typeof v === "string")) return { option: c.option, of: c.of as string[] };
+            if (Array.isArray(c.opening) && c.opening.length && c.opening.every((v) => (OPENINGS as readonly unknown[]).includes(v))) return { opening: c.opening as Opening[] };
+            if (c.man === true) return { man: true };
+            return fail(wm, "a condition is not understood");
+          });
+        } else {
+          const req = m.requires;
+          when = [];
+          if (Array.isArray(req) && req.length === 2 && req.every((r) => typeof r === "string")) when.push({ option: req[0] as string, of: [req[1] as string] });
+          if (m.requiresOpening != null) when.push({ opening: [oneOf(m, "requiresOpening", OPENINGS, wm)] });
+        }
         return {
           name: str(m, "name", wm), hint: optStr(m, "hint"), kind: oneOf(m, "kind", ["TOGGLE", "ONE", "MULTI"] as const, wm),
           load: bool(m, "load"), giverOnly: bool(m, "giverOnly"), perPerson: bool(m, "perPerson"), required: bool(m, "required"), isTbd: bool(m, "isTbd"),
-          fromStep, toStep, requires, options,
-          ...(m.requiresOpening !== undefined && { requiresOpening: m.requiresOpening == null ? null : oneOf(m, "requiresOpening", OPENINGS, wm) }),
+          steps: stepCodes, when, options,
         };
       });
       unique(modifiers.map((m) => m.name), w, "the modifier");
-      for (const m of modifiers) {
-        if (m.requires && !modifiers.some((o) => o.name === m.requires![0] && o.name !== m.name && o.options.some((p) => p.name === m.requires![1]))) {
-          fail(`${w} · ${m.name}`, `it needs ${m.requires.join(" · ")}, which the strand does not have`);
-        }
+      for (const m of modifiers) for (const c of m.when) {
+        if (!("option" in c)) continue;
+        const other = modifiers.find((o) => o.name === c.option && o.name !== m.name);
+        if (!other || c.of.some((x) => !other.options.some((p) => p.name === x))) fail(`${w} · ${m.name}`, `it needs ${c.option} · ${c.of.join(" or ")}, which the strand does not have`);
       }
       const presets = arr(x, "presets", w).map((p, j): FilePreset => {
         const wp = `${w} · preset ${j + 1}`;

@@ -2,6 +2,7 @@
 // strand's modifiers can carry it. Pure — the page feeds it the catalogue.
 import { PENETRATION_ANUS_POINTS, SAME_OPENING_POINTS, MOUTH_DEEP_POINTS, severalPoints, stepValueFor } from "@/lib/intensity-spheres";
 import { optionPoints } from "@/lib/photo-act-value";
+import { describeCondition } from "@/lib/modifier-conditions";
 import type { SpheresCatalog, SpheresStep, SpheresStrand } from "@/lib/services/intensity-spheres-catalog-service";
 
 /** The role the map is drawn for (Both is the higher of receives and gives — not offered here) */
@@ -44,8 +45,7 @@ export function stepReach(
 
   const optionName = new Map(strand.modifiers.flatMap((m) => m.options.map((o) => [o.id, o.name] as const)));
   for (const m of strand.modifiers) {
-    if (m.fromStep != null && step.sortOrder < m.fromStep) continue;
-    if (m.toStep != null && step.sortOrder > m.toStep) continue;
+    if (m.stepIds.length && !m.stepIds.includes(step.id)) continue;
     if (m.load && role === "GIVES") continue;
     if (m.giverOnly && role !== "GIVES") continue;
     const scored = m.options
@@ -54,7 +54,8 @@ export function stepReach(
     if (!scored.length) continue;
     const best = scored.reduce((a, b) => (b.points > a.points ? b : a));
     const worst = scored.reduce((a, b) => (b.points < a.points ? b : a));
-    const note = m.requiresOptionId ? `with ${optionName.get(m.requiresOptionId) ?? "another option"}` : m.requiresOpening ? `with a filled ${m.requiresOpening.toLowerCase()}` : m.perPerson ? "her own" : undefined;
+    const conds = m.conditions.map((c) => describeCondition(c, (id) => optionName.get(id)));
+    const note = conds.length ? conds.join(" · ") : m.perPerson ? "her own" : undefined;
     const label = best.name === m.name ? m.name : `${m.name}: ${best.name}`;
     if (best.points > 0) parts.push({ label, points: best.points, ...(note && { note }) });
     if (worst.points < 0) lowers.push({ label: worst.name === m.name ? m.name : `${m.name}: ${worst.name}`, points: worst.points });

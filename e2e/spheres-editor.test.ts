@@ -87,6 +87,17 @@ test("adds a modifier with an option and sets its points", async ({ page }) => {
   await page.keyboard.press("Escape");
   await card.getByRole("button", { name: /^Grip/ }).click();
   await expect(card.getByText("(giver +0.5)")).toBeVisible();
+
+  // where and when (2026-12-08): on Y2 only, and only with a man
+  await card.getByRole("button", { name: /^Grip/ }).click();
+  await card.getByRole("button", { name: "Settings of Grip" }).click();
+  await card.getByRole("group", { name: "Steps Grip applies on" }).getByRole("button", { name: "Y2" }).click();
+  await card.getByLabel("Add a condition to Grip").selectOption("man");
+  const mod = async () => (await db.query(`SELECT "stepIds", conditions FROM "IntensityModifier" WHERE "strandId" = $1 AND name = 'Grip'`, [STRAND])).rows[0];
+  await expect.poll(async () => (await mod())?.stepIds).toEqual([S2]);
+  await expect.poll(async () => (await mod())?.conditions).toEqual([{ kind: "man" }]);
+  await expect(card.getByText("only Y2")).toBeVisible();
+  await expect(card.getByText("with a man").first()).toBeVisible();
 });
 
 test("records a preset in the card and edits the matrix", async ({ page }) => {

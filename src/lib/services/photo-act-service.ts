@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db";
 import { recomputeSphereValues } from "@/lib/services/photo-act-value-service";
 import type { Prisma } from "@/generated/prisma/client";
 import { OPENINGS, rolesOpen, type Opening, type PhotoActRoleName } from "@/lib/intensity-spheres";
+import { parseConditions } from "@/lib/modifier-conditions";
 
 // A rated act (ADR-0036 round 6, S1): one pass of the rating card — a transaction on a photo, with the women in it
 // and their roles, the men (by M-position), the modifiers and, in a penetration, what fills each opening. Written
@@ -83,7 +84,9 @@ async function validate(db: Prisma.TransactionClient, input: PhotoActInput) {
     const hit = optionOf.get(id) ?? fail("A modifier is not of this strand");
     if (hit!.mod.perPerson) fail(`${hit!.mod.name} belongs to a person, not the act`);
     if (hit!.opt.needsMen && men === 0) fail("That option needs a man");
-    if (hit!.mod.requiresOptionId && !chosen.has(hit!.mod.requiresOptionId)) fail(`${hit!.mod.name} needs its condition`);
+    // its option conditions (Throat ← Region Mouth) must hold — as before; steps, openings and men only hide it in the card
+    const unmet = parseConditions(hit!.mod.conditions).some((c) => c.kind === "option" && !c.optionIds.some((o) => chosen.has(o)));
+    if (unmet) fail(`${hit!.mod.name} needs its condition`);
   }
   for (const m of strand.modifiers) {
     const n = m.options.filter((o) => chosen.has(o.id)).length;

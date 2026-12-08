@@ -3,6 +3,7 @@ import {
   DEFAULT_OBJECT_SCALE, diameterGrade, gradeValue, loadClass, loadIndex, objectLoad, objectLoadForRegion, openingsOfRegion, parseObjectScale,
 } from "@/lib/intensity-objects";
 import { photoActValue, valueContextOf, type ValueStrand } from "@/lib/photo-act-value";
+import type { ModifierCondition } from "@/lib/modifier-conditions";
 
 // Objects and their load index (ADR-0036 amendment 2026-12-07): BI = D + 0.2·(F−1) + 0.1·(T−1), D per opening.
 const o = (diameterCm: number, form = 1, texture = 1, weird = 0) => ({ diameterCm, form, texture, weird });
@@ -58,9 +59,9 @@ describe("the load index", () => {
 
 describe("objects in the value", () => {
   const step = { id: "o1", code: "O1", name: "Penetrating", sortOrder: 0, valueSelf: 3.5, valueReceives: 4.5, valueGives: null, manBonus: 0 };
-  const region = { id: "reg", name: "Region", kind: "MULTI" as const, load: false, giverOnly: false, fromStep: null, toStep: null, requiresOptionId: null,
+  const region = { id: "reg", name: "Region", kind: "MULTI" as const, load: false, giverOnly: false, stepIds: [] as string[], conditions: [] as ModifierCondition[],
     options: [{ id: "pussy", name: "Pussy", points: 0, pointsGiver: null, pointsReceiver: null, pointsGiverMan: null }, { id: "anus", name: "Anus", points: 1, pointsGiver: null, pointsReceiver: null, pointsGiverMan: null }] };
-  const focus = { id: "foc", name: "Anal focus", kind: "TOGGLE" as const, load: true, giverOnly: false, fromStep: null, toStep: null, requiresOptionId: "anus",
+  const focus = { id: "foc", name: "Anal focus", kind: "TOGGLE" as const, load: true, giverOnly: false, stepIds: [] as string[], conditions: [{ kind: "option", modifierId: "reg", optionIds: ["anus"] }] as ModifierCondition[],
     options: [{ id: "focus", name: "Anal focus", points: 0.5, pointsGiver: null, pointsReceiver: null, pointsGiverMan: null }] };
   const openings: ValueStrand = { kind: "STEPS", matrix: null, steps: [step], modifiers: [region, focus], objectPicker: true };
   const objects = new Map([["dildo", { name: "Dildo", ...o(4.0, 2, 2) }], ["bottle", { name: "Bottle", ...o(7.5, 2, 1, 2) }]]);
@@ -84,7 +85,7 @@ describe("objects in the value", () => {
 
   const pen: ValueStrand = {
     kind: "OPENINGS", matrix: null, steps: [{ ...step, id: "pe", code: "Pe", valueSelf: null, valueReceives: 5.5 }], anusPoints: 1,
-    modifiers: [{ ...focus, requiresOptionId: null, requiresOpening: "ANUS", load: false }],
+    modifiers: [{ ...focus, conditions: [{ kind: "opening", openings: ["ANUS"] }], load: false }],
   };
   const fillAct = (fills: { opening: "PUSSY" | "ANUS"; manPosition: number | null; objectId?: string }[], optionIds: string[] = []) =>
     ({ stepId: null, men: [1], optionIds, fills: fills.map((f) => ({ fillingId: null, objectId: null, ...f })), exposure: null, details: null, abuse: null, mouthDeep: false });

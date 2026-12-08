@@ -50,15 +50,15 @@ afterAll(async () => {
 
 describe("photo act values", () => {
   it("adds up a session, a set and a peak", async () => {
-    // p1: Showing with the anus (3.5); p2 (not in the set): a blowjob with M1, anonymous +0.5 → 6
+    // p1: Showing with the anus (2.5 — the anus graded, 2026-12-07); p2 (not in the set): a blowjob with M1, anonymous +0.5 → 6
     await createPhotoAct({ sessionId: ids.session!, mediaItemId: ids.p1!, strandId: strand("Showing herself").id, stepId: step("Showing herself", "D4"),
       participants: [{ contributionId: ids.c!, role: "SELF" }], men: [], optionIds: [opt("Showing herself", "Region", "Anus")] });
     await createPhotoAct({ sessionId: ids.session!, mediaItemId: ids.p2!, strandId: strand("Oral").id, stepId: step("Oral", "Or"),
       participants: [{ contributionId: ids.c!, role: "GIVES" }], men: [1], optionIds: [opt("Oral", "Target", "Genital")] });
     const rows = (await getSphereValues([ids.session!])).get(ids.session!)!;
-    expect(rows[0]!.acts.map((a) => a.value).sort()).toEqual([3.5, 6]);
+    expect(rows[0]!.acts.map((a) => a.value).sort()).toEqual([2.5, 6]);
     expect(rows[0]!.sessionValue).toBe(6);
-    expect(await getSetSphereValues(ids.set!)).toEqual([{ personId: ids.ada, value: 3.5 }]); // only the set's photo
+    expect(await getSetSphereValues(ids.set!)).toEqual([{ personId: ids.ada, value: 2.5 }]); // only the set's photo
     expect(await getPersonSpherePeak(ids.ada!)).toEqual({ value: 6, sessionId: ids.session });
   });
 
@@ -68,7 +68,7 @@ describe("photo act values", () => {
     await prisma.contributionExtra.create({ data: { contributionId: ids.c!, extraId: ids.extra! } }); // public +2, off in Abuse
     let rows = (await getSphereValues([ids.session!])).get(ids.session!)!;
     const showing = rows[0]!.acts.find((a) => a.mediaItemId === ids.p1)!;
-    expect(showing.value).toBe(3.5 + 2 + (arousal?.points ?? 0));
+    expect(showing.value).toBe(2.5 + 2 + (arousal?.points ?? 0));
     // an abuse treatment on its own: the extra does not count there
     await createPhotoAct({ sessionId: ids.session!, mediaItemId: null, strandId: strand("Psychological").id, stepId: step("Psychological", "P1"),
       participants: [{ contributionId: ids.c!, role: "SELF" }], men: [], optionIds: [] });
@@ -86,10 +86,10 @@ describe("photo act values", () => {
     await prisma.contributionExtra.deleteMany({ where: { contributionId: ids.c } });
     await recomputeSphereValues([ids.session!]);
     const cached = async () => (await prisma.photoActParticipant.findMany({ where: { contributionId: ids.c }, select: { value: true } })).map((r) => r.value).sort((a, b) => a! - b!);
-    expect(await cached()).toEqual([3.5, 6, 9]);
+    expect(await cached()).toEqual([2.5, 6, 9]);
     // her extras change → the session is written again
     await setContributionExtras(ids.c!, [ids.extra!]);
-    expect(await cached()).toEqual([5.5, 8, 9]); // +2, not in Abuse
+    expect(await cached()).toEqual([4.5, 8, 9]); // +2, not in Abuse
     await setContributionExtras(ids.c!, []);
     // the filter in the spheres model: the set counts only its photo (and photo-less acts), a sphere narrows
     const match = async (text: string, entity: "SET" | "SESSION", within: string) => {
@@ -107,7 +107,7 @@ describe("photo act values", () => {
     await setSignOnPhotos([ids.ada!], sign.id, [ids.p1!], true);
     expect(await prisma.contributionMediaSign.count({ where: { contributionId: ids.c!, mediaItemId: ids.p1!, signId: sign.id } })).toBe(1);
     const v = await prisma.photoActParticipant.findFirst({ where: { contributionId: ids.c, photoAct: { mediaItemId: ids.p1 } }, select: { value: true } });
-    expect(v?.value).toBe(4.5);
+    expect(v?.value).toBe(3.5);
     await setSignOnPhotos([ids.ada!], sign.id, [ids.p1!], false);
     await prisma.intensitySign.delete({ where: { id: sign.id } });
   });

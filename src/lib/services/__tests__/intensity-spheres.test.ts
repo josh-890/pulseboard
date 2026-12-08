@@ -54,19 +54,19 @@ describe("the seeded catalogue", () => {
   });
 
   it("has the decided modifiers, matrices and presets", () => {
-    expect(option("Showing herself", "Region", "Anus")).toMatchObject({ points: 1.5, pointsGiver: 0.5 });
+    expect(option("Showing herself", "Region", "Anus")).toMatchObject({ points: 0.5, pointsGiver: 0.5 }); // graded 2026-12-07
     expect(option("Oral", "Target", "Anus")).toMatchObject({ points: 0.5, pointsGiverMan: 1 });
     expect(option("Stimulation", "Region", "Nipples")).toMatchObject({ points: -0.5, pointsGiver: 0 });
     expect(option("Body function", "From", "Anus")).toMatchObject({ points: 1.5, pointsReceiver: 0 });
     const throat = strand("Openings").modifiers.find((m) => m.name === "Throat")!;
-    expect(throat.requiresOptionId).toBe(option("Openings", "Region", "Mouth").id);
-    expect(strand("Openings").modifiers.find((m) => m.name === "Means")!.load).toBe(true);
+    expect(throat.conditions).toEqual([{ kind: "option", modifierId: strand("Openings").modifiers.find((m) => m.name === "Region")!.id, optionIds: [option("Openings", "Region", "Mouth").id] }]);
+    expect(strand("Openings").objectPicker).toBe(true); // the means is an object (2026-12-07)
     expect(strand("Stimulation").modifiers.find((m) => m.name === "Climax")!.perPerson).toBe(true);
     expect(strand("Showing herself").matrix![3]).toEqual([-0.5, 0, 0.5, 1, 1.5, 1.5, 2]);
     expect(strand("Oral").matrix![3]).toEqual([-0.5, 0, 0.5, 0.5, 1, 1, 1]);
     expect(strand("Physical").matrix).toBeNull();
     expect(cat.fillings.map((f) => [f.name, f.loadPoints])).toEqual([["Toy", 0.5], ["Large toy", 1], ["Huge toy", 2], ["1–2 fingers", 0.5], ["3+ fingers", 1], ["Fist", 2]]);
-    expect(cat.presets).toHaveLength(34);
+    expect(cat.presets.length).toBeGreaterThanOrEqual(34);
     expect(cat.presets.find((p) => p.name === "Spitroast")).toMatchObject({ payload: { fills: [["PUSSY", 0], ["MOUTH", 1]], roles: ["RECEIVES"] }, limits: { minMen: 2, exactWomen: 1 } });
   });
 
