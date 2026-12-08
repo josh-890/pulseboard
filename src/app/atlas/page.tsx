@@ -1,7 +1,7 @@
 import { withTenantFromHeaders } from "@/lib/tenant-context";
 import Link from "next/link";
 import Image from "next/image";
-import { LayoutGrid, Frame, ChevronRight } from "lucide-react";
+import { LayoutGrid, Frame, ChevronRight, Map as MapIcon } from "lucide-react";
 import { getAtlasLocusCategories } from "@/lib/services/atlas-service";
 import { getIntensityAtlasIndex } from "@/lib/services/intensity-atlas-service";
 import { IntensityAtlasIndexSection } from "@/components/atlas/intensity-atlas-index";
@@ -27,6 +27,13 @@ export default async function AtlasPage() {
               {total > 0 && ` · ${total} aligned image${total !== 1 ? "s" : ""}`}
             </p>
           </div>
+          <Link
+            href="/atlas/intensity/spheres"
+            className="ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-white/15 px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-white/10 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            title="The intensity spheres on one scale: strands, steps, modifiers, boundaries, presets"
+          >
+            <MapIcon size={13} aria-hidden="true" /> Spheres map
+          </Link>
         </div>
 
         {categories.length === 0 ? (

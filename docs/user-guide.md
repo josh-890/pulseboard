@@ -434,6 +434,17 @@ A level is never typed — it follows from the act you pick. So the way to check
 - **Anchors** — your yardstick: the ★ on a tile (on hover) makes the photo a reference of its band, up to **three per band**. A band's anchors stand larger above it, so every new photo is measured against them. Click ★ again to take it off; taking the photo off the act takes the anchor too. When you rate a photo, **resting on an act in the picker** (the pointer, or ↑ ↓ from the search) shows its anchors beside the list — each with its actlets, level and who is on it — so you can measure the photo in hand against them; an act without anchors shows up to three recent photos as dashed samples.
 - From elsewhere: **Check in Atlas** in the catalog's act panel, or the grid icon on an act card of a person's Intensity tab (it opens at that combination).
 
+#### The Spheres map — the whole catalogue at a glance
+
+**Atlas → Spheres map** (button in the Atlas header) draws the spheres catalogue on the one scale 0 … Max:
+
+- **A lane per strand**, grouped by sphere (Display, Use, Sexual); its **steps** are points in their heat colour, with their code (D4, O1 …) above.
+- **Dashed lines** are the sphere's **boundaries** (S1, S2 … — point at the tag for the title).
+- **Presets** (Blowjob, Facefuck, DP …) stand as named diamonds under their lane, at the value they give the first woman, without extras or signs.
+- **Abuse** is the shaded band at the top of the scale: a frame ticked on top of a step in Use or Sexual — the higher counts. Its steps share the last lane.
+- **Self · Receives · Gives** switches the role the values are drawn for; steps without that role turn into dashed circles. **+ Man** adds a step's bonus for a man among the others.
+- **Point at a step** to see how far its strand's modifiers carry it (the line to "up to"); **click** it for the breakdown on the right: the base, what raises it (each modifier at its highest option, the object, the presentation), what lowers it, and what the people add on top (several at once). **Edit in the catalogue** opens the strand in the spheres editor. Clicking a preset shows its value line by line.
+
 #### Checking the levels themselves — the Level wall
 
 The act pages check that the right photos carry an act; the **Level wall** (button next to Rising / Falling in the Atlas's Intensity section) checks that the **acts sit at the right levels**. It is a table: a **row per level** (every half step, empty ones thin, so distances read true), a **column per scenario** (Solo, G-G, …). Every act and every act · actlet combination you have rated stands in its cell with its **anchors** — or, while it has none, its three latest photos as dashed **samples**.

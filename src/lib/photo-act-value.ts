@@ -98,7 +98,7 @@ export type ValueContext = {
 const fmt = (v: number) => { const r = Math.round(v * 10) / 10; return Number.isInteger(r) ? String(r) : r.toFixed(1); };
 const sgn = (v: number) => (v > 0 ? `+${fmt(v)}` : v < 0 ? `−${fmt(-v)}` : "±0");
 
-function optionPoints(o: ValueOption, role: PhotoActRoleName, hasMen: boolean): number {
+export function optionPoints(o: ValueOption, role: PhotoActRoleName, hasMen: boolean): number {
   if (role === "GIVES") return hasMen && o.pointsGiverMan != null ? o.pointsGiverMan : (o.pointsGiver ?? o.points);
   if (role === "RECEIVES") return o.pointsReceiver ?? o.points;
   return o.points;
