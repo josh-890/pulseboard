@@ -43,6 +43,9 @@ test("edits a step value and deletes a step in use by moving its act", async ({ 
   const editor = page.getByTestId("spheres-editor").filter({ has: page.getByRole("tab", { name: "Steps" }) }).first();
   await expect(editor.getByTestId("step-Y1")).toBeVisible({ timeout: 20_000 });
 
+  // the strand on the scale: a point opens its step (2026-12-08)
+  await expect(editor.getByTestId("strand-scale")).toBeVisible();
+  await editor.getByTestId("strand-scale").getByRole("button", { name: /^Y1 / }).click();
   // Y1 Self 1 → 1.5: saved, recomputed, the toast names it
   const self = editor.getByLabel("Self of Y1");
   await self.fill("1.5");

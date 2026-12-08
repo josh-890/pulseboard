@@ -54,7 +54,7 @@ const KIND_CHIP: Record<SpheresModifier["kind"], string> = { TOGGLE: "toggle", O
 const ICON_BTN =
   "inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-muted/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-30";
 const SELECT = "h-7 rounded-md border border-white/15 bg-muted/30 px-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-ring";
-const CHIP = "rounded-full border border-white/15 px-1.5 py-px text-[11px] leading-4 text-muted-foreground";
+const CHIP = "rounded-full border border-muted-foreground/30 px-1.5 py-px text-[11px] leading-4 text-muted-foreground";
 
 /** The chips that say how a modifier behaves — only what differs from the plain case */
 function behaviourChips(strand: SpheresStrand, m: SpheresModifier): string[] {

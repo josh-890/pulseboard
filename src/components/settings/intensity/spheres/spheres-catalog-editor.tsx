@@ -187,7 +187,7 @@ export function SpheresCatalogEditor({ catalog, usage, max, shared }: SpheresCat
               ))}
             </div>
             <div role="tabpanel">
-              {tab === "steps" && <SpheresStepsTab strand={strand} boundaries={catalog.boundaries} />}
+              {tab === "steps" && <SpheresStepsTab strand={strand} boundaries={catalog.boundaries} max={max} />}
               {tab === "roles" && <SpheresRolesTab strand={strand} used={usage[strand.id] ?? 0} />}
               {tab === "modifiers" && <SpheresModifiersTab strand={strand} />}
               {tab === "presets" && <SpheresPresetsTab catalog={catalog} strand={strand} max={max} />}
