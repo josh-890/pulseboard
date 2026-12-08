@@ -9,20 +9,30 @@ import { useSpheresEdit } from "./use-spheres-edit";
 
 export type SpheresModifiersTabProps = { strand: SpheresStrand };
 
-// The strand's modifiers (S4b), in the card's order. A rename of a modifier or option rewrites the strand's presets.
+// The strand's modifiers (S4b), in the card's order — an accordion (2026-12-08): each closed card sums itself up in a
+// line, one is open to edit. A rename of a modifier or option rewrites the strand's presets.
 export function SpheresModifiersTab({ strand }: SpheresModifiersTabProps) {
   const { save } = useSpheresEdit();
   const [adding, setAdding] = useState<{ name: string; kind: (typeof MODIFIER_KINDS)[number]["id"] }>({ name: "", kind: "ONE" });
+  // The open card, by id — or by name right after adding it (the id arrives with the refresh)
+  const [open, setOpen] = useState<{ id?: string; name?: string } | null>(null);
+  const isOpen = (m: { id: string; name: string }) => open != null && (open.id === m.id || (open.id == null && open.name === m.name));
   return (
     <div className="space-y-3">
       {!strand.modifiers.length && <p className="text-sm text-muted-foreground">No modifiers yet.</p>}
-      {strand.modifiers.map((m, i) => <SpheresModifierCard key={m.id} strand={strand} modifier={m} index={i} />)}
+      {strand.modifiers.length > 1 && (
+        <p className="text-xs text-muted-foreground">{strand.modifiers.length} modifiers — click one to edit its options; ⚙ holds its settings.</p>
+      )}
+      {strand.modifiers.map((m, i) => (
+        <SpheresModifierCard key={m.id} strand={strand} modifier={m} index={i} open={isOpen(m)} onToggle={() => setOpen(isOpen(m) ? null : { id: m.id })} />
+      ))}
       <form
         className="flex flex-wrap items-center gap-2"
         onSubmit={(e) => {
           e.preventDefault();
           if (!adding.name.trim()) return;
-          save(() => createModifierAction(strand.id, adding)).then(() => setAdding({ name: "", kind: "ONE" })).catch(() => {});
+          const name = adding.name.trim();
+          save(() => createModifierAction(strand.id, adding)).then(() => { setAdding({ name: "", kind: "ONE" }); setOpen({ name }); }).catch(() => {});
         }}
       >
         <input value={adding.name} onChange={(e) => setAdding((a) => ({ ...a, name: e.target.value }))} placeholder="New modifier" aria-label="New modifier name"

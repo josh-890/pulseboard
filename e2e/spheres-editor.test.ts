@@ -75,6 +75,18 @@ test("adds a modifier with an option and sets its points", async ({ page }) => {
   await expect.poll(async () => (await db.query(
     `SELECT o.points FROM "IntensityModifierOption" o JOIN "IntensityModifier" m ON m.id = o."modifierId" WHERE m."strandId" = $1 AND o.name = 'Hard'`, [STRAND],
   )).rows[0]?.points).toBe(1.5);
+
+  // By role behind ✎: the giver counts differently — the closed card shows it in its line
+  await card.getByRole("button", { name: /^Roles of Hard/ }).click();
+  const giver = page.getByLabel("Giver of Hard");
+  await giver.fill("0.5");
+  await giver.press("Enter");
+  await expect.poll(async () => (await db.query(
+    `SELECT o."pointsGiver" FROM "IntensityModifierOption" o JOIN "IntensityModifier" m ON m.id = o."modifierId" WHERE m."strandId" = $1 AND o.name = 'Hard'`, [STRAND],
+  )).rows[0]?.pointsGiver).toBe(0.5);
+  await page.keyboard.press("Escape");
+  await card.getByRole("button", { name: /^Grip/ }).click();
+  await expect(card.getByText("(giver +0.5)")).toBeVisible();
 });
 
 test("records a preset in the card and edits the matrix", async ({ page }) => {
