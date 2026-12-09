@@ -17,6 +17,7 @@ import {
 } from "./rating-card-model";
 import { RatingCardBody } from "./rating-card-body";
 import { RatingCardLine as Line } from "./rating-card-line";
+import { RatingCardRated } from "./rating-card-rated";
 
 export type RatingCardProps = {
   /** One photo (the viewer) or several (the panel beside the gallery: the same act on each) */
@@ -82,14 +83,22 @@ export function RatingCard({ items, intensity, onNext, onSaved }: RatingCardProp
   const [editingId, setEditingId] = useState<string | null>(null);
   const [slots, setSlots] = useState<Slot[]>([]);
   const [qpOpen, setQpOpen] = useState(true);
+  /** A photo already rated opens on its list; the card below opens for one of its acts or for another one */
+  const [cardOpen, setCardOpen] = useState(true);
   const [showAnchors, setShowAnchors] = useState(false);
   const [pending, startTransition] = useTransition();
 
-  // A new photo: the previous photo's state as a suggestion (as far as its women are on this photo), else empty
+  // A new photo: already rated → its list, the card closed and empty (never the previous photo's act over what is
+  // saved); else the previous photo's state as a suggestion (as far as its women are on this photo), else empty
   useEffect(() => {
     if (!catalog) return;
     const onPhoto = new Set(leads.map((l) => l.contributionId));
-    if (suggestion) {
+    const rated = !multi && (data?.acts ?? []).some((a) => a.mediaItemId === item.id);
+    setCardOpen(!rated);
+    if (rated) {
+      setCard({ ...fresh(catalog), women: leads.length === 1 ? [leads[0]!.contributionId] : [] });
+      setIsSuggestion(false);
+    } else if (suggestion) {
       const women = suggestion.women.filter((c) => onPhoto.has(c));
       setCard(women.length ? normalise(catalog, { ...suggestion, women, men: suggestion.men.filter((n) => n <= menCount) }) : { ...fresh(catalog), women: leads.length === 1 ? [leads[0]!.contributionId] : [] });
       setIsSuggestion(women.length > 0);
@@ -116,6 +125,9 @@ export function RatingCard({ items, intensity, onNext, onSaved }: RatingCardProp
   const update = (next: CardState) => { setCard(normalise(cat, next)); setIsSuggestion(false); };
 
   const ctx = data!.context;
+  const rated = photoActs.length > 0;
+  const showCard = !rated || cardOpen;
+  const closeCard = () => { setCardOpen(false); setEditingId(null); setIsSuggestion(false); };
   const preview = previewValues(cat, st, {
     cap: ctx.cap,
     extrasOf: (c, sp) => ctx.extras[c]?.bySphere[sp] ?? 0,
@@ -176,7 +188,7 @@ export function RatingCard({ items, intensity, onNext, onSaved }: RatingCardProp
       });
       setEditingId(null);
       if (stay) { setCard({ ...fresh(cat), women: [] }); setIsSuggestion(false); setQpOpen(true); }
-      else { setSuggestion(st); if (onNext) onNext(); else { setCard({ ...st }); setIsSuggestion(true); } }
+      else { setSuggestion(st); if (onNext) onNext(); else { setCard({ ...st }); setIsSuggestion(true); setCardOpen(false); } }
     });
   };
   const remove = () => {
@@ -189,6 +201,7 @@ export function RatingCard({ items, intensity, onNext, onSaved }: RatingCardProp
       onSaved?.();
       setEditingId(null);
       setCard({ ...fresh(cat), women: [] });
+      setCardOpen(false);
       toast.success("Act deleted", {
         action: { label: "Undo", onClick: () => startTransition(async () => { const u = await savePhotoActAction(null, toInput(cat, fromRow(act), sessionId, item.id)); if (u.success) replaceAct(u.act); onSaved?.(); }) },
       });
@@ -204,23 +217,21 @@ export function RatingCard({ items, intensity, onNext, onSaved }: RatingCardProp
   return (
     <div className="flex min-h-0 flex-col text-white" data-testid="rating-card">
       <div className="min-h-0 flex-1 overflow-y-auto">
-        {/* acts already on this photo */}
-        {photoActs.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1 px-3 pt-2.5 text-[11px]">
-            <span className="text-white/45">On this photo:</span>
-            {photoActs.map((a) => {
-              const s = fromRow(a);
-              return (
-                <button key={a.id} type="button" title="Tap to change or delete this act"
-                  onClick={() => { setEditingId(a.id); setCard(normalise(cat, s)); setIsSuggestion(false); }}
-                  className={cn("rounded-full border px-2 py-0.5", editingId === a.id ? "border-sky-400" : "border-white/15 bg-white/5 hover:border-white/40")}>
-                  {s.women.map(labelOf).join(" + ")} · {describeAct(cat, s)}
-                </button>
-              );
-            })}
-          </div>
+        {/* acts already on this photo — first, and the card below stays closed until one is chosen */}
+        {rated && (
+          <RatingCardRated cat={cat} acts={photoActs} max={ctx.max} labelOf={labelOf} editingId={cardOpen ? editingId : null} adding={cardOpen && !editingId}
+            onEdit={(a) => {
+              if (cardOpen && editingId === a.id) { closeCard(); return; }
+              setEditingId(a.id); setCard(normalise(cat, fromRow(a))); setIsSuggestion(false); setCardOpen(true);
+            }}
+            onAdd={() => {
+              if (cardOpen && !editingId) { closeCard(); return; }
+              setEditingId(null); setCard({ ...fresh(cat), women: leads.length === 1 ? [leads[0]!.contributionId] : [] }); setIsSuggestion(false); setQpOpen(true); setCardOpen(true);
+            }}
+            onNext={onNext} />
         )}
 
+        {showCard && <>
         {/* ① who takes part */}
         <div className={zone}>
           <div className="flex items-center justify-between">
@@ -292,10 +303,11 @@ export function RatingCard({ items, intensity, onNext, onSaved }: RatingCardProp
             )}
           </>
         )}
+        </>}
       </div>
 
       {/* the value per woman, and setting */}
-      {!empty && (
+      {showCard && !empty && (
         <div className="relative space-y-2 border-t border-white/10 bg-white/5 px-3 py-2.5">
           {showAnchors && (
             <div className="absolute inset-x-3 bottom-full mb-1.5 rounded-md border border-white/30 bg-zinc-900 p-2 text-[11px] text-white/70 shadow-xl">
@@ -314,6 +326,7 @@ export function RatingCard({ items, intensity, onNext, onSaved }: RatingCardProp
           </div>
           <div className="flex items-center gap-1.5">
             <span className="min-w-0 flex-1 truncate text-[11px] text-white/50">{isSuggestion ? "The previous photo's act — Set takes it" : describeAct(cat, st)}</span>
+            {rated && <button type="button" onClick={closeCard} disabled={pending} title="Close the card — nothing is saved" className="rounded-md px-2 py-1 text-[12px] text-white/60 hover:bg-white/10 hover:text-white">Cancel</button>}
             {editingId && <button type="button" onClick={remove} disabled={pending} className="rounded-md border border-red-400/60 px-2 py-1 text-[12px] text-red-300 hover:bg-red-500/10">Delete</button>}
             {!multi && <button type="button" onClick={() => save(true)} disabled={pending} title="Sets this act and stays on the photo for another act" className="rounded-md border border-white/20 px-2 py-1 text-[12px] hover:bg-white/10">Set &amp; stay</button>}
             <button type="button" onClick={() => save(false)} disabled={pending} title={multi ? `Sets this act on each of the ${items.length} photos — one act per photo` : "Sets the act and goes to the next photo"} className="rounded-md bg-sky-400 px-3 py-1 text-[12px] font-semibold text-black hover:bg-sky-300 [@media(pointer:coarse)]:py-2">

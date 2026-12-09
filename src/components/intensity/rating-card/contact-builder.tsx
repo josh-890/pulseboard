@@ -4,7 +4,7 @@ import { useState } from "react";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { SpheresCatalog } from "@/lib/services/intensity-spheres-catalog-service";
-import type { CardContact, CardState } from "./rating-card-model";
+import { describeContact, type CardContact, type CardState } from "./rating-card-model";
 import { RatingCardLine as Line } from "./rating-card-line";
 import { ObjectPicker } from "./object-picker";
 
@@ -39,11 +39,8 @@ export function ContactBuilder({ cat, st, update, labelOf, strandName }: Contact
   const nameOf = (p: Person) => ("contributionId" in p ? labelOf(p.contributionId) : `M${p.manPosition}`);
   const site = (id: string) => k.sites.find((x) => x.id === id);
   const action = (id: string) => k.actions.find((x) => x.id === id);
-  const optionName = (id: string) => k.actions.flatMap((a) => a.extraGroups.flatMap((g) => g.options)).find((o) => o.id === id)?.name ?? "?";
   const objectName = (id: string) => cat.objects.find((o) => o.id === id)?.name ?? "object";
-  const sentence = (c: CardContact) =>
-    [nameOf(c.actor), action(c.actionId)?.name, `${nameOf(c.target)} ${site(c.siteId)?.name ?? "?"}`, c.objectId ? objectName(c.objectId) : c.instrument, ...(c.extraOptionIds ?? []).map(optionName)]
-      .filter(Boolean).join(" · ");
+  const sentence = (c: CardContact) => describeContact(cat, c, labelOf);
 
   const act = d.actionId ? action(d.actionId) : null;
   const allowedSites = (p: Person) => {

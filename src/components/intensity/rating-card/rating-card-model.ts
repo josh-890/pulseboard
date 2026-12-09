@@ -383,6 +383,16 @@ export function describeAct(cat: SpheresCatalog, s: CardState): string {
 }
 export const sphereName = (sp: Sphere) => ({ DISPLAY: "Display", USE: "Use", SEXUAL: "Sexual", ABUSE: "Abuse" })[sp];
 
+/** A sentence as one line: who · action · whose site · with what · extras (women by their label, men as M1 …) */
+export function describeContact(cat: SpheresCatalog, c: CardContact, labelOf: (contributionId: string) => string): string {
+  const k = cat.contacts;
+  const nameOf = (p: CardContact["actor"]) => ("contributionId" in p ? labelOf(p.contributionId) : `M${p.manPosition}`);
+  const optionName = (id: string) => k.actions.flatMap((a) => a.extraGroups.flatMap((g) => g.options)).find((o) => o.id === id)?.name ?? "?";
+  const object = c.objectId ? (cat.objects.find((o) => o.id === c.objectId)?.name ?? "object") : c.instrument;
+  return [nameOf(c.actor), k.actions.find((x) => x.id === c.actionId)?.name, `${nameOf(c.target)} ${k.sites.find((x) => x.id === c.siteId)?.name ?? "?"}`, object, ...(c.extraOptionIds ?? []).map(optionName)]
+    .filter(Boolean).join(" · ");
+}
+
 // ── Presets recorded in the card (S4c) ────────────────────────────────────────
 export type PresetLimits = SpheresPreset["limits"];
 /** A sample person's id in the preset recorder: W1, W2 … (the men are M1, M2 … as on a photo) */

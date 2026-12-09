@@ -251,11 +251,14 @@ const INCLUDE = {
 
 export type PhotoActRow = Prisma.PhotoActGetPayload<{ include: typeof INCLUDE }>;
 
+/** The act as stored after the recompute — with her value written (the panel shows it at once) */
+const reread = (id: string): Promise<PhotoActRow> => prisma.photoAct.findUniqueOrThrow({ where: { id }, include: INCLUDE });
+
 export async function createPhotoAct(input: PhotoActInput): Promise<PhotoActRow> {
   return prisma.$transaction(async (tx) => {
     const pair = await validate(tx, input);
     return tx.photoAct.create({ data: { ...scalars(input), ...pair, ...children(input) }, include: INCLUDE });
-  }).then(async (row) => { await recomputeSphereValues([row.sessionId]); return row; });
+  }).then(async (row) => { await recomputeSphereValues([row.sessionId]); return reread(row.id); });
 }
 
 export async function updatePhotoAct(id: string, input: PhotoActInput): Promise<PhotoActRow> {
@@ -270,7 +273,7 @@ export async function updatePhotoAct(id: string, input: PhotoActInput): Promise<
     await tx.photoActFill.deleteMany({ where: { photoActId: id } });
     await tx.photoActContact.deleteMany({ where: { photoActId: id } });
     return tx.photoAct.update({ where: { id }, data: { ...scalars(input), ...pair, ...children(input) }, include: INCLUDE });
-  }).then(async (row) => { await recomputeSphereValues([row.sessionId]); return row; });
+  }).then(async (row) => { await recomputeSphereValues([row.sessionId]); return reread(row.id); });
 }
 
 /** The same act on several photos at once (the panel beside the gallery): one photo act each, in one transaction */
@@ -285,7 +288,7 @@ export async function createPhotoActs(inputs: PhotoActInput[]): Promise<PhotoAct
     return out;
   });
   await recomputeSphereValues(rows.map((r) => r.sessionId));
-  return rows;
+  return prisma.photoAct.findMany({ where: { id: { in: rows.map((r) => r.id) } }, include: INCLUDE });
 }
 
 /** Several photo acts at once — Undo of a set on several photos */
