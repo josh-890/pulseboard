@@ -4,6 +4,7 @@ import { getSphereValues } from "@/lib/services/photo-act-value-service";
 import { CONVERTED_STRANDS, REPLACED, translateAct, type NamedContact, type OldAct, type Ref } from "@/lib/contact-migration";
 import { parseConditions, type ModifierCondition } from "@/lib/modifier-conditions";
 import { parsePresetPayload, type PresetContact } from "@/lib/intensity-spheres";
+import { objectLoad, OBJECT_SCALE_KEY, parseObjectScale } from "@/lib/intensity-objects";
 
 // The contact model, slice 3 (2026-12-09): turns the converted strands to sentences — their acts and presets
 // translated (src/lib/contact-migration.ts), the replaced options, objects and fills taken off, the Anal focus
@@ -33,8 +34,14 @@ export async function migrateContacts(tx: Tx): Promise<ContactsReport> {
     tx.intensitySite.findMany({ select: { id: true, name: true } }),
     tx.intensityAction.findMany({ select: { id: true, name: true, fills: true, extraGroups: { select: { name: true, options: { select: { id: true, name: true } } } } } }),
     tx.intensitySiteAction.findMany({ select: { siteId: true, actionId: true } }),
-    tx.intensityObject.findMany({ select: { id: true, name: true } }),
+    tx.intensityObject.findMany({ select: { id: true, name: true, diameterCm: true, form: true, texture: true, weird: true } }),
   ]);
+  const scale = parseObjectScale((await tx.setting.findUnique({ where: { key: OBJECT_SCALE_KEY } }))?.value);
+  const OPENING: Record<string, "PUSSY" | "ANUS" | "MOUTH"> = { Pussy: "PUSSY", Anus: "ANUS", Mouth: "MOUTH" };
+  const loadOf = (object: string, site: string) => {
+    const o = objects.find((x) => x.name === object), op = OPENING[site];
+    return o && op ? objectLoad(o, op, scale).points : 0;
+  };
   const siteId = new Map(sites.map((x) => [x.name, x.id]));
   const actionByName = new Map(actions.map((x) => [x.name, x]));
   const allowedSet = new Set(siteActions.map((x) => `${x.siteId}|${x.actionId}`));
@@ -61,6 +68,9 @@ export async function migrateContacts(tx: Tx): Promise<ContactsReport> {
         const names = c.optionIds.map((id) => optName.get(id));
         if (!names.every((n) => n && REPLACED.has(n.mod))) return c;
         const ids = names.flatMap((n) => { const x = n ? siteId.get(n.opt) : undefined; return x ? [x] : []; });
+        // Showing herself: Delta stands for pussy and anus (decided 2026-12-09) — the anus seen in a Delta view counts too
+        const anus = siteId.get("Anus"), delta = siteId.get("Delta");
+        if (s.name === "Showing herself" && anus && delta && ids.includes(anus) && !ids.includes(delta)) ids.push(delta);
         return ids.length ? { kind: "site", siteIds: ids } : c;
       });
       if (JSON.stringify(next) !== JSON.stringify(conds)) {
@@ -103,7 +113,7 @@ export async function migrateContacts(tx: Tx): Promise<ContactsReport> {
       fills: a.fills.map((f) => ({ opening: f.opening, man: f.manPosition != null ? `M:${f.manPosition}` : null, woman: f.contributionId ? `W:${f.contributionId}` : null, object: f.objectId ? (objectName.get(f.objectId) ?? null) : null })),
       mouthDeep: a.mouthDeep,
     };
-    const t = translateAct(old, allowed);
+    const t = translateAct(old, allowed, loadOf);
     for (const n of t.notes) r.problems.push(`${s.name} · act ${a.id.slice(-6)}: ${n}`);
     const rows = t.contacts.flatMap((c, i) => {
       const row = resolve(c, i);
@@ -156,7 +166,7 @@ export async function migrateContacts(tx: Tx): Promise<ContactsReport> {
         ...(pl.strapOns ?? []).map(([opening, wi, obj]) => ({ opening, man: null, woman: `W${wi + 1}`, object: obj })),
       ],
     };
-    const t = translateAct(old, allowed);
+    const t = translateAct(old, allowed, loadOf);
     const contacts: PresetContact[] = t.contacts.map((c) => [c.actor, c.target, c.site, c.action, c.with, c.extras]);
     const { strapOns: _s, object: _o, ...rest } = pl;
     const next = { ...rest, options: pl.options.filter(([m]) => !REPLACED.has(m)), fills: [], mouthDeep: false, contacts };

@@ -29,7 +29,10 @@ const PUMP_OF: Record<string, string> = { Nipples: "nipple pump", Clitoris: "cli
 /** Which action a site takes — the service passes the site × action table by names */
 export type Allowed = (site: string, action: string) => boolean;
 
-export function translateAct(a: OldAct, allowed: Allowed): Translation {
+/** The load an object brings at an opening site (by names) — to place one object among several regions */
+export type LoadOf = (object: string, site: string) => number;
+
+export function translateAct(a: OldAct, allowed: Allowed, loadOf: LoadOf = () => 0): Translation {
   const out: NamedContact[] = [];
   const notes: string[] = [];
   const opt = (mod: string) => a.options.filter(([m]) => m === mod).map(([, o]) => o);
@@ -46,17 +49,21 @@ export function translateAct(a: OldAct, allowed: Allowed): Translation {
 
   switch (a.strand) {
     case "Showing herself": {
-      for (const w of receiving) for (const r of opt("Region")) push({ actor: actorFor(w), target: w.ref, site: r, action: "show", with: null, extras: [] });
+      // Delta is pussy, perineum and anus in one view: it stands for them
+      const regions = opt("Region").includes("Delta") ? opt("Region").filter((r) => r !== "Pussy" && r !== "Anus") : opt("Region");
+      for (const w of receiving) for (const r of regions) push({ actor: actorFor(w), target: w.ref, site: r, action: "show", with: null, extras: [] });
       break;
     }
     case "Openings": {
       const regions = opt("Region").length ? opt("Region") : ["Pussy"];
       for (const w of receiving) {
         const actor = actorFor(w);
-        if (!a.object && !regions.includes("Mouth")) notes.push("no object on the act — 2 fingers assumed");
+        if (!a.object && !regions.includes("Mouth")) notes.push("no object on the act — 1 finger assumed");
+        // one object among several regions: where it weighs most; the others a finger
+        const home = a.object ? regions.reduce((best, r) => (loadOf(a.object!, r) > loadOf(a.object!, best) ? r : best), regions[0]!) : null;
         for (const r of regions) {
           // Openings is fingers or a toy; a man in her mouth (a facefuck) is his penis
-          const what = a.object ?? (r === "Mouth" && actor.startsWith("M") ? "Penis" : "2 fingers");
+          const what = a.object && r === home ? a.object : r === "Mouth" && actor.startsWith("M") ? "Penis" : "1 finger";
           const extras: string[] = [];
           if (r !== "Mouth") for (const d of opt("Depth")) extras.push(`Depth:${d}`);
           if (r === "Mouth" && opt("Throat").length) extras.push("Depth · mouth:throat, he leads");
@@ -91,9 +98,12 @@ export function translateAct(a: OldAct, allowed: Allowed): Translation {
         const other = a.women.find((x) => x.ref !== w.ref && (x.role === "RECEIVES" || x.role === "BOTH"));
         if (!other && a.men[0]) push({ actor: w.ref, target: a.men[0], site: "Penis", action: "touch", with: "hand", extras: [] });
       }
-      for (const w of receiving) for (const r of opt("Region")) {
-        const opening = r === "Pussy" || r === "Anus";
-        if (a.object && opening) push({ actor: actorFor(w), target: w.ref, site: r, action: "insert", with: a.object, extras: [] });
+      const regions = opt("Region");
+      const openings = regions.filter((r) => r === "Pussy" || r === "Anus");
+      // the object in the opening where it weighs most; the other regions touched
+      const home = a.object && openings.length ? openings.reduce((best, r) => (loadOf(a.object!, r) > loadOf(a.object!, best) ? r : best), openings[0]!) : null;
+      for (const w of receiving) for (const r of regions) {
+        if (r === home) push({ actor: actorFor(w), target: w.ref, site: r, action: "insert", with: a.object, extras: [] });
         else push({ actor: actorFor(w), target: w.ref, site: r, action: "touch", with: "fingers", extras: [] });
       }
       break;

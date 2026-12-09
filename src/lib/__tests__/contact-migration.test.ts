@@ -15,6 +15,16 @@ describe("translating old acts into sentences", () => {
     expect(t.replaced.map(([m]) => m)).toEqual(["Region", "Depth", "Expelling"]); // Mood stays
   });
 
+  it("decided 2026-12-09: no object → 1 finger; Delta stands for pussy and anus; one object goes where it weighs most", () => {
+    expect(translateAct(act({ options: [["Region", "Anus"]] }), allowed).contacts[0]).toMatchObject({ with: "1 finger" });
+    const d = translateAct(act({ strand: "Showing herself", stepCode: "D4", options: [["Region", "Pussy"], ["Region", "Anus"], ["Region", "Delta"]] }), allowed);
+    expect(d.contacts.map((c) => c.site)).toEqual(["Delta"]);
+    const two = translateAct(act({ options: [["Region", "Pussy"], ["Region", "Anus"]], object: "Toy M" }), allowed, (o, site) => (site === "Anus" ? 0.5 : 0));
+    expect(two.contacts.map((c) => `${c.site} ${c.with}`)).toEqual(["Pussy 1 finger", "Anus Toy M"]);
+    const stim = translateAct(act({ strand: "Stimulation", stepCode: "St4", options: [["Region", "Pussy"], ["Region", "Anus"]], object: "Toy M" }), allowed, (o, site) => (site === "Anus" ? 0.5 : 0));
+    expect(stim.contacts.map((c) => `${c.site} ${c.action}`)).toEqual(["Pussy touch", "Anus insert"]);
+  });
+
   it("Openings: a facefuck — a man in her mouth with the throat", () => {
     const t = translateAct(act({ women: [{ ref: "W1", role: "RECEIVES" }], men: ["M1"], options: [["Region", "Mouth"], ["Throat", "Throat"]] }), allowed);
     expect(t.contacts).toEqual([{ actor: "M1", target: "W1", site: "Mouth", action: "insert", with: "Penis", extras: ["Depth · mouth:throat, he leads"] }]);
