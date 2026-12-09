@@ -1,0 +1,301 @@
+import { prisma } from "@/lib/db";
+import { Prisma } from "@/generated/prisma/client";
+import { parsePresetPayload, type Opening, type PresetContact } from "@/lib/intensity-spheres";
+import { parseConditions, type ModifierCondition } from "@/lib/modifier-conditions";
+import { moveId } from "@/lib/intensity-spheres-editor";
+import { CONNECTION_BONUS_KEY, type ConnectionBonus } from "@/lib/contact-value";
+import { withImpact, type EditResult } from "@/lib/services/intensity-spheres-editor-service";
+
+// The contact model's catalogue editor (slice 4, 2026-12-09): sites, actions, which action a site takes with its
+// points, the actions' extras and the connection bonuses. Every change that can move a value runs through withImpact.
+// Presets keep their sentences by names, so a rename is carried into them; something a sentence or preset uses is
+// not deleted.
+
+type Tx = Prisma.TransactionClient;
+type SiteOwner = "WOMAN" | "MAN" | "BOTH";
+
+const required = (s: string | undefined, what: string) => {
+  const t = s?.trim();
+  if (!t) throw new Error(`${what} is required`);
+  return t;
+};
+const clean = (s: string | null | undefined) => s?.trim() || null;
+
+// ── Usage ──────────────────────────────────────────────────────────────────────
+export type ContactUsage = {
+  /** Sentences on acts by site id / action id / "site|action" / extra option id */
+  sites: Record<string, number>;
+  actions: Record<string, number>;
+  pairs: Record<string, number>;
+  options: Record<string, number>;
+};
+
+export async function getContactUsage(client: Tx | typeof prisma = prisma): Promise<ContactUsage> {
+  const [pairs, options] = await Promise.all([
+    client.photoActContact.groupBy({ by: ["siteId", "actionId"], _count: { _all: true } }),
+    client.$queryRaw<{ id: string; n: bigint }[]>`SELECT o AS id, count(*) n FROM "PhotoActContact", unnest("extraOptionIds") o GROUP BY o`,
+  ]);
+  const u: ContactUsage = { sites: {}, actions: {}, pairs: {}, options: {} };
+  for (const p of pairs) {
+    const n = p._count._all;
+    u.sites[p.siteId] = (u.sites[p.siteId] ?? 0) + n;
+    u.actions[p.actionId] = (u.actions[p.actionId] ?? 0) + n;
+    u.pairs[`${p.siteId}|${p.actionId}`] = n;
+  }
+  for (const o of options) u.options[o.id] = Number(o.n);
+  return u;
+}
+
+/** The presets whose sentences match, with their names — for refusals */
+async function presetsWith(tx: Tx, match: (c: PresetContact) => boolean): Promise<string[]> {
+  const rows = await tx.intensityPreset.findMany({ select: { name: true, payload: true } });
+  return rows.filter((p) => (parsePresetPayload(p.payload).contacts ?? []).some(match)).map((p) => p.name);
+}
+
+/** Rewrites the sentences of every preset */
+async function rewritePresets(tx: Tx, map: (c: PresetContact) => PresetContact) {
+  const rows = await tx.intensityPreset.findMany({ select: { id: true, payload: true } });
+  for (const p of rows) {
+    const pl = parsePresetPayload(p.payload);
+    if (!pl.contacts?.length) continue;
+    const next = pl.contacts.map(map);
+    if (JSON.stringify(next) === JSON.stringify(pl.contacts)) continue;
+    await tx.intensityPreset.update({ where: { id: p.id }, data: { payload: { ...(p.payload as object), contacts: next } as Prisma.InputJsonValue } });
+  }
+}
+
+function refuse(what: string, acts: number, presets: string[]) {
+  const parts = [acts ? `${acts} sentence${acts === 1 ? "" : "s"} on acts` : "", presets.length ? `the preset${presets.length === 1 ? "" : "s"} ${presets.join(", ")}` : ""].filter(Boolean);
+  if (parts.length) throw new Error(`${what} is used by ${parts.join(" and ")} — it cannot be deleted`);
+}
+
+async function reorder(ids: string[], id: string, dir: -1 | 1, write: (id: string, n: number) => Prisma.PrismaPromise<unknown>) {
+  const i = ids.indexOf(id);
+  if (i < 0 || !ids[i + dir]) return;
+  await prisma.$transaction(moveId(ids, id, i + dir).map((x, n) => write(x, n)));
+}
+
+// ── Sites ──────────────────────────────────────────────────────────────────────
+export type SitePatch = Partial<{ name: string; owner: SiteOwner; opening: Opening | null; area: string; description: string | null }>;
+
+export async function createSite(input: { name: string; owner: SiteOwner }): Promise<{ id: string }> {
+  const last = await prisma.intensitySite.aggregate({ _max: { sortOrder: true } });
+  return prisma.intensitySite.create({
+    data: { name: required(input.name, "A name"), owner: input.owner, area: "Body", sortOrder: (last._max.sortOrder ?? -1) + 1 },
+    select: { id: true },
+  });
+}
+
+export async function updateSite(id: string, patch: SitePatch): Promise<EditResult> {
+  return withImpact(async (tx) => {
+    const cur = await tx.intensitySite.findUniqueOrThrow({ where: { id } });
+    const name = patch.name !== undefined ? required(patch.name, "A name") : undefined;
+    if (patch.owner && patch.owner !== cur.owner && patch.owner !== "BOTH") {
+      // a sentence at the site of someone it no longer belongs to
+      const wrong = await tx.photoActContact.count({ where: { siteId: id, ...(patch.owner === "WOMAN" ? { targetManPosition: { not: null } } : { targetContributionId: { not: null } }) } });
+      if (wrong) throw new Error(`${wrong} sentences put “${cur.name}” on ${patch.owner === "WOMAN" ? "a man" : "a woman"} — it stays ${cur.owner === "BOTH" ? "on both" : cur.owner.toLowerCase()}`);
+    }
+    await tx.intensitySite.update({
+      where: { id },
+      data: {
+        ...(name && { name }),
+        ...(patch.owner && { owner: patch.owner }),
+        ...(patch.opening !== undefined && { opening: patch.opening }),
+        ...(patch.area !== undefined && { area: required(patch.area, "An area") }),
+        ...(patch.description !== undefined && { description: clean(patch.description) }),
+      },
+    });
+    if (name && name !== cur.name) await rewritePresets(tx, (c) => (c[2] === cur.name ? [c[0], c[1], name, c[3], c[4], c[5]] : c));
+  });
+}
+
+export async function deleteSite(id: string): Promise<EditResult> {
+  return withImpact(async (tx) => {
+    const s = await tx.intensitySite.findUniqueOrThrow({ where: { id } });
+    refuse(`“${s.name}”`, await tx.photoActContact.count({ where: { siteId: id } }), await presetsWith(tx, (c) => c[2] === s.name));
+    // out of the extras that were limited to it, and out of the modifiers' "a sentence at …"
+    for (const g of await tx.intensityActionExtraGroup.findMany({ where: { siteIds: { has: id } } })) {
+      await tx.intensityActionExtraGroup.update({ where: { id: g.id }, data: { siteIds: g.siteIds.filter((x) => x !== id) } });
+    }
+    for (const m of await tx.intensityModifier.findMany({ select: { id: true, conditions: true } })) {
+      const conds = parseConditions(m.conditions);
+      const next = conds.flatMap((c): ModifierCondition[] => (c.kind !== "site" ? [c] : c.siteIds.filter((x) => x !== id).length ? [{ kind: "site", siteIds: c.siteIds.filter((x) => x !== id) }] : []));
+      if (next.length !== conds.length || JSON.stringify(next) !== JSON.stringify(conds)) await tx.intensityModifier.update({ where: { id: m.id }, data: { conditions: next as unknown as Prisma.InputJsonValue } });
+    }
+    await tx.intensitySite.delete({ where: { id } });
+  });
+}
+
+export async function moveSite(id: string, dir: -1 | 1): Promise<void> {
+  const ids = (await prisma.intensitySite.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true } })).map((x) => x.id);
+  await reorder(ids, id, dir, (x, n) => prisma.intensitySite.update({ where: { id: x }, data: { sortOrder: n } }));
+}
+
+// ── Actions ────────────────────────────────────────────────────────────────────
+export type ActionPatch = Partial<{ name: string; description: string | null; fills: boolean; instruments: string[] }>;
+
+export async function createAction(name: string): Promise<{ id: string }> {
+  const last = await prisma.intensityAction.aggregate({ _max: { sortOrder: true } });
+  return prisma.intensityAction.create({ data: { name: required(name, "A name"), sortOrder: (last._max.sortOrder ?? -1) + 1 }, select: { id: true } });
+}
+
+export async function updateAction(id: string, patch: ActionPatch): Promise<EditResult> {
+  return withImpact(async (tx) => {
+    const cur = await tx.intensityAction.findUniqueOrThrow({ where: { id } });
+    const name = patch.name !== undefined ? required(patch.name, "A name") : undefined;
+    if (patch.fills !== undefined && patch.fills !== cur.fills) {
+      // the sentences carry an object (fills) or an instrument (not): the switch would leave them without
+      const n = await tx.photoActContact.count({ where: { actionId: id } });
+      if (n) throw new Error(`${n} sentences use “${cur.name}” — “fills” cannot change while they exist`);
+    }
+    let instruments: string[] | undefined;
+    if (patch.instruments) {
+      instruments = [...new Set(patch.instruments.map((x) => x.trim()).filter(Boolean))];
+      const gone = cur.instruments.filter((x) => !instruments!.includes(x));
+      if (gone.length) {
+        const n = await tx.photoActContact.count({ where: { actionId: id, instrument: { in: gone } } });
+        const ps = await presetsWith(tx, (c) => c[3] === cur.name && c[4] != null && gone.includes(c[4]));
+        if (n || ps.length) refuse(`“${gone.join(", ")}”`, n, ps);
+      }
+    }
+    await tx.intensityAction.update({
+      where: { id },
+      data: {
+        ...(name && { name }),
+        ...(patch.description !== undefined && { description: clean(patch.description) }),
+        ...(patch.fills !== undefined && { fills: patch.fills }),
+        ...(instruments && { instruments }),
+      },
+    });
+    if (name && name !== cur.name) await rewritePresets(tx, (c) => (c[3] === cur.name ? [c[0], c[1], c[2], name, c[4], c[5]] : c));
+  });
+}
+
+export async function deleteAction(id: string): Promise<EditResult> {
+  return withImpact(async (tx) => {
+    const a = await tx.intensityAction.findUniqueOrThrow({ where: { id } });
+    refuse(`“${a.name}”`, await tx.photoActContact.count({ where: { actionId: id } }), await presetsWith(tx, (c) => c[3] === a.name));
+    await tx.intensityAction.delete({ where: { id } });
+  });
+}
+
+export async function moveAction(id: string, dir: -1 | 1): Promise<void> {
+  const ids = (await prisma.intensityAction.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true } })).map((x) => x.id);
+  await reorder(ids, id, dir, (x, n) => prisma.intensityAction.update({ where: { id: x }, data: { sortOrder: n } }));
+}
+
+// ── Which action a site takes ──────────────────────────────────────────────────
+export async function setSiteAction(actionId: string, siteId: string, values: { points: number; pointsGiver: number | null }): Promise<EditResult> {
+  return withImpact(async (tx) => {
+    await tx.intensitySiteAction.upsert({
+      where: { siteId_actionId: { siteId, actionId } },
+      create: { siteId, actionId, points: values.points, pointsGiver: values.pointsGiver },
+      update: { points: values.points, pointsGiver: values.pointsGiver },
+    });
+  });
+}
+
+export async function removeSiteAction(actionId: string, siteId: string): Promise<EditResult> {
+  return withImpact(async (tx) => {
+    const [s, a] = await Promise.all([tx.intensitySite.findUniqueOrThrow({ where: { id: siteId } }), tx.intensityAction.findUniqueOrThrow({ where: { id: actionId } })]);
+    refuse(`“${a.name} at ${s.name}”`, await tx.photoActContact.count({ where: { siteId, actionId } }), await presetsWith(tx, (c) => c[2] === s.name && c[3] === a.name));
+    await tx.intensitySiteAction.delete({ where: { siteId_actionId: { siteId, actionId } } });
+    for (const g of await tx.intensityActionExtraGroup.findMany({ where: { actionId, siteIds: { has: siteId } } })) {
+      await tx.intensityActionExtraGroup.update({ where: { id: g.id }, data: { siteIds: g.siteIds.filter((x) => x !== siteId) } });
+    }
+  });
+}
+
+// ── Extras ─────────────────────────────────────────────────────────────────────
+export type ExtraGroupPatch = Partial<{ name: string; siteIds: string[]; withWhat: string[] }>;
+export type ExtraOptionPatch = Partial<{ name: string; points: number; pointsGiver: number | null }>;
+
+const optionKey = (group: string, option: string) => `${group}:${option}`;
+
+export async function createExtraGroup(actionId: string, name: string): Promise<{ id: string }> {
+  const last = await prisma.intensityActionExtraGroup.aggregate({ where: { actionId }, _max: { sortOrder: true } });
+  return prisma.$transaction(async (tx) => {
+    const g = await tx.intensityActionExtraGroup.create({ data: { actionId, name: required(name, "A name"), sortOrder: (last._max.sortOrder ?? -1) + 1 }, select: { id: true } });
+    await tx.intensityActionExtraOption.create({ data: { groupId: g.id, name: "yes", points: 0.5 } });
+    return g;
+  });
+}
+
+export async function updateExtraGroup(id: string, patch: ExtraGroupPatch): Promise<EditResult> {
+  return withImpact(async (tx) => {
+    const cur = await tx.intensityActionExtraGroup.findUniqueOrThrow({ where: { id }, include: { action: { select: { name: true } } } });
+    const name = patch.name !== undefined ? required(patch.name, "A name") : undefined;
+    await tx.intensityActionExtraGroup.update({
+      where: { id },
+      data: {
+        ...(name && { name }),
+        ...(patch.siteIds && { siteIds: [...new Set(patch.siteIds)] }),
+        ...(patch.withWhat && { withWhat: [...new Set(patch.withWhat.map((x) => x.trim()).filter(Boolean))] }),
+      },
+    });
+    if (name && name !== cur.name) {
+      await rewritePresets(tx, (c) => (c[3] !== cur.action.name ? c : [c[0], c[1], c[2], c[3], c[4], c[5].map((e) => (e.startsWith(`${cur.name}:`) ? `${name}:${e.slice(cur.name.length + 1)}` : e))]));
+    }
+  });
+}
+
+export async function deleteExtraGroup(id: string): Promise<EditResult> {
+  return withImpact(async (tx) => {
+    const g = await tx.intensityActionExtraGroup.findUniqueOrThrow({ where: { id }, include: { options: { select: { id: true } }, action: { select: { name: true } } } });
+    const ids = g.options.map((o) => o.id);
+    const acts = ids.length ? await tx.photoActContact.count({ where: { extraOptionIds: { hasSome: ids } } }) : 0;
+    refuse(`“${g.name}”`, acts, await presetsWith(tx, (c) => c[3] === g.action.name && c[5].some((e) => e.startsWith(`${g.name}:`))));
+    await tx.intensityActionExtraGroup.delete({ where: { id } });
+  });
+}
+
+export async function moveExtraGroup(id: string, dir: -1 | 1): Promise<void> {
+  const g = await prisma.intensityActionExtraGroup.findUniqueOrThrow({ where: { id }, select: { actionId: true } });
+  const ids = (await prisma.intensityActionExtraGroup.findMany({ where: { actionId: g.actionId }, orderBy: { sortOrder: "asc" }, select: { id: true } })).map((x) => x.id);
+  await reorder(ids, id, dir, (x, n) => prisma.intensityActionExtraGroup.update({ where: { id: x }, data: { sortOrder: n } }));
+}
+
+export async function createExtraOption(groupId: string, name: string): Promise<{ id: string }> {
+  const last = await prisma.intensityActionExtraOption.aggregate({ where: { groupId }, _max: { sortOrder: true } });
+  return prisma.intensityActionExtraOption.create({ data: { groupId, name: required(name, "A name"), sortOrder: (last._max.sortOrder ?? -1) + 1 }, select: { id: true } });
+}
+
+export async function updateExtraOption(id: string, patch: ExtraOptionPatch): Promise<EditResult> {
+  return withImpact(async (tx) => {
+    const cur = await tx.intensityActionExtraOption.findUniqueOrThrow({ where: { id }, include: { group: { include: { action: { select: { name: true } } } } } });
+    const name = patch.name !== undefined ? required(patch.name, "A name") : undefined;
+    await tx.intensityActionExtraOption.update({
+      where: { id },
+      data: { ...(name && { name }), ...(patch.points !== undefined && { points: patch.points }), ...(patch.pointsGiver !== undefined && { pointsGiver: patch.pointsGiver }) },
+    });
+    if (name && name !== cur.name) {
+      const from = optionKey(cur.group.name, cur.name), to = optionKey(cur.group.name, name);
+      await rewritePresets(tx, (c) => (c[3] !== cur.group.action.name ? c : [c[0], c[1], c[2], c[3], c[4], c[5].map((e) => (e === from ? to : e))]));
+    }
+  });
+}
+
+export async function deleteExtraOption(id: string): Promise<EditResult> {
+  return withImpact(async (tx) => {
+    const o = await tx.intensityActionExtraOption.findUniqueOrThrow({ where: { id }, include: { group: { include: { action: { select: { name: true } }, _count: { select: { options: true } } } } } });
+    if (o.group._count.options <= 1) throw new Error(`“${o.name}” is the only option of “${o.group.name}” — delete the group instead`);
+    const key = optionKey(o.group.name, o.name);
+    refuse(`“${o.name}”`, await tx.photoActContact.count({ where: { extraOptionIds: { has: id } } }), await presetsWith(tx, (c) => c[3] === o.group.action.name && c[5].includes(key)));
+    await tx.intensityActionExtraOption.delete({ where: { id } });
+  });
+}
+
+export async function moveExtraOption(id: string, dir: -1 | 1): Promise<void> {
+  const o = await prisma.intensityActionExtraOption.findUniqueOrThrow({ where: { id }, select: { groupId: true } });
+  const ids = (await prisma.intensityActionExtraOption.findMany({ where: { groupId: o.groupId }, orderBy: { sortOrder: "asc" }, select: { id: true } })).map((x) => x.id);
+  await reorder(ids, id, dir, (x, n) => prisma.intensityActionExtraOption.update({ where: { id: x }, data: { sortOrder: n } }));
+}
+
+// ── Connection bonuses ─────────────────────────────────────────────────────────
+export async function updateConnectionBonus(b: ConnectionBonus): Promise<EditResult> {
+  const rows = (r: [number, number][]) => [...r].filter(([n]) => Number.isInteger(n) && n >= 2).sort((a, c) => a[0] - c[0]);
+  const value = JSON.stringify({ ...b, openings: rows(b.openings), several: rows(b.several) });
+  return withImpact(async (tx) => {
+    await tx.setting.upsert({ where: { key: CONNECTION_BONUS_KEY }, create: { key: CONNECTION_BONUS_KEY, value }, update: { value } });
+  });
+}

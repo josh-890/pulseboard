@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { getContactUsage, type ContactUsage } from "@/lib/services/intensity-contacts-editor-service";
 import { parsePresetPayload, type Opening, type PresetPayload, type Sphere } from "@/lib/intensity-spheres";
 import { parseConditions, type ModifierCondition } from "@/lib/modifier-conditions";
 import { CONNECTION_BONUS_KEY, parseConnectionBonus, type ConnectionBonus } from "@/lib/contact-value";
@@ -112,6 +113,8 @@ export type ContactCatalogData = {
   actions: ContactAction[];
   siteActions: { siteId: string; actionId: string; points: number; pointsGiver: number | null }[];
   bonus: ConnectionBonus;
+  /** How many sentences on acts use each site, action, pair and extra option (the editor's delete guard) */
+  use: ContactUsage;
 };
 
 export type SpheresCatalog = {
@@ -230,6 +233,7 @@ export async function getSpheresCatalog(): Promise<SpheresCatalog> {
       })),
       siteActions,
       bonus: parseConnectionBonus(bonusRow?.value),
+      use: await getContactUsage(),
     },
   };
 }

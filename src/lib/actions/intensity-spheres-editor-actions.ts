@@ -52,6 +52,12 @@ import {
   updateObject, updateObjectScale, type ObjectInput, type ObjectPatch,
 } from "@/lib/services/intensity-objects-service";
 import type { ObjectScale } from "@/lib/intensity-objects";
+import {
+  createAction, createExtraGroup, createExtraOption, createSite, deleteAction, deleteExtraGroup, deleteExtraOption, deleteSite, moveAction, moveExtraGroup,
+  moveExtraOption, moveSite, removeSiteAction, setSiteAction, updateAction, updateConnectionBonus, updateExtraGroup, updateExtraOption, updateSite,
+  type ActionPatch, type ExtraGroupPatch, type ExtraOptionPatch, type SitePatch,
+} from "@/lib/services/intensity-contacts-editor-service";
+import type { ConnectionBonus } from "@/lib/contact-value";
 
 // The spheres catalogue editor (ADR-0036 round 6, S4). Each action revalidates the whole app: values move everywhere.
 
@@ -234,4 +240,63 @@ export async function deleteObjectGroupAction(id: string) {
 }
 export async function updateObjectScaleAction(scale: ObjectScale) {
   return run(() => updateObjectScale(scale));
+}
+
+// ── The contact model's catalogue (slice 4, 2026-12-09) ───────────────────────
+export async function createSiteAction(input: { name: string; owner: "WOMAN" | "MAN" | "BOTH" }) {
+  return run(async () => ({ id: (await createSite(input)).id }));
+}
+export async function updateSiteAction(id: string, patch: SitePatch) {
+  return run(() => updateSite(id, patch));
+}
+export async function deleteSiteAction(id: string) {
+  return run(() => deleteSite(id));
+}
+export async function moveSiteAction(id: string, dir: -1 | 1) {
+  return run(() => moveSite(id, dir));
+}
+export async function createContactActionAction(name: string) {
+  return run(async () => ({ id: (await createAction(name)).id }));
+}
+export async function updateContactActionAction(id: string, patch: ActionPatch) {
+  return run(() => updateAction(id, patch));
+}
+export async function deleteContactActionAction(id: string) {
+  return run(() => deleteAction(id));
+}
+export async function moveContactActionAction(id: string, dir: -1 | 1) {
+  return run(() => moveAction(id, dir));
+}
+export async function setSiteActionAction(actionId: string, siteId: string, values: { points: number; pointsGiver: number | null }) {
+  return run(() => setSiteAction(actionId, siteId, values));
+}
+export async function removeSiteActionAction(actionId: string, siteId: string) {
+  return run(() => removeSiteAction(actionId, siteId));
+}
+export async function createExtraGroupAction(actionId: string, name: string) {
+  return run(async () => ({ id: (await createExtraGroup(actionId, name)).id }));
+}
+export async function updateExtraGroupAction(id: string, patch: ExtraGroupPatch) {
+  return run(() => updateExtraGroup(id, patch));
+}
+export async function deleteExtraGroupAction(id: string) {
+  return run(() => deleteExtraGroup(id));
+}
+export async function moveExtraGroupAction(id: string, dir: -1 | 1) {
+  return run(() => moveExtraGroup(id, dir));
+}
+export async function createExtraOptionAction(groupId: string, name: string) {
+  return run(async () => ({ id: (await createExtraOption(groupId, name)).id }));
+}
+export async function updateExtraOptionAction(id: string, patch: ExtraOptionPatch) {
+  return run(() => updateExtraOption(id, patch));
+}
+export async function deleteExtraOptionAction(id: string) {
+  return run(() => deleteExtraOption(id));
+}
+export async function moveExtraOptionAction(id: string, dir: -1 | 1) {
+  return run(() => moveExtraOption(id, dir));
+}
+export async function updateConnectionBonusAction(b: ConnectionBonus) {
+  return run(() => updateConnectionBonus(b));
 }

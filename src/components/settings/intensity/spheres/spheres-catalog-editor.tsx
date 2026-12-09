@@ -12,6 +12,7 @@ import { SpheresStepsTab } from "./spheres-steps-tab";
 import { SpheresRolesTab, STRAND_KINDS } from "./spheres-roles-tab";
 import { SpheresFillingsPanel } from "./spheres-fillings-panel";
 import { SpheresObjectsPanel } from "./spheres-objects-panel";
+import { SpheresContactsPanel } from "./spheres-contacts-panel";
 import { SpheresObjectScalePanel } from "./spheres-object-scale-panel";
 import { SpheresBoundariesPanel } from "./spheres-boundaries-panel";
 import { SpheresPresetsTab } from "./spheres-presets-tab";
@@ -128,6 +129,7 @@ export function SpheresCatalogEditor({ catalog, usage, max, shared }: SpheresCat
         <div className="border-t border-white/10 pt-2">
           {listItem("objects", "Objects", <span className="text-xs tabular-nums text-muted-foreground">{catalog.objects.length || ""}</span>)}
           {listItem("object-scale", "Object scale")}
+          {listItem("contacts", "Places & actions", <span className="text-xs tabular-nums text-muted-foreground">{catalog.contacts.actions.length || ""}</span>)}
           {listItem("fillings", "Fillings")}
           {listItem("boundaries", "Boundaries")}
           {shared.map((s) => <div key={s.id}>{listItem(s.id, s.label)}</div>)}
@@ -198,6 +200,8 @@ export function SpheresCatalogEditor({ catalog, usage, max, shared }: SpheresCat
           <Part title="Objects"><SpheresObjectsPanel catalog={catalog} /></Part>
         ) : part === "object-scale" ? (
           <Part title="Object scale"><SpheresObjectScalePanel key={JSON.stringify(catalog.objectScale)} scale={catalog.objectScale} /></Part>
+        ) : part === "contacts" ? (
+          <Part title="Places & actions"><SpheresContactsPanel contacts={catalog.contacts} /></Part>
         ) : part === "fillings" ? (
           <Part title="Fillings"><SpheresFillingsPanel fillings={catalog.fillings} /></Part>
         ) : part === "boundaries" ? (
