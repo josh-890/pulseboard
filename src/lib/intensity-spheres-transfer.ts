@@ -4,6 +4,7 @@
 // An import adds and changes, it never deletes; it is previewed first. Pure — shared by the service and its tests.
 import { OPENINGS, parsePresetPayload, SPHERES, type Opening, type PresetPayload, type Sphere } from "@/lib/intensity-spheres";
 import { OBJECT_KINDS, parseObjectScale, type ObjectKind, type ObjectScale } from "@/lib/intensity-objects";
+import { parseConnectionBonus, type ConnectionBonus } from "@/lib/contact-value";
 
 export const SPHERES_FILE_KIND = "pulseboard.intensity-spheres";
 export const SPHERES_FILE_VERSION = 1;
@@ -46,6 +47,18 @@ export type FileStrand = {
   anusPoints?: number | null;
   /** [Exposure, Details] an act that names none gets — absent in older files: left as it is */
   matrixDefault?: [number, number];
+  /** The strand reads sentences (2026-12-09) — absent in older files: left as it is */
+  usesContacts?: boolean;
+};
+/** The contact model's catalogue (2026-12-09), by names */
+export type FileContacts = {
+  sites: { name: string; owner: "WOMAN" | "MAN" | "BOTH"; opening: Opening | null; area: string; description: string | null }[];
+  actions: {
+    name: string; description: string | null; fills: boolean; instruments: string[];
+    sites: { site: string; points: number; pointsGiver: number | null }[];
+    extras: { name: string; sites: string[]; withWhat: string[]; options: { name: string; points: number; pointsGiver: number | null }[] }[];
+  }[];
+  bonus: ConnectionBonus;
 };
 export type FileObject = {
   name: string; aliases: string[]; kind: ObjectKind; group: string | null;
@@ -64,6 +77,8 @@ export type SpheresFile = {
   objectGroupParents?: [string, string][];
   objects?: FileObject[];
   objectScale?: ObjectScale;
+  /** Sites, actions, extras, connection bonuses (2026-12-09) — absent in older files */
+  contacts?: FileContacts;
 };
 
 // ── Reading a file ────────────────────────────────────────────────────────────
@@ -218,6 +233,7 @@ export function parseSpheresFile(raw: unknown): SpheresFile {
         ...(x.objectPicker !== undefined && { objectPicker: bool(x, "objectPicker") }),
         ...(x.anusPoints !== undefined && { anusPoints: optNum(x, "anusPoints", w) }),
         ...(x.matrixDefault !== undefined && { matrixDefault: matrixDefaultOf(x.matrixDefault, w) }),
+        ...(x.usesContacts !== undefined && { usesContacts: bool(x, "usesContacts") }),
       };
     });
     unique(strands.map((s) => `${s.sphere} ${s.name}`), "File", "the strand");
@@ -243,14 +259,54 @@ export function parseSpheresFile(raw: unknown): SpheresFile {
     });
     if (objects) unique(objects.map((o) => o.name), "Objects", "the object");
     const objectScale = f.objectScale === undefined ? undefined : parseObjectScale(JSON.stringify(f.objectScale));
+    const contacts = f.contacts === undefined ? undefined : readContacts(f.contacts);
     return {
       kind: SPHERES_FILE_KIND, version: SPHERES_FILE_VERSION, boundaries, fillings, strands,
-      ...(objectGroups && { objectGroups }), ...(objectGroupParents && { objectGroupParents }), ...(objects && { objects }), ...(objectScale && { objectScale }),
+      ...(objectGroups && { objectGroups }), ...(objectGroupParents && { objectGroupParents }), ...(objects && { objects }), ...(objectScale && { objectScale }), ...(contacts && { contacts }),
     };
   } catch (e) {
     if (e instanceof FileError) throw e;
     throw new FileError(`File: ${e instanceof Error ? e.message : "cannot be read"}`);
   }
+}
+
+function readContacts(raw: unknown): FileContacts {
+  if (!isObj(raw)) return fail("Contacts", "not an entry");
+  const sites = arr(raw, "sites", "Contacts").map((x, i): FileContacts["sites"][number] => {
+    if (!isObj(x)) return fail(`Site ${i + 1}`, "not an entry");
+    const w = `Site ${typeof x.name === "string" ? x.name : i + 1}`;
+    const opening = optStr(x, "opening");
+    if (opening && !(OPENINGS as readonly string[]).includes(opening)) fail(w, `opening must be one of ${OPENINGS.join(", ")}`);
+    return { name: str(x, "name", w), owner: oneOf(x, "owner", ["WOMAN", "MAN", "BOTH"] as const, w), opening: (opening as Opening | null) ?? null, area: str(x, "area", w), description: optStr(x, "description") };
+  });
+  unique(sites.map((s) => s.name), "Contacts", "the site");
+  const known = new Set(sites.map((s) => s.name));
+  const texts = (o: Record<string, unknown>, k: string, w: string) => arr(o, k, w).filter((v): v is string => typeof v === "string");
+  const actions = arr(raw, "actions", "Contacts").map((x, i): FileContacts["actions"][number] => {
+    if (!isObj(x)) return fail(`Action ${i + 1}`, "not an entry");
+    const w = `Action ${typeof x.name === "string" ? x.name : i + 1}`;
+    const at = arr(x, "sites", w).map((y, k) => {
+      if (!isObj(y)) return fail(`${w} site ${k + 1}`, "not an entry");
+      const site = str(y, "site", w);
+      if (!known.has(site)) fail(w, `the site “${site}” is not in the file`);
+      return { site, points: num(y, "points", w), pointsGiver: optNum(y, "pointsGiver", w) };
+    });
+    unique(at.map((s) => s.site), w, "the site");
+    const extras = arr(x, "extras", w).map((y, k) => {
+      if (!isObj(y)) return fail(`${w} extra ${k + 1}`, "not an entry");
+      const wg = `${w} · ${typeof y.name === "string" ? y.name : k + 1}`;
+      const gs = texts(y, "sites", wg);
+      for (const s of gs) if (!at.some((a) => a.site === s)) fail(wg, `“${s}” is not a site of the action`);
+      const options = arr(y, "options", wg).map((o, n) => (isObj(o) ? { name: str(o, "name", wg), points: num(o, "points", wg), pointsGiver: optNum(o, "pointsGiver", wg) } : fail(`${wg} option ${n + 1}`, "not an entry")));
+      if (!options.length) fail(wg, "needs an option");
+      unique(options.map((o) => o.name), wg, "the option");
+      return { name: str(y, "name", wg), sites: gs, withWhat: texts(y, "withWhat", wg), options };
+    });
+    unique(extras.map((e) => e.name), w, "the extra");
+    return { name: str(x, "name", w), description: optStr(x, "description"), fills: bool(x, "fills"), instruments: texts(x, "instruments", w), sites: at, extras };
+  });
+  unique(actions.map((a) => a.name), "Contacts", "the action");
+  return { sites, actions, bonus: parseConnectionBonus(JSON.stringify(raw.bonus ?? null)) };
 }
 
 // ── The plan ──────────────────────────────────────────────────────────────────
@@ -297,6 +353,21 @@ export function planSpheresImport(current: SpheresFile, incoming: SpheresFile): 
   }
   for (const o of incoming.objects ?? []) compare("Objects", o.name, current.objects?.find((x) => x.name === o.name), o);
   if (incoming.objectScale) compare("Object scale", "scale", current.objectScale, incoming.objectScale);
+  if (incoming.contacts) {
+    const cc = current.contacts;
+    for (const s of incoming.contacts.sites) compare("Sites", s.name, cc?.sites.find((x) => x.name === s.name), s);
+    for (const a of incoming.contacts.actions) {
+      const ca = cc?.actions.find((x) => x.name === a.name);
+      compare("Actions", a.name, ca, a, ["sites", "extras"]);
+      for (const s of a.sites) compare("Actions", `${a.name} at ${s.site}`, ca?.sites.find((x) => x.site === s.site), s);
+      for (const e of a.extras) {
+        const ce = ca?.extras.find((x) => x.name === e.name);
+        compare("Actions", `${a.name} · extra ${e.name}`, ce, e, ["options"]);
+        for (const o of e.options) compare("Actions", `${a.name} · ${e.name} · ${o.name}`, ce?.options.find((x) => x.name === o.name), o);
+      }
+    }
+    compare("Connection bonus", "bonus", cc?.bonus, incoming.contacts.bonus);
+  }
   for (const s of incoming.strands) {
     const area = `${SPHERE_NAME[s.sphere]} · ${s.name}`;
     const cur = current.strands.find((x) => x.sphere === s.sphere && x.name === s.name);

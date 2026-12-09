@@ -14,6 +14,7 @@ import type { ModifierCondition } from "@/lib/modifier-conditions";
 import { getSpheresCatalog } from "@/lib/services/intensity-spheres-catalog-service";
 import { withImpact, type EditResult } from "@/lib/services/intensity-spheres-editor-service";
 import { OBJECT_SCALE_KEY } from "@/lib/intensity-objects";
+import { CONNECTION_BONUS_KEY } from "@/lib/contact-value";
 
 // Export / import of the spheres catalogue (ADR-0036 round 6, S4d): a JSON file by names. The import is previewed
 // (what it adds and changes, and what blocks it) and applied in one transaction only if the catalogue is still the
@@ -40,6 +41,7 @@ export async function exportSpheres(): Promise<SpheresFile> {
         objectPicker: s.objectPicker,
         anusPoints: s.anusPoints,
         matrixDefault: [s.matrixDefault.exposure, s.matrixDefault.details] as [number, number],
+        usesContacts: s.usesContacts,
         steps: s.steps.map((t) => ({
           code: t.code, name: t.name, description: t.description,
           valueSelf: t.valueSelf, valueReceives: t.valueReceives, valueGives: t.valueGives,
@@ -79,6 +81,24 @@ export async function exportSpheres(): Promise<SpheresFile> {
       openings: o.openings, isGeneric: o.isGeneric, hint: o.hint,
     })),
     objectScale: cat.objectScale,
+    contacts: (() => {
+      const siteName = new Map(cat.contacts.sites.map((x) => [x.id, x.name]));
+      return {
+        sites: cat.contacts.sites.map((x) => ({ name: x.name, owner: x.owner, opening: x.opening, area: x.area, description: x.description })),
+        actions: cat.contacts.actions.map((a) => ({
+          name: a.name, description: a.description, fills: a.fills, instruments: a.instruments,
+          sites: cat.contacts.sites.flatMap((x) => {
+            const p = cat.contacts.siteActions.find((y) => y.actionId === a.id && y.siteId === x.id);
+            return p ? [{ site: x.name, points: p.points, pointsGiver: p.pointsGiver }] : [];
+          }),
+          extras: a.extraGroups.map((g) => ({
+            name: g.name, sites: g.siteIds.flatMap((id) => { const n = siteName.get(id); return n ? [n] : []; }), withWhat: g.withWhat,
+            options: g.options.map((o) => ({ name: o.name, points: o.points, pointsGiver: o.pointsGiver })),
+          })),
+        })),
+        bonus: cat.contacts.bonus,
+      };
+    })(),
   };
 }
 
@@ -89,6 +109,13 @@ export type SpheresImportPreview = SpheresPlan & { fingerprint: string; problems
 /** What would block the import: a kind change on a strand that acts use, "several" → one with acts on two options */
 async function problemsOf(current: SpheresFile, incoming: SpheresFile): Promise<string[]> {
   const problems: string[] = [];
+  if (incoming.contacts) {
+    const used = await prisma.intensityAction.findMany({ select: { name: true, fills: true, _count: { select: { contacts: true } } } });
+    for (const a of incoming.contacts.actions) {
+      const cur = used.find((x) => x.name === a.name);
+      if (cur && cur.fills !== a.fills && cur._count.contacts) problems.push(`${a.name}: “fills” cannot change while ${cur._count.contacts} sentences use it`);
+    }
+  }
   const strands = await prisma.intensityStrand.findMany({ select: { id: true, sphere: true, name: true, kind: true, _count: { select: { photoActs: true } } } });
   for (const s of incoming.strands) {
     const cur = strands.find((x) => x.sphere === s.sphere && x.name === s.name);
@@ -176,6 +203,33 @@ export async function applySpheresImport(raw: unknown, fingerprint: string): Pro
       await tx.setting.upsert({ where: { key: OBJECT_SCALE_KEY }, create: { key: OBJECT_SCALE_KEY, value }, update: { value } });
     }
 
+    // the contact model by names, in the file's order; nothing is deleted
+    if (incoming.contacts) {
+      const sid = new Map<string, string>();
+      for (const [i, s] of incoming.contacts.sites.entries()) {
+        const data = { owner: s.owner, opening: s.opening, area: s.area, description: s.description, sortOrder: i };
+        sid.set(s.name, (await tx.intensitySite.upsert({ where: { name: s.name }, create: { name: s.name, ...data }, update: data, select: { id: true } })).id);
+      }
+      for (const [i, a] of incoming.contacts.actions.entries()) {
+        const data = { description: a.description, fills: a.fills, instruments: a.instruments, sortOrder: i };
+        const actionId = (await tx.intensityAction.upsert({ where: { name: a.name }, create: { name: a.name, ...data }, update: data, select: { id: true } })).id;
+        for (const s of a.sites) {
+          const siteId = sid.get(s.site)!;
+          await tx.intensitySiteAction.upsert({ where: { siteId_actionId: { siteId, actionId } }, create: { siteId, actionId, points: s.points, pointsGiver: s.pointsGiver }, update: { points: s.points, pointsGiver: s.pointsGiver } });
+        }
+        for (const [k, e] of a.extras.entries()) {
+          const gdata = { siteIds: e.sites.map((n) => sid.get(n)!), withWhat: e.withWhat, sortOrder: k };
+          const groupId = (await tx.intensityActionExtraGroup.upsert({ where: { actionId_name: { actionId, name: e.name } }, create: { actionId, name: e.name, ...gdata }, update: gdata, select: { id: true } })).id;
+          for (const [n, o] of e.options.entries()) {
+            const odata = { points: o.points, pointsGiver: o.pointsGiver, sortOrder: n };
+            await tx.intensityActionExtraOption.upsert({ where: { groupId_name: { groupId, name: o.name } }, create: { groupId, name: o.name, ...odata }, update: odata });
+          }
+        }
+      }
+      const value = JSON.stringify(incoming.contacts.bonus);
+      await tx.setting.upsert({ where: { key: CONNECTION_BONUS_KEY }, create: { key: CONNECTION_BONUS_KEY, value }, update: { value } });
+    }
+
     const siteIdByName = new Map((await tx.intensitySite.findMany({ select: { id: true, name: true } })).map((x) => [x.name, x.id]));
     // strands by sphere and name, in the file's order (the others after)
     const strandIds: string[] = [];
@@ -187,6 +241,7 @@ export async function applySpheresImport(raw: unknown, fingerprint: string): Pro
         ...(s.objectPicker !== undefined && { objectPicker: s.objectPicker }),
         ...(s.anusPoints !== undefined && { anusPoints: s.anusPoints }),
         ...(s.matrixDefault !== undefined && { defaultExposure: s.matrixDefault[0], defaultDetails: s.matrixDefault[1] }),
+        ...(s.usesContacts !== undefined && { usesContacts: s.usesContacts }),
       };
       const strand = await tx.intensityStrand.upsert({
         where: { sphere_name: { sphere: s.sphere, name: s.name } },
