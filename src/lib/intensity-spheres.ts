@@ -73,7 +73,11 @@ export type PresetPayload = {
   object?: string | null;
   /** A woman with a strap-on (2026-12-08): [opening, her place in the order chosen, the object by name] */
   strapOns?: [Opening, number, string][];
+  /** The sentences (2026-12-09), by names: [actor, target, site, action, with what | null, extras "Group:option"[]] — people as
+   * "W1", "W2" … (women in the order chosen) or "M1", "M2" … (the men in the order chosen) */
+  contacts?: PresetContact[];
 };
+export type PresetContact = [actor: string, target: string, site: string, action: string, withWhat: string | null, extras: string[]];
 
 export function parsePresetPayload(raw: unknown): PresetPayload {
   const p = (raw && typeof raw === "object" ? raw : {}) as Partial<PresetPayload>;
@@ -92,6 +96,10 @@ export function parsePresetPayload(raw: unknown): PresetPayload {
     }),
     ...(Array.isArray(p.places) && { places: p.places.map((x) => (typeof x === "string" ? x : null)) }),
     ...(p.object !== undefined && { object: typeof p.object === "string" ? p.object : null }),
+    ...(Array.isArray(p.contacts) && {
+      contacts: p.contacts.filter((x): x is PresetContact =>
+        Array.isArray(x) && x.length === 6 && [x[0], x[1], x[2], x[3]].every((v) => typeof v === "string") && (x[4] === null || typeof x[4] === "string") && Array.isArray(x[5]) && x[5].every((v) => typeof v === "string")),
+    }),
     ...(Array.isArray(p.strapOns) && {
       strapOns: p.strapOns.filter((x): x is [Opening, number, string] => Array.isArray(x) && (OPENINGS as readonly unknown[]).includes(x[0]) && Number.isInteger(x[1]) && typeof x[2] === "string"),
     }),

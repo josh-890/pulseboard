@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contactLike, normalise, sideOf, stateKey, toInput, type CardState } from "@/components/intensity/rating-card/rating-card-model";
+import { applyPreset, contactLike, normalise, presetSample, sideOf, stateKey, toInput, toPresetPayload, type CardState } from "@/components/intensity/rating-card/rating-card-model";
 import type { SpheresCatalog, SpheresStrand } from "@/lib/services/intensity-spheres-catalog-service";
 import { DEFAULT_CONNECTION_BONUS } from "@/lib/contact-value";
 import { DEFAULT_OBJECT_SCALE } from "@/lib/intensity-objects";
@@ -12,8 +12,13 @@ const pen: SpheresStrand = {
   modifiers: [],
 };
 const cat = {
-  strands: [pen], fillings: [], presets: [], boundaries: [], objects: [], objectGroups: [], objectScale: DEFAULT_OBJECT_SCALE,
-  contacts: { sites: [], actions: [], siteActions: [], bonus: DEFAULT_CONNECTION_BONUS },
+  strands: [pen], fillings: [], presets: [], boundaries: [], objectGroups: [], objectScale: DEFAULT_OBJECT_SCALE,
+  objects: [{ id: "penis", name: "Penis" }, { id: "strapon", name: "Strap-on dildo" }],
+  contacts: {
+    sites: [{ id: "pussy", name: "Pussy", owner: "WOMAN", opening: "PUSSY" }, { id: "anus", name: "Anus", owner: "WOMAN", opening: "ANUS" }],
+    actions: [{ id: "insert", name: "insert", fills: true, instruments: [], extraGroups: [{ id: "g-depth", name: "Depth", siteIds: [], withWhat: [], options: [{ id: "deep", name: "deep", points: 0.5, pointsGiver: null }] }] }],
+    siteActions: [], bonus: DEFAULT_CONNECTION_BONUS,
+  },
 } as unknown as SpheresCatalog;
 const base: CardState = {
   women: ["w1", "w2"], men: [1], sides: {}, strandId: "pen", stepId: null, options: [], personOptions: {}, places: {}, fills: [], objectId: null,
@@ -46,5 +51,17 @@ describe("the card with sentences", () => {
   });
   it("reads a card sentence for the engine", () => {
     expect(contactLike(base.contacts![0]!)).toMatchObject({ actor: { woman: "w2" }, target: { woman: "w1" }, siteId: "anus" });
+  });
+  it("a preset keeps its sentences by names and people by their place, and sets them again", () => {
+    const st = { ...base, contacts: [{ ...base.contacts![0]!, extraOptionIds: ["deep"] }, base.contacts![1]!] };
+    const { payload } = toPresetPayload(cat, st);
+    expect(payload.contacts).toEqual([["W2", "W1", "Anus", "insert", "Strap-on dildo", ["Depth:deep"]], ["M1", "W1", "Pussy", "insert", "Penis", []]]);
+    expect(presetSample({ minMen: null, minWomen: null, exactWomen: null, minOthers: null, maxOthers: null }, payload)).toEqual({ women: 2, men: 1 });
+    const other: CardState = { ...base, women: ["a", "b"], men: [3], contacts: [] };
+    const set = applyPreset(cat, other, { id: "p", name: "Strap + man", aliases: [], strandId: "pen", stepId: null, payload, limits: { minMen: null, minWomen: null, exactWomen: null, minOthers: null, maxOthers: null } });
+    expect(set.contacts).toEqual([
+      { actor: { contributionId: "b" }, target: { contributionId: "a" }, siteId: "anus", actionId: "insert", objectId: "strapon", instrument: null, extraOptionIds: ["deep"] },
+      { actor: { manPosition: 3 }, target: { contributionId: "a" }, siteId: "pussy", actionId: "insert", objectId: "penis", instrument: null, extraOptionIds: [] },
+    ]);
   });
 });

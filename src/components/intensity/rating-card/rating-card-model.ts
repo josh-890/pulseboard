@@ -1,6 +1,6 @@
 // The rating card's state (ADR-0036 round 6, S3) — pure, no React: one pass = one act. Ported from the prototype
 // "Rating Card Prototype": the people chosen decide what is offered, the roles and whose value is whose.
-import { rolesOpen, type Opening, type PhotoActRoleName, type Sphere } from "@/lib/intensity-spheres";
+import { rolesOpen, type Opening, type PhotoActRoleName, type PresetContact, type Sphere } from "@/lib/intensity-spheres";
 import { counterRoleOf, photoActValue, valueContextOf, type ValueContext, type ValueStrand } from "@/lib/photo-act-value";
 import type { SpheresCatalog, SpheresPreset, SpheresStep, SpheresStrand } from "@/lib/services/intensity-spheres-catalog-service";
 import type { PhotoActContactInput, PhotoActInput } from "@/lib/services/photo-act-service";
@@ -263,6 +263,7 @@ export function applyPreset(cat: SpheresCatalog, s: CardState, pr: SpheresPreset
     if (c && ob) fills.push({ opening, manPosition: null, fillingId: null, objectId: ob.id, contributionId: c });
   }
   out = { ...out, options: [...options], sides, fills: strand.kind === "OPENINGS" ? fills : [], mouthDeep: pl.mouthDeep };
+  if (pl.contacts && strand.usesContacts) out = { ...out, contacts: decodePresetContacts(cat, s, pl.contacts) };
   if (pl.object !== undefined) out = { ...out, objectId: strand.objectPicker && pl.object ? (cat.objects.find((x) => x.name === pl.object)?.id ?? null) : null };
   if (pl.exposure !== undefined) out = { ...out, exposure: pl.exposure };
   if (pl.details !== undefined) out = { ...out, details: pl.details };
@@ -390,8 +391,9 @@ export const sampleWoman = (i: number) => `W${i + 1}`;
 /** The people a preset is recorded or shown with: enough for its roles, men and limits */
 export function presetSample(limits: PresetLimits, payload: SpheresPreset["payload"]): { women: number; men: number } {
   const menInFills = Math.max(0, ...payload.fills.map(([, f]) => (typeof f === "number" ? f + 1 : 0)));
-  let women = Math.max(1, limits.exactWomen ?? 0, limits.minWomen ?? 0, payload.roles.length, ...(payload.strapOns ?? []).map(([, wi]) => wi + 1));
-  const men = Math.max(limits.minMen ?? 0, menInFills);
+  const refsOf = (letter: string) => (payload.contacts ?? []).flatMap((c) => [c[0], c[1]]).filter((r) => r.startsWith(letter)).map((r) => Number(r.slice(1)) || 0);
+  let women = Math.max(1, limits.exactWomen ?? 0, limits.minWomen ?? 0, payload.roles.length, ...(payload.strapOns ?? []).map(([, wi]) => wi + 1), ...refsOf("W"));
+  const men = Math.max(limits.minMen ?? 0, menInFills, ...refsOf("M"));
   if (limits.minOthers != null && women + men - 1 < limits.minOthers) women = limits.minOthers - men + 1;
   return { women: Math.min(women, 3), men: Math.min(men, 3) };
 }
@@ -445,6 +447,7 @@ export function toPresetPayload(cat: SpheresCatalog, s: CardState): { strandId: 
     stepId: strand.kind === "OPENINGS" ? null : s.stepId,
     payload: {
       options, roles, fills, mouthDeep: strand.kind === "OPENINGS" && s.mouthDeep,
+      ...(strand.usesContacts && (s.contacts ?? []).length && { contacts: encodePresetContacts(cat, s) }),
       ...(strapOns.length && { strapOns }),
       ...(strand.objectPicker && { object: cat.objects.find((x) => x.id === s.objectId)?.name ?? null }),
       // what the card shows is what the preset sets: the matrix where the strand has one, the abuse frame (or none)
@@ -496,4 +499,44 @@ export function sessionSlots(acts: readonly SlotAct[]): Slot[] {
   const all = [...byKey.values()];
   const keep = new Set([...all].sort((x, y) => y.used - x.used).slice(0, 9).map((x) => x.key));
   return all.filter((x) => keep.has(x.key));
+}
+
+// ── Sentences in presets (2026-12-09): by names, people by their place ────────
+/** The card's sentences as a preset stores them: people as W1… / M1…, sites, actions, objects and extras by name */
+export function encodePresetContacts(cat: SpheresCatalog, s: CardState): PresetContact[] {
+  const k = cat.contacts;
+  const ref = (p: CardContact["actor"]) => ("contributionId" in p ? `W${s.women.indexOf(p.contributionId) + 1}` : `M${s.men.indexOf(p.manPosition) + 1}`);
+  const extraName = (id: string) => {
+    for (const a of k.actions) for (const g of a.extraGroups) { const o = g.options.find((x) => x.id === id); if (o) return `${g.name}:${o.name}`; }
+    return null;
+  };
+  return (s.contacts ?? []).flatMap((c): PresetContact[] => {
+    const site = k.sites.find((x) => x.id === c.siteId)?.name, action = k.actions.find((x) => x.id === c.actionId)?.name;
+    if (!site || !action) return [];
+    const withWhat = c.objectId ? (cat.objects.find((o) => o.id === c.objectId)?.name ?? null) : (c.instrument ?? null);
+    return [[ref(c.actor), ref(c.target), site, action, withWhat, (c.extraOptionIds ?? []).flatMap((id) => { const n = extraName(id); return n ? [n] : []; })]];
+  });
+}
+
+/** A preset's sentences on the card's people: W1… by the women chosen, M1… by the men; what cannot be placed is left out */
+export function decodePresetContacts(cat: SpheresCatalog, s: CardState, list: PresetContact[]): CardContact[] {
+  const k = cat.contacts;
+  const person = (r: string): CardContact["actor"] | null => {
+    const i = Number(r.slice(1)) - 1;
+    if (r.startsWith("W")) { const c = s.women[i]; return c ? { contributionId: c } : null; }
+    if (r.startsWith("M")) { const m = s.men[i]; return m != null ? { manPosition: m } : null; }
+    return null;
+  };
+  return list.flatMap(([a, t, siteName, actionName, withWhat, extras]): CardContact[] => {
+    const actor = person(a), target = person(t);
+    const site = k.sites.find((x) => x.name === siteName), action = k.actions.find((x) => x.name === actionName);
+    if (!actor || !target || !site || !action) return [];
+    const objectId = action.fills && withWhat ? (cat.objects.find((o) => o.name === withWhat)?.id ?? null) : null;
+    const extraOptionIds = extras.flatMap((e) => {
+      const [g, o] = e.split(":");
+      const id = action.extraGroups.find((x) => x.name === g)?.options.find((x) => x.name === o)?.id;
+      return id ? [id] : [];
+    });
+    return [{ actor, target, siteId: site.id, actionId: action.id, objectId, instrument: action.fills ? null : withWhat, extraOptionIds }];
+  });
 }
