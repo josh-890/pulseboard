@@ -1,13 +1,14 @@
 "use client";
 
 import { Plus, X } from "lucide-react";
-import type { SpheresModifier, SpheresStrand } from "@/lib/services/intensity-spheres-catalog-service";
+import type { ContactSite, SpheresModifier, SpheresStrand } from "@/lib/services/intensity-spheres-catalog-service";
 import type { ModifierCondition } from "@/lib/modifier-conditions";
 import { OPENINGS, type Opening } from "@/lib/intensity-spheres";
 import { cn } from "@/lib/utils";
 
 export type SpheresModifierWhenProps = {
   strand: SpheresStrand;
+  sites: ContactSite[];
   modifier: SpheresModifier;
   onSteps: (stepIds: string[]) => void;
   onConditions: (conditions: ModifierCondition[]) => void;
@@ -21,7 +22,8 @@ const toggle = (on: boolean) =>
 
 // Where and when a modifier is offered (2026-12-08): the steps it applies on as switches (none = all), then a list of
 // conditions that must all hold — within one, any of its values will do.
-export function SpheresModifierWhen({ strand, modifier: m, onSteps, onConditions }: SpheresModifierWhenProps) {
+export function SpheresModifierWhen({ strand, sites, modifier: m, onSteps, onConditions }: SpheresModifierWhenProps) {
+  const herSites = sites.filter((x) => x.owner !== "MAN");
   const others = strand.modifiers.filter((x) => x.id !== m.id && x.options.length > 0);
   const flipStep = (id: string) => onSteps(m.stepIds.includes(id) ? m.stepIds.filter((x) => x !== id) : strand.steps.filter((s) => s.id === id || m.stepIds.includes(s.id)).map((s) => s.id));
   const setAt = (i: number, c: ModifierCondition | null) => onConditions(c ? m.conditions.map((x, k) => (k === i ? c : x)) : m.conditions.filter((_, k) => k !== i));
@@ -30,6 +32,7 @@ export function SpheresModifierWhen({ strand, modifier: m, onSteps, onConditions
     if (kind === "option" && others[0]) onConditions([...m.conditions, { kind: "option", modifierId: others[0].id, optionIds: [others[0].options[0]!.id] }]);
     if (kind === "opening") onConditions([...m.conditions, { kind: "opening", openings: ["ANUS"] }]);
     if (kind === "man") onConditions([...m.conditions, { kind: "man" }]);
+    if (kind === "site" && herSites[0]) onConditions([...m.conditions, { kind: "site", siteIds: [herSites.find((x) => x.name === "Anus")?.id ?? herSites[0].id] }]);
   };
 
   return (
@@ -99,6 +102,24 @@ export function SpheresModifierWhen({ strand, modifier: m, onSteps, onConditions
                 </li>
               );
             }
+            if (c.kind === "site") {
+              return (
+                <li key={i} className="flex flex-wrap items-center gap-1" data-testid={`condition-${i}`}>
+                  {and || <span className="w-7 shrink-0" />}
+                  <span className="text-xs">a sentence at her</span>
+                  {herSites.map((x) => {
+                    const on = c.siteIds.includes(x.id);
+                    return (
+                      <button key={x.id} type="button" aria-pressed={on} onClick={() => {
+                        const list = on ? c.siteIds.filter((y) => y !== x.id) : [...c.siteIds, x.id];
+                        if (list.length) setAt(i, { kind: "site", siteIds: list });
+                      }} className={toggle(on)}>{x.name}</button>
+                    );
+                  })}
+                  {remove}
+                </li>
+              );
+            }
             return (
               <li key={i} className="flex items-center gap-1" data-testid={`condition-${i}`}>
                 {and || <span className="w-7 shrink-0" />}
@@ -115,6 +136,7 @@ export function SpheresModifierWhen({ strand, modifier: m, onSteps, onConditions
             {others.length > 0 && <option value="option">Option of … is chosen</option>}
             {strand.kind === "OPENINGS" && <option value="opening">Opening is filled</option>}
             {!has("man") && <option value="man">A man is present</option>}
+            {strand.usesContacts && herSites.length > 0 && <option value="site">A sentence at …</option>}
           </select>
         </label>
       </div>

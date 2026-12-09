@@ -2,16 +2,16 @@
 
 import { useState } from "react";
 import { Plus, Settings } from "lucide-react";
-import type { SpheresStrand } from "@/lib/services/intensity-spheres-catalog-service";
+import type { ContactSite, SpheresStrand } from "@/lib/services/intensity-spheres-catalog-service";
 import { createModifierAction } from "@/lib/actions/intensity-spheres-editor-actions";
 import { SpheresModifierCard, MODIFIER_KINDS } from "./spheres-modifier-card";
 import { useSpheresEdit } from "./use-spheres-edit";
 
-export type SpheresModifiersTabProps = { strand: SpheresStrand };
+export type SpheresModifiersTabProps = { strand: SpheresStrand; sites: ContactSite[] };
 
 // The strand's modifiers (S4b), in the card's order — an accordion (2026-12-08): each closed card sums itself up in a
 // line, one is open to edit. A rename of a modifier or option rewrites the strand's presets.
-export function SpheresModifiersTab({ strand }: SpheresModifiersTabProps) {
+export function SpheresModifiersTab({ strand, sites }: SpheresModifiersTabProps) {
   const { save } = useSpheresEdit();
   const [adding, setAdding] = useState<{ name: string; kind: (typeof MODIFIER_KINDS)[number]["id"] }>({ name: "", kind: "ONE" });
   // The open card, by id — or by name right after adding it (the id arrives with the refresh)
@@ -25,7 +25,7 @@ export function SpheresModifiersTab({ strand }: SpheresModifiersTabProps) {
           <Settings size={12} className="inline-block align-[-2px]" aria-label="the settings button" /> holds its settings.</p>
       )}
       {strand.modifiers.map((m, i) => (
-        <SpheresModifierCard key={m.id} strand={strand} modifier={m} index={i} open={isOpen(m)} onToggle={() => setOpen(isOpen(m) ? null : { id: m.id })} />
+        <SpheresModifierCard key={m.id} strand={strand} sites={sites} modifier={m} index={i} open={isOpen(m)} onToggle={() => setOpen(isOpen(m) ? null : { id: m.id })} />
       ))}
       <form
         className="flex flex-wrap items-center gap-2"

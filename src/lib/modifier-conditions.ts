@@ -9,9 +9,11 @@ export type ModifierCondition =
   /** One of these openings is filled (strands where openings are filled — Penetration) */
   | { kind: "opening"; openings: Opening[] }
   /** A man is among the people of the act */
-  | { kind: "man" };
+  | { kind: "man" }
+  /** A sentence at one of these sites of hers (strands that read sentences, 2026-12-09) */
+  | { kind: "site"; siteIds: string[] };
 
-export const CONDITION_KINDS = ["option", "opening", "man"] as const;
+export const CONDITION_KINDS = ["option", "opening", "man", "site"] as const;
 
 export type Applicability = { stepIds: string[]; conditions: ModifierCondition[] };
 
@@ -22,11 +24,14 @@ export type ApplicabilityContext = {
   chosen: ReadonlySet<string>;
   filled: ReadonlySet<Opening>;
   men: number;
+  /** Her sites a sentence is at (strands that read sentences) */
+  sites?: ReadonlySet<string>;
 };
 
 export function conditionHolds(c: ModifierCondition, ctx: ApplicabilityContext): boolean {
   if (c.kind === "option") return c.optionIds.some((id) => ctx.chosen.has(id));
   if (c.kind === "opening") return c.openings.some((o) => ctx.filled.has(o));
+  if (c.kind === "site") return c.siteIds.some((id) => ctx.sites?.has(id));
   return ctx.men > 0;
 }
 
@@ -50,6 +55,10 @@ export function parseConditions(raw: unknown): ModifierCondition[] {
       const openings = c.openings.filter((v): v is Opening => v === "PUSSY" || v === "ANUS" || v === "MOUTH");
       if (openings.length) out.push({ kind: "opening", openings });
     } else if (c.kind === "man") out.push({ kind: "man" });
+    else if (c.kind === "site" && Array.isArray(c.siteIds)) {
+      const siteIds = c.siteIds.filter((v): v is string => typeof v === "string");
+      if (siteIds.length) out.push({ kind: "site", siteIds });
+    }
   }
   return out;
 }
@@ -73,8 +82,9 @@ export function describeSteps(stepIds: readonly string[], steps: readonly { id: 
 const OPENING_WORD: Record<Opening, string> = { PUSSY: "pussy", ANUS: "anus", MOUTH: "mouth" };
 
 /** A condition in words: "with Mouth", "with Mouth or Anus", "with the anus filled", "with a man" */
-export function describeCondition(c: ModifierCondition, optionName: (id: string) => string | undefined): string {
+export function describeCondition(c: ModifierCondition, optionName: (id: string) => string | undefined, siteName: (id: string) => string | undefined = () => undefined): string {
   if (c.kind === "option") return `with ${c.optionIds.map((id) => optionName(id) ?? "?").join(" or ")}`;
+  if (c.kind === "site") return `with a sentence at ${c.siteIds.map((id) => (siteName(id) ?? "?").toLowerCase()).join(" or ")}`;
   if (c.kind === "opening") return `with the ${c.openings.map((o) => OPENING_WORD[o]).join(" or ")} filled`;
   return "with a man";
 }

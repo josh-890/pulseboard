@@ -30,7 +30,7 @@ export type FileModifier = {
   options: FileOption[];
 };
 /** A condition by names: one of these options of a modifier · one of these openings filled · a man present */
-export type FileCondition = { option: string; of: string[] } | { opening: Opening[] } | { man: true };
+export type FileCondition = { option: string; of: string[] } | { opening: Opening[] } | { man: true } | { site: string[] };
 export type FilePreset = {
   name: string; aliases: string[]; step: string | null;
   payload: PresetPayload;
@@ -174,6 +174,7 @@ export function parseSpheresFile(raw: unknown): SpheresFile {
             if (typeof c.option === "string" && Array.isArray(c.of) && c.of.length && c.of.every((v) => typeof v === "string")) return { option: c.option, of: c.of as string[] };
             if (Array.isArray(c.opening) && c.opening.length && c.opening.every((v) => (OPENINGS as readonly unknown[]).includes(v))) return { opening: c.opening as Opening[] };
             if (c.man === true) return { man: true };
+            if (Array.isArray(c.site) && c.site.length && c.site.every((v) => typeof v === "string")) return { site: c.site as string[] };
             return fail(wm, "a condition is not understood");
           });
         } else {

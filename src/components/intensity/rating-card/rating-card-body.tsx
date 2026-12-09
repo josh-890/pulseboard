@@ -73,7 +73,13 @@ export function RatingCardBody({ cat, st, update, labelOf, max, cap, isSuggestio
   const presets = cat.presets.filter((pr) => pr.strandId === strand.id && presetFits(pr, people) && strandFits(strand, people));
   const hits = searchActs(cat, st, query);
   const applicable = (m: SpheresModifier) =>
-    modifierApplies(m, { stepId: step?.id ?? null, chosen: new Set(st.options), filled: new Set(st.fills.map((f) => f.opening)), men: st.men.length })
+    modifierApplies(m, {
+      stepId: step?.id ?? null, chosen: new Set(st.options), men: st.men.length,
+      filled: strand.usesContacts
+        ? new Set((st.contacts ?? []).flatMap((c) => { const x = cat.contacts.sites.find((y) => y.id === c.siteId); return x?.opening && cat.contacts.actions.find((a) => a.id === c.actionId)?.fills ? [x.opening] : []; }))
+        : new Set(st.fills.map((f) => f.opening)),
+      sites: new Set((st.contacts ?? []).filter((c) => "contributionId" in c.target).map((c) => c.siteId)),
+    })
     && (!m.giverOnly || st.women.some((c) => ["GIVES", "BOTH"].includes(sideOf(cat, st, c))));
   const setOption = (m: SpheresModifier, optId: string | null) => {
     const others = st.options.filter((o) => !m.options.some((x) => x.id === o));

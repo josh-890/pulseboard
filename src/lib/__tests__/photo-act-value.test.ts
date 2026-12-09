@@ -35,7 +35,8 @@ function value(
     mouthDeep: o.deep ?? false,
   };
   const role = o.role ?? "SELF";
-  return photoActValue(s, act, {
+  // the fills path (before the sentences): independent of a strand switched to sentences in the catalogue
+  return photoActValue({ ...s, usesContacts: false }, act, {
     role,
     placeStepId: o.place ? s.steps.find((x) => x.code === o.place)!.id : null,
     optionIds: o.personOptions,

@@ -121,11 +121,11 @@ export function optionPoints(o: ValueOption, role: PhotoActRoleName, hasMen: boo
 }
 
 /** The modifiers that count for her on this act: applicability by step range, condition and role; MULTI = the highest */
-function modifierParts(strand: ValueStrand, step: ValueStep | null, chosen: Set<string>, role: PhotoActRoleName, men: number, filled: Set<Opening>) {
+function modifierParts(strand: ValueStrand, step: ValueStep | null, chosen: Set<string>, role: PhotoActRoleName, men: number, filled: Set<Opening>, sites?: Set<string>) {
   const hasMen = men > 0;
   const out: { name: string; points: number }[] = [];
   for (const m of strand.modifiers) {
-    if (!modifierApplies(m, { stepId: step?.id ?? null, chosen, filled, men })) continue;
+    if (!modifierApplies(m, { stepId: step?.id ?? null, chosen, filled, men, sites })) continue;
     if (m.load && role === "GIVES") continue;
     if (m.giverOnly && role !== "GIVES" && role !== "BOTH") continue;
     const hits = m.options.filter((o) => chosen.has(o.id));
@@ -222,7 +222,8 @@ export function photoActValue(
         return o && ctx.contacts?.actions.get(c.actionId)?.fills && "woman" in c.target && c.target.woman === who.contributionId ? [o] : [];
       }))
     : new Set(act.fills.map((f) => f.opening));
-  for (const m of modifierParts(strand, step, chosen, who.role, act.men.length, filled)) { lv += m.points; parts.push(`${m.name} ${sgn(m.points)}`); }
+  const herSites = new Set((act.contacts ?? []).flatMap((c) => ("woman" in c.target && c.target.woman === who.contributionId ? [c.siteId] : [])));
+  for (const m of modifierParts(strand, step, chosen, who.role, act.men.length, filled, herSites)) { lv += m.points; parts.push(`${m.name} ${sgn(m.points)}`); }
 
   // The object (a load on her body: not for the giver) — by the region chosen
   if (strand.objectPicker && act.objectId && ctx.objectByRegion && who.role !== "GIVES") {

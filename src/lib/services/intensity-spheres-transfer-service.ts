@@ -52,6 +52,7 @@ export async function exportSpheres(): Promise<SpheresFile> {
           when: m.conditions.flatMap((c): FileCondition[] => {
             if (c.kind === "man") return [{ man: true }];
             if (c.kind === "opening") return [{ opening: c.openings }];
+            if (c.kind === "site") return [{ site: c.siteIds.flatMap((id) => { const n = cat.contacts.sites.find((x) => x.id === id)?.name; return n ? [n] : []; }) }];
             const names = c.optionIds.flatMap((id) => { const n = optionName.get(id); return n ? [n] : []; });
             return names.length ? [{ option: names[0]![0], of: names.map((n) => n[1]) }] : [];
           }),
@@ -175,6 +176,7 @@ export async function applySpheresImport(raw: unknown, fingerprint: string): Pro
       await tx.setting.upsert({ where: { key: OBJECT_SCALE_KEY }, create: { key: OBJECT_SCALE_KEY, value }, update: { value } });
     }
 
+    const siteIdByName = new Map((await tx.intensitySite.findMany({ select: { id: true, name: true } })).map((x) => [x.name, x.id]));
     // strands by sphere and name, in the file's order (the others after)
     const strandIds: string[] = [];
     let presetOrder = 0;
@@ -230,6 +232,10 @@ export async function applySpheresImport(raw: unknown, fingerprint: string): Pro
         const conditions = m.when.flatMap((c): ModifierCondition[] => {
           if ("man" in c) return [{ kind: "man" }];
           if ("opening" in c) return [{ kind: "opening", openings: c.opening }];
+          if ("site" in c) {
+            const siteIds = c.site.flatMap((n) => { const x = siteIdByName.get(n); return x ? [x] : []; });
+            return siteIds.length ? [{ kind: "site", siteIds }] : [];
+          }
           const optionIds = c.of.flatMap((o) => { const x = optId.get(`${c.option}|${o}`); return x ? [x] : []; });
           return optionIds.length ? [{ kind: "option", modifierId: modId.get(c.option)!, optionIds }] : [];
         });

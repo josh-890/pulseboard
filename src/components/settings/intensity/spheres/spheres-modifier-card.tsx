@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from "react";
 import { ArrowDown, ArrowUp, ChevronRight, Plus, Settings, Trash2 } from "lucide-react";
-import type { SpheresModifier, SpheresOption, SpheresStrand } from "@/lib/services/intensity-spheres-catalog-service";
+import type { ContactSite, SpheresModifier, SpheresOption, SpheresStrand } from "@/lib/services/intensity-spheres-catalog-service";
 import {
   createOptionAction,
   deleteModifierAction,
@@ -23,6 +23,8 @@ import { useSpheresEdit } from "./use-spheres-edit";
 
 export type SpheresModifierCardProps = {
   strand: SpheresStrand;
+  /** The contact model's sites — for "a sentence at …" conditions */
+  sites: ContactSite[];
   modifier: SpheresModifier;
   index: number;
   open: boolean;
@@ -57,13 +59,13 @@ const SELECT = "h-7 rounded-md border border-white/15 bg-muted/30 px-1.5 text-xs
 const CHIP = "rounded-full border border-muted-foreground/30 px-1.5 py-px text-[11px] leading-4 text-muted-foreground";
 
 /** The chips that say how a modifier behaves — only what differs from the plain case */
-function behaviourChips(strand: SpheresStrand, m: SpheresModifier): string[] {
+function behaviourChips(strand: SpheresStrand, m: SpheresModifier, sites: ContactSite[]): string[] {
   const out = [KIND_CHIP[m.kind]];
   for (const f of FLAGS) if (m[f.key]) out.push(f.chip);
   const steps = describeSteps(m.stepIds, strand.steps);
   if (steps) out.push(steps);
   const optionName = new Map(strand.modifiers.flatMap((x) => x.options.map((o) => [o.id, o.name] as const)));
-  for (const c of m.conditions) out.push(describeCondition(c, (id) => optionName.get(id)));
+  for (const c of m.conditions) out.push(describeCondition(c, (id) => optionName.get(id), (id) => sites.find((x) => x.id === id)?.name));
   return out;
 }
 
@@ -77,7 +79,7 @@ function pointRange(m: SpheresModifier): string {
 
 // A modifier of the strand (S4b; accordion 2026-12-08): closed, one line says how it behaves and the options stand
 // as chips with their points; open, the options become a slim table and the settings wait behind ⚙.
-export function SpheresModifierCard({ strand, modifier: m, index, open, onToggle }: SpheresModifierCardProps) {
+export function SpheresModifierCard({ strand, sites, modifier: m, index, open, onToggle }: SpheresModifierCardProps) {
   const { save, run } = useSpheresEdit();
   const [deleting, setDeleting] = useState<"modifier" | SpheresOption | null>(null);
   const [adding, setAdding] = useState("");
@@ -111,7 +113,7 @@ export function SpheresModifierCard({ strand, modifier: m, index, open, onToggle
           <span className="min-w-0 flex-1 space-y-1">
             <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <span className="font-semibold">{m.name}</span>
-              {behaviourChips(strand, m).map((c) => <span key={c} className={CHIP}>{c}</span>)}
+              {behaviourChips(strand, m, sites).map((c) => <span key={c} className={CHIP}>{c}</span>)}
             </span>
             {!open && !lone && (
               <span className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
@@ -158,6 +160,7 @@ export function SpheresModifierCard({ strand, modifier: m, index, open, onToggle
               </label>
               <SpheresModifierWhen
                 strand={strand}
+                sites={sites}
                 modifier={m}
                 onSteps={(stepIds) => patch({ stepIds }, { stepIds: m.stepIds }).catch(() => {})}
                 onConditions={(conditions) => patch({ conditions }, { conditions: m.conditions }).catch(() => {})}

@@ -26,6 +26,14 @@ describe("modifier conditions", () => {
     expect(modifierApplies(focus, ctx({ filled: ["PUSSY", "ANUS"] }))).toBe(true);
   });
 
+  it("a sentence at one of her sites (2026-12-09): Anal focus on a strand that reads sentences", () => {
+    const focus = { stepIds: [], conditions: [{ kind: "site", siteIds: ["anus"] }] as ModifierCondition[] };
+    expect(modifierApplies(focus, { ...ctx(), sites: new Set(["pussy"]) })).toBe(false);
+    expect(modifierApplies(focus, { ...ctx(), sites: new Set(["pussy", "anus"]) })).toBe(true);
+    expect(parseConditions([{ kind: "site", siteIds: ["anus", 1] }])).toEqual([{ kind: "site", siteIds: ["anus"] }]);
+    expect(describeCondition({ kind: "site", siteIds: ["anus"] }, () => undefined, () => "Anus")).toBe("with a sentence at anus");
+  });
+
   it("reads stored lists, dropping what is malformed", () => {
     expect(parseConditions([{ kind: "option", modifierId: "r", optionIds: ["a", 3] }, { kind: "opening", openings: ["ANUS", "EAR"] }, { kind: "man" }, { kind: "?" }, null]))
       .toEqual([{ kind: "option", modifierId: "r", optionIds: ["a"] }, { kind: "opening", openings: ["ANUS"] }, { kind: "man" }]);
