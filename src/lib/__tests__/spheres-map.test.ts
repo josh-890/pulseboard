@@ -15,7 +15,7 @@ const mod = (p: Omit<Partial<SpheresModifier>, "options"> & { options: OptIn[] }
 });
 const strand = (p: Partial<SpheresStrand>): SpheresStrand => ({
   id: "st", sphere: "DISPLAY", name: "Showing herself", hint: null, kind: "STEPS", matrix: null, matrixDefault: { exposure: 1, details: 3 }, exposureAnchors: null,
-  limits: { minWomen: null, maxWomen: null, minMen: null, minOthers: null }, steps: [], modifiers: [], objectPicker: false, anusPoints: null, ...p,
+  limits: { minWomen: null, maxWomen: null, minMen: null, minOthers: null }, steps: [], modifiers: [], objectPicker: false, anusPoints: null, usesContacts: false, ...p,
 });
 const cat = { fillings: [], objectScale: DEFAULT_OBJECT_SCALE };
 

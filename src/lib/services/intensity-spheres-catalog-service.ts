@@ -68,6 +68,8 @@ export type SpheresStrand = {
   objectPicker: boolean;
   /** A filled anus (Penetration); null = the default 1.5 */
   anusPoints: number | null;
+  /** The strand reads contacts — who · action · where · with what (2026-12-09) */
+  usesContacts: boolean;
 };
 export type SpheresObject = {
   id: string;
@@ -204,6 +206,7 @@ export async function getSpheresCatalog(): Promise<SpheresCatalog> {
       })),
       objectPicker: s.objectPicker,
       anusPoints: s.anusPoints,
+      usesContacts: s.usesContacts,
     })),
     fillings,
     presets: presets.map((p) => ({

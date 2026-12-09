@@ -11,6 +11,7 @@ import {
   type PhotoActRoleName,
 } from "@/lib/intensity-spheres";
 import { modifierApplies, type ModifierCondition } from "@/lib/modifier-conditions";
+import { contactValue, type ContactCatalog, type ContactLike } from "@/lib/contact-value";
 import { describeLoad, objectLoad, objectLoadForRegion, type IntensityObjectLike, type ObjectScale } from "@/lib/intensity-objects";
 
 export type ValueStep = {
@@ -53,6 +54,8 @@ export type ValueStrand = {
   objectPicker?: boolean;
   /** A filled anus (Penetration); null → PENETRATION_ANUS_POINTS */
   anusPoints?: number | null;
+  /** The strand reads the act's contacts instead of Region / objects / fills (2026-12-09) */
+  usesContacts?: boolean;
 };
 
 export type ValueAct = {
@@ -69,10 +72,16 @@ export type ValueAct = {
   /** The Abuse frame: its step's value for her role (receives, or herself when self-inflicted) */
   abuse: { value: number; dehumanising: boolean } | null;
   mouthDeep: boolean;
+  /** The sentences — who · action · where · with what (strands with usesContacts) */
+  contacts?: ContactLike[];
+  /** Several partners one after another: how many */
+  inTurn?: number | null;
 };
 
 export type ValueFor = {
   role: PhotoActRoleName;
+  /** Whose value — the contacts count by her (strands with usesContacts) */
+  contributionId?: string;
   /** The place step of a PLACES strand, when it is hers */
   placeStepId?: string | null;
   /** Her own modifiers (Climax) */
@@ -98,6 +107,8 @@ export type ValueContext = {
   objectInOpening?: (objectId: string, opening: Opening) => { points: number; label: string };
   /** An object by the act's chosen Region option names */
   objectByRegion?: (objectId: string, regionNames: string[]) => { points: number; label: string };
+  /** The contact model's catalogue (strands with usesContacts) */
+  contacts?: ContactCatalog;
 };
 
 const fmt = (v: number) => { const r = Math.round(v * 10) / 10; return Number.isInteger(r) ? String(r) : r.toFixed(1); };
@@ -139,7 +150,17 @@ export function photoActValue(
   let step: ValueStep | null = null;
   let valid = true;
 
-  if (strand.kind === "OPENINGS") {
+  if (strand.kind === "OPENINGS" && strand.usesContacts) {
+    // the contacts decide (2026-12-09): a partner in a pussy or anus; the loads and connections come from them below
+    step = act.stepId ? (strand.steps.find((s) => s.id === act.stepId) ?? null) : (strand.steps[0] ?? null);
+    const lowerOpening = (siteId: string) => { const o = ctx.contacts?.sites.get(siteId)?.opening; return o === "PUSSY" || o === "ANUS"; };
+    const partner = (act.contacts ?? []).some((c) => ctx.contacts?.actions.get(c.actionId)?.fills && lowerOpening(c.siteId)
+      && !("woman" in c.actor && "woman" in c.target && c.actor.woman === c.target.woman));
+    const base = who.role === "GIVES" ? (step?.valueGives ?? null) : (step?.valueReceives ?? null);
+    if (!partner || base == null) return { value: 0, parts: [partner ? "no value for this role" : "no partner in pussy or anus"], valid: false };
+    lv = base;
+    parts.push(`${step!.code} ${step!.name}${who.role === "GIVES" ? " gives" : ""} ${fmt(base)}`);
+  } else if (strand.kind === "OPENINGS") {
     // Every opening carries what fills it
     const fillsOf = (o: Opening) => act.fills.filter((f) => f.opening === o);
     // a partner: a man, or a woman of the act with a strap-on
@@ -187,8 +208,20 @@ export function photoActValue(
     }
   }
 
+  // the sentences (2026-12-09): her sites, what she does to others, the connections
+  if (strand.usesContacts && ctx.contacts && who.contributionId) {
+    const cv = contactValue(act.contacts ?? [], who.contributionId, ctx.contacts, act.inTurn ?? null);
+    lv += cv.points;
+    parts.push(...cv.parts);
+  }
+
   const chosen = new Set([...act.optionIds, ...(who.optionIds ?? [])]);
-  const filled = new Set(act.fills.map((f) => f.opening));
+  const filled = strand.usesContacts
+    ? new Set((act.contacts ?? []).flatMap((c) => {
+        const o = ctx.contacts?.sites.get(c.siteId)?.opening;
+        return o && ctx.contacts?.actions.get(c.actionId)?.fills && "woman" in c.target && c.target.woman === who.contributionId ? [o] : [];
+      }))
+    : new Set(act.fills.map((f) => f.opening));
   for (const m of modifierParts(strand, step, chosen, who.role, act.men.length, filled)) { lv += m.points; parts.push(`${m.name} ${sgn(m.points)}`); }
 
   // The object (a load on her body: not for the giver) — by the region chosen

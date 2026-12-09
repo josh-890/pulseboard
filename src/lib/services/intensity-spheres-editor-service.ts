@@ -49,6 +49,8 @@ export type StrandPatch = Partial<{
   objectPicker: boolean;
   /** A filled anus (Penetration); null = 1.5 */
   anusPoints: number | null;
+  /** The strand reads contacts (2026-12-09) */
+  usesContacts: boolean;
 }>;
 
 export async function createStrand(input: { sphere: Sphere; name: string; kind: "STEPS" | "OPENINGS" | "PLACES" }): Promise<{ id: string }> {

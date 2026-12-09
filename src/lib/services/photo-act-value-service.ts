@@ -5,7 +5,8 @@ import { parseConditions } from "@/lib/modifier-conditions";
 import { getIntensityMax } from "@/lib/services/intensity-catalog-service";
 import { counterRoleOf, photoActValue, valueContextOf, type ValueStrand } from "@/lib/photo-act-value";
 import type { PhotoActRoleName } from "@/lib/intensity-spheres";
-import { OBJECT_SCALE_KEY, parseObjectScale, type IntensityObjectLike, type ObjectScale } from "@/lib/intensity-objects";
+import { describeLoad, objectLoad, OBJECT_SCALE_KEY, parseObjectScale, type IntensityObjectLike, type ObjectScale } from "@/lib/intensity-objects";
+import { CONNECTION_BONUS_KEY, contactCatalogOf, parseConnectionBonus, type ContactCatalog } from "@/lib/contact-value";
 
 // Values of photo acts (ADR-0036 round 6, S2): per woman per act, then her session value (the highest act; the Max
 // extra sets Max), a set's value per woman (acts on its photos, plus photo-less acts of its sessions) and a person's
@@ -36,10 +37,11 @@ type ValueCatalogue = {
   fillings: Map<string, number>;
   objects: Map<string, IntensityObjectLike & { name: string }>;
   scale: ObjectScale;
+  contacts: ContactCatalog;
 };
 
 async function loadStrands(db: Db = prisma): Promise<ValueCatalogue> {
-  const [rows, fillings, objects, scaleRow] = await Promise.all([
+  const [rows, fillings, objects, scaleRow, sites, actions, siteActions, bonusRow] = await Promise.all([
     db.intensityStrand.findMany({
       include: {
         steps: { select: { id: true, code: true, name: true, sortOrder: true, valueSelf: true, valueReceives: true, valueGives: true, manBonus: true } },
@@ -49,6 +51,10 @@ async function loadStrands(db: Db = prisma): Promise<ValueCatalogue> {
     db.intensityFilling.findMany({ select: { id: true, loadPoints: true } }),
     db.intensityObject.findMany({ select: { id: true, name: true, diameterCm: true, form: true, texture: true, weird: true } }),
     db.setting.findUnique({ where: { key: OBJECT_SCALE_KEY } }),
+    db.intensitySite.findMany({ select: { id: true, name: true, opening: true } }),
+    db.intensityAction.findMany({ select: { id: true, name: true, fills: true, extraGroups: { select: { options: { select: { id: true, name: true, points: true, pointsGiver: true } } } } } }),
+    db.intensitySiteAction.findMany({ select: { siteId: true, actionId: true, points: true, pointsGiver: true } }),
+    db.setting.findUnique({ where: { key: CONNECTION_BONUS_KEY } }),
   ]);
   const strands = new Map(rows.map((s) => [s.id, {
     sphere: s.sphere,
@@ -59,12 +65,38 @@ async function loadStrands(db: Db = prisma): Promise<ValueCatalogue> {
     modifiers: s.modifiers.map((m) => ({ id: m.id, name: m.name, kind: m.kind, load: m.load, giverOnly: m.giverOnly, stepIds: m.stepIds, conditions: parseConditions(m.conditions), options: m.options })),
     objectPicker: s.objectPicker,
     anusPoints: s.anusPoints,
+    usesContacts: s.usesContacts,
   }]));
+  const scale = parseObjectScale(scaleRow?.value);
+  const objectMap = new Map(objects.map((o) => [o.id, o]));
+  const contacts = contactCatalogOf(
+    { sites, actions, siteActions, bonus: parseConnectionBonus(bonusRow?.value) },
+    (id, opening) => {
+      const o = objectMap.get(id);
+      if (!o) return { points: 0, label: "object" };
+      const l = objectLoad(o, opening, scale);
+      return { points: l.points, label: `${o.name} (${describeLoad(o, opening, l, scale)})` };
+    },
+    (id) => objectMap.get(id)?.name ?? "object",
+  );
   return {
     strands,
     fillings: new Map(fillings.map((f) => [f.id, f.loadPoints])),
-    objects: new Map(objects.map((o) => [o.id, o])),
-    scale: parseObjectScale(scaleRow?.value),
+    objects: objectMap,
+    scale,
+    contacts,
+  };
+}
+
+/** A stored contact as the engine reads it */
+export function contactLikeOf(c: {
+  actorContributionId: string | null; actorManPosition: number | null; targetContributionId: string | null; targetManPosition: number | null;
+  siteId: string; actionId: string; objectId: string | null; instrument: string | null; extraOptionIds: string[];
+}) {
+  const ref = (w: string | null, m: number | null) => (w ? { woman: w } : { man: m ?? 0 });
+  return {
+    actor: ref(c.actorContributionId, c.actorManPosition), target: ref(c.targetContributionId, c.targetManPosition),
+    siteId: c.siteId, actionId: c.actionId, objectId: c.objectId, instrument: c.instrument, extraOptionIds: c.extraOptionIds,
   };
 }
 
@@ -83,6 +115,7 @@ export async function getSphereValues(sessionIds: string[], db: Db = prisma): Pr
         men: { select: { position: true } },
         options: { select: { optionId: true } },
         fills: { select: { opening: true, manPosition: true, fillingId: true, objectId: true, contributionId: true } },
+        contacts: { orderBy: { sortOrder: "asc" } },
         abuseStep: { select: { valueSelf: true, valueReceives: true } },
       },
       orderBy: { createdAt: "asc" },
@@ -100,7 +133,7 @@ export async function getSphereValues(sessionIds: string[], db: Db = prisma): Pr
   ]);
   const { strands } = catalogue;
   const cap = intensityCap(max);
-  const vctx = valueContextOf(cap, catalogue);
+  const vctx = { ...valueContextOf(cap, catalogue), contacts: catalogue.contacts };
 
   const mediaIds = [...new Set(acts.flatMap((a) => (a.mediaItemId ? [a.mediaItemId] : [])))];
   const signs = mediaIds.length
@@ -131,8 +164,10 @@ export async function getSphereValues(sessionIds: string[], db: Db = prisma): Pr
         stepId: a.stepId, men: menPos, optionIds: a.options.map((o) => o.optionId), fills: a.fills, objectId: a.objectId,
         exposure: a.exposure, details: a.details, mouthDeep: a.mouthDeep,
         abuse: abuseValue != null ? { value: abuseValue, dehumanising: a.dehumanising } : null,
+        contacts: a.contacts.map(contactLikeOf), inTurn: a.inTurn,
       }, {
         role: p.role,
+        contributionId: p.contributionId,
         placeStepId: p.placeStepId,
         optionIds: p.options.map((o) => o.optionId),
         counterRole: counterRoleOf(p.role, menPos.length, a.participants.filter((o) => o.contributionId !== p.contributionId).map((o) => o.role)),

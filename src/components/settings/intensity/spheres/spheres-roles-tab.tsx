@@ -71,6 +71,11 @@ export function SpheresRolesTab({ strand, used }: SpheresRolesTabProps) {
       </div>
       <div className="grid gap-2">
         <span className="text-xs font-medium text-muted-foreground">Objects and openings</span>
+        <label className="flex items-center gap-2 text-sm" title="The card builds sentences — who · does · where · with what — instead of Region, the object line and the fills; their points come from the contact catalogue">
+          <input type="checkbox" checked={strand.usesContacts} aria-label="The strand reads sentences"
+            onChange={() => patch({ usesContacts: !strand.usesContacts }, { usesContacts: strand.usesContacts }).catch(() => {})} />
+          Reads sentences (who · does · where · with what)
+        </label>
         {strand.kind !== "OPENINGS" && (
           <label className="flex items-center gap-2 text-sm" title="The card offers the object catalogue instead of a Means modifier; its load counts by the Region chosen">
             <input type="checkbox" checked={strand.objectPicker} onChange={() => patch({ objectPicker: !strand.objectPicker }, { objectPicker: strand.objectPicker }).catch(() => {})} />

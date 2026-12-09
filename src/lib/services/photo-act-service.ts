@@ -29,6 +29,21 @@ export type PhotoActInput = {
   abuseStepId?: string | null;
   dehumanising?: boolean;
   mouthDeep?: boolean;
+  /** The sentences — who · action · where (person + site) · with what — on a strand that reads them (2026-12-09) */
+  contacts?: PhotoActContactInput[];
+  /** Several partners one after another: how many (≥ 2), or null */
+  inTurn?: number | null;
+};
+/** A person in a contact: a woman of the act by contribution, or a man by M-position */
+export type ContactPersonInput = { contributionId: string } | { manPosition: number };
+export type PhotoActContactInput = {
+  actor: ContactPersonInput;
+  target: ContactPersonInput;
+  siteId: string;
+  actionId: string;
+  objectId?: string | null;
+  instrument?: string | null;
+  extraOptionIds?: string[];
 };
 
 export class PhotoActError extends Error {}
@@ -65,7 +80,10 @@ async function validate(db: Prisma.TransactionClient, input: PhotoActInput) {
 
   // Step and roles
   let step = null as (typeof strand.steps)[number] | null;
-  if (strand.kind === "OPENINGS") {
+  if (strand.kind === "OPENINGS" && strand.usesContacts) {
+    if (input.stepId) step = strand.steps.find((s) => s.id === input.stepId) ?? fail("The step is not of this strand");
+    if (input.participants.some((p) => p.role !== "RECEIVES" && p.role !== "GIVES")) fail("In a penetration she receives or gives");
+  } else if (strand.kind === "OPENINGS") {
     if (input.stepId) step = strand.steps.find((s) => s.id === input.stepId) ?? fail("The step is not of this strand");
     // one receives; a woman who gives penetrates with a strap-on (2026-12-08)
     const strapOn = new Set((input.fills ?? []).flatMap((f) => (f.contributionId ? [f.contributionId] : [])));
@@ -106,8 +124,8 @@ async function validate(db: Prisma.TransactionClient, input: PhotoActInput) {
 
   // Fillings (penetration only)
   const fills = input.fills ?? [];
-  if (strand.kind !== "OPENINGS" && fills.length) fail("Fillings belong to a penetration");
-  if (strand.kind === "OPENINGS") {
+  if ((strand.kind !== "OPENINGS" || strand.usesContacts) && fills.length) fail("Fillings belong to a penetration without contacts");
+  if (strand.kind === "OPENINGS" && !strand.usesContacts) {
     for (const f of fills) {
       if (!(OPENINGS as readonly string[]).includes(f.opening)) fail("Unknown opening");
       if (f.contributionId != null) {
@@ -127,6 +145,45 @@ async function validate(db: Prisma.TransactionClient, input: PhotoActInput) {
   const objectIds = [...new Set([...(input.objectId ? [input.objectId] : []), ...fills.flatMap((f) => (f.objectId ? [f.objectId] : []))])];
   if (objectIds.length && (await db.intensityObject.count({ where: { id: { in: objectIds } } })) !== objectIds.length) fail("Unknown object");
   if (input.objectId && !strand.objectPicker) fail(`${strand.name} takes no object`);
+
+  // the sentences (2026-12-09)
+  const contacts = input.contacts ?? [];
+  if (!strand.usesContacts && contacts.length) fail(`${strand.name} does not read contacts`);
+  if (input.inTurn != null && !(Number.isInteger(input.inTurn) && input.inTurn >= 2)) fail("In turn is a number of partners, 2 or more");
+  if (contacts.length) {
+    const [sites, actions, siteActions] = await Promise.all([
+      db.intensitySite.findMany({ select: { id: true, owner: true, opening: true } }),
+      db.intensityAction.findMany({ select: { id: true, name: true, fills: true, instruments: true, extraGroups: { select: { siteIds: true, options: { select: { id: true } } } } } }),
+      db.intensitySiteAction.findMany({ select: { siteId: true, actionId: true } }),
+    ]);
+    const allowed = new Set(siteActions.map((x) => `${x.siteId}|${x.actionId}`));
+    const women = new Set(input.participants.map((p) => p.contributionId));
+    const person = (p: ContactPersonInput, what: string) => {
+      if ("contributionId" in p) { if (!women.has(p.contributionId)) fail(`The ${what} is not a woman of the act`); return "WOMAN"; }
+      if (!input.men.includes(p.manPosition)) fail(`M${p.manPosition} is not in the act`);
+      return "MAN";
+    };
+    for (const c of contacts) {
+      const site = sites.find((x) => x.id === c.siteId) ?? fail("Unknown site");
+      const action = actions.find((x) => x.id === c.actionId) ?? fail("Unknown action");
+      if (!allowed.has(`${c.siteId}|${c.actionId}`)) fail(`${action!.name} is not possible at that site`);
+      person(c.actor, "one who acts");
+      const owner = person(c.target, "one whose site it is");
+      if (site!.owner !== "BOTH" && site!.owner !== owner) fail(owner === "MAN" ? "That is a woman's site" : "That is a man's site");
+      if (c.instrument && !action!.instruments.includes(c.instrument)) fail(`${c.instrument} is not one of ${action!.name}'s instruments`);
+      const options = new Set(action!.extraGroups.filter((g) => !g.siteIds.length || g.siteIds.includes(c.siteId)).flatMap((g) => g.options.map((o) => o.id)));
+      if ((c.extraOptionIds ?? []).some((id) => !options.has(id))) fail(`An extra is not ${action!.name}'s at that site`);
+    }
+    const objIds = [...new Set(contacts.flatMap((c) => (c.objectId ? [c.objectId] : [])))];
+    if (objIds.length && (await db.intensityObject.count({ where: { id: { in: objIds } } })) !== objIds.length) fail("Unknown object");
+    if (strand.kind === "OPENINGS") {
+      const lower = new Set(sites.filter((x) => x.opening === "PUSSY" || x.opening === "ANUS").map((x) => x.id));
+      const fillsIds = new Set(actions.filter((a) => a.fills).map((a) => a.id));
+      const partner = contacts.some((c) => fillsIds.has(c.actionId) && lower.has(c.siteId)
+        && !("contributionId" in c.actor && "contributionId" in c.target && c.actor.contributionId === c.target.contributionId));
+      if (!partner) fail("A partner in her pussy or anus");
+    }
+  } else if (strand.kind === "OPENINGS" && strand.usesContacts) fail("A partner in her pussy or anus");
 
   if (input.abuseStepId) {
     const a = await db.intensityStep.findUnique({ where: { id: input.abuseStepId }, select: { strand: { select: { sphere: true } } } });
@@ -155,6 +212,15 @@ function children(input: PhotoActInput) {
     men: { create: input.men.map((position) => ({ position })) },
     options: { create: input.optionIds.map((optionId) => ({ optionId })) },
     fills: { create: (input.fills ?? []).map((f) => ({ opening: f.opening, manPosition: f.manPosition ?? null, fillingId: f.fillingId ?? null, objectId: f.objectId ?? null, contributionId: f.contributionId ?? null })) },
+    contacts: {
+      create: (input.contacts ?? []).map((c, i) => ({
+        actorContributionId: "contributionId" in c.actor ? c.actor.contributionId : null,
+        actorManPosition: "manPosition" in c.actor ? c.actor.manPosition : null,
+        targetContributionId: "contributionId" in c.target ? c.target.contributionId : null,
+        targetManPosition: "manPosition" in c.target ? c.target.manPosition : null,
+        siteId: c.siteId, actionId: c.actionId, objectId: c.objectId ?? null, instrument: c.instrument ?? null, extraOptionIds: c.extraOptionIds ?? [], sortOrder: i,
+      })),
+    },
   };
 }
 
@@ -171,6 +237,7 @@ function scalars(input: PhotoActInput) {
     dehumanising: input.dehumanising ?? false,
     mouthDeep: input.mouthDeep ?? false,
     objectId: input.objectId ?? null,
+    inTurn: input.inTurn ?? null,
   };
 }
 
@@ -179,6 +246,7 @@ const INCLUDE = {
   men: { select: { position: true }, orderBy: { position: "asc" } },
   options: { select: { optionId: true } },
   fills: { select: { opening: true, manPosition: true, fillingId: true, objectId: true, contributionId: true } },
+  contacts: { orderBy: { sortOrder: "asc" } },
 } satisfies Prisma.PhotoActInclude;
 
 export type PhotoActRow = Prisma.PhotoActGetPayload<{ include: typeof INCLUDE }>;
@@ -200,6 +268,7 @@ export async function updatePhotoAct(id: string, input: PhotoActInput): Promise<
     await tx.photoActMan.deleteMany({ where: { photoActId: id } });
     await tx.photoActOption.deleteMany({ where: { photoActId: id } });
     await tx.photoActFill.deleteMany({ where: { photoActId: id } });
+    await tx.photoActContact.deleteMany({ where: { photoActId: id } });
     return tx.photoAct.update({ where: { id }, data: { ...scalars(input), ...pair, ...children(input) }, include: INCLUDE });
   }).then(async (row) => { await recomputeSphereValues([row.sessionId]); return row; });
 }

@@ -14,6 +14,7 @@ import {
   stateKey, stepFits, strandById, strandFits, strandsOf, toStrand, type CardState,
 } from "./rating-card-model";
 import { modifierApplies } from "@/lib/modifier-conditions";
+import { ContactBuilder } from "./contact-builder";
 import { RatingCardLine as Line } from "./rating-card-line";
 import { ObjectPicker } from "./object-picker";
 
@@ -42,6 +43,8 @@ const ORAL_COMBOS: { name: string; side: PhotoActRoleName; target: "Genital" | "
   { name: "Rimming · she receives", side: "RECEIVES", target: "Anus", hint: "He on her anus" },
   { name: "69", side: "BOTH", target: "Genital", hint: "Both at once; the higher side counts" },
 ];
+/** Modifiers the sentences take over on a strand that reads contacts (2026-12-09) — retired in slice 5 */
+const REPLACED_BY_CONTACTS = new Set(["Region", "Means", "Throat", "Depth", "2nd opening", "Several objects", "Condom", "Rough", "In turn", "Expelling", "Target", "Deep", "From"]);
 const fmt = (v: number) => { const r = Math.round(v * 10) / 10; return Number.isInteger(r) ? String(r) : r.toFixed(1); };
 const sgn = (v: number) => (v > 0 ? `+${fmt(v)}` : v < 0 ? `−${fmt(-v)}` : "±0");
 const readLocal = (k: string, d: string) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
@@ -134,7 +137,7 @@ export function RatingCardBody({ cat, st, update, labelOf, max, cap, isSuggestio
           )}
         </div>
         {stepTab === "steps" ? (
-          strand.kind === "OPENINGS" ? <p className="text-[11px] text-white/50">No steps: the openings below decide.</p>
+          strand.kind === "OPENINGS" ? <p className="text-[11px] text-white/50">{strand.usesContacts ? "No steps: the sentences below decide." : "No steps: the openings below decide."}</p>
           : perWomanPlace ? <p className="text-[11px] text-white/50">The place is chosen per woman below.</p>
           : (
             <div className="grid gap-0.5">
@@ -180,7 +183,8 @@ export function RatingCardBody({ cat, st, update, labelOf, max, cap, isSuggestio
       {/* modifiers */}
       <div className={zone}>
         <span className={label}>Modifiers</span>
-        {oralCombo && (
+        {strand.usesContacts && <ContactBuilder cat={cat} st={st} update={update} labelOf={labelOf} strandName={strand.name} />}
+        {oralCombo && !strand.usesContacts && (
           <Line name="Act">
             {ORAL_COMBOS.map((cb) => {
               const tgt = strand.modifiers.find((m) => m.name === "Target")!;
@@ -191,7 +195,7 @@ export function RatingCardBody({ cat, st, update, labelOf, max, cap, isSuggestio
             })}
           </Line>
         )}
-        {strand.kind === "OPENINGS" && (["PUSSY", "ANUS", "MOUTH"] as Opening[]).map((o) => {
+        {strand.kind === "OPENINGS" && !strand.usesContacts && (["PUSSY", "ANUS", "MOUTH"] as Opening[]).map((o) => {
           const fills = st.fills.filter((f) => f.opening === o);
           return (
             <Line key={o} name={o === "PUSSY" ? "Pussy" : o === "ANUS" ? "Anus" : "Mouth"}>
@@ -237,14 +241,15 @@ export function RatingCardBody({ cat, st, update, labelOf, max, cap, isSuggestio
             </Line>
           );
         })}
-        {strand.objectPicker && (
+        {strand.objectPicker && !strand.usesContacts && (
           <Line name="Object">
             <ObjectPicker objects={cat.objects} groups={cat.objectGroups} scale={cat.objectScale} label="Object"
               regionNames={strand.modifiers.find((m) => m.name === "Region")?.options.filter((o) => st.options.includes(o.id)).map((o) => o.name) ?? []}
               value={st.objectId ?? null} onChange={(id) => update({ ...st, objectId: id })} />
           </Line>
         )}
-        {strand.modifiers.filter((m) => !m.perPerson && applicable(m) && !(oralCombo && m.name === "Target") && !(strand.objectPicker && m.name === "Means")).map((m) => (
+        {strand.modifiers.filter((m) => !m.perPerson && applicable(m) && !(oralCombo && m.name === "Target") && !(strand.objectPicker && m.name === "Means")
+          && !(strand.usesContacts && REPLACED_BY_CONTACTS.has(m.name))).map((m) => (
           <Line key={m.id} name={m.name}>
             {m.kind !== "TOGGLE" && !m.required && <button type="button" className={chip(!st.options.some((o) => m.options.some((x) => x.id === o)), "text-white/50")} onClick={() => setOption(m, null)} title="Nothing said">—</button>}
             {m.options.filter((o) => !o.needsMen || people.men > 0).map((o) => {
