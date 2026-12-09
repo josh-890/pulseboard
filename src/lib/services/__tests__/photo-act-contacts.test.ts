@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/db";
 import { createPhotoAct, PhotoActError } from "@/lib/services/photo-act-service";
 import { getSphereValues } from "@/lib/services/photo-act-value-service";
+import { objectLoad, OBJECT_SCALE_KEY, parseObjectScale } from "@/lib/intensity-objects";
 
 // The contact model, slice 2 (2026-12-09): a strand that reads contacts — a penetration of its own on the DEV
 // database (the seeded sites, actions and the Penis object), fixtures removed afterwards.
@@ -48,14 +49,17 @@ describe("contacts on a strand that reads them", () => {
   });
 
   it("a strap-on in sentences: she receives the load, the woman with it gives 4.5 + 0.5", async () => {
-    const strapOn = await prisma.intensityObject.findFirst({ where: { name: "Strap-on dildo" }, select: { id: true } });
+    const strapOn = await prisma.intensityObject.findFirst({ where: { name: "Strap-on dildo" }, select: { id: true, diameterCm: true, form: true, texture: true, weird: true } });
     if (!strapOn) return;
+    // its anal load from the catalogue as it is (Ø, form, texture → BI class)
+    const scale = parseObjectScale((await prisma.setting.findUnique({ where: { key: OBJECT_SCALE_KEY } }))?.value);
+    const load = objectLoad(strapOn, "ANUS", scale).points;
     const act = await createPhotoAct({
       sessionId: ids.session!, mediaItemId: null, strandId: ids.strand!, stepId: null, men: [], optionIds: [],
       participants: [{ contributionId: ids.cAda!, role: "RECEIVES" }, { contributionId: ids.cBel!, role: "GIVES" }],
       contacts: [{ actor: { contributionId: ids.cBel! }, target: { contributionId: ids.cAda! }, siteId: "ist_anus", actionId: "iac_insert", objectId: strapOn.id, extraOptionIds: ["iag_insert_depth_deep"] }],
     });
-    expect((await valueOf(act.id, ids.cAda!)).value).toBe(5.5 + 1 + 0.5 + 0.5); // anus, the strap-on's load, deep
+    expect((await valueOf(act.id, ids.cAda!)).value).toBe(5.5 + 1 + load + 0.5); // anus, the strap-on's load, deep
     expect((await valueOf(act.id, ids.cBel!)).value).toBe(4.5 + 0.5); // the giver's anus points
   });
 
