@@ -293,16 +293,16 @@ export function applyPreset(cat: SpheresCatalog, s: CardState, pr: SpheresPreset
   return normalise(cat, out);
 }
 
-export type SearchHit = { label: string; sub: string; sphere: string; ok: boolean; why: string; apply: (s: CardState) => CardState };
+export type SearchHit = { label: string; sub: string; sphere: string; ok: boolean; why: string; apply: (s: CardState) => CardState; /** a preset's meaning, in words */ description?: string | null };
 export function searchActs(cat: SpheresCatalog, s: CardState, text: string): SearchHit[] {
   const t = text.trim().toLowerCase();
   if (!t) return [];
   const p = peopleOf(s), out: SearchHit[] = [];
   for (const pr of cat.presets) {
-    if (!`${pr.name} ${pr.aliases.join(" ")}`.toLowerCase().includes(t)) continue;
+    if (!`${pr.name} ${pr.aliases.join(" ")} ${pr.description ?? ""}`.toLowerCase().includes(t)) continue;
     const strand = strandById(cat, pr.strandId)!;
     const ok = presetFits(pr, p) && strandFits(strand, p);
-    out.push({ label: pr.name, sub: pr.aliases.join(", "), sphere: strand.sphere, ok, why: whyNot(pr, p), apply: (st) => applyPreset(cat, st, pr) });
+    out.push({ label: pr.name, sub: pr.aliases.join(", "), sphere: strand.sphere, ok, why: whyNot(pr, p), apply: (st) => applyPreset(cat, st, pr), description: pr.description });
   }
   for (const strand of cat.strands) for (const step of strand.steps) {
     if (!`${strand.name} ${step.code} ${step.name} ${step.description ?? ""}`.toLowerCase().includes(t)) continue;

@@ -128,9 +128,9 @@ export function ContactBuilder({ cat, st, update, labelOf, strandName }: Contact
         </Line>
       )}
       {d.actor && act && d.siteId && groups.map((g) => (
-        <Line key={g.id} name={g.name}>
+        <Line key={g.id} name={g.name} hint={g.hint}>
           <button type="button" aria-pressed={!d.extras[g.id]} className={chip(!d.extras[g.id])} onClick={() => setD({ ...d, extras: { ...d.extras, [g.id]: "" } })}>—</button>
-          {g.options.map((o) => <button key={o.id} type="button" aria-pressed={d.extras[g.id] === o.id} className={chip(d.extras[g.id] === o.id)}
+          {g.options.map((o) => <button key={o.id} type="button" aria-pressed={d.extras[g.id] === o.id} className={chip(d.extras[g.id] === o.id)} title={o.hint ?? undefined}
             onClick={() => setD({ ...d, extras: { ...d.extras, [g.id]: o.id } })}>{o.name} <span className="text-white/40">{fmt(o.points)}</span></button>)}
         </Line>
       ))}

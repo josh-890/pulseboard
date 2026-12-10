@@ -69,7 +69,7 @@ describe("preset recording", () => {
     expect(rec.payload).toMatchObject({ options: [["Region", "Pussy"], ["Region", "Anus"]], exposure: 2, details: 5, abuse: { strand: "Physical", step: physical.steps[0]!.code } });
     // applied to a card that was somewhere else
     const elsewhere = { ...sampleState(cat, { women: 1, men: 0 }, display.id), exposure: 0, details: 1 };
-    const applied = applyPreset(cat, elsewhere, { id: "x", name: "x", aliases: [], limits: { minMen: null, minWomen: null, exactWomen: null, minOthers: null, maxOthers: null }, ...rec });
+    const applied = applyPreset(cat, elsewhere, { id: "x", name: "x", aliases: [], description: null, limits: { minMen: null, minWomen: null, exactWomen: null, minOthers: null, maxOthers: null }, ...rec });
     expect(stateKey(applied)).toBe(stateKey(s));
 
     // Climax is hers, not the act's
@@ -79,7 +79,7 @@ describe("preset recording", () => {
     t = { ...t, personOptions: { [t.women[0]!]: [orgasm.id] } };
     const recT = toPresetPayload(cat, t);
     expect(recT.payload.personOptions).toEqual([[["Climax", "Orgasm"]]]);
-    const back = applyPreset(cat, sampleState(cat, { women: 1, men: 0 }, stim.id), { id: "y", name: "y", aliases: [], limits: { minMen: null, minWomen: null, exactWomen: null, minOthers: null, maxOthers: null }, ...recT });
+    const back = applyPreset(cat, sampleState(cat, { women: 1, men: 0 }, stim.id), { id: "y", name: "y", aliases: [], description: null, limits: { minMen: null, minWomen: null, exactWomen: null, minOthers: null, maxOthers: null }, ...recT });
     expect(back.personOptions).toEqual({ [t.women[0]!]: [orgasm.id] });
   });
 });

@@ -107,6 +107,7 @@ export function RatingCardBody({ cat, st, update, labelOf, max, cap, isSuggestio
                   className="grid w-full grid-cols-[1fr_auto] gap-x-2 rounded px-2 py-1 text-left text-[12px] hover:bg-white/10 disabled:cursor-not-allowed disabled:text-white/40">
                   <span>{h.label}</span><span className="font-mono text-[10px] text-white/40">{sphereName(h.sphere as Sphere)}</span>
                   <span className="col-span-2 text-[10px] text-white/45">{h.ok ? h.sub : h.why}</span>
+                  {h.ok && h.description && <span className="col-span-2 text-[10px] leading-snug text-white/65">{h.description}</span>}
                 </button>
               ))}
             </div>
@@ -177,7 +178,7 @@ export function RatingCardBody({ cat, st, update, labelOf, max, cap, isSuggestio
                       ...(pr.payload.object === undefined && { objectId: t.objectId }),
                     });
               return (
-                <button key={pr.id} type="button" aria-pressed={active} onClick={() => update(t)} title={`${pr.name} — sets the combination; adjust it below`} className={chip(active)}>
+                <button key={pr.id} type="button" aria-pressed={active} onClick={() => update(t)} title={`${pr.name}${pr.description ? ` — ${pr.description}` : ""}\n(sets the combination; adjust it below)`} className={chip(active)}>
                   {pr.name}<span className="rounded px-1 font-mono text-[10px] text-black" style={{ background: intensityColor(v, max) }}>{fmt(v)}</span>
                 </button>
               );

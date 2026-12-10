@@ -2474,6 +2474,8 @@ model IntensityActionExtraGroup {
   actionId  String
   action    IntensityAction              @relation(fields: [actionId], references: [id], onDelete: Cascade)
   name      String
+  /// What the extra means, in words (2026-12-10)
+  hint      String?
   /// Offered only at these sites; empty = every site of the action
   siteIds   String[]                     @default([])
   /// Offered only with these instruments / objects by name (Condom ← Penis); empty = always
@@ -2489,6 +2491,8 @@ model IntensityActionExtraOption {
   groupId     String
   group       IntensityActionExtraGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
   name        String
+  /// What this option means, in words (2026-12-10)
+  hint        String?
   /// For the one at whose site it happens
   points      Float                     @default(0)
   /// For the one who acts; null = nothing
@@ -2770,6 +2774,8 @@ model IntensityPreset {
   id         String          @id @default(cuid())
   name       String          @unique
   aliases    String[]        @default([])
+  /// What the preset means, in words (2026-12-10): what is shown, who does what, how it differs from its neighbours
+  description String?
   strandId   String
   strand     IntensityStrand @relation(fields: [strandId], references: [id], onDelete: Cascade)
   stepId     String?

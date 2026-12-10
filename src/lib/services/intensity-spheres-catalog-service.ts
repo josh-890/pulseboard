@@ -103,6 +103,8 @@ export type SpheresPreset = {
   id: string;
   name: string;
   aliases: string[];
+  /** What it means, in words (2026-12-10) */
+  description: string | null;
   strandId: string;
   stepId: string | null;
   payload: PresetPayload;
@@ -112,7 +114,7 @@ export type SpheresPreset = {
 export type ContactSite = { id: string; name: string; owner: "WOMAN" | "MAN" | "BOTH"; opening: Opening | null; area: string; description: string | null };
 export type ContactAction = {
   id: string; name: string; description: string | null; fills: boolean; instruments: string[];
-  extraGroups: { id: string; name: string; siteIds: string[]; withWhat: string[]; options: { id: string; name: string; points: number; pointsGiver: number | null }[] }[];
+  extraGroups: { id: string; name: string; hint: string | null; siteIds: string[]; withWhat: string[]; options: { id: string; name: string; hint: string | null; points: number; pointsGiver: number | null }[] }[];
 };
 export type ContactCatalogData = {
   sites: ContactSite[];
@@ -158,7 +160,7 @@ export async function getSpheresCatalog(): Promise<SpheresCatalog> {
     prisma.intensitySite.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, name: true, owner: true, opening: true, area: true, description: true } }),
     prisma.intensityAction.findMany({
       orderBy: { sortOrder: "asc" },
-      include: { extraGroups: { orderBy: { sortOrder: "asc" }, include: { options: { orderBy: { sortOrder: "asc" }, select: { id: true, name: true, points: true, pointsGiver: true } } } } },
+      include: { extraGroups: { orderBy: { sortOrder: "asc" }, include: { options: { orderBy: { sortOrder: "asc" }, select: { id: true, name: true, hint: true, points: true, pointsGiver: true } } } } },
     }),
     prisma.intensitySiteAction.findMany({ select: { siteId: true, actionId: true, points: true, pointsGiver: true } }),
     prisma.setting.findUnique({ where: { key: CONNECTION_BONUS_KEY } }),
@@ -225,6 +227,7 @@ export async function getSpheresCatalog(): Promise<SpheresCatalog> {
       id: p.id,
       name: p.name,
       aliases: p.aliases,
+      description: p.description,
       strandId: p.strandId,
       stepId: p.stepId,
       payload: parsePresetPayload(p.payload),
@@ -238,7 +241,7 @@ export async function getSpheresCatalog(): Promise<SpheresCatalog> {
       sites,
       actions: actions.map((a) => ({
         id: a.id, name: a.name, description: a.description, fills: a.fills, instruments: a.instruments,
-        extraGroups: a.extraGroups.map((g) => ({ id: g.id, name: g.name, siteIds: g.siteIds, withWhat: g.withWhat, options: g.options })),
+        extraGroups: a.extraGroups.map((g) => ({ id: g.id, name: g.name, hint: g.hint, siteIds: g.siteIds, withWhat: g.withWhat, options: g.options })),
       })),
       siteActions,
       bonus: parseConnectionBonus(bonusRow?.value),

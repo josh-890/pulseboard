@@ -207,8 +207,8 @@ export async function removeSiteAction(actionId: string, siteId: string): Promis
 }
 
 // ── Extras ─────────────────────────────────────────────────────────────────────
-export type ExtraGroupPatch = Partial<{ name: string; siteIds: string[]; withWhat: string[] }>;
-export type ExtraOptionPatch = Partial<{ name: string; points: number; pointsGiver: number | null }>;
+export type ExtraGroupPatch = Partial<{ name: string; hint: string | null; siteIds: string[]; withWhat: string[] }>;
+export type ExtraOptionPatch = Partial<{ name: string; hint: string | null; points: number; pointsGiver: number | null }>;
 
 const optionKey = (group: string, option: string) => `${group}:${option}`;
 
@@ -229,6 +229,7 @@ export async function updateExtraGroup(id: string, patch: ExtraGroupPatch): Prom
       where: { id },
       data: {
         ...(name && { name }),
+        ...(patch.hint !== undefined && { hint: patch.hint?.trim() || null }),
         ...(patch.siteIds && { siteIds: [...new Set(patch.siteIds)] }),
         ...(patch.withWhat && { withWhat: [...new Set(patch.withWhat.map((x) => x.trim()).filter(Boolean))] }),
       },
@@ -266,7 +267,7 @@ export async function updateExtraOption(id: string, patch: ExtraOptionPatch): Pr
     const name = patch.name !== undefined ? required(patch.name, "A name") : undefined;
     await tx.intensityActionExtraOption.update({
       where: { id },
-      data: { ...(name && { name }), ...(patch.points !== undefined && { points: patch.points }), ...(patch.pointsGiver !== undefined && { pointsGiver: patch.pointsGiver }) },
+      data: { ...(name && { name }), ...(patch.hint !== undefined && { hint: patch.hint?.trim() || null }), ...(patch.points !== undefined && { points: patch.points }), ...(patch.pointsGiver !== undefined && { pointsGiver: patch.pointsGiver }) },
     });
     if (name && name !== cur.name) {
       const from = optionKey(cur.group.name, cur.name), to = optionKey(cur.group.name, name);

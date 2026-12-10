@@ -52,6 +52,7 @@ export function SpheresPresetRecorder({ catalog: cat, strandId, preset, max, onC
   const [st, setSt] = useState<CardState>(start);
   const [name, setName] = useState(preset?.name ?? "");
   const [aliases, setAliases] = useState(preset?.aliases.join(", ") ?? "");
+  const [description, setDescription] = useState(preset?.description ?? "");
   const [limits, setLimits] = useState<PresetLimits>(preset?.limits ?? suggestLimits(start));
   const [limitsTouched, setLimitsTouched] = useState(!!preset);
   const [busy, setBusy] = useState(false);
@@ -76,7 +77,7 @@ export function SpheresPresetRecorder({ catalog: cat, strandId, preset, max, onC
     if (!name.trim()) return;
     setBusy(true);
     const rec = toPresetPayload(cat, st);
-    const input = { name, aliases: aliases.split(","), ...rec, limits };
+    const input = { name, aliases: aliases.split(","), description, ...rec, limits };
     try {
       await save(() => (preset ? updatePresetAction(preset.id, input) : createPresetAction(input)));
       onClose();
@@ -131,6 +132,12 @@ export function SpheresPresetRecorder({ catalog: cat, strandId, preset, max, onC
               <span className="text-xs font-medium text-muted-foreground">Aliases — comma separated, found by the card&apos;s search</span>
               <input value={aliases} onChange={(e) => setAliases(e.target.value)} aria-label="Preset aliases" placeholder="double penetration, …"
                 className="h-9 rounded-md border border-white/15 bg-muted/30 px-2 text-sm focus:outline-none focus:ring-1 focus:ring-ring" />
+            </label>
+            <label className="grid gap-1">
+              <span className="text-xs font-medium text-muted-foreground">What it means — what is shown, who does what, how it differs from its neighbours</span>
+              <textarea value={description} onChange={(e) => setDescription(e.target.value)} aria-label="Preset description" rows={3}
+                placeholder="She takes his penis in her mouth and sucks it, she leads — not deep (Deepthroat), not he leads (Facefuck)."
+                className="rounded-md border border-white/15 bg-muted/30 px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-ring" />
             </label>
             <div className="space-y-1.5">
               <span className="text-xs font-medium text-muted-foreground">Offered when — empty for no limit</span>

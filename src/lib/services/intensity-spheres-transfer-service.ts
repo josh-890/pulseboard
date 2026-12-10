@@ -65,7 +65,7 @@ export async function exportSpheres(): Promise<SpheresFile> {
           })),
         })),
         presets: cat.presets.filter((p) => p.strandId === s.id).map((p) => ({
-          name: p.name, aliases: p.aliases,
+          name: p.name, aliases: p.aliases, description: p.description,
           step: s.kind === "OPENINGS" ? null : (s.steps.find((t) => t.id === p.stepId)?.code ?? null),
           payload: p.payload, limits: p.limits,
         })),
@@ -93,8 +93,8 @@ export async function exportSpheres(): Promise<SpheresFile> {
             return p ? [{ site: x.name, points: p.points, pointsGiver: p.pointsGiver }] : [];
           }),
           extras: a.extraGroups.map((g) => ({
-            name: g.name, sites: g.siteIds.flatMap((id) => { const n = siteName.get(id); return n ? [n] : []; }), withWhat: g.withWhat,
-            options: g.options.map((o) => ({ name: o.name, points: o.points, pointsGiver: o.pointsGiver })),
+            name: g.name, hint: g.hint, sites: g.siteIds.flatMap((id) => { const n = siteName.get(id); return n ? [n] : []; }), withWhat: g.withWhat,
+            options: g.options.map((o) => ({ name: o.name, hint: o.hint, points: o.points, pointsGiver: o.pointsGiver })),
           })),
         })),
         bonus: cat.contacts.bonus,
@@ -219,10 +219,10 @@ export async function applySpheresImport(raw: unknown, fingerprint: string): Pro
           await tx.intensitySiteAction.upsert({ where: { siteId_actionId: { siteId, actionId } }, create: { siteId, actionId, points: s.points, pointsGiver: s.pointsGiver }, update: { points: s.points, pointsGiver: s.pointsGiver } });
         }
         for (const [k, e] of a.extras.entries()) {
-          const gdata = { siteIds: e.sites.map((n) => sid.get(n)!), withWhat: e.withWhat, sortOrder: k };
+          const gdata = { siteIds: e.sites.map((n) => sid.get(n)!), withWhat: e.withWhat, sortOrder: k, ...(e.hint !== undefined && { hint: e.hint }) };
           const groupId = (await tx.intensityActionExtraGroup.upsert({ where: { actionId_name: { actionId, name: e.name } }, create: { actionId, name: e.name, ...gdata }, update: gdata, select: { id: true } })).id;
           for (const [n, o] of e.options.entries()) {
-            const odata = { points: o.points, pointsGiver: o.pointsGiver, sortOrder: n };
+            const odata = { points: o.points, pointsGiver: o.pointsGiver, sortOrder: n, ...(o.hint !== undefined && { hint: o.hint }) };
             await tx.intensityActionExtraOption.upsert({ where: { groupId_name: { groupId, name: o.name } }, create: { groupId, name: o.name, ...odata }, update: odata });
           }
         }
@@ -308,7 +308,7 @@ export async function applySpheresImport(raw: unknown, fingerprint: string): Pro
       // presets by name (a preset may move here from another strand)
       for (const p of s.presets) {
         const fields = {
-          strandId: strand.id, aliases: p.aliases, stepId: p.step ? (stepId.get(p.step) ?? null) : null,
+          strandId: strand.id, aliases: p.aliases, ...(p.description !== undefined && { description: p.description }), stepId: p.step ? (stepId.get(p.step) ?? null) : null,
           payload: p.payload as Prisma.InputJsonValue, ...p.limits, sortOrder: presetOrder++,
         };
         await tx.intensityPreset.upsert({ where: { name: p.name }, create: { name: p.name, ...fields }, update: fields });

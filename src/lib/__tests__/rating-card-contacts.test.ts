@@ -58,7 +58,7 @@ describe("the card with sentences", () => {
     expect(payload.contacts).toEqual([["W2", "W1", "Anus", "insert", "Strap-on dildo", ["Depth:deep"]], ["M1", "W1", "Pussy", "insert", "Penis", []]]);
     expect(presetSample({ minMen: null, minWomen: null, exactWomen: null, minOthers: null, maxOthers: null }, payload)).toEqual({ women: 2, men: 1 });
     const other: CardState = { ...base, women: ["a", "b"], men: [3], contacts: [] };
-    const set = applyPreset(cat, other, { id: "p", name: "Strap + man", aliases: [], strandId: "pen", stepId: null, payload, limits: { minMen: null, minWomen: null, exactWomen: null, minOthers: null, maxOthers: null } });
+    const set = applyPreset(cat, other, { id: "p", name: "Strap + man", aliases: [], description: null, strandId: "pen", stepId: null, payload, limits: { minMen: null, minWomen: null, exactWomen: null, minOthers: null, maxOthers: null } });
     expect(set.contacts).toEqual([
       { actor: { contributionId: "b" }, target: { contributionId: "a" }, siteId: "anus", actionId: "insert", objectId: "strapon", instrument: null, extraOptionIds: ["deep"] },
       { actor: { manPosition: 3 }, target: { contributionId: "a" }, siteId: "pussy", actionId: "insert", objectId: "penis", instrument: null, extraOptionIds: [] },

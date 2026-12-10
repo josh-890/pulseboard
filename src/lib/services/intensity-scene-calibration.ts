@@ -23,7 +23,7 @@ export type CalibrationData = {
   catalogue: {
     strands: CalibrationStrand[];
     siteActions: { site: string; action: string; points: number; pointsGiver: Num }[];
-    extraGroups: { action: string; name: string; sites: string[]; withWhat: string[]; isNew: boolean; options: { name: string; points: number; pointsGiver: Num }[] }[];
+    extraGroups: { action: string; name: string; hint?: string | null; sites: string[]; withWhat: string[]; isNew: boolean; options: { name: string; hint?: string | null; points: number; pointsGiver: Num }[] }[];
     objectScale: Pick<ObjectScale, "classes" | "weirdPoints">;
     bonus: ConnectionBonus;
   };
@@ -31,7 +31,7 @@ export type CalibrationData = {
     steps: { strand: string; code: string; name?: string; description: string }[];
     modifiers: { strand: string; name: string; hint: string }[];
   };
-  presets: { name: string; aliases: string[]; strand: string; step: string | null; payload: unknown; limits: Record<string, Num>; expected: Num }[];
+  presets: { name: string; aliases: string[]; description?: string | null; strand: string; step: string | null; payload: unknown; limits: Record<string, Num>; expected: Num }[];
   /** Existing presets whose combination the calibration corrects (seed faults, decided fixes); the others keep theirs */
   correct: string[];
   /** Presets renamed first, where the old name exists and the new one is free (Gaping → Pussy gape: name and gape agree) */
@@ -173,7 +173,7 @@ export async function applySceneCalibration(tx: Tx, data: CalibrationData): Prom
       if (!have) {
         await tx.intensityModifier.create({
           data: { strandId: db.id, name: m.name, hint, kind: m.kind, load: m.load, giverOnly: m.giverOnly, perPerson: m.perPerson, sortOrder: 100 + mi,
-            options: { create: m.options.map((o, i) => ({ name: o.name, points: o.points, pointsReceiver: o.pointsReceiver, pointsGiver: o.pointsGiver, pointsGiverMan: o.pointsGiverMan, sortOrder: i })) } },
+            options: { create: m.options.map((o, i) => ({ name: o.name, hint, points: o.points, pointsReceiver: o.pointsReceiver, pointsGiver: o.pointsGiver, pointsGiverMan: o.pointsGiverMan, sortOrder: i })) } },
         });
         report.created.push(`option ${s.name} · ${m.name}: ${m.options.map((o) => `${o.name} ${fmt(o.points)}`).join(", ")}`);
         continue;
@@ -202,14 +202,17 @@ export async function applySceneCalibration(tx: Tx, data: CalibrationData): Prom
     const have = action.extraGroups.find((x) => x.name === g.name);
     if (!have) {
       await tx.intensityActionExtraGroup.create({
-        data: { actionId: action.id, name: g.name, siteIds: g.sites.map((s) => siteId.get(s)!), withWhat: g.withWhat, sortOrder: 100,
-          options: { create: g.options.map((o, i) => ({ name: o.name, points: o.points, pointsGiver: o.pointsGiver, sortOrder: i })) } },
+        data: { actionId: action.id, name: g.name, hint: g.hint ?? null, siteIds: g.sites.map((s) => siteId.get(s)!), withWhat: g.withWhat, sortOrder: 100,
+          options: { create: g.options.map((o, i) => ({ name: o.name, hint: o.hint ?? null, points: o.points, pointsGiver: o.pointsGiver, sortOrder: i })) } },
       });
       report.created.push(`extra ${g.action} · ${g.name}: ${g.options.map((o) => `${o.name} ${fmt(o.points)}`).join(", ")} (at ${g.sites.join(", ")})`);
       continue;
     }
+    // a hint where the extra has none yet; one already written stays
+    if (!have.hint && g.hint) { await tx.intensityActionExtraGroup.update({ where: { id: have.id }, data: { hint: g.hint } }); report.changes.push(`${g.action} · ${g.name} · + hint`); }
     for (const o of g.options) {
       const ho = have.options.find((x) => x.name === o.name)!;
+      if (!ho.hint && o.hint) { await tx.intensityActionExtraOption.update({ where: { id: ho.id }, data: { hint: o.hint } }); report.changes.push(`${g.action} · ${g.name}: ${o.name} · + hint`); }
       if (ho.points === o.points && ho.pointsGiver === o.pointsGiver) continue;
       await tx.intensityActionExtraOption.update({ where: { id: ho.id }, data: { points: o.points, pointsGiver: o.pointsGiver } });
       report.changes.push(`${g.action} · ${g.name}: ${o.name} · ${fmt(ho.points)} → ${fmt(o.points)}`);
@@ -247,7 +250,7 @@ export async function applySceneCalibration(tx: Tx, data: CalibrationData): Prom
     if (!have) {
       await tx.intensityPreset.create({
         data: {
-          name: p.name, aliases: p.aliases, strandId: s.id, stepId, payload: payload as unknown as Prisma.InputJsonValue, sortOrder: 1000 + i,
+          name: p.name, aliases: p.aliases, description: p.description ?? null, strandId: s.id, stepId, payload: payload as unknown as Prisma.InputJsonValue, sortOrder: 1000 + i,
           minMen: p.limits.minMen ?? null, minWomen: p.limits.minWomen ?? null, exactWomen: p.limits.exactWomen ?? null, minOthers: p.limits.minOthers ?? null, maxOthers: p.limits.maxOthers ?? null,
         },
       });
@@ -264,15 +267,18 @@ export async function applySceneCalibration(tx: Tx, data: CalibrationData): Prom
     const differs = corrects ? differsAll : [];
     if (!corrects && differsAll.length) report.presets.kept.push(`${p.name}: ${differsAll.map((k) => `${k} yours ${fmt(canon(old[k]))} · research ${fmt(canon(payload[k]))}`).join(" · ")}`);
     const strandMoves = corrects && have.strandId !== s.id;
-    if (!differs.length && aliases.length === have.aliases.length && !strandMoves) { report.presets.unchanged++; continue; }
+    // a description where the preset has none yet; one already written stays
+    const description = !have.description && p.description ? p.description : null;
+    if (!differs.length && aliases.length === have.aliases.length && !strandMoves && !description) { report.presets.unchanged++; continue; }
     await tx.intensityPreset.update({
       where: { id: have.id },
-      data: { aliases, ...(differs.length && { payload: payload as unknown as Prisma.InputJsonValue }), ...(strandMoves && { strandId: s.id, stepId }) },
+      data: { aliases, ...(description && { description }), ...(differs.length && { payload: payload as unknown as Prisma.InputJsonValue }), ...(strandMoves && { strandId: s.id, stepId }) },
     });
     const what = [
       ...differs.map((k) => `${k} ${fmt(canon(old[k]))} → ${fmt(canon(payload[k]))}`),
       ...(aliases.length > have.aliases.length ? [`+ aliases ${aliases.slice(have.aliases.length).join(", ")}`] : []),
       ...(strandMoves ? [`strand → ${p.strand}`] : []),
+      ...(description ? ["+ description"] : []),
     ];
     report.presets.changed.push(`${p.name} (→ ${fmt(p.expected)}): ${what.join(" · ")}`);
   }

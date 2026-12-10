@@ -507,6 +507,8 @@ export async function deleteOption(id: string, moveToId: string | null): Promise
 export type PresetInput = {
   name: string;
   aliases: string[];
+  /** What it means, in words; empty clears it */
+  description?: string | null;
   strandId: string;
   stepId: string | null;
   payload: Payload;
@@ -520,6 +522,7 @@ function presetData(input: Partial<PresetInput>) {
   return {
     ...(input.name !== undefined && { name: required(input.name, "A name") }),
     ...(input.aliases !== undefined && { aliases: [...new Set(input.aliases.map((a) => a.trim()).filter(Boolean))] }),
+    ...(input.description !== undefined && { description: clean(input.description) }),
     ...(input.strandId !== undefined && { strandId: input.strandId }),
     ...(input.stepId !== undefined && { stepId: input.stepId }),
     ...(input.payload !== undefined && { payload: input.payload as Prisma.InputJsonValue }),

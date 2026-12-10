@@ -1,5 +1,5 @@
 {
- "source": "scene calibration 2026-12-09/10 \u2014 https://claude.ai/artifact/BD2QsNQD5VzbmZDS9bsU1J",
+ "source": "scene calibration 2026-12-09/10 — https://claude.ai/artifact/BD2QsNQD5VzbmZDS9bsU1J",
  "catalogue": {
   "strands": [
    {
@@ -117,7 +117,7 @@
      {
       "code": "D6",
       "name": "Revealing",
-      "description": "Anything she does directly at the region to show more \u2014 unfolding, spreading, tensing the skin; anus: the rim stretched. The entrance still closed",
+      "description": "Anything she does directly at the region to show more — unfolding, spreading, tensing the skin; anus: the rim stretched. The entrance still closed",
       "sortOrder": 5,
       "valueSelf": 3,
       "valueReceives": 4,
@@ -319,7 +319,7 @@
      {
       "code": "O3",
       "name": "Beyond limit",
-      "description": "Prolapse \u2014 the body gives way as it should not",
+      "description": "Prolapse — the body gives way as it should not",
       "sortOrder": 2,
       "valueSelf": 8,
       "valueReceives": 8.5,
@@ -982,7 +982,7 @@
      {
       "code": "St4",
       "name": "Pleasuring",
-      "description": "Hand or toy, with lust \u00b7 with another person: the interpersonal boundary",
+      "description": "Hand or toy, with lust · with another person: the interpersonal boundary",
       "sortOrder": 3,
       "valueSelf": 3.5,
       "valueReceives": 5.1,
@@ -1490,7 +1490,7 @@
      {
       "code": "B1",
       "name": "Rough",
-      "description": "Force with a visible reaction but no marks: grabbing, hair pulling, a slap; an overdone throat \u2014 heavy saliva, gagging, tears",
+      "description": "Force with a visible reaction but no marks: grabbing, hair pulling, a slap; an overdone throat — heavy saliva, gagging, tears",
       "sortOrder": 0,
       "valueSelf": 8,
       "valueReceives": 8,
@@ -1504,7 +1504,7 @@
      {
       "code": "B2",
       "name": "Marks",
-      "description": "The body visibly overwhelmed: welts, redness, wax, vomiting \u00b7 also self-inflicted",
+      "description": "The body visibly overwhelmed: welts, redness, wax, vomiting · also self-inflicted",
       "sortOrder": 1,
       "valueSelf": 8.5,
       "valueReceives": 8.5,
@@ -2027,23 +2027,27 @@
      {
       "name": "normal",
       "points": 0,
-      "pointsGiver": null
+      "pointsGiver": null,
+      "hint": "Ordinary depth."
      },
      {
       "name": "deep",
       "points": 0.2,
-      "pointsGiver": null
+      "pointsGiver": null,
+      "hint": "Deep strokes — to the cervix, or far into the anus."
      },
      {
       "name": "very deep",
       "points": 1,
-      "pointsGiver": null
+      "pointsGiver": null,
+      "hint": "As far as it goes — the whole length, a piledriver."
      }
-    ]
+    ],
+    "hint": "How deep it goes into her pussy or anus."
    },
    {
     "action": "insert",
-    "name": "Depth \u00b7 mouth",
+    "name": "Depth · mouth",
     "sites": [
      "Mouth"
     ],
@@ -2053,19 +2057,23 @@
      {
       "name": "normal",
       "points": 0,
-      "pointsGiver": null
+      "pointsGiver": null,
+      "hint": "In the mouth, not into the throat."
      },
      {
       "name": "deep",
       "points": 1,
-      "pointsGiver": null
+      "pointsGiver": null,
+      "hint": "Into the throat; she leads (Deepthroat)."
      },
      {
       "name": "throat, he leads",
       "points": 2,
-      "pointsGiver": null
+      "pointsGiver": null,
+      "hint": "Into the throat while he leads and sets the pace (Facefuck)."
      }
-    ]
+    ],
+    "hint": "How deep into her mouth and throat — and who leads."
    },
    {
     "action": "insert",
@@ -2077,9 +2085,11 @@
      {
       "name": "rough",
       "points": 1,
-      "pointsGiver": null
+      "pointsGiver": null,
+      "hint": "Hard, fast, rough thrusts."
      }
-    ]
+    ],
+    "hint": "How hard and fast."
    },
    {
     "action": "insert",
@@ -2093,9 +2103,11 @@
      {
       "name": "condom",
       "points": -0.5,
-      "pointsGiver": null
+      "pointsGiver": null,
+      "hint": "With a condom — the barrier kept; it lowers the value."
      }
-    ]
+    ],
+    "hint": "Whether the barrier is kept (with a penis)."
    },
    {
     "action": "insert",
@@ -2109,9 +2121,11 @@
      {
       "name": "sloppy",
       "points": 0.5,
-      "pointsGiver": null
+      "pointsGiver": null,
+      "hint": "Gagging, saliva and tears while she leads. When he uses her throat against her reflex with force, that is the B1 frame (Rough throat)."
      }
-    ]
+    ],
+    "hint": "Her body's gag reflex overridden — gagging, heavy saliva, tears (in the mouth)."
    },
    {
     "action": "clamp",
@@ -2123,19 +2137,23 @@
      {
       "name": "1",
       "points": 0,
-      "pointsGiver": null
+      "pointsGiver": null,
+      "hint": "One clamp."
      },
      {
       "name": "2",
       "points": 0,
-      "pointsGiver": null
+      "pointsGiver": null,
+      "hint": "A pair — both nipples or both labia."
      },
      {
       "name": "more",
       "points": 0,
-      "pointsGiver": null
+      "pointsGiver": null,
+      "hint": "Several clamps."
      }
-    ]
+    ],
+    "hint": "How many clamps."
    },
    {
     "action": "clamp",
@@ -2147,14 +2165,17 @@
      {
       "name": "light",
       "points": 0.5,
-      "pointsGiver": null
+      "pointsGiver": null,
+      "hint": "Light weights."
      },
      {
       "name": "heavy",
       "points": 1,
-      "pointsGiver": null
+      "pointsGiver": null,
+      "hint": "Heavy weights that visibly pull."
      }
-    ]
+    ],
+    "hint": "Weights hanging from the clamps."
    },
    {
     "action": "clamp",
@@ -2166,9 +2187,11 @@
      {
       "name": "pulled",
       "points": 0.5,
-      "pointsGiver": null
+      "pointsGiver": null,
+      "hint": "Pulled — the load jerks."
      }
-    ]
+    ],
+    "hint": "The clamps are pulled on — by a chain or a hand."
    },
    {
     "action": "pull",
@@ -2180,14 +2203,17 @@
      {
       "name": "light",
       "points": 0,
-      "pointsGiver": null
+      "pointsGiver": null,
+      "hint": "Gently."
      },
      {
       "name": "hard",
       "points": 0.5,
-      "pointsGiver": null
+      "pointsGiver": null,
+      "hint": "Hard — visibly stretched."
      }
-    ]
+    ],
+    "hint": "How hard she pulls."
    },
    {
     "action": "pump",
@@ -2199,14 +2225,17 @@
      {
       "name": "light",
       "points": 0,
-      "pointsGiver": null
+      "pointsGiver": null,
+      "hint": "Slightly swollen."
      },
      {
       "name": "strong",
       "points": 0.2,
-      "pointsGiver": null
+      "pointsGiver": null,
+      "hint": "Strongly swollen, visibly deformed."
      }
-    ]
+    ],
+    "hint": "How strongly the pump swells the body."
    },
    {
     "action": "weight",
@@ -2218,14 +2247,17 @@
      {
       "name": "light",
       "points": 0,
-      "pointsGiver": null
+      "pointsGiver": null,
+      "hint": "Light weights."
      },
      {
       "name": "heavy",
       "points": 1,
-      "pointsGiver": null
+      "pointsGiver": null,
+      "hint": "Heavy weights that visibly pull."
      }
-    ]
+    ],
+    "hint": "How heavy the weights are."
    },
    {
     "action": "lets go",
@@ -2237,14 +2269,17 @@
      {
       "name": "urine",
       "points": 0,
-      "pointsGiver": null
+      "pointsGiver": null,
+      "hint": "Urine."
      },
      {
       "name": "fecal",
       "points": 0.5,
-      "pointsGiver": null
+      "pointsGiver": null,
+      "hint": "Feces."
      }
-    ]
+    ],
+    "hint": "What she lets go of."
    },
    {
     "action": "lands",
@@ -2256,19 +2291,23 @@
      {
       "name": "cum",
       "points": 0,
-      "pointsGiver": null
+      "pointsGiver": null,
+      "hint": "Cum."
      },
      {
       "name": "urine",
       "points": 0.5,
-      "pointsGiver": null
+      "pointsGiver": null,
+      "hint": "Urine."
      },
      {
       "name": "fecal",
       "points": 1,
-      "pointsGiver": null
+      "pointsGiver": null,
+      "hint": "Feces."
      }
-    ]
+    ],
+    "hint": "What lands on or in her."
    },
    {
     "action": "lands",
@@ -2282,9 +2321,11 @@
      {
       "name": "swallowed",
       "points": 0.5,
-      "pointsGiver": null
+      "pointsGiver": null,
+      "hint": "She swallows it."
      }
-    ]
+    ],
+    "hint": "Whether it is swallowed (in the mouth)."
    }
   ],
   "objectScale": {
@@ -2362,31 +2403,31 @@
    {
     "strand": "Physical",
     "code": "B1",
-    "description": "Force with a visible reaction but no marks: grabbing, hair pulling, a slap; a throat he uses against her reflex \u2014 heavy saliva, gagging, tears"
+    "description": "Force with a visible reaction but no marks: grabbing, hair pulling, a slap; a throat he uses against her reflex — heavy saliva, gagging, tears"
    },
    {
     "strand": "Control",
     "code": "C0",
     "name": "Restrained",
-    "description": "Freedom of movement given up \u2014 tied, cuffed, held, locked; play, not force"
+    "description": "Freedom of movement given up — tied, cuffed, held, locked; play, not force"
    },
    {
     "strand": "Control",
     "code": "C2",
-    "name": "No stop",
-    "description": "The stop no longer holds in the scene \u2014 staged non-consent"
+    "name": "Stop overridden",
+    "description": "The scene stages that her stop is overridden: she says no, resists or tries to stop it, and it goes on — consensual non-consent (rape play, abduction play). Agreed beforehand and played; real non-consent is never rated."
    }
   ],
   "modifiers": [
    {
     "strand": "Finish",
     "name": "Passed on",
-    "hint": "Kept in the mouth and passed on \u2014 a cum swap"
+    "hint": "Kept in the mouth and passed on — a cum swap"
    },
    {
     "strand": "Penetration",
     "name": "In a group",
-    "hint": "Other couples at it too \u2014 an orgy; her intimacy given up before several"
+    "hint": "Other couples at it too — an orgy; her intimacy given up before several"
    }
   ],
   "extraGroups": [
@@ -2420,7 +2461,8 @@
     "minOthers": null,
     "maxOthers": 0
    },
-   "expected": 0
+   "expected": 0,
+   "description": "She is dressed in lingerie or erotic clothing; nothing intimate is bare. Below Topless — the breasts stay covered."
   },
   {
    "name": "Swimwear pin-up",
@@ -2445,7 +2487,8 @@
     "minOthers": null,
     "maxOthers": 0
    },
-   "expected": 0
+   "expected": 0,
+   "description": "Swimwear or pin-up styling, fully covered; the erotic lies in pose and styling only. Same level as Lingerie."
   },
   {
    "name": "Implied nude",
@@ -2470,7 +2513,8 @@
     "minOthers": null,
     "maxOthers": 0
    },
-   "expected": 0.5
+   "expected": 0.5,
+   "description": "She is nude, but pose, hands, fabric or shadow hide breasts and pussy — nudity is implied, not shown. Above it: Topless or Full frontal."
   },
   {
    "name": "Topless",
@@ -2502,7 +2546,8 @@
     "minOthers": null,
     "maxOthers": 0
    },
-   "expected": 0
+   "expected": 0,
+   "description": "Her breasts are bare, the rest stays covered. Not nude yet — that is Art nude / Glamour nude."
   },
   {
    "name": "See-through",
@@ -2527,7 +2572,8 @@
     "minOthers": null,
     "maxOthers": 0
    },
-   "expected": 0.5
+   "expected": 0.5,
+   "description": "Wet or sheer clothing lets breasts or pubic area show through; a hint, not bare skin."
   },
   {
    "name": "Upskirt",
@@ -2550,7 +2596,8 @@
     "minOthers": null,
     "maxOthers": 0
    },
-   "expected": 0.5
+   "expected": 0.5,
+   "description": "A view up her skirt — panties or a glimpse of the pussy; a glance, not a pose for it (that is Showing)."
   },
   {
    "name": "Art nude",
@@ -2558,7 +2605,7 @@
     "Aktfotografie",
     "Fine-art nude",
     "Figure study",
-    "Acad\u00e9mie"
+    "Académie"
    ],
    "strand": "Showing herself",
    "step": "D3",
@@ -2577,7 +2624,8 @@
     "minOthers": null,
     "maxOthers": 0
    },
-   "expected": 0.7
+   "expected": 0.7,
+   "description": "Fully nude for form, light and composition; the intimate area is not posed for, the presentation held back (Restrained). Below Glamour nude."
   },
   {
    "name": "Glamour nude",
@@ -2602,12 +2650,13 @@
     "minOthers": null,
     "maxOthers": 0
    },
-   "expected": 1
+   "expected": 1,
+   "description": "Fully nude, styled and erotic; the pussy may be visible but is not presented. Presented, it becomes Showing."
   },
   {
    "name": "Outdoor nude",
    "aliases": [
-    "Nackt drau\u00dfen",
+    "Nackt draußen",
     "Naturist"
    ],
    "strand": "Showing herself",
@@ -2626,7 +2675,8 @@
     "minOthers": null,
     "maxOthers": 0
    },
-   "expected": 1
+   "expected": 1,
+   "description": "Fully nude outdoors, in nature; as Glamour nude — the place is the motif, not the pussy."
   },
   {
    "name": "Public flashing",
@@ -2660,7 +2710,8 @@
     "minOthers": null,
     "maxOthers": 0
    },
-   "expected": 2
+   "expected": 2,
+   "description": "In a public place she bares her breasts or pussy on purpose for the camera — showing it is the point. Privately the same pose is Showing."
   },
   {
    "name": "Full frontal",
@@ -2683,7 +2734,8 @@
     "minOthers": null,
     "maxOthers": 0
    },
-   "expected": 1
+   "expected": 1,
+   "description": "Nude from the front, standing; the pubic area clearly in view but not posed for. Legs apart and posed for it: Spread legs."
   },
   {
    "name": "Showing",
@@ -2713,7 +2765,8 @@
     "minOthers": null,
     "maxOthers": 0
    },
-   "expected": 2
+   "expected": 2,
+   "description": "She poses so that her pussy is clearly shown — showing it is the purpose of the pose. Without hands; opening it with her fingers is Spread with fingers."
   },
   {
    "name": "Butt pose",
@@ -2747,7 +2800,8 @@
     "minOthers": null,
     "maxOthers": 0
    },
-   "expected": 1.7
+   "expected": 1.7,
+   "description": "Her buttocks presented to the camera; the anus is not shown. With the anus in view: Ass spread pose."
   },
   {
    "name": "Seductive striptease",
@@ -2776,7 +2830,8 @@
     "minOthers": null,
     "maxOthers": 0
    },
-   "expected": 1.5
+   "expected": 1.5,
+   "description": "She undresses for the camera, seductively — nude with a chosen pose, the pussy not yet presented (that is Showing)."
   },
   {
    "name": "Spread legs",
@@ -2810,14 +2865,15 @@
     "minOthers": null,
     "maxOthers": 0
    },
-   "expected": 2
+   "expected": 2,
+   "description": "Legs held wide apart, the pussy presented without her hands. With her fingers opening it: Spread with fingers."
   },
   {
    "name": "Pussy Portrait",
    "aliases": [
     "Close-up",
     "Pussy close-up",
-    "Muschi-Portr\u00e4t"
+    "Muschi-Porträt"
    ],
    "strand": "Showing herself",
    "step": "D5",
@@ -2846,7 +2902,8 @@
     "minOthers": null,
     "maxOthers": 0
    },
-   "expected": 2.7
+   "expected": 2.7,
+   "description": "A close-up of her pussy alone, the details large and emphasised; closed — nothing is opened. Opened by her: Pink shot."
   },
   {
    "name": "Ass spread pose",
@@ -2888,7 +2945,8 @@
     "minOthers": null,
     "maxOthers": 0
    },
-   "expected": 2.8
+   "expected": 2.8,
+   "description": "On all fours or bent over, pussy and anus presented from behind, without hands. Her hands pulling the cheeks apart: Butt cheeks spread."
   },
   {
    "name": "Anus presented",
@@ -2926,7 +2984,8 @@
     "minOthers": null,
     "maxOthers": 0
    },
-   "expected": 3.3
+   "expected": 3.3,
+   "description": "The pose centres on her anus — it is the motif (Anal focus), still closed and without hands."
   },
   {
    "name": "Spread with fingers",
@@ -2960,7 +3019,8 @@
     "minOthers": null,
     "maxOthers": 0
    },
-   "expected": 3
+   "expected": 3,
+   "description": "Her own fingers spread her labia apart so the pussy is arranged for the camera; the inside is not yet visible (that is Pink shot)."
   },
   {
    "name": "Butt cheeks spread",
@@ -2993,7 +3053,8 @@
     "minOthers": null,
     "maxOthers": 0
    },
-   "expected": 3.5
+   "expected": 3.5,
+   "description": "Her hands pull her buttocks apart so the anus is shown; it stays closed. Opened with the fingers: Anal spread."
   },
   {
    "name": "Pink shot",
@@ -3026,7 +3087,8 @@
     "minOthers": null,
     "maxOthers": 0
    },
-   "expected": 4
+   "expected": 4,
+   "description": "Her fingers spread the labia so the pink inside is visible — opened, not just arranged. Held wide open, deep in: Wide open."
   },
   {
    "name": "Spread pussy",
@@ -3056,7 +3118,8 @@
     "minOthers": null,
     "maxOthers": 0
    },
-   "expected": 4
+   "expected": 4,
+   "description": "Her pussy spread open with her fingers so one sees inside; as Pink shot."
   },
   {
    "name": "Anal spread",
@@ -3094,7 +3157,8 @@
     "minOthers": null,
     "maxOthers": 0
    },
-   "expected": 4.5
+   "expected": 4.5,
+   "description": "Her fingers pull her anus open; the anus is the focus. Staying open after penetration: Anal gape."
   },
   {
    "name": "Speculum",
@@ -3127,7 +3191,8 @@
     "minOthers": null,
     "maxOthers": 0
    },
-   "expected": 5
+   "expected": 5,
+   "description": "A speculum holds her pussy open and shows the inside up to the cervix — opened by an instrument, beyond what fingers can."
   },
   {
    "name": "Wide open",
@@ -3159,7 +3224,8 @@
     "minOthers": null,
     "maxOthers": 0
    },
-   "expected": 5
+   "expected": 5,
+   "description": "Her pussy (or anus) held wide open with both hands, one sees into the depth — stretched open, not just opened (that is Pink shot)."
   },
   {
    "name": "Anal gape",
@@ -3197,7 +3263,8 @@
     "minOthers": null,
     "maxOthers": 0
    },
-   "expected": 7.1
+   "expected": 7.1,
+   "description": "Her anus stays open by itself after a penetration or a large toy — the result of dilation is shown, the anus as the focus. The pussy: Pussy gape."
   },
   {
    "name": "Pussy gape",
@@ -3230,12 +3297,13 @@
     "minOthers": null,
     "maxOthers": 0
    },
-   "expected": 6.6
+   "expected": 6.6,
+   "description": "Her pussy stays open by itself after a large insertion or fisting — the result of dilation is shown. The anus: Anal gape."
   },
   {
    "name": "Extreme exposure, self-opened",
    "aliases": [
-    "Extrem exponiert, selbst ge\u00f6ffnet"
+    "Extrem exponiert, selbst geöffnet"
    ],
    "strand": "Showing herself",
    "step": "D7",
@@ -3272,12 +3340,13 @@
     "minOthers": null,
     "maxOthers": 0
    },
-   "expected": 6
+   "expected": 6,
+   "description": "Pussy and anus at the most extreme presentation (Maximal × XXL) while she opens both herself — the last intimacy given up before the camera, about the level of a first penetration."
   },
   {
    "name": "Extreme exposure, no hands",
    "aliases": [
-    "Extrem exponiert, ohne H\u00e4nde"
+    "Extrem exponiert, ohne Hände"
    ],
    "strand": "Showing herself",
    "step": "D5",
@@ -3314,49 +3383,8 @@
     "minOthers": null,
     "maxOthers": 0
    },
-   "expected": 4.8
-  },
-  {
-   "name": "Extreme wide open (check)",
-   "aliases": [
-    "Pr\u00fcfung: weit offen, extrem"
-   ],
-   "strand": "Showing herself",
-   "step": "D8",
-   "payload": {
-    "options": [],
-    "roles": [],
-    "fills": [],
-    "mouthDeep": false,
-    "contacts": [
-     [
-      "W1",
-      "W1",
-      "Pussy",
-      "spread",
-      "hands",
-      []
-     ],
-     [
-      "W1",
-      "W1",
-      "Anus",
-      "spread",
-      "hands",
-      []
-     ]
-    ],
-    "exposure": 3,
-    "details": 6
-   },
-   "limits": {
-    "minMen": null,
-    "minWomen": null,
-    "exactWomen": 1,
-    "minOthers": null,
-    "maxOthers": 0
-   },
-   "expected": 7
+   "expected": 4.8,
+   "description": "Pussy and anus at the most extreme presentation (Maximal × XXL), offensively posed but not opened. She opens them herself: Extreme exposure, self-opened."
   },
   {
    "name": "Body painting",
@@ -3379,12 +3407,13 @@
     "minOthers": null,
     "maxOthers": 0
    },
-   "expected": 1
+   "expected": 1,
+   "description": "Nude with her body painted; the paint is the motif, nothing presented — as Glamour nude."
   },
   {
    "name": "Oiled body",
    "aliases": [
-    "\u00d6l",
+    "Öl",
     "Wet look",
     "Oiled"
    ],
@@ -3404,7 +3433,8 @@
     "minOthers": null,
     "maxOthers": 0
    },
-   "expected": 1
+   "expected": 1,
+   "description": "Nude, the body oiled or wet and glossy; as Glamour nude."
   },
   {
    "name": "Lesbian posing",
@@ -3428,7 +3458,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 1
+   "expected": 1,
+   "description": "Two women nude together, posing — no sexual touch. With touch: Caressing or Kissing."
   },
   {
    "name": "Fingering herself inside",
@@ -3461,7 +3492,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 3.5
+   "expected": 3.5,
+   "description": "Her own fingers inside her pussy (two fingers) — the first insertion. Rubbing outside: Masturbation."
   },
   {
    "name": "Toy insertion",
@@ -3494,7 +3526,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 3.5
+   "expected": 3.5,
+   "description": "A toy of ordinary size inside her pussy, by her own hand. Very large, at her limit: Big toy."
   },
   {
    "name": "Dildo riding",
@@ -3528,7 +3561,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 3.8
+   "expected": 3.8,
+   "description": "She rides a large dildo, taking it deep — she sets the pace."
   },
   {
    "name": "Anal toy",
@@ -3561,7 +3595,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 4.6
+   "expected": 4.6,
+   "description": "A toy of ordinary size in her anus, by her own hand. A plug that stays in: Butt plug."
   },
   {
    "name": "Butt plug",
@@ -3594,7 +3629,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 4.7
+   "expected": 4.7,
+   "description": "A plug sits in her anus and stays there."
   },
   {
    "name": "Anal beads",
@@ -3626,7 +3662,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 4.6
+   "expected": 4.6,
+   "description": "A string of beads in her anus, pushed in or pulled out one by one."
   },
   {
    "name": "Love balls",
@@ -3660,7 +3697,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 3.5
+   "expected": 3.5,
+   "description": "Love eggs (Kegel balls) inside her pussy."
   },
   {
    "name": "Double toys",
@@ -3702,7 +3740,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 4.9
+   "expected": 4.9,
+   "description": "Two toys at once — one in her pussy, one in her anus. Both in the same opening: Two toys in one."
   },
   {
    "name": "Fucking machine",
@@ -3737,12 +3776,13 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 4.5
+   "expected": 4.5,
+   "description": "A machine thrusts a dildo into her pussy, fast and hard — the machine sets the pace, not she."
   },
   {
    "name": "Vegetable insertion",
    "aliases": [
-    "Gem\u00fcse",
+    "Gemüse",
     "Food play"
    ],
    "strand": "Openings",
@@ -3770,7 +3810,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 4
+   "expected": 4,
+   "description": "A cucumber or similar vegetable inside her pussy — a thing that does not belong there."
   },
   {
    "name": "Bottle insertion",
@@ -3802,7 +3843,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 4
+   "expected": 4,
+   "description": "The neck of a bottle inside her pussy — a thing that does not belong there."
   },
   {
    "name": "Big toy",
@@ -3836,7 +3878,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 6
+   "expected": 6,
+   "description": "A very large toy inside her pussy, at the limit of what she can take."
   },
   {
    "name": "Anal stretching",
@@ -3868,7 +3911,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 7
+   "expected": 7,
+   "description": "Large toys stretch her anus to its limit; the stretching itself is the motif."
   },
   {
    "name": "Fisting",
@@ -3901,7 +3945,8 @@
     "minOthers": 1,
     "maxOthers": null
    },
-   "expected": 6
+   "expected": 6,
+   "description": "Another person's whole hand inside her pussy — at the limit of stretching. Her own fist: Self-fisting."
   },
   {
    "name": "Self-fisting",
@@ -3933,7 +3978,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 6
+   "expected": 6,
+   "description": "Her own whole fist inside her pussy."
   },
   {
    "name": "Anal fisting",
@@ -3965,12 +4011,13 @@
     "minOthers": 1,
     "maxOthers": null
    },
-   "expected": 7
+   "expected": 7,
+   "description": "Another person's whole hand inside her anus."
   },
   {
    "name": "Double fisting",
    "aliases": [
-    "Zwei F\u00e4uste"
+    "Zwei Fäuste"
    ],
    "strand": "Openings",
    "step": "O2",
@@ -4005,7 +4052,8 @@
     "minOthers": 1,
     "maxOthers": null
    },
-   "expected": 7.3
+   "expected": 7.3,
+   "description": "Two fists at once — one in her pussy and one in her anus."
   },
   {
    "name": "Two toys in one",
@@ -4046,7 +4094,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 7.5
+   "expected": 7.5,
+   "description": "Two toys at once in the same opening (here the anus) — stretched by two."
   },
   {
    "name": "Prolapse",
@@ -4079,7 +4128,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 8.7
+   "expected": 8.7,
+   "description": "Her rectal wall is pushed out — the inside comes outside; beyond the limit (Integrity)."
   },
   {
    "name": "Throat toy",
@@ -4101,7 +4151,7 @@
       "insert",
       "Realistic dildo M",
       [
-       "Depth \u00b7 mouth:deep"
+       "Depth · mouth:deep"
       ]
      ]
     ]
@@ -4113,7 +4163,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 4.6
+   "expected": 4.6,
+   "description": "She pushes a dildo deep into her own throat. Done by a man who leads: Facefuck."
   },
   {
    "name": "Gag",
@@ -4146,7 +4197,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": null
+   "expected": null,
+   "description": "A gag (ball gag) in her mouth — the mouth filled and held, not used."
   },
   {
    "name": "Expelling",
@@ -4179,7 +4231,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 3.5
+   "expected": 3.5,
+   "description": "She pushes an object out of her pussy or anus."
   },
   {
    "name": "Experimenting",
@@ -4214,7 +4267,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 5.1
+   "expected": 5.1,
+   "description": "She tries something unusual inside — an everyday object, out of curiosity rather than as a toy."
   },
   {
    "name": "Facefuck",
@@ -4236,7 +4290,7 @@
       "insert",
       "Penis",
       [
-       "Depth \u00b7 mouth:throat, he leads",
+       "Depth · mouth:throat, he leads",
        "Gagging:sloppy"
       ]
      ]
@@ -4249,7 +4303,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 7
+   "expected": 7,
+   "description": "He fucks her mouth, deep into the throat — he leads and sets the pace, she gags. She leading: Sloppy blowjob; rough with force: Rough throat."
   },
   {
    "name": "Nipple play",
@@ -4281,7 +4336,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 2.7
+   "expected": 2.7,
+   "description": "She pinches and plays with her own nipples."
   },
   {
    "name": "Nipple clamps",
@@ -4316,7 +4372,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 3
+   "expected": 3,
+   "description": "Clamps on both nipples."
   },
   {
    "name": "Weighted nipple clamps",
@@ -4351,7 +4408,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 4.6
+   "expected": 4.6,
+   "description": "Clamps on the nipples with heavy weights hanging from them — the load pulls."
   },
   {
    "name": "Labia clamps",
@@ -4386,12 +4444,13 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 4
+   "expected": 4,
+   "description": "Several clamps on her inner labia."
   },
   {
    "name": "Clothespins",
    "aliases": [
-    "W\u00e4scheklammern"
+    "Wäscheklammern"
    ],
    "strand": "On the body",
    "step": "A2",
@@ -4420,7 +4479,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 3.7
+   "expected": 3.7,
+   "description": "Several clothespins on her outer labia (or breasts)."
   },
   {
    "name": "Labia pulling",
@@ -4450,7 +4510,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 3.7
+   "expected": 3.7,
+   "description": "She pulls her labia out with her fingers — stretched, not opened."
   },
   {
    "name": "Labia weights",
@@ -4485,7 +4546,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 5.3
+   "expected": 5.3,
+   "description": "Heavy weights hang from her inner labia."
   },
   {
    "name": "Pussy pump",
@@ -4515,7 +4577,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 4.6
+   "expected": 4.6,
+   "description": "A pump swells her pussy — the body visibly deformed."
   },
   {
    "name": "Nipple pump",
@@ -4547,7 +4610,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 3.8
+   "expected": 3.8,
+   "description": "Pumps suck her nipples out — the body visibly deformed."
   },
   {
    "name": "Clit pump",
@@ -4581,7 +4645,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 4.9
+   "expected": 4.9,
+   "description": "A pump swells her clitoris strongly."
   },
   {
    "name": "Breast bondage",
@@ -4614,7 +4679,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": null
+   "expected": null,
+   "description": "Her breasts tied so they bulge and change colour — a load on the body. Tying her whole body: Rope bondage."
   },
   {
    "name": "Wax play",
@@ -4652,7 +4718,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 8.5
+   "expected": 8.5,
+   "description": "Hot wax dripped onto her body — visible marks and pain (frame B2 Marks)."
   },
   {
    "name": "Writing on the body",
@@ -4690,7 +4757,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 9
+   "expected": 9,
+   "description": "Degrading words written on her body — the humiliation is the purpose (frame P1)."
   },
   {
    "name": "Pissing",
@@ -4718,7 +4786,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 5.5
+   "expected": 5.5,
+   "description": "She pees, shown — letting go before the camera."
   },
   {
    "name": "Squirting show",
@@ -4740,7 +4809,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": null
+   "expected": null,
+   "description": "She squirts, shown as the motif — without the orgasm in focus (with it: Squirting orgasm)."
   },
   {
    "name": "Golden shower",
@@ -4769,7 +4839,8 @@
     "minOthers": 1,
     "maxOthers": null
    },
-   "expected": 6
+   "expected": 6,
+   "description": "Someone pees on her body. Into her mouth: Pee in mouth; meant to degrade her: Golden shower · degrading."
   },
   {
    "name": "Pee in mouth",
@@ -4796,7 +4867,8 @@
     "minOthers": 1,
     "maxOthers": null
    },
-   "expected": 7
+   "expected": 7,
+   "description": "Pee into her mouth. Swallowed: Pee drinking."
   },
   {
    "name": "Pee drinking",
@@ -4823,7 +4895,8 @@
     "minOthers": 1,
     "maxOthers": null
    },
-   "expected": 7.5
+   "expected": 7.5,
+   "description": "She swallows pee."
   },
   {
    "name": "Bukkake",
@@ -4850,7 +4923,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 7.5
+   "expected": 7.5,
+   "description": "Many men come on her face one after another."
   },
   {
    "name": "Gokkun",
@@ -4878,7 +4952,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 7.5
+   "expected": 7.5,
+   "description": "She drinks the collected cum of several men."
   },
   {
    "name": "Enema",
@@ -4910,7 +4985,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": null
+   "expected": null,
+   "description": "Water flushed into her anus and released."
   },
   {
    "name": "Ass to mouth",
@@ -4937,7 +5013,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 8
+   "expected": 8,
+   "description": "From her anus straight into her mouth — the penis or toy goes from anal to oral. Into another woman's mouth: ATOGM."
   },
   {
    "name": "ATOGM",
@@ -4964,12 +5041,13 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 8
+   "expected": 8,
+   "description": "From her anus straight into the other woman's mouth."
   },
   {
-   "name": "Golden shower \u00b7 degrading",
+   "name": "Golden shower · degrading",
    "aliases": [
-    "NS als Dem\u00fctigung"
+    "NS als Demütigung"
    ],
    "strand": "Body function",
    "step": "K2",
@@ -4996,10 +5074,11 @@
     "minOthers": 1,
     "maxOthers": null
    },
-   "expected": 9
+   "expected": 9,
+   "description": "Peed on in order to degrade her — the humiliation is the purpose (frame P1). Without it: Golden shower."
   },
   {
-   "name": "Pee in mouth \u00b7 degrading",
+   "name": "Pee in mouth · degrading",
    "aliases": [
     "NS in den Mund, erniedrigend"
    ],
@@ -5028,10 +5107,11 @@
     "minOthers": 1,
     "maxOthers": null
    },
-   "expected": 9
+   "expected": 9,
+   "description": "Pee into her mouth in order to degrade her (frame P1)."
   },
   {
-   "name": "Pee drinking \u00b7 degrading",
+   "name": "Pee drinking · degrading",
    "aliases": [
     "NS trinken, erniedrigend"
    ],
@@ -5060,10 +5140,11 @@
     "minOthers": 1,
     "maxOthers": null
    },
-   "expected": 9.5
+   "expected": 9.5,
+   "description": "Made to drink pee, the fall itself is the motif — dehumanising (frame P1)."
   },
   {
-   "name": "Ass to mouth \u00b7 degrading",
+   "name": "Ass to mouth · degrading",
    "aliases": [
     "ATM erniedrigend"
    ],
@@ -5092,7 +5173,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 9
+   "expected": 9,
+   "description": "Ass to mouth staged to degrade her (frame P1)."
   },
   {
    "name": "Caressing",
@@ -5125,12 +5207,13 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 1.2
+   "expected": 1.2,
+   "description": "She touches her own body erotically — skin, belly, thighs; not the breasts (Breast play), not the genitals (Masturbation)."
   },
   {
    "name": "Breast play",
    "aliases": [
-    "Br\u00fcste streicheln"
+    "Brüste streicheln"
    ],
    "strand": "Stimulation",
    "step": "St3",
@@ -5157,12 +5240,13 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 2.7
+   "expected": 2.7,
+   "description": "She plays with her own breasts."
   },
   {
    "name": "Kissing",
    "aliases": [
-    "K\u00fcssen",
+    "Küssen",
     "Making out"
    ],
    "strand": "Stimulation",
@@ -5190,7 +5274,8 @@
     "minOthers": 1,
     "maxOthers": null
    },
-   "expected": 3
+   "expected": 3,
+   "description": "Kissing with another person, with tongue."
   },
   {
    "name": "Lesbian kissing",
@@ -5222,7 +5307,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 3
+   "expected": 3,
+   "description": "Two women kissing, with tongue."
   },
   {
    "name": "Petting",
@@ -5254,7 +5340,8 @@
     "minOthers": 1,
     "maxOthers": null
    },
-   "expected": 4
+   "expected": 4,
+   "description": "Another person touches her intimately — breasts, body — but not the genitals."
   },
   {
    "name": "Masturbation",
@@ -5288,7 +5375,8 @@
     "minOthers": null,
     "maxOthers": 0
    },
-   "expected": 3.5
+   "expected": 3.5,
+   "description": "She rubs her own pussy — stimulation outside. Fingers inside: Fingering herself inside."
   },
   {
    "name": "Vibrator",
@@ -5322,7 +5410,8 @@
     "minOthers": null,
     "maxOthers": 0
    },
-   "expected": 3.6
+   "expected": 3.6,
+   "description": "She holds a vibrator on her clitoris."
   },
   {
    "name": "Solo orgasm",
@@ -5362,7 +5451,8 @@
     "minOthers": null,
     "maxOthers": 0
    },
-   "expected": 4.1
+   "expected": 4.1,
+   "description": "She stimulates herself until she visibly comes."
   },
   {
    "name": "Squirting orgasm",
@@ -5404,7 +5494,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 4.7
+   "expected": 4.7,
+   "description": "She stimulates herself and squirts as she comes."
   },
   {
    "name": "Fingering",
@@ -5438,7 +5529,8 @@
     "minOthers": 1,
     "maxOthers": null
    },
-   "expected": 5.1
+   "expected": 5.1,
+   "description": "Another person fingers her pussy."
   },
   {
    "name": "Anal fingering",
@@ -5472,7 +5564,8 @@
     "minOthers": 1,
     "maxOthers": null
    },
-   "expected": 5.6
+   "expected": 5.6,
+   "description": "Another person's fingers at and in her anus."
   },
   {
    "name": "Handjob",
@@ -5507,12 +5600,13 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 5
+   "expected": 5,
+   "description": "She strokes his penis with her hand."
   },
   {
    "name": "Footjob",
    "aliases": [
-    "Fu\u00dferotik",
+    "Fußerotik",
     "FJ"
    ],
    "strand": "Stimulation",
@@ -5542,7 +5636,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 5
+   "expected": 5,
+   "description": "She strokes his penis with her feet."
   },
   {
    "name": "Titjob",
@@ -5578,7 +5673,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 4.6
+   "expected": 4.6,
+   "description": "His penis moves between her breasts."
   },
   {
    "name": "Tribbing",
@@ -5612,7 +5708,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 5.1
+   "expected": 5.1,
+   "description": "Two women rub their pussies against each other."
   },
   {
    "name": "Lesbian fingering",
@@ -5647,7 +5744,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 5.1
+   "expected": 5.1,
+   "description": "Another woman fingers her pussy."
   },
   {
    "name": "Mutual masturbation",
@@ -5689,7 +5787,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 5.1
+   "expected": 5.1,
+   "description": "She and a man stimulate each other with their hands at the same time."
   },
   {
    "name": "Shocker",
@@ -5731,7 +5830,8 @@
     "minOthers": 1,
     "maxOthers": null
    },
-   "expected": 5.6
+   "expected": 5.6,
+   "description": "His fingers in her pussy and her anus at the same time."
   },
   {
    "name": "Dry humping",
@@ -5755,7 +5855,8 @@
     "minOthers": 1,
     "maxOthers": null
    },
-   "expected": null
+   "expected": null,
+   "description": "Rubbing against each other, still clothed."
   },
   {
    "name": "Lap dance",
@@ -5778,7 +5879,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": null
+   "expected": null,
+   "description": "She grinds on his lap, clothed or nearly."
   },
   {
    "name": "Forced orgasm",
@@ -5825,7 +5927,8 @@
     "minOthers": 1,
     "maxOthers": null
    },
-   "expected": 8
+   "expected": 8,
+   "description": "Held or tied, she is stimulated until her body comes against her will — the forced reaction (frame C1)."
   },
   {
    "name": "Orgasm denial",
@@ -5865,7 +5968,8 @@
     "minOthers": 1,
     "maxOthers": null
    },
-   "expected": 8
+   "expected": 8,
+   "description": "Brought to the edge again and again and not allowed to come — control over her reaction (frame C1)."
   },
   {
    "name": "Tickling",
@@ -5897,7 +6001,8 @@
     "minOthers": 1,
     "maxOthers": null
    },
-   "expected": 2.5
+   "expected": 2.5,
+   "description": "Tickled playfully by a partner — play, not force; no Control."
   },
   {
    "name": "Blowjob",
@@ -5933,7 +6038,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 5.5
+   "expected": 5.5,
+   "description": "She sucks his penis; she leads, not deep. Deep into the throat: Deepthroat; he leads: Facefuck."
   },
   {
    "name": "Deepthroat",
@@ -5955,7 +6061,7 @@
       "insert",
       "Penis",
       [
-       "Depth \u00b7 mouth:deep"
+       "Depth · mouth:deep"
       ]
      ]
     ]
@@ -5967,7 +6073,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 6.5
+   "expected": 6.5,
+   "description": "She takes his penis deep into her throat; she leads, without gagging as the motif. Gagging, saliva, tears: Sloppy blowjob."
   },
   {
    "name": "Sloppy blowjob",
@@ -5990,7 +6097,7 @@
       "insert",
       "Penis",
       [
-       "Depth \u00b7 mouth:deep",
+       "Depth · mouth:deep",
        "Gagging:sloppy"
       ]
      ]
@@ -6003,7 +6110,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 7
+   "expected": 7,
+   "description": "Deep, wet blowjob — she goes past her gag reflex: gagging, heavy saliva, tears — but she leads. About the level of a Facefuck."
   },
   {
    "name": "Irrumatio",
@@ -6026,7 +6134,7 @@
       "insert",
       "Penis",
       [
-       "Depth \u00b7 mouth:throat, he leads",
+       "Depth · mouth:throat, he leads",
        "Pace:rough"
       ]
      ]
@@ -6039,7 +6147,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": null
+   "expected": null,
+   "description": "He thrusts into her throat, rough, while she holds still — he leads entirely."
   },
   {
    "name": "Ball licking",
@@ -6071,7 +6180,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 5.5
+   "expected": 5.5,
+   "description": "She licks his balls."
   },
   {
    "name": "Blowbang",
@@ -6120,7 +6230,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 8.3
+   "expected": 8.3,
+   "description": "She sucks several men, one after another."
   },
   {
    "name": "Double blowjob",
@@ -6164,7 +6275,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 5.5
+   "expected": 5.5,
+   "description": "Two women suck one man together."
   },
   {
    "name": "Two cocks in mouth",
@@ -6204,7 +6316,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 7.2
+   "expected": 7.2,
+   "description": "Two penises in her mouth at the same time."
   },
   {
    "name": "Cunnilingus",
@@ -6240,7 +6353,8 @@
     "minOthers": 1,
     "maxOthers": null
    },
-   "expected": 5
+   "expected": 5,
+   "description": "Another woman licks her pussy. By a man: Cunnilingus by him."
   },
   {
    "name": "Cunnilingus by him",
@@ -6274,7 +6388,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 5
+   "expected": 5,
+   "description": "A man licks her pussy."
   },
   {
    "name": "Rimming",
@@ -6310,7 +6425,8 @@
     "minOthers": 1,
     "maxOthers": null
    },
-   "expected": 5.5
+   "expected": 5.5,
+   "description": "Another person licks her anus."
   },
   {
    "name": "Rimming him",
@@ -6345,7 +6461,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 6.5
+   "expected": 6.5,
+   "description": "She licks his anus."
   },
   {
    "name": "69",
@@ -6388,7 +6505,8 @@
     "minOthers": 1,
     "maxOthers": 1
    },
-   "expected": 5.5
+   "expected": 5.5,
+   "description": "She and a man give oral to each other at the same time — she sucks him, he licks her. Two women: Lesbian 69."
   },
   {
    "name": "Lesbian 69",
@@ -6431,7 +6549,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 5.5
+   "expected": 5.5,
+   "description": "Two women lick each other's pussy at the same time."
   },
   {
    "name": "Facesitting",
@@ -6467,7 +6586,8 @@
     "minOthers": 1,
     "maxOthers": null
    },
-   "expected": null
+   "expected": null,
+   "description": "She sits on his face and presses down while he licks her."
   },
   {
    "name": "Daisy chain",
@@ -6511,7 +6631,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 5.5
+   "expected": 5.5,
+   "description": "Several women in a circle, each licking the next while being licked."
   },
   {
    "name": "Sex",
@@ -6553,7 +6674,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 5.9
+   "expected": 5.9,
+   "description": "Vaginal sex with a man, without a condom — the position is an alias, not a factor. With a condom: Sex with condom."
   },
   {
    "name": "Sex with condom",
@@ -6590,7 +6712,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 5.4
+   "expected": 5.4,
+   "description": "Vaginal sex with a man, with a condom — the barrier kept."
   },
   {
    "name": "Rough sex",
@@ -6632,7 +6755,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 8
+   "expected": 8,
+   "description": "Hard, fast, rough sex — she is grabbed and pushed (frame B1)."
   },
   {
    "name": "Deep sex",
@@ -6668,7 +6792,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 6.1
+   "expected": 6.1,
+   "description": "Vaginal sex with deep strokes, to the cervix."
   },
   {
    "name": "Piledriver",
@@ -6704,7 +6829,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": null
+   "expected": null,
+   "description": "Her hips raised high, he drives down very deep."
   },
   {
    "name": "Anal",
@@ -6740,7 +6866,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": null
+   "expected": null,
+   "description": "Anal sex with a man."
   },
   {
    "name": "Rough anal",
@@ -6777,7 +6904,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 7.8
+   "expected": 7.8,
+   "description": "Anal sex, hard, fast and deep."
   },
   {
    "name": "Anal creampie scene",
@@ -6811,7 +6939,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": null
+   "expected": null,
+   "description": "Anal sex that ends inside her — the finish is rated as Anal creampie."
   },
   {
    "name": "Strap-on",
@@ -6847,7 +6976,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 5.9
+   "expected": 5.9,
+   "description": "Another woman fucks her pussy with a strap-on."
   },
   {
    "name": "Pegging",
@@ -6881,7 +7011,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 5.5
+   "expected": 5.5,
+   "description": "She fucks his anus with a strap-on."
   },
   {
    "name": "Threesome FFM",
@@ -6924,7 +7055,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 6.9
+   "expected": 6.9,
+   "description": "Two women and one man: he fucks her while the other woman licks her."
   },
   {
    "name": "Threesome MMF",
@@ -6968,7 +7100,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 6.9
+   "expected": 6.9,
+   "description": "Two men take her — one in her pussy, one in her mouth."
   },
   {
    "name": "Spitroast",
@@ -7011,7 +7144,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 6.9
+   "expected": 6.9,
+   "description": "One man in her pussy, one in her mouth at the same time. In her anus: Anal spitroast."
   },
   {
    "name": "Anal spitroast",
@@ -7053,7 +7187,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 7.6
+   "expected": 7.6,
+   "description": "One man in her anus, one in her mouth at the same time."
   },
   {
    "name": "DP",
@@ -7096,7 +7231,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 7.6
+   "expected": 7.6,
+   "description": "Double penetration — one man in her pussy, one in her anus at the same time."
   },
   {
    "name": "DP with toy",
@@ -7139,7 +7275,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 6.9
+   "expected": 6.9,
+   "description": "One man's penis in her pussy and a toy in her anus at the same time."
   },
   {
    "name": "DVP",
@@ -7182,7 +7319,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 7.6
+   "expected": 7.6,
+   "description": "Two men in her pussy at the same time."
   },
   {
    "name": "DAP",
@@ -7224,7 +7362,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 8.3
+   "expected": 8.3,
+   "description": "Two men in her anus at the same time."
   },
   {
    "name": "Airtight",
@@ -7275,7 +7414,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 8.1
+   "expected": 8.1,
+   "description": "Pussy, anus and mouth filled at the same time by three men."
   },
   {
    "name": "TP",
@@ -7327,7 +7467,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 8.7
+   "expected": 8.7,
+   "description": "Three men in her pussy and anus at the same time (DVP or DAP plus one)."
   },
   {
    "name": "Gangbang",
@@ -7378,7 +7519,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 8.1
+   "expected": 8.1,
+   "description": "Several men take her one after another and at once — pussy, mouth, anus."
   },
   {
    "name": "Orgy",
@@ -7427,7 +7569,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 6.4
+   "expected": 6.4,
+   "description": "Several couples having sex at the same time; she has one partner, but gives up her intimacy before the group (In a group)."
   },
   {
    "name": "Reverse gangbang",
@@ -7469,7 +7612,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 6.2
+   "expected": 6.2,
+   "description": "Several women with one man — he fucks her while the others play with her."
   },
   {
    "name": "369",
@@ -7519,7 +7663,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 6
+   "expected": 6,
+   "description": "Two women in a 69 while a man penetrates one of them."
   },
   {
    "name": "Fucking with fingers in anus",
@@ -7561,7 +7706,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 6.9
+   "expected": 6.9,
+   "description": "Vaginal sex while he has a finger in her anus."
   },
   {
    "name": "Gape after anal",
@@ -7596,7 +7742,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": null
+   "expected": null,
+   "description": "Anal sex, then her gaping anus is shown."
   },
   {
    "name": "Creampie gangbang",
@@ -7621,13 +7768,14 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": null
+   "expected": null,
+   "description": "Several men come inside her pussy one after another — the end of a gangbang, the cum of several shown."
   },
   {
    "name": "Cum on body",
    "aliases": [
     "Cumshot",
-    "Abspritzen auf den K\u00f6rper",
+    "Abspritzen auf den Körper",
     "Pop shot"
    ],
    "strand": "Finish",
@@ -7647,12 +7795,13 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 5.5
+   "expected": 5.5,
+   "description": "He comes on her body."
   },
   {
    "name": "Cum on tits",
    "aliases": [
-    "Auf die Br\u00fcste"
+    "Auf die Brüste"
    ],
    "strand": "Finish",
    "step": "F1",
@@ -7671,7 +7820,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": null
+   "expected": null,
+   "description": "He comes on her breasts."
   },
   {
    "name": "Cum on ass",
@@ -7695,7 +7845,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": null
+   "expected": null,
+   "description": "He comes on her buttocks."
   },
   {
    "name": "Facial",
@@ -7720,7 +7871,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 6
+   "expected": 6,
+   "description": "He comes on her face. Several men: Multiple facials."
   },
   {
    "name": "Cum in mouth",
@@ -7745,7 +7897,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 6.5
+   "expected": 6.5,
+   "description": "He comes in her mouth. She swallows: Swallow."
   },
   {
    "name": "Swallow",
@@ -7769,7 +7922,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 7
+   "expected": 7,
+   "description": "He comes in her mouth and she swallows."
   },
   {
    "name": "Creampie",
@@ -7794,7 +7948,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 7
+   "expected": 7,
+   "description": "He comes inside her pussy and it is shown."
   },
   {
    "name": "Anal creampie",
@@ -7823,7 +7978,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 7.5
+   "expected": 7.5,
+   "description": "He comes inside her anus and it is shown."
   },
   {
    "name": "Multiple facials",
@@ -7847,7 +8003,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 7
+   "expected": 7,
+   "description": "Several men come on her face."
   },
   {
    "name": "Felching",
@@ -7871,7 +8028,8 @@
     "minOthers": 1,
     "maxOthers": null
    },
-   "expected": null
+   "expected": null,
+   "description": "Cum sucked out of her pussy or anus."
   },
   {
    "name": "Cum play",
@@ -7895,7 +8053,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": null
+   "expected": null,
+   "description": "She plays with the cum in her mouth or on her body."
   },
   {
    "name": "Cum swap",
@@ -7925,7 +8084,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 7
+   "expected": 7,
+   "description": "The cum in her mouth is passed on, mouth to mouth, to another woman."
   },
   {
    "name": "Spanking",
@@ -7965,7 +8125,8 @@
     "minOthers": 1,
     "maxOthers": null
    },
-   "expected": 8
+   "expected": 8,
+   "description": "Spanked on the buttocks with the hand until red — pain without marks (frame B1). With welts: Hard spanking."
   },
   {
    "name": "Hard spanking",
@@ -8008,7 +8169,8 @@
     "minOthers": 1,
     "maxOthers": null
    },
-   "expected": 8.5
+   "expected": 8.5,
+   "description": "Beaten with a paddle, cane or flogger until welts show — visible marks (frame B2)."
   },
   {
    "name": "Face slapping",
@@ -8048,7 +8210,8 @@
     "minOthers": 1,
     "maxOthers": null
    },
-   "expected": 8
+   "expected": 8,
+   "description": "Slapped in the face (frame B1)."
   },
   {
    "name": "Pussy slapping",
@@ -8087,7 +8250,8 @@
     "minOthers": 1,
     "maxOthers": null
    },
-   "expected": 8
+   "expected": 8,
+   "description": "Slaps on her pussy (frame B1)."
   },
   {
    "name": "Breast slapping",
@@ -8126,7 +8290,8 @@
     "minOthers": 1,
     "maxOthers": null
    },
-   "expected": 8
+   "expected": 8,
+   "description": "Slaps on her breasts (frame B1)."
   },
   {
    "name": "Hair pulling",
@@ -8167,12 +8332,13 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 8
+   "expected": 8,
+   "description": "During sex he holds and pulls her by the hair (frame B1)."
   },
   {
    "name": "Choking",
    "aliases": [
-    "W\u00fcrgen",
+    "Würgen",
     "Breath play"
    ],
    "strand": "Penetration",
@@ -8207,7 +8373,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 8
+   "expected": 8,
+   "description": "During sex a hand at her throat — breath restricted (frame B1)."
   },
   {
    "name": "Rough throat",
@@ -8232,7 +8399,7 @@
       "insert",
       "Penis",
       [
-       "Depth \u00b7 mouth:throat, he leads",
+       "Depth · mouth:throat, he leads",
        "Gagging:sloppy",
        "Pace:rough"
       ]
@@ -8251,7 +8418,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 8.2
+   "expected": 8.2,
+   "description": "Her throat used hard by him against her reflex: saliva, gagging, tears — with force (frame B1)."
   },
   {
    "name": "Bondage sex",
@@ -8292,7 +8460,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 6.7
+   "expected": 6.7,
+   "description": "Tied up and fucked — restrained during sex; being tied adds on top of the sex (C0 surcharge)."
   },
   {
    "name": "Rope bondage",
@@ -8333,12 +8502,13 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 6
+   "expected": 6,
+   "description": "Artfully tied with rope and displayed (shibari) — freedom of movement given up, play (C0)."
   },
   {
    "name": "Suspension",
    "aliases": [
-    "H\u00e4ngebondage"
+    "Hängebondage"
    ],
    "strand": "Showing herself",
    "step": "D4",
@@ -8363,7 +8533,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 6
+   "expected": 6,
+   "description": "Hung from ropes — restrained (C0)."
   },
   {
    "name": "Collar and leash",
@@ -8395,7 +8566,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 9
+   "expected": 9,
+   "description": "On a leash, crawling — degraded as a pet; the humiliation is the purpose (frame P1)."
   },
   {
    "name": "Humiliation",
@@ -8426,7 +8598,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 9.5
+   "expected": 9.5,
+   "description": "Visibly degraded — spat on, written on, made to crawl; dehumanising (frame P1)."
   },
   {
    "name": "Spit in face",
@@ -8465,7 +8638,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 9
+   "expected": 9,
+   "description": "Spat in the face during sex, to degrade her (frame P1)."
   },
   {
    "name": "Rape play",
@@ -8506,7 +8680,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 9.5
+   "expected": 9.5,
+   "description": "Staged non-consent: she resists or says stop and it goes on — agreed beforehand and played (frame C2)."
   },
   {
    "name": "Electro play",
@@ -8537,7 +8712,8 @@
     "minOthers": 1,
     "maxOthers": null
    },
-   "expected": null
+   "expected": null,
+   "description": "Electric stimulation on her body — pain (frame B1)."
   },
   {
    "name": "Needle play",
@@ -8567,7 +8743,8 @@
     "minOthers": 1,
     "maxOthers": null
    },
-   "expected": null
+   "expected": null,
+   "description": "Needles through her skin — visibly wounded (frame B2)."
   },
   {
    "name": "Figging",
@@ -8606,12 +8783,13 @@
     "minOthers": 1,
     "maxOthers": null
    },
-   "expected": 8
+   "expected": 8,
+   "description": "Peeled ginger in her anus — burning pain (frame B1)."
   },
   {
    "name": "Chastity",
    "aliases": [
-    "Keuschheitsg\u00fcrtel"
+    "Keuschheitsgürtel"
    ],
    "strand": "Showing herself",
    "step": "D1",
@@ -8636,12 +8814,13 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 6
+   "expected": 6,
+   "description": "Locked in a chastity belt — restrained (C0)."
   },
   {
    "name": "Smothering",
    "aliases": [
-    "Ersticken mit Br\u00fcsten/Po"
+    "Ersticken mit Brüsten/Po"
    ],
    "strand": "Oral",
    "step": null,
@@ -8666,7 +8845,8 @@
     "minOthers": 1,
     "maxOthers": null
    },
-   "expected": null
+   "expected": null,
+   "description": "Her breasts or buttocks pressed onto his face so he can hardly breathe — control."
   },
   {
    "name": "Knife play",
@@ -8696,7 +8876,8 @@
     "minOthers": 1,
     "maxOthers": null
    },
-   "expected": null
+   "expected": null,
+   "description": "A blade stroked over her skin — fear, control (frame C1)."
   },
   {
    "name": "Ass slapping during sex",
@@ -8743,7 +8924,8 @@
     "minOthers": null,
     "maxOthers": null
    },
-   "expected": 8
+   "expected": 8,
+   "description": "Spanked while she is fucked (frame B1)."
   }
  ],
  "correct": [

@@ -59,6 +59,8 @@ export function SpheresContactExtraGroup({ action, group: g, index, sites, use }
         </span>
       </div>
 
+      <SpheresTextInput value={g.hint} optional placeholder="What the extra means — shown in the card on hover…" label={`Hint of the extra ${g.name}`}
+        onCommit={(v) => save(() => updateExtraGroupAction(g.id, { hint: v }))} className="w-full text-xs" />
       <div className="flex flex-wrap items-center gap-1 text-xs">
         <span className="w-10 shrink-0 text-muted-foreground">at</span>
         <button type="button" aria-pressed={g.siteIds.length === 0} onClick={() => g.siteIds.length && run(() => updateExtraGroupAction(g.id, { siteIds: [] }), () => updateExtraGroupAction(g.id, { siteIds: g.siteIds }))} className={toggle(g.siteIds.length === 0)}>every site</button>
@@ -80,6 +82,7 @@ export function SpheresContactExtraGroup({ action, group: g, index, sites, use }
         <thead>
           <tr className="text-left text-muted-foreground">
             <th className="py-0.5 font-normal">Option</th>
+            <th className="py-0.5 font-normal">Meaning</th>
             <th className="w-20 py-0.5 font-normal" title="For the one at whose site it happens">her</th>
             <th className="w-20 py-0.5 font-normal" title="For the one who acts — empty: nothing">giver</th>
             <th className="w-12 py-0.5 text-right font-normal">uses</th>
@@ -90,6 +93,7 @@ export function SpheresContactExtraGroup({ action, group: g, index, sites, use }
           {g.options.map((o, i) => (
             <tr key={o.id} data-testid={`extra-option-${o.name}`}>
               <td className="py-0.5 pr-1"><SpheresTextInput value={o.name} label={`Name of ${g.name} ${o.name}`} onCommit={(v) => save(() => updateExtraOptionAction(o.id, { name: v ?? "" }))} /></td>
+              <td className="py-0.5 pr-1"><SpheresTextInput value={o.hint} optional placeholder="—" label={`Meaning of ${g.name} ${o.name}`} onCommit={(v) => save(() => updateExtraOptionAction(o.id, { hint: v }))} className="text-xs" /></td>
               <td className="py-0.5 pr-1">
                 <SpheresValueInput value={o.points} allowNegative label={`${g.name} ${o.name}: points for her`}
                   onCommit={(v) => save(() => updateExtraOptionAction(o.id, { points: v ?? 0 }), () => updateExtraOptionAction(o.id, { points: o.points }))} />

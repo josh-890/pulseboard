@@ -44,6 +44,7 @@ export function SpheresPresetsTab({ catalog, strand, max }: SpheresPresetsTabPro
               <button type="button" onClick={() => setOpen(p)} className="min-w-0 flex-1 rounded-md px-1 text-left hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                 <span className="text-sm font-semibold">{p.name}</span>
                 {p.aliases.length > 0 && <span className="text-xs text-muted-foreground"> · {p.aliases.join(", ")}</span>}
+                {p.description && <span className="block text-xs text-foreground/80">{p.description}</span>}
                 <span className="block truncate text-xs text-muted-foreground">{combo} · {limitsText(p.limits)}</span>
               </button>
               <button type="button" className={ICON_BTN} aria-label={`Edit ${p.name}`} title="Edit in the card" onClick={() => setOpen(p)}><Pencil size={14} /></button>

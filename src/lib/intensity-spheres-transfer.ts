@@ -38,6 +38,8 @@ export type FileModifier = {
 export type FileCondition = { option: string; of: string[] } | { opening: Opening[] } | { man: true } | { site: string[] };
 export type FilePreset = {
   name: string; aliases: string[]; step: string | null;
+  /** What it means, in words (2026-12-10); absent in older files → none */
+  description?: string | null;
   payload: PresetPayload;
   limits: Limits;
 };
@@ -60,7 +62,7 @@ export type FileContacts = {
   actions: {
     name: string; description: string | null; fills: boolean; instruments: string[];
     sites: { site: string; points: number; pointsGiver: number | null }[];
-    extras: { name: string; sites: string[]; withWhat: string[]; options: { name: string; points: number; pointsGiver: number | null }[] }[];
+    extras: { name: string; hint?: string | null; sites: string[]; withWhat: string[]; options: { name: string; hint?: string | null; points: number; pointsGiver: number | null }[] }[];
   }[];
   bonus: ConnectionBonus;
 };
@@ -226,6 +228,7 @@ export function parseSpheresFile(raw: unknown): SpheresFile {
         return {
           name: str(p, "name", wp),
           aliases: arr(p, "aliases", wp).filter((a): a is string => typeof a === "string"),
+          ...(p.description !== undefined && { description: optStr(p, "description") }),
           step,
           payload: parsePresetPayload(pl),
           limits: { minMen: optNum(pll, "minMen", wp), minWomen: optNum(pll, "minWomen", wp), exactWomen: optNum(pll, "exactWomen", wp), minOthers: optNum(pll, "minOthers", wp), maxOthers: optNum(pll, "maxOthers", wp) },
@@ -303,10 +306,10 @@ function readContacts(raw: unknown): FileContacts {
       const wg = `${w} · ${typeof y.name === "string" ? y.name : k + 1}`;
       const gs = texts(y, "sites", wg);
       for (const s of gs) if (!at.some((a) => a.site === s)) fail(wg, `“${s}” is not a site of the action`);
-      const options = arr(y, "options", wg).map((o, n) => (isObj(o) ? { name: str(o, "name", wg), points: num(o, "points", wg), pointsGiver: optNum(o, "pointsGiver", wg) } : fail(`${wg} option ${n + 1}`, "not an entry")));
+      const options = arr(y, "options", wg).map((o, n) => (isObj(o) ? { name: str(o, "name", wg), ...(o.hint !== undefined && { hint: optStr(o, "hint") }), points: num(o, "points", wg), pointsGiver: optNum(o, "pointsGiver", wg) } : fail(`${wg} option ${n + 1}`, "not an entry")));
       if (!options.length) fail(wg, "needs an option");
       unique(options.map((o) => o.name), wg, "the option");
-      return { name: str(y, "name", wg), sites: gs, withWhat: texts(y, "withWhat", wg), options };
+      return { name: str(y, "name", wg), ...(y.hint !== undefined && { hint: optStr(y, "hint") }), sites: gs, withWhat: texts(y, "withWhat", wg), options };
     });
     unique(extras.map((e) => e.name), w, "the extra");
     return { name: str(x, "name", w), description: optStr(x, "description"), fills: bool(x, "fills"), instruments: texts(x, "instruments", w), sites: at, extras };
