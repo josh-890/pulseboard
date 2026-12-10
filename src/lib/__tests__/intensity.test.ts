@@ -29,9 +29,9 @@ describe("actValue", () => {
     expect(actValue(5, [semi, first], 10)).toBe(7);
     expect(actValue(6.5, [outdoors], 10)).toBe(7);
   });
-  it("never goes above 9.5", () => {
-    expect(actValue(7, [pub, first], 10)).toBe(9.5);
-    expect(actValue(9.5, [outdoors], 10)).toBe(9.5);
+  it("never goes above the cap, 9.8 (2026-12-09 — was 9.5)", () => {
+    expect(actValue(7, [pub, first], 10)).toBe(9.8);
+    expect(actValue(9.5, [outdoors], 10)).toBe(9.8);
   });
   it("Max sets 10 whatever the sum", () => {
     expect(actValue(0.5, [max], 10)).toBe(10);
@@ -49,21 +49,23 @@ describe("sessionIntensity / format / steps", () => {
     expect(formatIntensity(0.1 + 0.2)).toBe("0.3");
     expect(formatIntensity(6.5)).toBe("6.5");
   });
-  it("accepts 0.5 steps only", () => {
+  it("accepts tenths, 0 or more (the 0.5 grid lifted 2026-12-09)", () => {
     expect(isIntensityStep(2.5)).toBe(true);
     expect(isIntensityStep(0)).toBe(true);
-    expect(isIntensityStep(2.3)).toBe(false);
+    expect(isIntensityStep(2.3)).toBe(true);
+    expect(isIntensityStep(8.2)).toBe(true);
+    expect(isIntensityStep(2.35)).toBe(false);
     expect(isIntensityStep(-1)).toBe(false);
   });
 });
 
 describe("intensityRows", () => {
-  it("whole values, 9.5 and Max; half steps only when described or used", () => {
-    expect(intensityRows([], [], false, 10)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 9.5, 10]);
-    expect(intensityRows([2.5], [6.5], false, 10)).toEqual([0, 1, 2, 2.5, 3, 4, 5, 6, 6.5, 7, 8, 9, 9.5, 10]);
+  it("whole values, the cap and Max; other levels only when described or used — tenths too", () => {
+    expect(intensityRows([], [], false, 10)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 9.8, 10]);
+    expect(intensityRows([2.5, 8.2], [6.5], false, 10)).toEqual([0, 1, 2, 2.5, 3, 4, 5, 6, 6.5, 7, 8, 8.2, 9, 9.8, 10]);
   });
-  it("all half steps when asked", () => {
-    expect(intensityRows([], [], true, 10)).toHaveLength(21);
+  it("all half steps when asked, then the cap and Max", () => {
+    expect(intensityRows([], [], true, 10)).toHaveLength(22);
   });
 });
 
@@ -111,7 +113,7 @@ describe("explainActValue", () => {
     expect(explainActValue("Topless", 5, [], 10)).toBe("Topless 5");
   });
   it("says when the cap bites, and when Max decides", () => {
-    expect(explainActValue("Spreads", 8.5, [pub], 10)).toBe("Spreads 8.5 + Public 2 = 10.5 → capped at 9.5");
+    expect(explainActValue("Spreads", 8.5, [pub], 10)).toBe("Spreads 8.5 + Public 2 = 10.5 → capped at 9.8");
     expect(explainActValue("Spreads", 8.5, [pub, max], 10)).toBe("Max → 10");
   });
 });
@@ -132,16 +134,16 @@ describe("applySharedExtras", () => {
 describe("another Max (2026-10-23)", () => {
   const pub = { id: "pub", name: "Public", points: 2, groupId: "loc", isMax: false };
   const max = { id: "max", points: 0, groupId: null, isMax: true };
-  it("caps half a step below it, and Max sets it", () => {
-    expect(actValue(10, [pub], 12)).toBe(11.5);
-    expect(actValue(10, [pub], 8)).toBe(7.5);
+  it("caps 0.2 below it, and Max sets it", () => {
+    expect(actValue(10, [pub], 12)).toBe(11.8);
+    expect(actValue(10, [pub], 8)).toBe(7.8);
     expect(actValue(1, [max], 12)).toBe(12);
     expect(sessionIntensity([3], [max], 12)).toBe(12);
-    expect(explainActValue("Spreads", 10, [pub], 12)).toBe("Spreads 10 + Public 2 = 12 → capped at 11.5");
+    expect(explainActValue("Spreads", 10, [pub], 12)).toBe("Spreads 10 + Public 2 = 12 → capped at 11.8");
   });
   it("lays out its rows up to it", () => {
-    expect(intensityRows([], [], false, 6)).toEqual([0, 1, 2, 3, 4, 5, 5.5, 6]);
-    expect(intensityRows([], [], true, 12)).toHaveLength(25);
+    expect(intensityRows([], [], false, 6)).toEqual([0, 1, 2, 3, 4, 5, 5.8, 6]);
+    expect(intensityRows([], [], true, 12)).toHaveLength(26);
   });
   it("spreads the filter thresholds below it, then Max", () => {
     expect(intensityFilterOptions(10).map((o) => o.value)).toEqual(["0", "3", "5", "7", "9", "10"]);

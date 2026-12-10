@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { INTENSITY_MAX_RANGE, isIntensityStep, isPointsStep, INTENSITY_STEP } from "@/lib/intensity";
+import { INTENSITY_MAX_RANGE, isIntensityStep, isPointsStep } from "@/lib/intensity";
 import { cn } from "@/lib/utils";
 
 /** How long a value must rest before it is saved — arrow keys step freely until then */
@@ -22,7 +22,7 @@ export type IntensityStepInputProps = {
   className?: string;
 };
 
-// A number in 0.5 steps, saved once it rests for a moment, or on blur or Enter;
+// A number in tenths (the scale's 0.5 grid lifted 2026-12-09), saved once it rests for a moment, or on blur or Enter;
 // Escape puts the old value back. The key resets the field when the saved
 // value changes underneath it. The field never disables itself while saving,
 // so focus — and stepping with the arrow keys — carries on.
@@ -80,7 +80,7 @@ export function IntensityStepInput({ value, label, prefix, onCommit, max, allowN
         inputMode="decimal"
         min={allowNegative ? -INTENSITY_MAX_RANGE.max : 0}
         max={max}
-        step={allowNegative ? 0.1 : INTENSITY_STEP}
+        step={0.1}
         value={text}
         aria-label={label}
         aria-invalid={invalid || undefined}

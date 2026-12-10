@@ -46,6 +46,7 @@ export async function exportSpheres(): Promise<SpheresFile> {
           code: t.code, name: t.name, description: t.description,
           valueSelf: t.valueSelf, valueReceives: t.valueReceives, valueGives: t.valueGives,
           manBonus: t.manBonus, bothAllowed: t.bothAllowed, needsOthers: t.needsOthers,
+          anusPoints: t.anusPoints, includesSize: t.includesSize, frameSurcharge: t.frameSurcharge,
           boundary: t.boundary?.value ?? null,
         })),
         modifiers: s.modifiers.map((m) => ({

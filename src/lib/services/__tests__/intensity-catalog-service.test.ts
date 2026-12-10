@@ -142,13 +142,13 @@ describe("moving acts on the board (K1)", () => {
     expect(await cell(ids.scenario!, 4.5)).toEqual(["a", "d", "b", "c"]);
   });
 
-  it("refuses a name the target scenario already has, and a level above 9.5", async () => {
+  it("refuses a name the target scenario already has, and a level above the cap (9.8)", async () => {
     const third = (await prisma.intensityScenario.create({ data: { name: `${RUN} Third`, sortOrder: 97 } })).id;
     const twin = await createIntensityAct(third, `${RUN} d`, 1);
     await expect(moveIntensityActs([twin.id], { scenarioId: ids.scenario!, level: 1, beforeId: null })).rejects.toThrow(
       `already has “${RUN} d”`,
     );
-    await expect(moveIntensityActs([twin.id], { scenarioId: third, level: 10, beforeId: null })).rejects.toThrow("up to 9.5");
+    await expect(moveIntensityActs([twin.id], { scenarioId: third, level: 10, beforeId: null })).rejects.toThrow("up to 9.8");
   });
 });
 
@@ -181,7 +181,7 @@ describe("the top of the scale (2026-10-23)", () => {
 });
 
 describe("boundaries between levels (2026-10-23)", () => {
-  it("sit on a seam once, from 0.5 up to Max; title required; they block a lower Max", async () => {
+  it("sit on a seam once, from 0.1 up to Max in tenths, and move; title required; they block a lower Max", async () => {
     const max = await getIntensityMax();
     // A seam no real boundary of this tenant uses: the highest free half step
     const used = new Set((await prisma.intensityBoundary.findMany({ select: { value: true } })).map((b) => b.value));
@@ -192,9 +192,17 @@ describe("boundaries between levels (2026-10-23)", () => {
       expect(b).toMatchObject({ value: at, title: `${RUN} Shame`, description: null });
       expect((await getIntensityCatalog()).boundaries.map((x) => x.value)).toContain(at);
       await expect(createIntensityBoundary(at, `${RUN} again`)).rejects.toThrow(`There is a boundary at`);
-      await expect(createIntensityBoundary(0, `${RUN} zero`)).rejects.toThrow("from 0.5 up to");
-      await expect(createIntensityBoundary(max + 0.5, `${RUN} over`)).rejects.toThrow("from 0.5 up to");
-      await expect(createIntensityBoundary(2.3, `${RUN} off`)).rejects.toThrow("half steps");
+      await expect(createIntensityBoundary(0, `${RUN} zero`)).rejects.toThrow("from 0.1 up to");
+      await expect(createIntensityBoundary(max + 0.5, `${RUN} over`)).rejects.toThrow("from 0.1 up to");
+      await expect(createIntensityBoundary(2.35, `${RUN} off`)).rejects.toThrow("in tenths"); // tenths since 2026-12-09
+      // moving it (2026-12-09): to a free tenth and back; not onto another boundary
+      const moved = Math.round((at - 0.3) * 10) / 10;
+      if (!used.has(moved)) {
+        expect(await updateIntensityBoundary(b.id, { value: moved })).toMatchObject({ value: moved });
+        await updateIntensityBoundary(b.id, { value: at });
+      }
+      const other = [...used][0];
+      if (other !== undefined) await expect(updateIntensityBoundary(b.id, { value: other })).rejects.toThrow("There is a boundary at");
       await expect(createIntensityBoundary(at - 0.5 > 0 ? at - 0.5 : 0.5, "  ")).rejects.toThrow("Name is required");
 
       await updateIntensityBoundary(b.id, { description: "  Here she gives up shame  " });

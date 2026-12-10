@@ -5,7 +5,7 @@ import { stackRows, stepReach } from "@/lib/spheres-map";
 
 const step = (p: Partial<SpheresStep>): SpheresStep => ({
   id: "s", code: "D4", name: "Showing", description: null, sortOrder: 3, valueSelf: 2, valueReceives: null, valueGives: null,
-  manBonus: 0, bothAllowed: true, needsOthers: false, boundaryId: null, boundary: null, ...p,
+  manBonus: 0, bothAllowed: true, needsOthers: false, anusPoints: null, includesSize: false, frameSurcharge: 0, boundaryId: null, boundary: null, ...p,
 });
 type OptIn = { name: string; points: number; pointsGiver?: number | null };
 const mod = (p: Omit<Partial<SpheresModifier>, "options"> & { options: OptIn[] }): SpheresModifier => ({

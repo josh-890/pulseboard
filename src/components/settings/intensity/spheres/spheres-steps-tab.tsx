@@ -52,7 +52,7 @@ export function SpheresStepsTab({ strand, boundaries, max }: SpheresStepsTabProp
 
       <ul className="space-y-0.5" aria-label={`Steps of ${strand.name}`}>
         {strand.steps.map((st, i) => (
-          <SpheresStepRow key={st.id} step={st} index={i} count={strand.steps.length} max={max} boundaries={own} open={isOpen(st)}
+          <SpheresStepRow key={st.id} step={st} index={i} count={strand.steps.length} max={max} boundaries={own} frame={strand.sphere === "ABUSE"} open={isOpen(st)}
             onToggle={() => setOpenStep(isOpen(st) ? null : { id: st.id })}
             onPatch={(p, old, withUndo) => patch(st, p, old, withUndo)}
             onMove={(to) => run(() => moveStepAction(st.id, to))}

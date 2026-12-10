@@ -44,7 +44,7 @@ async function loadStrands(db: Db = prisma): Promise<ValueCatalogue> {
   const [rows, fillings, objects, scaleRow, sites, actions, siteActions, bonusRow] = await Promise.all([
     db.intensityStrand.findMany({
       include: {
-        steps: { select: { id: true, code: true, name: true, sortOrder: true, valueSelf: true, valueReceives: true, valueGives: true, manBonus: true } },
+        steps: { select: { id: true, code: true, name: true, sortOrder: true, valueSelf: true, valueReceives: true, valueGives: true, manBonus: true, anusPoints: true, includesSize: true } },
         modifiers: { include: { options: { select: { id: true, name: true, points: true, pointsGiver: true, pointsReceiver: true, pointsGiverMan: true } } } },
       },
     }),
@@ -116,7 +116,7 @@ export async function getSphereValues(sessionIds: string[], db: Db = prisma): Pr
         options: { select: { optionId: true } },
         fills: { select: { opening: true, manPosition: true, fillingId: true, objectId: true, contributionId: true } },
         contacts: { orderBy: { sortOrder: "asc" } },
-        abuseStep: { select: { valueSelf: true, valueReceives: true } },
+        abuseStep: { select: { valueSelf: true, valueReceives: true, anusPoints: true, frameSurcharge: true } },
       },
       orderBy: { createdAt: "asc" },
     }),
@@ -163,7 +163,7 @@ export async function getSphereValues(sessionIds: string[], db: Db = prisma): Pr
       const v = photoActValue(strand, {
         stepId: a.stepId, men: menPos, optionIds: a.options.map((o) => o.optionId), fills: a.fills, objectId: a.objectId,
         exposure: a.exposure, details: a.details, mouthDeep: a.mouthDeep,
-        abuse: abuseValue != null ? { value: abuseValue, dehumanising: a.dehumanising } : null,
+        abuse: abuseValue != null ? { value: abuseValue, dehumanising: a.dehumanising, anusPoints: a.abuseStep?.anusPoints ?? null, surcharge: a.abuseStep?.frameSurcharge ?? 0 } : null,
         contacts: a.contacts.map(contactLikeOf), inTurn: a.inTurn,
       }, {
         role: p.role,

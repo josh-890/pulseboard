@@ -68,7 +68,8 @@ const refKey = (p: PersonRef) => ("woman" in p ? `w:${p.woman}` : `m:${p.man}`);
 const tableValue = (rows: [number, number][], n: number) => rows.filter(([at]) => n >= at).reduce((best, [, v]) => Math.max(best, v), 0);
 
 /** What the contacts add for this woman: her sites (strongest each), what she does to others, the connections */
-export function contactValue(contacts: ContactLike[], woman: string, cat: ContactCatalog, inTurn: number | null = null): { points: number; parts: string[] } {
+/** opts.noLoad: the step already is the size — what fills an opening brings no load (Stretch limit, Beyond limit) */
+export function contactValue(contacts: ContactLike[], woman: string, cat: ContactCatalog, inTurn: number | null = null, opts: { noLoad?: boolean } = {}): { points: number; parts: string[] } {
   const parts: string[] = [];
   let points = 0;
   const label = (c: ContactLike) => {
@@ -91,7 +92,7 @@ export function contactValue(contacts: ContactLike[], woman: string, cat: Contac
       if (o && o.points) { score += o.points; bits.push(`${o.name} ${sgn(o.points)}`); }
     }
     const opening = cat.sites.get(c.siteId)?.opening ?? null;
-    if (cat.actions.get(c.actionId)?.fills && c.objectId && opening) {
+    if (!opts.noLoad && cat.actions.get(c.actionId)?.fills && c.objectId && opening) {
       const l = cat.objectLoad(c.objectId, opening);
       if (l.points) { score += l.points; bits.push(`${l.label} ${sgn(l.points)}`); }
     }

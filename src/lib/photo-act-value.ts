@@ -23,6 +23,10 @@ export type ValueStep = {
   valueReceives: number | null;
   valueGives: number | null;
   manBonus: number;
+  /** The anal premium at this step: added when a sentence touches her anus (2026-12-09) */
+  anusPoints?: number | null;
+  /** The step already is the size: the load of what fills an opening does not count */
+  includesSize?: boolean;
 };
 export type ValueOption = {
   id: string;
@@ -70,7 +74,7 @@ export type ValueAct = {
   exposure: number | null;
   details: number | null;
   /** The Abuse frame: its step's value for her role (receives, or herself when self-inflicted) */
-  abuse: { value: number; dehumanising: boolean } | null;
+  abuse: { value: number; dehumanising: boolean; /** the frame step's anal premium */ anusPoints?: number | null; /** added on top of the act (2026-12-10) */ surcharge?: number } | null;
   mouthDeep: boolean;
   /** The sentences — who · action · where · with what (strands with usesContacts) */
   contacts?: ContactLike[];
@@ -136,6 +140,11 @@ function modifierParts(strand: ValueStrand, step: ValueStep | null, chosen: Set<
     if (bestPts) out.push({ name: best.name, points: bestPts });
   }
   return out;
+}
+
+/** A sentence of the act at her anus — any action, by anyone (her own included) */
+function touchesHerAnus(act: ValueAct, woman: string, ctx: ValueContext): boolean {
+  return (act.contacts ?? []).some((c) => "woman" in c.target && c.target.woman === woman && ctx.contacts?.sites.get(c.siteId)?.opening === "ANUS");
 }
 
 export function photoActValue(
@@ -204,15 +213,18 @@ export function photoActValue(
       lv = base;
       parts.push(`${step.code} ${step.name}${who.role !== "SELF" ? " " + who.role.toLowerCase() : ""} ${fmt(base)}`);
       if (who.role !== "SELF" && hasMen && step.manBonus) { lv += step.manBonus; parts.push(`man ${sgn(step.manBonus)}`); }
-      if (who.role !== "SELF") { const sev = severalPoints(who.counterRole); if (sev) { lv += sev; parts.push(`several (${who.counterRole}) ${sgn(sev)}`); } }
+      // A strand that reads sentences counts "several" by the partners on her sites (the connection bonus) — never twice
+      if (who.role !== "SELF" && !strand.usesContacts) { const sev = severalPoints(who.counterRole); if (sev) { lv += sev; parts.push(`several (${who.counterRole}) ${sgn(sev)}`); } }
     }
   }
 
   // the sentences (2026-12-09): her sites, what she does to others, the connections
   if (strand.usesContacts && ctx.contacts && who.contributionId) {
-    const cv = contactValue(act.contacts ?? [], who.contributionId, ctx.contacts, act.inTurn ?? null);
+    const cv = contactValue(act.contacts ?? [], who.contributionId, ctx.contacts, act.inTurn ?? null, { noLoad: step?.includesSize === true });
     lv += cv.points;
     parts.push(...cv.parts);
+    // the anal premium of the step: high where the anus in the picture is a step of its own, 0 where it is shown anyway
+    if (step?.anusPoints && who.role !== "GIVES" && touchesHerAnus(act, who.contributionId, ctx)) { lv += step.anusPoints; parts.push(`anus at ${step.code} ${sgn(step.anusPoints)}`); }
   }
 
   const chosen = new Set([...act.optionIds, ...(who.optionIds ?? [])]);
@@ -244,9 +256,14 @@ export function photoActValue(
 
   let value = Math.max(0, Math.min(ctx.cap, lv));
   if (act.abuse) {
-    const av = Math.min(ctx.cap, act.abuse.value + (act.abuse.dehumanising ? 0.5 : 0));
-    parts.push(`abuse frame ${fmt(av)}`);
-    value = Math.max(value, av); // the treatment sets the value, the highest counts
+    const anal = act.abuse.anusPoints && who.contributionId && touchesHerAnus(act, who.contributionId, ctx) ? act.abuse.anusPoints : 0;
+    const av = Math.min(ctx.cap, act.abuse.value + (act.abuse.dehumanising ? 0.5 : 0) + anal);
+    parts.push(`abuse frame ${fmt(av)}${anal ? ` (anus ${sgn(anal)})` : ""}`);
+    // the frame as a surcharge (2026-12-10): it lifts the act to its level AND adds on top of the act — the higher counts
+    const z = act.abuse.surcharge ?? 0;
+    const onTop = z ? Math.min(ctx.cap, Math.max(0, lv) + z) : 0;
+    if (z && onTop > av) parts.push(`frame surcharge ${sgn(z)}`);
+    value = Math.max(value, av, onTop);
   }
   // catalogue values go in tenths (2026-12-07): round off what adding them leaves (0.1 + 0.2)
   return { value: Math.round(value * 10) / 10, parts, valid };

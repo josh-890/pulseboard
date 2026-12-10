@@ -14,6 +14,10 @@ export type FileStep = {
   code: string; name: string; description: string | null;
   valueSelf: number | null; valueReceives: number | null; valueGives: number | null;
   manBonus: number; bothAllowed: boolean; needsOthers: boolean;
+  /** The anal premium at the step and "the step already is the size" (2026-12-09); absent in older files → none */
+  anusPoints: number | null; includesSize: boolean;
+  /** On an abuse step: added on top of the act (2026-12-10); absent in older files → 0 */
+  frameSurcharge: number;
   /** The value of the sphere boundary it starts */
   boundary: number | null;
 };
@@ -155,6 +159,8 @@ export function parseSpheresFile(raw: unknown): SpheresFile {
           code: str(s, "code", ws), name: str(s, "name", ws), description: optStr(s, "description"),
           valueSelf: optNum(s, "valueSelf", ws), valueReceives: optNum(s, "valueReceives", ws), valueGives: optNum(s, "valueGives", ws),
           manBonus: s.manBonus == null ? 0 : num(s, "manBonus", ws), bothAllowed: s.bothAllowed !== false, needsOthers: bool(s, "needsOthers"),
+          anusPoints: optNum(s, "anusPoints", ws), includesSize: bool(s, "includesSize"),
+          frameSurcharge: s.frameSurcharge == null ? 0 : num(s, "frameSurcharge", ws),
           boundary: optNum(s, "boundary", ws),
         };
       });

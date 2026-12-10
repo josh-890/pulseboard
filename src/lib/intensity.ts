@@ -6,8 +6,10 @@
 // extras, never above the cap — unless Max is among them, which sets Max.
 //
 // Max is the top of the scale, set per tenant (a whole number, 10 unless
-// changed, 2026-10-23); the cap is half a step below it. Values are computed
+// changed, 2026-10-23); the cap is 0.2 below it (9.8 — was half a step, 2026-12-09). Values are computed
 // on read, so a new Max re-rates everything at once — no act's level changes.
+// The scale's levels and boundaries go in tenths since 2026-12-09 — the 0.5 grid was only set by eye;
+// INTENSITY_STEP stays the spacing of the rows a board or wall draws.
 
 export const INTENSITY_STEP = 0.5;
 /** The top of the scale until a tenant sets its own */
@@ -15,9 +17,12 @@ export const DEFAULT_INTENSITY_MAX = 10;
 /** Max as a whole number within these bounds */
 export const INTENSITY_MAX_RANGE = { min: 3, max: 20 } as const;
 
-/** Where level + extras stop: half a step below Max */
+/** How far below Max the cap sits (2026-12-09: 0.2 — was half a step) */
+export const INTENSITY_CAP_GAP = 0.2;
+
+/** Where level + extras stop: just below Max */
 export function intensityCap(max: number): number {
-  return max - INTENSITY_STEP;
+  return Math.round((max - INTENSITY_CAP_GAP) * 10) / 10;
 }
 
 export type IntensityExtraRef = {
@@ -47,9 +52,9 @@ export type ActExtraOverride = {
   mode: "ADD" | "DROP";
 };
 
-/** True for a value in 0.5 steps, 0 or more */
+/** True for a value on the scale: 0 or more, in tenths (2026-12-09 — 0.5 steps before) */
 export function isIntensityStep(value: number): boolean {
-  return Number.isFinite(value) && value >= 0 && Number.isInteger(value / INTENSITY_STEP);
+  return Number.isFinite(value) && value >= 0 && Math.abs(Math.round(value * 10) - value * 10) < 1e-9;
 }
 
 /**

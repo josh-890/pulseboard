@@ -222,6 +222,9 @@ export async function exportCatalogWorkbook(): Promise<Buffer> {
   const described = new Map(snap.scale.map((s) => [s.value, s]));
   const values: number[] = [];
   for (let v = 0; v <= snap.max; v += INTENSITY_STEP) values.push(v);
+  // a described level off the half steps (tenths since 2026-12-09) gets its own row
+  for (const s of snap.scale) if (!values.includes(s.value)) values.push(s.value);
+  values.sort((a, b) => a - b);
   sheet(
     SHEETS.scale,
     COLUMNS.scale,

@@ -21,6 +21,12 @@ export type SpheresStep = {
   manBonus: number;
   bothAllowed: boolean;
   needsOthers: boolean;
+  /** The anal premium at this step; null = none (2026-12-09) */
+  anusPoints: number | null;
+  /** The step already is the size: no load for what fills an opening */
+  includesSize: boolean;
+  /** On an abuse step: added on top of the act (2026-12-10) */
+  frameSurcharge: number;
   boundaryId: string | null;
   boundary: { value: number; title: string } | null;
 };
@@ -180,6 +186,9 @@ export async function getSpheresCatalog(): Promise<SpheresCatalog> {
         manBonus: t.manBonus,
         bothAllowed: t.bothAllowed,
         needsOthers: t.needsOthers,
+        anusPoints: t.anusPoints,
+        includesSize: t.includesSize,
+        frameSurcharge: t.frameSurcharge,
         boundaryId: t.boundaryId,
         boundary: t.boundary,
       })),

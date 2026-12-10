@@ -100,7 +100,7 @@ export async function createIntensityBoundaryAction(
   });
   return { ...result, id };
 }
-export async function updateIntensityBoundaryAction(id: string, data: { title?: string; description?: string | null }) {
+export async function updateIntensityBoundaryAction(id: string, data: { title?: string; description?: string | null; value?: number }) {
   return run(() => updateIntensityBoundary(id, data));
 }
 export async function deleteIntensityBoundaryAction(id: string) {

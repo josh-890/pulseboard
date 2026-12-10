@@ -224,7 +224,7 @@ function cleanName(name: string): string {
 }
 
 function checkStep(value: number, what: string) {
-  if (!isIntensityStep(value)) throw new Error(`${what} must be 0 or more, in steps of 0.5.`);
+  if (!isIntensityStep(value)) throw new Error(`${what} must be 0 or more, in tenths.`);
 }
 
 /** An extra's points: tenths (since 2026-12-07), below zero too (a circumstance that makes it easier) */
@@ -278,13 +278,13 @@ export async function updateIntensityScaleStep(value: number, data: { title?: st
 
 /**
  * A boundary between two levels (2026-10-23): a named line on the seam just
- * below `value` — "at 4.5" lies between 4 and 4.5. One per seam, above 0 and up
- * to Max (a boundary at Max is the step into Max).
+ * below `value` — "at 4.5" lies between 4.4 and 4.5. One per seam, above 0 and up
+ * to Max (a boundary at Max is the step into Max). Tenths since 2026-12-09.
  */
 export async function createIntensityBoundary(value: number, title: string, description?: string | null) {
   const max = await getIntensityMax();
   if (!isIntensityStep(value) || value <= 0 || value > max) {
-    throw new Error(`A boundary lies on a seam from 0.5 up to ${max}, in half steps.`);
+    throw new Error(`A boundary lies on a seam from 0.1 up to ${max}, in tenths.`);
   }
   const name = cleanName(title);
   const taken = await prisma.intensityBoundary.findUnique({ where: { value }, select: { title: true } });
@@ -294,11 +294,20 @@ export async function createIntensityBoundary(value: number, title: string, desc
   });
 }
 
-/** Only the given field changes; an empty description clears it */
-export async function updateIntensityBoundary(id: string, data: { title?: string; description?: string | null }) {
+/** Only the given field changes; an empty description clears it; a new value moves the boundary (2026-12-09) */
+export async function updateIntensityBoundary(id: string, data: { title?: string; description?: string | null; value?: number }) {
+  if (data.value !== undefined) {
+    const max = await getIntensityMax();
+    if (!isIntensityStep(data.value) || data.value <= 0 || data.value > max) {
+      throw new Error(`A boundary lies on a seam from 0.1 up to ${max}, in tenths.`);
+    }
+    const taken = await prisma.intensityBoundary.findUnique({ where: { value: data.value }, select: { id: true, title: true } });
+    if (taken && taken.id !== id) throw new Error(`There is a boundary at ${formatIntensity(data.value)} already — “${taken.title}”.`);
+  }
   return prisma.intensityBoundary.update({
     where: { id },
     data: {
+      ...(data.value !== undefined && { value: data.value }),
       ...(data.title !== undefined && { title: cleanName(data.title) }),
       ...(data.description !== undefined && { description: data.description?.trim() || null }),
     },

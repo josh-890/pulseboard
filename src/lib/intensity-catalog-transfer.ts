@@ -273,7 +273,7 @@ export function planCatalogImport(
       problem(
         SHEETS.scale,
         r.row,
-        `A value on the scale is 0 to ${max} in steps of 0.5.`,
+        `A value on the scale is 0 to ${max} in tenths.`,
       );
       continue;
     }
@@ -338,7 +338,7 @@ export function planCatalogImport(
       problem(
         SHEETS.boundaries,
         r.row,
-        `A boundary lies on a seam from 0.5 up to ${max}, in half steps.`,
+        `A boundary lies on a seam from 0.1 up to ${max}, in tenths.`,
       );
       continue;
     }
@@ -483,7 +483,7 @@ export function planCatalogImport(
       problem(
         SHEETS.acts,
         r.row,
-        "The level must be 0 or more, in steps of 0.5.",
+        "The level must be 0 or more, in tenths.",
       );
       continue;
     }

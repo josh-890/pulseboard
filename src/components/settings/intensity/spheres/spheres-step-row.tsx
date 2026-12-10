@@ -14,6 +14,8 @@ export type SpheresStepRowProps = {
   count: number;
   max: number;
   boundaries: SpheresCatalog["boundaries"];
+  /** An abuse strand's step: a frame, with its surcharge (2026-12-10) */
+  frame?: boolean;
   open: boolean;
   onToggle: () => void;
   onPatch: (p: StepPatch, old: StepPatch, withUndo?: boolean) => Promise<unknown>;
@@ -35,12 +37,15 @@ const fmt = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
 // A step of the strand (accordion 2026-12-08): closed, one line — code, name, its description in grey, the three
 // values as heat pills and chips for what is set (+man, both, needs others, the boundary it starts); open, every
 // field to edit, ↑↓ and delete.
-export function SpheresStepRow({ step: st, index, count, max, boundaries, open, onToggle, onPatch, onMove, onDelete }: SpheresStepRowProps) {
+export function SpheresStepRow({ step: st, index, count, max, boundaries, frame = false, open, onToggle, onPatch, onMove, onDelete }: SpheresStepRowProps) {
   const bodyId = `step-body-${st.id}`;
   const chips = [
     ...(st.manBonus ? [`+man ${fmt(st.manBonus)}`] : []),
     ...(st.valueReceives != null && st.valueGives != null && st.bothAllowed ? ["both"] : []),
     ...(st.needsOthers ? ["needs others"] : []),
+    ...(st.anusPoints ? [`anus ${st.anusPoints > 0 ? "+" : ""}${fmt(st.anusPoints)}`] : []),
+    ...(st.includesSize ? ["is the size"] : []),
+    ...(frame && st.frameSurcharge ? [`on top +${fmt(st.frameSurcharge)}`] : []),
   ];
   return (
     <li className={cn("rounded-md transition-colors duration-150", open ? "bg-muted/25 ring-1 ring-primary/30" : "hover:bg-muted/20")} data-testid={`step-${st.code}`}>
@@ -86,6 +91,21 @@ export function SpheresStepRow({ step: st, index, count, max, boundaries, open, 
               <span className="text-muted-foreground">Man</span>
               <SpheresValueInput value={st.manBonus} label={`Man surcharge of ${st.code}`} allowNegative prefix="+" onCommit={(v) => onPatch({ manBonus: v ?? 0 }, { manBonus: st.manBonus })} className="w-14" />
             </label>
+            <label className="flex items-center gap-1" title="Added for her when a sentence of the act touches her anus — high where the anus in the picture is a step of its own, empty where the whole region is shown anyway. On an abuse step: added to the frame.">
+              <span className="text-muted-foreground">Anus</span>
+              <SpheresValueInput value={st.anusPoints} label={`Anal premium of ${st.code}`} allowNull allowNegative prefix="+" onCommit={(v) => onPatch({ anusPoints: v }, { anusPoints: st.anusPoints })} className="w-14" />
+            </label>
+            <label className="flex items-center gap-1.5" title="The step already is the size (a fist, something very large): what fills an opening brings no load of its own">
+              <input type="checkbox" checked={st.includesSize} aria-label={`${st.code} already is the size`} className="h-3.5 w-3.5 accent-primary"
+                onChange={(e) => onPatch({ includesSize: e.target.checked }, { includesSize: st.includesSize }).catch(() => {})} />
+              Is the size
+            </label>
+            {frame && (
+              <label className="flex items-center gap-1" title="The frame lifts the act to this step's value — and adds this on top of the act; the higher counts. 0: the frame only lifts.">
+                <span className="text-muted-foreground">On top</span>
+                <SpheresValueInput value={st.frameSurcharge} label={`Frame surcharge of ${st.code}`} prefix="+" onCommit={(v) => onPatch({ frameSurcharge: v ?? 0 }, { frameSurcharge: st.frameSurcharge })} className="w-14" />
+              </label>
+            )}
           </div>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             {st.valueReceives != null && st.valueGives != null ? (

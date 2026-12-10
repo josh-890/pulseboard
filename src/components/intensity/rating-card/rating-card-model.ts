@@ -358,7 +358,7 @@ export function previewValues(cat: SpheresCatalog, s: CardState, ctx: PreviewCon
       stepId: strand.kind === "OPENINGS" ? null : s.stepId, men: s.men, optionIds: s.options, fills: s.fills, objectId: s.objectId ?? null,
       contacts: (s.contacts ?? []).map(contactLike), inTurn: s.inTurn ?? null,
       exposure: s.exposure, details: s.details, mouthDeep: s.mouthDeep,
-      abuse: abuseValue != null ? { value: abuseValue, dehumanising: s.dehumanising } : null,
+      abuse: abuseValue != null ? { value: abuseValue, dehumanising: s.dehumanising, anusPoints: abuse?.anusPoints ?? null, surcharge: abuse?.frameSurcharge ?? 0 } : null,
     }, {
       role, contributionId: c, placeStepId: s.places[c] ?? null, optionIds: s.personOptions[c] ?? [],
       counterRole: counterRoleOf(role, s.men.length, others),

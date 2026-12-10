@@ -120,6 +120,9 @@ export type StepPatch = Partial<{
   manBonus: number;
   bothAllowed: boolean;
   needsOthers: boolean;
+  anusPoints: number | null;
+  includesSize: boolean;
+  frameSurcharge: number;
   boundaryId: string | null;
 }>;
 
@@ -147,6 +150,7 @@ export async function createStep(strandId: string, input: { code: string; name: 
 }
 
 export async function updateStep(id: string, patch: StepPatch): Promise<EditResult> {
+  if (patch.frameSurcharge !== undefined && !(Number.isFinite(patch.frameSurcharge) && patch.frameSurcharge >= 0 && patch.frameSurcharge <= 5 && Math.abs(patch.frameSurcharge * 10 - Math.round(patch.frameSurcharge * 10)) < 1e-9)) throw new Error("A frame surcharge goes from 0 to 5 in steps of 0.1");
   return withImpact(async (tx) => {
     await tx.intensityStep.update({
       where: { id },

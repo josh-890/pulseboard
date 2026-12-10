@@ -8,9 +8,10 @@ import {
   deleteIntensityBoundaryAction,
   updateIntensityBoundaryAction,
 } from "@/lib/actions/intensity-catalog-actions";
-import { formatIntensity, INTENSITY_STEP } from "@/lib/intensity";
+import { formatIntensity } from "@/lib/intensity";
 import type { IntensityCatalog } from "@/lib/services/intensity-catalog-service";
 import { IntensityPanelShell } from "./intensity-panel-shell";
+import { IntensityStepInput } from "./intensity-step-input";
 import { useCatalogCall } from "./use-catalog-call";
 
 export type IntensityBoundaryPanelProps = {
@@ -20,6 +21,8 @@ export type IntensityBoundaryPanelProps = {
   onClose: () => void;
   onStep: (step: 1 | -1) => void;
   canStep: { prev: boolean; next: boolean };
+  /** The top of the scale — a boundary moves up to it */
+  max: number;
   className?: string;
 };
 
@@ -33,11 +36,12 @@ export function IntensityBoundaryPanel({
   onClose,
   onStep,
   canStep,
+  max,
   className,
 }: IntensityBoundaryPanelProps) {
   const { call, run } = useCatalogCall();
   const at = formatIntensity(boundary.value);
-  const from = formatIntensity(below ?? boundary.value - INTENSITY_STEP);
+  const from = formatIntensity(below ?? Math.max(0, Math.round((boundary.value - 0.1) * 10) / 10));
 
   function remove() {
     const { value, title, description } = boundary;
@@ -76,6 +80,19 @@ export function IntensityBoundaryPanel({
       <p className="text-muted-foreground text-xs">
         Between {from} and {at} — crossed on the way into {at}.
       </p>
+
+      <div className="space-y-1">
+        <span className={LABEL}>At (tenths — moves the boundary)</span>
+        <IntensityStepInput
+          value={boundary.value}
+          label={`Value of boundary ${boundary.title}`}
+          max={max}
+          onCommit={async (value) => {
+            if (value > 0 && value !== boundary.value) await call(() => updateIntensityBoundaryAction(boundary.id, { value }));
+          }}
+          className="w-24"
+        />
+      </div>
 
       <div className="space-y-1">
         <span className={LABEL}>What is crossed or given up here</span>

@@ -39,7 +39,7 @@ describe("actletBonus", () => {
 
   it("feeds the level; extras, the cap and 0 apply after it", () => {
     expect(actValue(5 + actletBonus(["wide"], [], points), [], 10)).toBe(6);
-    expect(actValue(9.5 + actletBonus(["wide"], [], points), [], 10)).toBe(9.5);
+    expect(actValue(9.5 + actletBonus(["wide"], [], points), [], 10)).toBe(9.8); // the cap, 9.8 since 2026-12-09
     expect(actValue(0 + actletBonus(["hinted"], [], points), [], 10)).toBe(0);
   });
 });

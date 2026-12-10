@@ -276,15 +276,15 @@ describe("planCatalogImport", () => {
     const row = (name: string) => f.acts.find((a) => a.name === name)!.row;
     expect(problems).toEqual(
       expect.arrayContaining([
-        `${SHEETS.acts}:${row("Topless")} The level must be 0 or more, in steps of 0.5.`,
-        `${SHEETS.acts}:${row("Full nude")} The level goes up to 9.5 — only Max reaches 10.`,
+        `${SHEETS.acts}:${row("Topless")} The level must be 0 or more, in tenths.`,
+        `${SHEETS.acts}:${row("Full nude")} The level goes up to 9.8 — only Max reaches 10.`,
         `${SHEETS.acts}:60 Unknown id nope — it belongs to no entry here; clear it to add the row as new.`,
         `${SHEETS.acts}:61 No scenario is called “Trio”.`,
         `${SHEETS.acts}:62 Two acts called “Kiss” in Duo.`,
         expect.stringContaining(
           "An extra in a group counts where its group does",
         ),
-        `${SHEETS.boundaries}:${f.boundaries[0]!.row} A boundary lies on a seam from 0.5 up to 10, in half steps.`,
+        `${SHEETS.boundaries}:${f.boundaries[0]!.row} A boundary lies on a seam from 0.1 up to 10, in tenths.`,
       ]),
     );
   });
@@ -303,7 +303,7 @@ describe("planCatalogImport", () => {
     expect(
       planCatalogImport(busy, f).problems.map((p) => p.message),
     ).toContainEqual(
-      "Topless (Solo) stays (in use) at 6, above 4.5 — Max cannot become 5.",
+      "Topless (Solo) stays (in use) at 6, above 4.8 — Max cannot become 5.",
     );
   });
 

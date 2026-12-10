@@ -2014,7 +2014,7 @@ model ContributionRoleDefinition {
 /// What an intensity value means — the first column of the catalog
 model IntensityScaleStep {
   id          String   @id @default(cuid())
-  /// 0 to the tenant's Max (Setting intensity-max) in 0.5 steps; the top value is Max
+  /// 0 to the tenant's Max (Setting intensity-max) in tenths (0.5 steps until 2026-12-09); the top value is Max
   value       Float    @unique
   title       String?
   description String?
@@ -2022,10 +2022,10 @@ model IntensityScaleStep {
 }
 
 /// A boundary between two levels — a line a person crosses, or gives up (2026-10-23).
-/// It sits on the seam just below `value`: "at 4.5" lies between 4 and 4.5.
+/// It sits on the seam just below `value`: "at 4.5" lies between 4.4 and 4.5 (tenths since 2026-12-09).
 model IntensityBoundary {
   id          String   @id @default(cuid())
-  /// The value crossed, in 0.5 steps, above 0 and up to the tenant's Max
+  /// The value crossed, in tenths (0.5 steps until 2026-12-09), above 0 and up to the tenant's Max
   value       Float    @unique
   title       String
   description String?
@@ -2591,6 +2591,14 @@ model IntensityStep {
   bothAllowed   Boolean                  @default(true)
   /// Only with another person (Kissing)
   needsOthers   Boolean                  @default(false)
+  /// The anal premium at this step (2026-12-09): added when a sentence of the act touches her anus — high where the
+  /// anus in the picture is a step of its own, 0 where the whole region is shown anyway; on an abuse step, added to the frame
+  anusPoints    Float?
+  /// The step already is the size (Stretch limit, Beyond limit): the load of what fills an opening does not count
+  includesSize  Boolean                  @default(false)
+  /// On an abuse step (2026-12-10): the frame lifts the act to the step's value AND adds this on top of the act —
+  /// value = max(frame, act + surcharge); 0 = the frame only floors
+  frameSurcharge Float                   @default(0)
   boundaryId    String?
   boundary      IntensitySphereBoundary? @relation(fields: [boundaryId], references: [id], onDelete: SetNull)
   presets       IntensityPreset[]

@@ -242,6 +242,7 @@ export function IntensityCatalogEditor({
       onClose={selection.close}
       onStep={step}
       canStep={canStep}
+      max={max}
     />
   ) : null;
   const panelTitle =

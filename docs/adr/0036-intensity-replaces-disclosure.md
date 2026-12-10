@@ -766,3 +766,34 @@ insertion's burden).** Grilled against a load-index table the user found (diamet
   - reference photos of an object.
 
 The data step is `scripts/intensity-objects.ts`. Its dry run rolls back and lists every value that moves.
+
+## Amendment 2026-12-09/10 — scene calibration
+
+A research pass mapped about 190 scenes of nude photography and the adult industry into the spheres catalogue and
+compared each with a target level read from the scale's meanings. An optimiser then tuned the catalogue in tenths
+against those targets, checked against blind best guesses and a logic check: a scene that contains another must not
+be lower. Decisions:
+
+- **Boundaries name a strain, not an act.** A boundary describes what is crossed or given up, never an act. "B7 names
+  anal sex" is no target; slaps and breath play cross Pain (8), not Integrity (8.5). Integrity stays at 8.5.
+- **The 0.5 grid is lifted.** Scale levels and boundaries take tenths; the grid was only set by eye. One ladder
+  stays: global and sphere boundaries move together.
+- **The cap is Max − 0.2** (9.8), not half a step.
+- **The anal premium lives on the step** (`IntensityStep.anusPoints`). In the low Display steps the anus in the
+  picture is a premium of its own; in the high ones none unless the anus is the focus (Anal focus); in Use, Sexual and
+  Abuse it stays. The site points at the anus go to 0; the overlapping Region/Target Anus options keep only a small
+  rest.
+- **A step can already be the size** (`includesSize`): Stretch limit and Beyond limit take no object load.
+- **The abuse frame is also a surcharge** (`IntensityStep.frameSurcharge`): value = max(frame, act + surcharge).
+  Tied-up sex lies above sex; a tied-up pose alone stays at the frame.
+- **Control is a ladder by strain:** C0 Restrained (freedom of movement given up, play) · C1 Forced reaction · C2 No
+  stop. Each has a value for "self" too. Playful tickling is no Control at all.
+- **New factors:** Finish option *Passed on* (cum swap), Penetration option *In a group* (an orgy), the insert extra
+  *Gagging / sloppy* (the body's reflex overridden; she leads — when he leads it is the B1 frame).
+- **Presentation may cross a boundary.** An extreme exposure at Maximal × XXL — she opens herself — sits with the
+  first penetrations (6); posing without hands stays below Interpersonal (4.5); held wide open stays at or below
+  Dilation (7).
+
+The data step is a dry-run script that writes the decided catalogue on dev and reports every value that moves; it is
+applied only on the user's go.
+

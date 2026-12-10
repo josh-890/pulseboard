@@ -8,7 +8,7 @@ import { DEFAULT_OBJECT_SCALE } from "@/lib/intensity-objects";
 const pen: SpheresStrand = {
   id: "pen", sphere: "SEXUAL", name: "Penetration", hint: null, kind: "OPENINGS", matrix: null, matrixDefault: { exposure: 1, details: 3 }, exposureAnchors: null,
   limits: { minWomen: 1, maxWomen: null, minMen: null, minOthers: 1 }, objectPicker: false, anusPoints: 1.5, usesContacts: true,
-  steps: [{ id: "pe", code: "Pe", name: "Penetration", description: null, sortOrder: 0, valueSelf: null, valueReceives: 5.5, valueGives: 4.5, manBonus: 0, bothAllowed: false, needsOthers: true, boundaryId: null, boundary: null }],
+  steps: [{ id: "pe", code: "Pe", name: "Penetration", description: null, sortOrder: 0, valueSelf: null, valueReceives: 5.5, valueGives: 4.5, manBonus: 0, bothAllowed: false, needsOthers: true, anusPoints: null, includesSize: false, frameSurcharge: 0, boundaryId: null, boundary: null }],
   modifiers: [],
 };
 const cat = {
