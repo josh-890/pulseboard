@@ -1,0 +1,80 @@
+// The rating card's summary (2026-12-10): every setting of an act in a few lines — what is chosen, never the choices
+// left out — so the whole rating can be read at a glance. Each line names the card zone where it is changed. Pure.
+import { DETAILS_SIZES, EXPOSURE_GRADES } from "@/lib/intensity-presentation";
+import type { SpheresCatalog } from "@/lib/services/intensity-spheres-catalog-service";
+import { describeContact, sideOf, sphereName, strandById, type CardState } from "./rating-card-model";
+
+export type SummaryZone = "who" | "base" | "modifiers" | "woman" | "frame";
+export type SummaryRow = { key: string; zone: SummaryZone; label: string; text: string };
+
+const ROLE: Record<string, string> = { SELF: "herself", RECEIVES: "receives", GIVES: "gives", BOTH: "both" };
+const fmt = (v: number) => { const r = Math.round(v * 10) / 10; return Number.isInteger(r) ? String(r) : r.toFixed(1); };
+
+export function summaryRows(cat: SpheresCatalog, s: CardState, labelOf: (contributionId: string) => string): SummaryRow[] {
+  const strand = strandById(cat, s.strandId);
+  if (!strand) return [];
+  const rows: SummaryRow[] = [];
+  const optionName = (id: string) => {
+    for (const m of strand.modifiers) { const o = m.options.find((x) => x.id === id); if (o) return o.name === m.name ? m.name : `${m.name}: ${o.name}`; }
+    return null;
+  };
+
+  const who = s.women.map((c) => `${labelOf(c)} ${ROLE[sideOf(cat, s, c)] ?? ""}`.trim());
+  rows.push({ key: "who", zone: "who", label: "Who", text: [...who, ...s.men.map((m) => `M${m}`)].join(" · ") || "—" });
+
+  const step = strand.steps.find((x) => x.id === s.stepId);
+  rows.push({ key: "act", zone: "base", label: "Act", text: `${sphereName(strand.sphere)} · ${strand.name}${step && strand.kind !== "OPENINGS" ? ` · ${step.code} ${step.name}` : ""}` });
+
+  const options = s.options.map(optionName).filter((x): x is string => !!x);
+  if (options.length) rows.push({ key: "options", zone: "modifiers", label: "Options", text: options.join(" · ") });
+
+  for (const c of s.women) {
+    const own = (s.personOptions[c] ?? []).map(optionName).filter((x): x is string => !!x);
+    const place = s.places[c] ? strand.steps.find((x) => x.id === s.places[c])?.name : null;
+    if (own.length || place) rows.push({ key: `woman-${c}`, zone: "woman", label: labelOf(c), text: [place, ...own].filter(Boolean).join(" · ") });
+  }
+
+  if (strand.matrix) {
+    const e = s.exposure ?? strand.matrixDefault.exposure, d = s.details ?? strand.matrixDefault.details;
+    const isDefault = s.exposure == null && s.details == null;
+    rows.push({ key: "presentation", zone: "modifiers", label: "Presentation", text: `${EXPOSURE_GRADES[e] ?? e} × ${DETAILS_SIZES[d] ?? d}${isDefault ? " (default)" : ""}` });
+  }
+
+  if (s.objectId) rows.push({ key: "object", zone: "modifiers", label: "Object", text: cat.objects.find((o) => o.id === s.objectId)?.name ?? "object" });
+  if (!strand.usesContacts && s.fills.length) {
+    const what = (f: CardState["fills"][number]) => (f.manPosition != null ? `M${f.manPosition}` : f.objectId ? (cat.objects.find((o) => o.id === f.objectId)?.name ?? "object") : cat.fillings.find((x) => x.id === f.fillingId)?.name ?? "—");
+    rows.push({ key: "fills", zone: "modifiers", label: "Filled", text: s.fills.map((f) => `${f.opening.toLowerCase()} ${what(f)}`).join(" · ") });
+  }
+
+  (s.contacts ?? []).forEach((c, i) => rows.push({ key: `sentence-${i}`, zone: "modifiers", label: i === 0 ? "Sentences" : "", text: describeContact(cat, c, labelOf) }));
+  if (s.inTurn) rows.push({ key: "inTurn", zone: "modifiers", label: "In turn", text: `${s.inTurn} one after another` });
+
+  if (s.abuseOn) {
+    const frame = cat.strands.filter((x) => x.sphere === "ABUSE").flatMap((x) => x.steps.map((t) => ({ strand: x, step: t }))).find((x) => x.step.id === s.abuseStepId);
+    rows.push({
+      key: "frame", zone: "frame", label: "Frame",
+      text: frame ? `${frame.strand.name} · ${frame.step.name}${s.dehumanising ? " · dehumanising" : ""}${frame.step.frameSurcharge ? ` · on top +${fmt(frame.step.frameSurcharge)}` : ""}` : "on — no step chosen",
+    });
+  }
+  return rows;
+}
+
+/** The rows whose text differs from the saved act — a row that appeared or went counts too */
+export function changedRows(now: SummaryRow[], saved: SummaryRow[] | null): Set<string> {
+  if (!saved) return new Set();
+  const before = new Map(saved.map((r) => [r.key, r.text]));
+  const out = new Set<string>();
+  for (const r of now) if (before.get(r.key) !== r.text) out.add(r.key);
+  for (const r of saved) if (!now.some((x) => x.key === r.key)) out.add(r.key);
+  return out;
+}
+
+/** A change made on one act carried onto another (several photos, 2026-12-10): only the fields that changed between
+ * `saved` and `edited` are taken; everything else of `target` — its own sentences, people, options — stays */
+export function carryChanges(target: CardState, saved: CardState, edited: CardState): CardState {
+  const out: CardState = { ...target };
+  for (const k of Object.keys(edited) as (keyof CardState)[]) {
+    if (JSON.stringify(saved[k] ?? null) !== JSON.stringify(edited[k] ?? null)) (out as Record<string, unknown>)[k] = edited[k];
+  }
+  return out;
+}

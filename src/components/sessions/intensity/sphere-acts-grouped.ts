@@ -2,7 +2,7 @@ import { describeAct, fromRow } from "@/components/intensity/rating-card/rating-
 import type { SpheresCatalog } from "@/lib/services/intensity-spheres-catalog-service";
 import type { PhotoActRow } from "@/lib/services/photo-act-service";
 
-export type SphereActGroup = { key: string; label: string; value: number; mediaIds: string[]; photoless: number };
+export type SphereActGroup = { key: string; label: string; value: number; mediaIds: string[]; photoless: number; /** the acts on those photos (2026-12-10: changed together) */ actIds: string[] };
 export type SpherePeak = { value: number; label: string; mediaId: string | null };
 
 /** Acts that count here: on a set only those on its photos, or on no photo (`inScope` decides by photo) */
@@ -19,8 +19,8 @@ export function groupForWoman(cat: SpheresCatalog, acts: PhotoActRow[], contribu
     const label = describeAct(cat, fromRow(a));
     const value = me.value ?? 0;
     const key = `${label}|${value}`;
-    const g = groups.get(key) ?? { key, label, value, mediaIds: [], photoless: 0 };
-    if (a.mediaItemId) g.mediaIds.push(a.mediaItemId);
+    const g = groups.get(key) ?? { key, label, value, mediaIds: [], photoless: 0, actIds: [] };
+    if (a.mediaItemId) { g.mediaIds.push(a.mediaItemId); g.actIds.push(a.id); }
     else g.photoless++;
     groups.set(key, g);
   }

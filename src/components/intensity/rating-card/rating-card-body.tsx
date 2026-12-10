@@ -95,7 +95,7 @@ export function RatingCardBody({ cat, st, update, labelOf, max, cap, isSuggestio
   return (
     <>
       {/* search + spheres + bases */}
-      <div className={zone}>
+      <div className={zone} data-zone="base">
         <div className="relative">
           <Search size={13} className="absolute left-2 top-2 text-white/40" aria-hidden />
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search an act — blowjob, spitroast, gaping…" aria-label="Search an act"
@@ -133,7 +133,7 @@ export function RatingCardBody({ cat, st, update, labelOf, max, cap, isSuggestio
       </div>
 
       {/* Steps | Presets */}
-      <div className={zone}>
+      <div className={zone} data-zone="steps">
         <div className="flex items-center gap-1">
           {(["steps", "presets"] as const).map((t) => (
             <button key={t} type="button" role="tab" aria-selected={stepTab === t} onClick={() => { setStepTab(t); writeLocal("rating-card-step-tab", t); }}
@@ -188,7 +188,7 @@ export function RatingCardBody({ cat, st, update, labelOf, max, cap, isSuggestio
       </div>
 
       {/* modifiers */}
-      <div className={zone}>
+      <div className={zone} data-zone="modifiers">
         <span className={label}>Modifiers</span>
         {strand.usesContacts && <ContactBuilder cat={cat} st={st} update={update} labelOf={labelOf} strandName={strand.name} />}
         {oralCombo && !strand.usesContacts && (
@@ -303,7 +303,7 @@ export function RatingCardBody({ cat, st, update, labelOf, max, cap, isSuggestio
 
       {/* direction per woman, places, her own modifiers */}
       {(showSides || perWomanPlace || strand.modifiers.some((m) => m.perPerson && applicable(m))) && (
-        <div className={zone}>
+        <div className={zone} data-zone="woman">
           <span className={label}>Per woman</span>
           {st.women.map((c) => (
             <div key={c} className="space-y-1">
@@ -338,7 +338,7 @@ export function RatingCardBody({ cat, st, update, labelOf, max, cap, isSuggestio
 
       {/* abuse frame */}
       {st.abuseOn && (
-        <div className={zone}>
+        <div className={zone} data-zone="frame">
           <span className={label}>Abuse frame</span>
           {abuseStrands.map((ab: SpheresStrand) => (
             <Line key={ab.id} name={ab.name}>

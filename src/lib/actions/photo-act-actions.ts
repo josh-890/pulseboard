@@ -4,13 +4,16 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { withTenantFromHeaders } from "@/lib/tenant-context";
 import { getSpheresCatalog, type SpheresCatalog } from "@/lib/services/intensity-spheres-catalog-service";
-import { createPhotoAct, createPhotoActs, deletePhotoAct, deletePhotoActs, listPhotoActs, updatePhotoAct, type PhotoActInput, type PhotoActRow } from "@/lib/services/photo-act-service";
+import { createPhotoAct, createPhotoActs, deletePhotoAct, deletePhotoActs, listPhotoActs, updatePhotoAct, updatePhotoActs, type PhotoActInput, type PhotoActRow } from "@/lib/services/photo-act-service";
 import { getRatingContext, type RatingContext } from "@/lib/services/photo-act-value-service";
 
 // The rating card (ADR-0036 round 6, S3): the catalogue, the acts of a session and what previews their values;
 // saving and deleting a photo act.
 
-async function revalidateSession(sessionId: string) {
+/** `quiet` (the viewer's rating panel, 2026-12-10): nothing is revalidated — any revalidatePath in an action re-renders
+ * the whole current page into its answer (Next.js), seconds per save; the panel reads the page again once it closes */
+async function revalidateSession(sessionId: string, quiet = false) {
+  if (quiet) return;
   revalidatePath(`/sessions/${sessionId}`);
   const sets = await prisma.setSession.findMany({ where: { sessionId }, select: { setId: true } });
   for (const { setId } of sets) revalidatePath(`/sets/${setId}`);
@@ -30,11 +33,11 @@ export async function getRatingCardDataAction(sessionId: string): Promise<
   });
 }
 
-export async function savePhotoActAction(id: string | null, input: PhotoActInput): Promise<{ success: true; act: PhotoActRow } | { success: false; error: string }> {
+export async function savePhotoActAction(id: string | null, input: PhotoActInput, opts: { quiet?: boolean } = {}): Promise<{ success: true; act: PhotoActRow } | { success: false; error: string }> {
   return withTenantFromHeaders(async () => {
     try {
       const act = id ? await updatePhotoAct(id, input) : await createPhotoAct(input);
-      await revalidateSession(input.sessionId);
+      await revalidateSession(input.sessionId, opts.quiet);
       return { success: true as const, act };
     } catch (err) {
       console.error("rating-card", err);
@@ -43,12 +46,12 @@ export async function savePhotoActAction(id: string | null, input: PhotoActInput
   });
 }
 
-export async function deletePhotoActAction(id: string): Promise<{ success: boolean; error?: string }> {
+export async function deletePhotoActAction(id: string, opts: { quiet?: boolean } = {}): Promise<{ success: boolean; error?: string }> {
   return withTenantFromHeaders(async () => {
     try {
       const act = await prisma.photoAct.findUnique({ where: { id }, select: { sessionId: true } });
       await deletePhotoAct(id);
-      if (act) await revalidateSession(act.sessionId);
+      if (act) await revalidateSession(act.sessionId, opts.quiet);
       return { success: true };
     } catch (err) {
       console.error("rating-card", err);
@@ -63,6 +66,20 @@ export async function savePhotoActsAction(inputs: PhotoActInput[]): Promise<{ su
     try {
       const acts = await createPhotoActs(inputs);
       for (const sessionId of new Set(inputs.map((i) => i.sessionId))) await revalidateSession(sessionId);
+      return { success: true as const, acts };
+    } catch (err) {
+      console.error("rating-card", err);
+      return { success: false as const, error: err instanceof Error ? err.message : "Unexpected error" };
+    }
+  });
+}
+
+/** The same act on several photos, changed together (2026-12-10) */
+export async function updatePhotoActsAction(changes: { id: string; input: PhotoActInput }[]): Promise<{ success: true; acts: PhotoActRow[] } | { success: false; error: string }> {
+  return withTenantFromHeaders(async () => {
+    try {
+      const acts = await updatePhotoActs(changes);
+      for (const sessionId of new Set(changes.map((c) => c.input.sessionId))) await revalidateSession(sessionId);
       return { success: true as const, acts };
     } catch (err) {
       console.error("rating-card", err);

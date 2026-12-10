@@ -261,19 +261,36 @@ export async function createPhotoAct(input: PhotoActInput): Promise<PhotoActRow>
   }).then(async (row) => { await recomputeSphereValues([row.sessionId]); return reread(row.id); });
 }
 
+/** Rewrites one act inside a transaction: its children go, the input's come */
+async function rewriteAct(tx: Prisma.TransactionClient, id: string, input: PhotoActInput): Promise<PhotoActRow> {
+  const cur = await tx.photoAct.findUnique({ where: { id }, select: { sessionId: true, isAnchor: true } });
+  if (!cur) fail("Act not found");
+  if (cur!.sessionId !== input.sessionId) fail("An act stays in its session");
+  const pair = await validate(tx, input);
+  await tx.photoActParticipant.deleteMany({ where: { photoActId: id } });
+  await tx.photoActMan.deleteMany({ where: { photoActId: id } });
+  await tx.photoActOption.deleteMany({ where: { photoActId: id } });
+  await tx.photoActFill.deleteMany({ where: { photoActId: id } });
+  await tx.photoActContact.deleteMany({ where: { photoActId: id } });
+  return tx.photoAct.update({ where: { id }, data: { ...scalars(input), ...pair, ...children(input) }, include: INCLUDE });
+}
+
 export async function updatePhotoAct(id: string, input: PhotoActInput): Promise<PhotoActRow> {
-  return prisma.$transaction(async (tx) => {
-    const cur = await tx.photoAct.findUnique({ where: { id }, select: { sessionId: true, isAnchor: true } });
-    if (!cur) fail("Act not found");
-    if (cur!.sessionId !== input.sessionId) fail("An act stays in its session");
-    const pair = await validate(tx, input);
-    await tx.photoActParticipant.deleteMany({ where: { photoActId: id } });
-    await tx.photoActMan.deleteMany({ where: { photoActId: id } });
-    await tx.photoActOption.deleteMany({ where: { photoActId: id } });
-    await tx.photoActFill.deleteMany({ where: { photoActId: id } });
-    await tx.photoActContact.deleteMany({ where: { photoActId: id } });
-    return tx.photoAct.update({ where: { id }, data: { ...scalars(input), ...pair, ...children(input) }, include: INCLUDE });
-  }).then(async (row) => { await recomputeSphereValues([row.sessionId]); return reread(row.id); });
+  return prisma.$transaction((tx) => rewriteAct(tx, id, input))
+    .then(async (row) => { await recomputeSphereValues([row.sessionId]); return reread(row.id); });
+}
+
+/** The same act on several photos changed together (2026-12-10): every act rewritten in one transaction, then the
+ * values written again once */
+export async function updatePhotoActs(changes: { id: string; input: PhotoActInput }[]): Promise<PhotoActRow[]> {
+  if (!changes.length) return [];
+  const rows = await prisma.$transaction(async (tx) => {
+    const out: PhotoActRow[] = [];
+    for (const c of changes) out.push(await rewriteAct(tx, c.id, c.input));
+    return out;
+  }, { timeout: 60_000 });
+  await recomputeSphereValues([...new Set(rows.map((r) => r.sessionId))]);
+  return prisma.photoAct.findMany({ where: { id: { in: rows.map((r) => r.id) } }, include: INCLUDE });
 }
 
 /** The same act on several photos at once (the panel beside the gallery): one photo act each, in one transaction */

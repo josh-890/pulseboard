@@ -650,17 +650,22 @@ function SimpleLightbox({
     };
   }, [collectionContext, fetchedCollections, createdCollections]);
 
+  // The rating panel's card may hold unsaved changes: anything that leaves the photo asks it first (2026-12-10)
+  const rateGuard = useRef<((go: () => void) => void) | null>(null);
+  const guarded = useCallback((go: () => void) => (rateGuard.current ? rateGuard.current(go) : go()), []);
+  const rawNext = useCallback(() => setCurrentIndex((i) => Math.min(items.length - 1, i + 1)), [items.length]);
+  const rawPrev = useCallback(() => setCurrentIndex((i) => Math.max(0, i - 1)), []);
   const goNext = useCallback(() => {
-    setCurrentIndex((i) => Math.min(items.length - 1, i + 1));
-  }, [items.length]);
+    guarded(() => setCurrentIndex((i) => Math.min(items.length - 1, i + 1)));
+  }, [items.length, guarded]);
 
   const goPrev = useCallback(() => {
-    setCurrentIndex((i) => Math.max(0, i - 1));
-  }, []);
+    guarded(() => setCurrentIndex((i) => Math.max(0, i - 1)));
+  }, [guarded]);
 
   const handleNavigate = useCallback((index: number) => {
-    setCurrentIndex(index);
-  }, []);
+    guarded(() => setCurrentIndex(index));
+  }, [guarded]);
 
   const hasFocalPointSupport = !!(sessionId || referenceContext?.sessionId);
 
@@ -689,7 +694,7 @@ function SimpleLightbox({
           e.preventDefault();
           e.stopImmediatePropagation();
           // The rating panel closes first, then the viewer
-          if (ratePanel) setRatePanel(false);
+          if (ratePanel) guarded(() => setRatePanel(false));
           else onClose();
           break;
         case "ArrowLeft":
@@ -859,7 +864,7 @@ function SimpleLightbox({
     }
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [onClose, goNext, goPrev, handleToggleInfoPanel, hasFocalPointSupport, canCopyToReference, handleCopyTrigger, setMark, addToTarget, item, armedTag, applyTagToCurrent, tagSlots, toggleTagMark, deleteConfirmOpen, shortcutsOpen, toolbarMenu, traceOpen, toggleTray, photoIntensity, ratePanel, openRatePanel, onDelete, onSetCover, coverMediaItemId, showOrigin, origin, router, cast, toggleFocusHotkey]);
+  }, [onClose, goNext, goPrev, guarded, handleToggleInfoPanel, hasFocalPointSupport, canCopyToReference, handleCopyTrigger, setMark, addToTarget, item, armedTag, applyTagToCurrent, tagSlots, toggleTagMark, deleteConfirmOpen, shortcutsOpen, toolbarMenu, traceOpen, toggleTray, photoIntensity, ratePanel, openRatePanel, onDelete, onSetCover, coverMediaItemId, showOrigin, origin, router, cast, toggleFocusHotkey]);
 
   useEffect(() => {
     const original = document.body.style.overflow;
@@ -927,9 +932,11 @@ function SimpleLightbox({
       ? {
           intensity: photoIntensity,
           item,
-          onPrev: goPrev,
-          onNext: goNext,
-          onClose: () => setRatePanel(false),
+          // the card decides itself after saving — it gets the unguarded moves
+          onPrev: rawPrev,
+          onNext: rawNext,
+          onClose: () => guarded(() => setRatePanel(false)),
+          navGuard: rateGuard,
           focusSignal: rateFocus,
         }
       : null;
@@ -990,7 +997,7 @@ function SimpleLightbox({
                 intensity: photoIntensity,
                 item,
                 open: ratePanel,
-                onToggle: () => (ratePanel ? setRatePanel(false) : openRatePanel()),
+                onToggle: () => (ratePanel ? guarded(() => setRatePanel(false)) : openRatePanel()),
               }
             : undefined
         }

@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { RatingCard } from "@/components/intensity/rating-card/rating-card";
 import type { PhotoIntensity } from "@/components/intensity/use-photo-intensity";
 import { IntensityValue } from "@/components/intensity/intensity-value";
@@ -25,10 +26,14 @@ const thumbOf = (it: GalleryItem) => it.urls.gallery_512 ?? it.urls.original;
 // when several are selected — or, with nothing selected, every woman's acts here grouped (the same act on several
 // photos is one row; a click selects those photos, the card then changes or deletes them) and her photos without an act.
 export function SpherePanelLower({ people, data, max, intensity, selection, photoById, onSelectPhotos, onNextPhoto, onSaved }: SpherePanelLowerProps) {
+  // a group chosen below: while exactly its photos stay selected, the card changes its acts together (2026-12-10)
+  const [group, setGroup] = useState<{ mediaIds: string[]; actIds: string[] } | null>(null);
   if (selection.length > 0) {
+    const ids = new Set(selection.map((x) => x.id));
+    const editActIds = group && group.mediaIds.length === ids.size && group.mediaIds.every((m) => ids.has(m)) ? group.actIds : undefined;
     return (
       <div className="dark overflow-hidden rounded-lg border border-white/10 bg-zinc-900/95 text-white" data-testid="panel-card">
-        <RatingCard items={selection} intensity={intensity} onNext={selection.length === 1 ? onNextPhoto : undefined} onSaved={onSaved} />
+        <RatingCard items={selection} intensity={intensity} onNext={selection.length === 1 ? onNextPhoto : undefined} onSaved={onSaved} editActIds={editActIds} />
       </div>
     );
   }
@@ -54,7 +59,7 @@ export function SpherePanelLower({ people, data, max, intensity, selection, phot
                   <button
                     type="button"
                     disabled={g.mediaIds.length === 0}
-                    onClick={() => onSelectPhotos(g.mediaIds)}
+                    onClick={() => { setGroup({ mediaIds: g.mediaIds, actIds: g.actIds }); onSelectPhotos(g.mediaIds); }}
                     title={g.mediaIds.length ? `Select these ${g.mediaIds.length} photos — the card then changes or deletes the act on them` : "An act without a photo"}
                     className="grid w-full grid-cols-[2.5rem_1fr_auto] items-center gap-2 rounded-md px-1.5 py-1 text-left text-[12px] transition-colors duration-150 hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:hover:bg-transparent"
                   >
@@ -78,7 +83,7 @@ export function SpherePanelLower({ people, data, max, intensity, selection, phot
                 <li>
                   <button
                     type="button"
-                    onClick={() => onSelectPhotos(without)}
+                    onClick={() => { setGroup(null); onSelectPhotos(without); }}
                     title="Select her photos that have no act yet"
                     className="w-full rounded-md px-1.5 py-1 text-left text-[11px] text-muted-foreground transition-colors duration-150 hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
