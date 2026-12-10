@@ -23,9 +23,9 @@ const chip = (on: boolean, extra?: string) =>
   cn("inline-flex min-w-7 items-center justify-center rounded border px-1.5 py-0.5 text-[11px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 disabled:opacity-30 [@media(pointer:coarse)]:min-h-8",
     on ? "border-sky-400/80 bg-sky-400/25 font-semibold text-white" : "border-white/15 bg-white/5 text-white/75 hover:border-white/40", extra);
 const SHORT_EXPOSURE = ["Restr", "Clear", "Emph", "Max"];
-/** Where she shows herself on Display, by site names; Delta is pussy and anus */
+/** Where she shows herself on Display, by site names; Delta is the triangle around the perineum (anus to pelvic rim) */
 const WHERE: { label: string; sites: string[] }[] = [
-  { label: "Breasts", sites: ["Breasts"] }, { label: "Pussy", sites: ["Pussy"] }, { label: "Anus", sites: ["Anus"] }, { label: "Pussy+Anus", sites: ["Pussy", "Anus"] },
+  { label: "Breasts", sites: ["Breasts"] }, { label: "Pussy", sites: ["Pussy"] }, { label: "Anus", sites: ["Anus"] }, { label: "Pussy+Anus", sites: ["Pussy", "Anus"] }, { label: "Delta", sites: ["Delta"] },
 ];
 
 // The settings changed most, in one place on top of the card (2026-12-10): step, presentation, where she shows

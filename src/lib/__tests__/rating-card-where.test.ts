@@ -20,7 +20,7 @@ const display: SpheresStrand = {
 const cat = {
   strands: [display], fillings: [], presets: [], boundaries: [], objectGroups: [], objectScale: DEFAULT_OBJECT_SCALE, objects: [],
   contacts: {
-    sites: [{ id: "pussy", name: "Pussy", owner: "WOMAN", opening: "PUSSY" }, { id: "anus", name: "Anus", owner: "WOMAN", opening: "ANUS" }, { id: "breasts", name: "Breasts", owner: "WOMAN", opening: null }, { id: "labia", name: "Inner labia", owner: "WOMAN", opening: null }],
+    sites: [{ id: "pussy", name: "Pussy", owner: "WOMAN", opening: "PUSSY" }, { id: "anus", name: "Anus", owner: "WOMAN", opening: "ANUS" }, { id: "breasts", name: "Breasts", owner: "WOMAN", opening: null }, { id: "labia", name: "Inner labia", owner: "WOMAN", opening: null }, { id: "delta", name: "Delta", owner: "WOMAN", opening: null }],
     actions: [{ id: "show", name: "show", fills: false, instruments: [], extraGroups: [] }, { id: "spread", name: "spread", fills: false, instruments: ["fingers"], extraGroups: [] }, { id: "touch", name: "touch", fills: false, instruments: ["hand"], extraGroups: [] }],
     siteActions: [], bonus: DEFAULT_CONNECTION_BONUS,
   },
@@ -53,10 +53,10 @@ describe("where she shows herself", () => {
 });
 
 describe("the old Region option on a sentence strand", () => {
-  it("becomes her show sentence and goes — Delta is pussy and anus", () => {
+  it("becomes her show sentence and goes — Delta is a site of its own", () => {
     const s = normalise(cat, { ...base, contacts: [], options: ["r-d", "af1"] });
     expect(s.options).toEqual(["af1"]);
-    expect(displaySites(cat, s, "w1")).toEqual(["pussy", "anus"]);
+    expect(displaySites(cat, s, "w1")).toEqual(["delta"]);
   });
   it("goes without a new sentence when she already has a display sentence", () => {
     const s = normalise(cat, { ...base, options: ["r-a"] });

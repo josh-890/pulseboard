@@ -110,8 +110,9 @@ export function toStrand(cat: SpheresCatalog, s: CardState, strandId: string, st
 
 /** Modifiers a sentence strand says in its sentences instead (2026-12-09) — the card does not offer them there */
 export const REPLACED_BY_CONTACTS = new Set(["Region", "Means", "Throat", "Depth", "2nd opening", "Several objects", "Condom", "Rough", "In turn", "Expelling", "Target", "Deep", "From"]);
-/** A Display region as the sites she shows (2026-12-10: the old Region option carried into sentences) */
-export const REGION_SITES: Record<string, string[]> = { Breasts: ["Breasts"], Pussy: ["Pussy"], Anus: ["Anus"], Delta: ["Pussy", "Anus"] };
+/** A Display region as the sites she shows (2026-12-10: the old Region option carried into sentences); Delta is a
+ * site of its own — the triangle around the perineum, the anus its lower corner, the pelvic rim its base */
+export const REGION_SITES: Record<string, string[]> = { Breasts: ["Breasts"], Pussy: ["Pussy"], Anus: ["Anus"], Delta: ["Delta"] };
 /** Her own display sentence — she shows or spreads herself */
 export const isDisplaySentence = (cat: SpheresCatalog, c: CardContact, woman: string) =>
   "contributionId" in c.actor && c.actor.contributionId === woman && "contributionId" in c.target && c.target.contributionId === woman
