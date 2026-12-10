@@ -13,14 +13,16 @@ export type PhotoIntensityBadgeProps = {
   item: GalleryItem;
   /** "md" on the photo in the viewer, "sm" on a tile */
   size?: "sm" | "md";
+  /** A click opens the rating panel (the viewer, 2026-12-10) */
+  onOpen?: () => void;
 };
 
 // A rated photo's level on its tile (2026-11-28): the highest act it is
 // evidence for, as a pill in its heat colour; hover (or focus) names the acts —
 // level, act, column and whose. A photo without acts shows nothing. The same
 // pill sits on the photo in the viewer (switchable in the info panel).
-export function PhotoIntensityBadge({ intensity, item, size = "sm" }: PhotoIntensityBadgeProps) {
-  if (intensity.spheres) return <SphereBadge intensity={intensity} item={item} size={size} />;
+export function PhotoIntensityBadge({ intensity, item, size = "sm", onOpen }: PhotoIntensityBadgeProps) {
+  if (intensity.spheres) return <SphereBadge intensity={intensity} item={item} size={size} onOpen={onOpen} />;
   // Each act at the value its actlets on this photo lift it to (2026-11-29)
   const linked = intensity.linkedOn(item).sort((x, y) => y.value - x.value || x.act.name.localeCompare(y.act.name));
   if (linked.length === 0) return null;
@@ -39,9 +41,17 @@ export function PhotoIntensityBadge({ intensity, item, size = "sm" }: PhotoInten
     <TooltipProvider delayDuration={150}>
       <Tooltip>
         <TooltipTrigger asChild>
-          <span tabIndex={0} aria-label={label} data-testid="photo-intensity" className="inline-flex rounded-md shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70">
-            <IntensityValue value={top} max={intensity.catalog.max} className={size === "md" ? "px-0.5 py-0.5 text-sm" : "text-[11px] leading-4"} />
-          </span>
+          {onOpen ? (
+            // in the viewer the pill opens the rating panel on this photo's rating (2026-12-10)
+            <button type="button" onClick={(e) => { e.stopPropagation(); onOpen(); }} onPointerDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()} aria-label={`${label} — open the rating`} data-testid="photo-intensity"
+              className="inline-flex cursor-pointer rounded-md shadow transition-transform duration-150 hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70">
+              <IntensityValue value={top} max={intensity.catalog.max} className={size === "md" ? "px-0.5 py-0.5 text-sm" : "text-[11px] leading-4"} />
+            </button>
+          ) : (
+            <span tabIndex={0} aria-label={label} data-testid="photo-intensity" className="inline-flex rounded-md shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70">
+              <IntensityValue value={top} max={intensity.catalog.max} className={size === "md" ? "px-0.5 py-0.5 text-sm" : "text-[11px] leading-4"} />
+            </span>
+          )}
         </TooltipTrigger>
         <TooltipContent side="top" className="max-w-xs text-xs">
           <ul className="space-y-1 py-0.5">
@@ -58,6 +68,7 @@ export function PhotoIntensityBadge({ intensity, item, size = "sm" }: PhotoInten
               </li>
             ))}
           </ul>
+          {onOpen && <p className="mt-1 opacity-70">Click: open the rating (A)</p>}
         </TooltipContent>
       </Tooltip>
     </TooltipProvider>

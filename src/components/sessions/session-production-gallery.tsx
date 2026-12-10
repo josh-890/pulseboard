@@ -166,7 +166,16 @@ export function SessionProductionGallery({ items: initialItems, sessionId, cover
     [localItems, sortMode, tagMatchSet],
   );
   // While rating (2026-12-02): only rated / unrated photos, and sorted by level
-  const aids = useRatingAids(photoIntensity);
+  // a tile's value pill: the photo in the viewer with its rating panel open (2026-12-10)
+  const [rateOnOpen, setRateOnOpen] = useState(false);
+  const aids = useRatingAids(photoIntensity, {
+    onOpenRating: (it) => {
+      const idx = indexMap.get(it.id);
+      if (idx === undefined) return;
+      setRateOnOpen(true);
+      setLightboxIndex(idx);
+    },
+  });
   const ratedFilter = aids.filter;
   const ratedItems = useMemo(() => {
     const kept = filterRated(baseItems, photoIntensity, ratedFilter);
@@ -243,6 +252,7 @@ export function SessionProductionGallery({ items: initialItems, sessionId, cover
 
   const closeLightbox = useCallback(() => {
     setLightboxIndex(null);
+    setRateOnOpen(false);
     if (!deepLinkPhotoId) return;
     // Leave the photo in view in the grid and drop ?photo=, so a reload stays here
     const url = new URL(window.location.href);
@@ -706,7 +716,7 @@ export function SessionProductionGallery({ items: initialItems, sessionId, cover
           collectionContext={collectionContext}
           cast={cast}
           photoIntensity={photoIntensity}
-          openRatePanel={!!rating?.active}
+          openRatePanel={!!rating?.active || rateOnOpen}
           onHiddenPersonsChange={(id, hidden) =>
             setLocalItems((prev) =>
               prev.map((it) => (it.id === id ? { ...it, hiddenPersonIds: hidden } : it)),

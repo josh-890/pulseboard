@@ -21,7 +21,8 @@ export const RATED_FILTERS: { value: RatedFilter; label: string }[] = [
 // person's peak tile wears a crown with her initial; a person in focus keeps
 // her photos with acts bright and dims the rest; while the panel is open the
 // grid can show only rated or only unrated photos; "Level" sorts rated first.
-export function useRatingAids(intensity: PhotoIntensity | null) {
+/** `onOpenRating` (2026-12-10): a click on a tile's value pill opens that photo in the viewer, its rating panel open */
+export function useRatingAids(intensity: PhotoIntensity | null, opts: { onOpenRating?: (it: GalleryItem) => void } = {}) {
   const rating = useRating();
   const [filter, setFilter] = useState<RatedFilter>("all");
   const active = !!rating?.active;
@@ -31,7 +32,7 @@ export function useRatingAids(intensity: PhotoIntensity | null) {
         const crowns = rating?.peakTiles.get(it.id) ?? [];
         return (
           <span className="inline-flex items-center gap-1">
-            <PhotoIntensityBadge intensity={intensity} item={it} />
+            <PhotoIntensityBadge intensity={intensity} item={it} onOpen={opts.onOpenRating ? () => opts.onOpenRating!(it) : undefined} />
             {crowns.map((lead) => (
               <span
                 key={lead.contributionId}
