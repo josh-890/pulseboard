@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { SearchSyntaxChips, SearchSyntaxHelp } from "@/components/shared/search-syntax-hint";
+import type { SearchField } from "@/lib/search-query";
 import { toast } from "sonner";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -152,6 +154,8 @@ type GroupByOption = {
 type BrowserToolbarConfig = {
   basePath: string;
   searchPlaceholder: string;
+  /** The search syntax's fields (2026-12-10): with them the box shows its "?" and how it read the query */
+  searchFields?: SearchField[];
   sortOptions: SortOption[];
   defaultSort: string;
   filterGroups: FilterGroup[];
@@ -191,6 +195,7 @@ export function BrowserToolbar({ config, children }: BrowserToolbarProps) {
   const {
     basePath,
     searchPlaceholder,
+    searchFields,
     sortOptions,
     defaultSort,
     filterGroups,
@@ -803,7 +808,7 @@ export function BrowserToolbar({ config, children }: BrowserToolbarProps) {
             value={searchValue}
             onChange={(e) => setSearchValue(e.target.value)}
             onKeyDown={handleSearchKeyDown}
-            className={cn("pl-9 pr-16", searchValue && "pr-20")}
+            className={cn("pl-9 pr-16", searchValue && "pr-20", searchFields && "pr-24")}
             aria-label={searchPlaceholder}
           />
           <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
@@ -822,7 +827,9 @@ export function BrowserToolbar({ config, children }: BrowserToolbarProps) {
                 /
               </kbd>
             )}
+            {searchFields && <SearchSyntaxHelp fields={searchFields} />}
           </div>
+          {searchFields && <SearchSyntaxChips query={searchValue} fields={searchFields} className="absolute left-0 top-full z-20 mt-0.5 rounded-md bg-background/95 p-0.5 shadow-sm" />}
         </div>
 
         {/* Inline typeaheads (e.g. Person) — always visible beside the search */}

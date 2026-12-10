@@ -1,6 +1,10 @@
 import { prisma } from "@/lib/db";
 import { normalizeForSearch } from "@/lib/normalize";
 import type { TrailEntityType } from "@/lib/browse-trail";
+import type { Prisma } from "@/generated/prisma/client";
+import { parseSearch, searchWhere, type StringCond } from "@/lib/search-query";
+import { PERSON_SEARCH_FIELDS } from "@/lib/search-fields";
+import { personSearchWhere } from "@/lib/services/person-service";
 
 /**
  * Quick jump (⌘K, 2026-11-13): a few hits per kind of detail page for a typed
@@ -39,15 +43,21 @@ function rank<T>(rows: T[], key: (r: T) => string[], q: string): T[] {
 }
 
 export async function quickJump(rawQuery: string): Promise<QuickJumpHit[]> {
-  const q = rawQuery.trim();
-  if (q.length < 2) return [];
+  const raw = rawQuery.trim();
+  if (raw.length < 2) return [];
+  // the search syntax (2026-12-10): plain words as before; mar* *ez =x !x; name: / alias: / id: (people)
+  const terms = parseSearch(raw, PERSON_SEARCH_FIELDS);
+  if (!terms.length) return [];
+  /** the first plain term — ranking and "a.k.a." read it */
+  const q = terms.find((t) => !t.negate)?.text ?? raw;
   const has = { contains: q, mode: "insensitive" as const };
-  const norm = normalizeForSearch(q);
+  const where = <W>(fields: Record<string, (c: StringCond) => W>) => searchWhere<W>(terms, fields);
+  const normC = (c: StringCond): StringCond => Object.fromEntries(Object.entries(c).map(([k, v]) => [k, k === "mode" ? v : normalizeForSearch(v as string)])) as StringCond;
   const take = PER_KIND * 3; // ranked, then cut to PER_KIND
 
   const [people, sets, sessions, channels, labels, artists, projects, collections, contacts] = await Promise.all([
     prisma.person.findMany({
-      where: { OR: [{ icgId: has }, { aliases: { some: { name: has } } }] },
+      where: personSearchWhere(raw),
       select: {
         id: true,
         icgId: true,
@@ -56,34 +66,34 @@ export async function quickJump(rawQuery: string): Promise<QuickJumpHit[]> {
       take,
     }),
     prisma.set.findMany({
-      where: { title: has },
+      where: where<Prisma.SetWhereInput>({ name: (c) => ({ title: c }) }),
       select: { id: true, title: true, releaseDate: true, channel: { select: { name: true } } },
       orderBy: { releaseDate: { sort: "desc", nulls: "last" } },
       take,
     }),
     prisma.session.findMany({
-      where: { name: has, type: { not: "REFERENCE" } },
+      where: { ...where<Prisma.SessionWhereInput>({ name: (c) => ({ name: c }) }), type: { not: "REFERENCE" } },
       select: { id: true, name: true, date: true },
       orderBy: { createdAt: "desc" },
       take,
     }),
     prisma.channel.findMany({
-      where: { OR: [{ name: has }, { shortName: has }] },
+      where: where<Prisma.ChannelWhereInput>({ name: (c) => ({ name: c }), alias: (c) => ({ shortName: c }) }),
       select: { id: true, name: true, shortName: true, label: { select: { name: true } } },
       orderBy: { name: "asc" },
       take,
     }),
-    prisma.label.findMany({ where: { name: has }, select: { id: true, name: true }, orderBy: { name: "asc" }, take }),
+    prisma.label.findMany({ where: where<Prisma.LabelWhereInput>({ name: (c) => ({ name: c }) }), select: { id: true, name: true }, orderBy: { name: "asc" }, take }),
     prisma.artist.findMany({
-      where: { nameNorm: { contains: norm, mode: "insensitive" } },
+      where: where<Prisma.ArtistWhereInput>({ name: (c) => ({ nameNorm: normC(c) }) }),
       select: { id: true, name: true },
       orderBy: { name: "asc" },
       take,
     }),
-    prisma.project.findMany({ where: { name: has }, select: { id: true, name: true }, orderBy: { name: "asc" }, take }),
-    prisma.mediaCollection.findMany({ where: { name: has }, select: { id: true, name: true }, orderBy: { name: "asc" }, take }),
+    prisma.project.findMany({ where: where<Prisma.ProjectWhereInput>({ name: (c) => ({ name: c }) }), select: { id: true, name: true }, orderBy: { name: "asc" }, take }),
+    prisma.mediaCollection.findMany({ where: where<Prisma.MediaCollectionWhereInput>({ name: (c) => ({ name: c }) }), select: { id: true, name: true }, orderBy: { name: "asc" }, take }),
     prisma.contact.findMany({
-      where: { ignoredAt: null, OR: [{ icgId: has }, { name: has }] },
+      where: { ignoredAt: null, ...where<Prisma.ContactWhereInput>({ name: (c) => ({ name: c }), id: (c) => ({ icgId: c }) }) },
       select: { id: true, name: true, icgId: true },
       orderBy: { name: "asc" },
       take,

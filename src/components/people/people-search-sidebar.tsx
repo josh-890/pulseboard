@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
+import { SearchSyntaxChips, SearchSyntaxHelp } from "@/components/shared/search-syntax-hint";
+import { PERSON_SEARCH_FIELDS } from "@/lib/search-fields";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   ChevronDown,
@@ -779,14 +781,20 @@ export function PeopleSearchSidebar({
 
       <SavedSearchMenu saved={savedSearches} currentSpec={spec} scope="people" />
 
-      <div className="relative">
-        <Search size={12} className="absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          value={nameInput}
-          onChange={(e) => setNameInput(e.target.value)}
-          placeholder="Name or alias…"
-          className="h-8 pl-7 text-xs"
-        />
+      <div className="space-y-1">
+        <div className="flex items-center gap-1">
+          <div className="relative flex-1">
+            <Search size={12} className="absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={nameInput}
+              onChange={(e) => setNameInput(e.target.value)}
+              placeholder="Name or alias…  (name:mar* · *ez · !x)"
+              className="h-8 pl-7 text-xs"
+            />
+          </div>
+          <SearchSyntaxHelp fields={PERSON_SEARCH_FIELDS} />
+        </div>
+        <SearchSyntaxChips query={nameInput} fields={PERSON_SEARCH_FIELDS} />
       </div>
 
       <ActiveChips spec={spec} onChange={apply} />

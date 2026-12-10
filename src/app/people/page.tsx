@@ -1,4 +1,5 @@
 import { withTenantFromHeaders } from "@/lib/tenant-context";
+import { PERSON_SEARCH_FIELDS } from "@/lib/search-fields";
 import { listSavedFilters } from "@/lib/services/saved-filter-service";
 import { Suspense } from "react";
 import Link from "next/link";
@@ -396,7 +397,8 @@ export default async function PeoplePage({ searchParams }: PeoplePageProps) {
 
   const toolbarConfig: BrowserToolbarConfig = {
     basePath: "/people",
-    searchPlaceholder: "Search people…",
+    searchPlaceholder: "Search people…  (name:mar* · *ez · !x)",
+    searchFields: PERSON_SEARCH_FIELDS,
     sortOptions: SORT_OPTIONS,
     defaultSort: "name-asc",
     filterGroups,

@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { SearchSyntaxChips, SearchSyntaxHelp } from "@/components/shared/search-syntax-hint";
+import { ACT_SEARCH_FIELDS } from "@/lib/search-fields";
 import { Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { DetailsSizeIcon } from "@/components/intensity/details-size-icon";
@@ -98,8 +100,10 @@ export function RatingCardBody({ cat, st, update, labelOf, max, cap, isSuggestio
       <div className={zone} data-zone="base">
         <div className="relative">
           <Search size={13} className="absolute left-2 top-2 text-white/40" aria-hidden />
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search an act — blowjob, spitroast, gaping…" aria-label="Search an act"
-            className="w-full rounded-md border border-white/15 bg-black/40 py-1.5 pl-7 pr-2 text-[12px] placeholder:text-white/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60" />
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search an act — blowjob, spitroast, gap*…" aria-label="Search an act"
+            className="w-full rounded-md border border-white/15 bg-black/40 py-1.5 pl-7 pr-8 text-[12px] placeholder:text-white/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60" />
+          <SearchSyntaxHelp fields={ACT_SEARCH_FIELDS} dark className="absolute right-1 top-1" />
+          <SearchSyntaxChips query={query} fields={ACT_SEARCH_FIELDS} dark className="mt-1" />
           {hits.length > 0 && (
             <div className="absolute inset-x-0 top-full z-20 mt-1 max-h-72 overflow-y-auto rounded-md border border-white/20 bg-zinc-900 p-1 shadow-xl">
               {hits.map((h, i) => (

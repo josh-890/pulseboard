@@ -1,6 +1,9 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
+import { SearchSyntaxChips, SearchSyntaxHelp } from "@/components/shared/search-syntax-hint";
+import { matchesSearch, parseSearch } from "@/lib/search-query";
+import { OBJECT_SEARCH_FIELDS } from "@/lib/search-fields";
 import { useRouter } from "next/navigation";
 import { ChevronRight, Plus, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -48,8 +51,10 @@ export function ObjectPicker({ objects, groups, scale, value, onChange, opening,
   };
   const chosen = objects.find((o) => o.id === value) ?? null;
   const order = (a: SpheresObject, b: SpheresObject) => Number(b.isGeneric) - Number(a.isGeneric) || b.uses - a.uses || a.sortOrder - b.sortOrder || a.name.localeCompare(b.name);
-  const t = q.trim().toLowerCase();
-  const hits = t ? offered.filter((o) => `${o.name} ${o.aliases.join(" ")}`.toLowerCase().includes(t)).sort(order).slice(0, 30) : [];
+  // the search syntax (2026-12-10): plain words as before; whi* *head =x !x; name: / alias:
+  const terms = parseSearch(q, OBJECT_SEARCH_FIELDS);
+  const t = terms.length > 0;
+  const hits = t ? offered.filter((o) => matchesSearch({ name: o.name, alias: o.aliases }, terms)).sort(order).slice(0, 30) : [];
   // The groups as a tree (2026-12-08): a group shows when something under it is offered
   const ownOf = (id: string) => offered.filter((o) => (o.groupId ?? "") === id).sort(order);
   const countOf = (id: string): number => ownOf(id).length + childrenOf(groups, id).reduce((n, c) => n + countOf(c.id), 0);
@@ -114,8 +119,10 @@ export function ObjectPicker({ objects, groups, scale, value, onChange, opening,
           onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); }}>
           <div className="relative mb-1">
             <Search size={12} className="absolute left-2 top-2 text-white/40" aria-hidden />
-            <input ref={inputRef} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search objects…" aria-label="Search objects"
-              className="w-full rounded border border-white/15 bg-black/40 py-1 pl-6 pr-2 text-[12px] placeholder:text-white/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60" />
+            <input ref={inputRef} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search objects…  (whi* · !toy)" aria-label="Search objects"
+              className="w-full rounded border border-white/15 bg-black/40 py-1 pl-6 pr-8 text-[12px] placeholder:text-white/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60" />
+            <SearchSyntaxHelp fields={OBJECT_SEARCH_FIELDS} dark className="absolute right-0.5 top-0" />
+            <SearchSyntaxChips query={q} fields={OBJECT_SEARCH_FIELDS} dark className="mt-1" />
           </div>
           {t ? (
             hits.length ? hits.map(row) : <p className="px-2 py-1 text-[11px] text-white/50">Nothing matches “{q}”.</p>

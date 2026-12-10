@@ -1,6 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, useTransition, type KeyboardEvent } from "react";
+import { SearchSyntaxChips } from "@/components/shared/search-syntax-hint";
+import { syntaxFilter } from "@/components/shared/search-syntax-filter";
+import { TAG_SEARCH_FIELDS } from "@/lib/search-fields";
 import { Check, ListTodo, Lock, Minus, Plus } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -104,6 +107,9 @@ type RowState = "all" | "some" | "none";
 // toggles. A name nobody has yet offers "Create … in <group>" — Tab cycles the
 // group, and the last group used is remembered per entity type. The fuzzy
 // matches above the Create row are the "did you mean".
+/** Items carry keywords [name, group, …aliases]; "Create …" always shows */
+const TAG_FILTER = syntaxFilter(TAG_SEARCH_FIELDS, (value, k) => (value.startsWith("__create__") ? null : { name: k[0], group: k[1], alias: k.slice(2) }));
+
 export function TagPalette({
   open,
   onOpenChange,
@@ -277,7 +283,7 @@ export function TagPalette({
       : `Tag this ${ENTITY_NOUN[entityType]}`);
 
   return (
-    <CommandDialog open={open} onOpenChange={handleOpenChange} title={dialogTitle}>
+    <CommandDialog open={open} onOpenChange={handleOpenChange} title={dialogTitle} filter={TAG_FILTER}>
       <CommandInput
         placeholder={`${dialogTitle} — type to find or create…`}
         value={query}
@@ -285,6 +291,7 @@ export function TagPalette({
         onKeyDown={handleInputKeyDown}
         aria-label="Search or create a tag"
       />
+      <SearchSyntaxChips query={query} fields={TAG_SEARCH_FIELDS} className="border-b px-3 py-1.5" />
       <CommandList className="max-h-[420px]">
         {!data ? (
           <div className="py-6 text-center text-sm text-muted-foreground">Loading tags…</div>

@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { SearchSyntaxChips, SearchSyntaxHelp } from "@/components/shared/search-syntax-hint";
+import { PERSON_SEARCH_FIELDS } from "@/lib/search-fields";
 import { useRouter } from "next/navigation";
 import { Command as CommandPrimitive } from "cmdk";
 import { Loader2, Search } from "lucide-react";
@@ -115,7 +117,9 @@ export function QuickJump() {
                 className="h-12 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
               />
               {loading && <Loader2 size={15} className="animate-spin text-muted-foreground" aria-label="Searching" />}
+              <SearchSyntaxHelp fields={PERSON_SEARCH_FIELDS} />
             </div>
+            <SearchSyntaxChips query={q} fields={PERSON_SEARCH_FIELDS} className="border-b border-white/10 px-3 py-1.5" />
             <CommandPrimitive.List className="max-h-[60vh] overflow-y-auto p-1.5">
               {!searching && recent.length > 0 && (
                 <Group heading="Recently viewed">

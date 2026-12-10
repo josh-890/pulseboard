@@ -5,6 +5,8 @@ import { counterRoleOf, photoActValue, valueContextOf, type ValueContext, type V
 import type { SpheresCatalog, SpheresPreset, SpheresStep, SpheresStrand } from "@/lib/services/intensity-spheres-catalog-service";
 import type { PhotoActContactInput, PhotoActInput } from "@/lib/services/photo-act-service";
 import { contactCatalogOf, type ContactLike } from "@/lib/contact-value";
+import { matchesSearch, parseSearch } from "@/lib/search-query";
+import { ACT_SEARCH_FIELDS } from "@/lib/search-fields";
 import { describeLoad, objectLoad } from "@/lib/intensity-objects";
 
 /** contributionId: a woman of the act penetrating with the object — a strap-on (2026-12-08) */
@@ -320,17 +322,18 @@ export function presetOnto(cat: SpheresCatalog, s: CardState, pr: SpheresPreset)
 
 export type SearchHit = { label: string; sub: string; sphere: string; ok: boolean; why: string; apply: (s: CardState) => CardState; /** a preset's meaning, in words */ description?: string | null };
 export function searchActs(cat: SpheresCatalog, s: CardState, text: string): SearchHit[] {
-  const t = text.trim().toLowerCase();
-  if (!t) return [];
+  // the search syntax (2026-12-10): plain words as before; mar* *ez =x !x; name: / alias: / text: (the description)
+  const terms = parseSearch(text, ACT_SEARCH_FIELDS);
+  if (!terms.length) return [];
   const p = peopleOf(s), out: SearchHit[] = [];
   for (const pr of cat.presets) {
-    if (!`${pr.name} ${pr.aliases.join(" ")} ${pr.description ?? ""}`.toLowerCase().includes(t)) continue;
+    if (!matchesSearch({ name: pr.name, alias: pr.aliases, text: pr.description }, terms)) continue;
     const strand = strandById(cat, pr.strandId)!;
     const ok = presetFits(pr, p) && strandFits(strand, p);
     out.push({ label: pr.name, sub: pr.aliases.join(", "), sphere: strand.sphere, ok, why: whyNot(pr, p), apply: (st) => applyPreset(cat, st, pr), description: pr.description });
   }
   for (const strand of cat.strands) for (const step of strand.steps) {
-    if (!`${strand.name} ${step.code} ${step.name} ${step.description ?? ""}`.toLowerCase().includes(t)) continue;
+    if (!matchesSearch({ name: [step.name, step.code, strand.name], alias: [], text: step.description }, terms)) continue;
     const ok = strandFits(strand, p) && stepFits(strand, step, p);
     out.push({ label: step.name, sub: `${strand.name} · ${step.code}`, sphere: strand.sphere, ok, why: "does not go with the people chosen", apply: (st) => normalise(cat, toStrand(cat, st, strand.id, step.id)) });
   }

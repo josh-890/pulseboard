@@ -918,3 +918,6 @@ The single definition of the ICG-ID shape — replaced three copies of the same 
 
 ### `lib/validations/`
 - Zod schemas for all CRUD inputs: person, set, session, project, label, network, channel, media, era, body-mark, body-modification, cosmetic-procedure, education, interest
+
+**Search syntax (2026-12-10)** — `src/lib/search-query.ts` (pure): `parseSearch(q, fields)` → terms (`contains | prefix | suffix | exact`, `negate`, `field`); `matchesSearch` (browser), `searchWhere` (Prisma: AND over terms, OR over fields; a word boundary approximated as startsWith / " x" / "-x"), `describeSearch`. `src/lib/services/search-sql.ts` (server): `searchSql` for raw SQL with Postgres word boundaries (`\m`, `\M`). Field lists in `src/lib/search-fields.ts`. UI: `SearchSyntaxHelp` + `SearchSyntaxChips` (`components/shared/search-syntax-hint.tsx`), `syntaxFilter` for cmdk lists (`search-syntax-filter.ts`, falls back to cmdk's `defaultFilter` for plain words); `BrowserToolbar` takes `searchFields`; `CommandDialog` passes `filter`. Wired: `personSearchWhere` (person-service, getPersons / getPersonsPaginated / quick jump), person-search-service (SQL), set-service, quick-jump-service, tag palette, rating card `searchActs`, object picker.
+

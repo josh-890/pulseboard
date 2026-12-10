@@ -4,6 +4,8 @@ import { prisma } from "@/lib/db";
 import { PHOTO_WHERE } from "@/lib/media-role";
 import { ArchiveLinkStatus } from "@/generated/prisma/client";
 import type { Prisma, SetType, ResolutionStatus } from "@/generated/prisma/client";
+import { parseSearch, searchWhere } from "@/lib/search-query";
+import { SET_SEARCH_FIELDS } from "@/lib/search-fields";
 import { normalizeForSearch } from "@/lib/normalize";
 import { cascadeDeleteSet } from "./cascade-helpers";
 import type { TxClient } from "./cascade-helpers";
@@ -67,7 +69,9 @@ export async function getSets(filters: SetFilters = {}) {
   }
 
   if (q) {
-    where.title = { contains: q, mode: "insensitive" };
+    // the search syntax (2026-12-10): plain words as before; mar* *ez =x !x
+    const search = searchWhere<Prisma.SetWhereInput>(parseSearch(q, SET_SEARCH_FIELDS), { title: (c) => ({ title: c }) });
+    if ("AND" in search) where.AND = [...(Array.isArray(where.AND) ? where.AND : where.AND ? [where.AND] : []), ...search.AND];
   }
 
   if (labelIds && labelIds.length > 0) {
@@ -211,7 +215,9 @@ export async function buildSetWhere(filters: Omit<SetFilters, "sort">): Promise<
   }
 
   if (q) {
-    where.title = { contains: q, mode: "insensitive" };
+    // the search syntax (2026-12-10): plain words as before; mar* *ez =x !x
+    const search = searchWhere<Prisma.SetWhereInput>(parseSearch(q, SET_SEARCH_FIELDS), { title: (c) => ({ title: c }) });
+    if ("AND" in search) where.AND = [...(Array.isArray(where.AND) ? where.AND : where.AND ? [where.AND] : []), ...search.AND];
   }
 
   if (labelIds && labelIds.length > 0) {

@@ -1,5 +1,8 @@
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
+import { parseSearch } from "@/lib/search-query";
+import { PERSON_SEARCH_FIELDS } from "@/lib/search-fields";
+import { searchSql } from "@/lib/services/search-sql";
 import type { PersonWithCommonAlias, TagChipData } from "@/lib/types";
 import type {
   AttributeFilter,
@@ -211,14 +214,13 @@ function buildTextClauses(filters: TextFilter[]): Prisma.Sql[] {
   for (const f of filters) {
     if (!f.query) continue;
     if (f.field === "name") {
-      const pattern = `%${f.query}%`;
-      out.push(Prisma.sql`(
-        p."icgId" ILIKE ${pattern}
-        OR EXISTS (
-          SELECT 1 FROM "PersonAlias" pa
-          WHERE pa."personId" = p.id AND pa.name ILIKE ${pattern}
-        )
-      )`);
+      // the search syntax (2026-12-10): plain words as before; name: (Common name) / alias: (the others) / id:, and
+      // mar* *ez =x !x — word boundaries exact in SQL
+      out.push(...searchSql(parseSearch(f.query, PERSON_SEARCH_FIELDS), {
+        name: (m) => Prisma.sql`EXISTS (SELECT 1 FROM "PersonAlias" pa WHERE pa."personId" = p.id AND pa."isCommon" AND ${m(Prisma.sql`pa.name`)})`,
+        alias: (m) => Prisma.sql`EXISTS (SELECT 1 FROM "PersonAlias" pa WHERE pa."personId" = p.id AND NOT pa."isCommon" AND ${m(Prisma.sql`pa.name`)})`,
+        id: (m) => m(Prisma.sql`p."icgId"`),
+      }));
     } else if (f.field === "bio") {
       const pattern = `%${f.query}%`;
       out.push(Prisma.sql`p.bio ILIKE ${pattern}`);

@@ -28,6 +28,8 @@ import type {
 import { parsePhotoVariants } from "@/lib/types";
 import type { PersonStatus, Prisma } from "@/generated/prisma/client";
 import { normalizeForSearch } from "@/lib/normalize";
+import { parseSearch, searchWhere } from "@/lib/search-query";
+import { PERSON_SEARCH_FIELDS } from "@/lib/search-fields";
 import { TAG_CHIP_JOIN_SELECT, toTagChips } from "@/lib/tag-chip";
 
 // Phase G Slice 16C T2: Ethnicity moved off Person.ethnicity into the catalog
@@ -136,6 +138,16 @@ function idOriginWhere(idOrigin: IcgIdOrigin | undefined): Prisma.PersonWhereInp
   return null;
 }
 
+/** The people search (2026-12-10): Common name, the other aliases and the ICG-ID — each term in any of them, or in the
+ * one its "name:" / "alias:" / "id:" names */
+export function personSearchWhere(q: string) {
+  return searchWhere<Prisma.PersonWhereInput>(parseSearch(q, PERSON_SEARCH_FIELDS), {
+    name: (c) => ({ aliases: { some: { isCommon: true, name: c } } }),
+    alias: (c) => ({ aliases: { some: { isCommon: false, name: c } } }),
+    id: (c) => ({ icgId: c }),
+  });
+}
+
 export async function getPersons(filters: PersonFilters = {}): Promise<PersonWithCommonAlias[]> {
   const { q, status, naturalHairColor, bodyType, ethnicity } = filters;
 
@@ -180,16 +192,9 @@ export async function getPersons(filters: PersonFilters = {}): Promise<PersonWit
   }
 
   if (q) {
-    where.OR = [
-      { icgId: { contains: q, mode: "insensitive" } },
-      {
-        aliases: {
-          some: {
-            name: { contains: q, mode: "insensitive" },
-          },
-        },
-      },
-    ];
+    // the search syntax (2026-12-10): plain words as before; name: / alias: / id: and mar* *ez =x !x
+    const search = personSearchWhere(q);
+    if ("AND" in search) where.AND = [...(Array.isArray(where.AND) ? where.AND : where.AND ? [where.AND] : []), ...search.AND];
   }
 
   const persons = await prisma.person.findMany({
@@ -2110,16 +2115,9 @@ export async function getPersonsPaginated(
   }
 
   if (q) {
-    where.OR = [
-      { icgId: { contains: q, mode: "insensitive" } },
-      {
-        aliases: {
-          some: {
-            name: { contains: q, mode: "insensitive" },
-          },
-        },
-      },
-    ];
+    // the search syntax (2026-12-10): plain words as before; name: / alias: / id: and mar* *ez =x !x
+    const search = personSearchWhere(q);
+    if ("AND" in search) where.AND = [...(Array.isArray(where.AND) ? where.AND : where.AND ? [where.AND] : []), ...search.AND];
   }
 
   const { completeness: completenessFilter } = filters;

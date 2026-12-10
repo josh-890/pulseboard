@@ -3537,3 +3537,22 @@ These warnings are informational — they do not block saves or edits. They help
 | `/media-queue` | Media import queue |
 | `/settings` | Settings |
 | `/media/similar` | Find similar images |
+
+## Search syntax (2026-12-10)
+
+Every search box that has a small **?** understands a few signs; plain words search as always (each word is contained somewhere, case does not matter, all words must match).
+
+| Type | finds |
+|---|---|
+| `mar` | contains mar — as always |
+| `mar*` | **a word begins with** mar (`^mar` the same — on a German keyboard `^` is a dead key, so the star is the easy way) |
+| `*ez` | **a word ends with** ez |
+| `=anna` | the **whole** text is anna (`="anna maria"` with spaces) |
+| `!lop` or `-lop` | does **not** contain lop |
+| `"anna m"` | the phrase, spaces included |
+| `name:mar*` | only in one field — each box names its fields in its **?** |
+
+Signs combine (`!mar*`, `name:=anna`). Once a sign or a field is typed, a chip under the box says how it was read (*only Common name · a word begins with: mar*).
+
+Where (step 1): **People** (the toolbar search and the advanced *Name or alias* filter) — fields `name:` (Common name), `alias:` (the other aliases), `id:` (ICG-ID); **Sets** (`title:`); **Jump to … (⌘K)** — people with `name:` `alias:` `id:`, the other kinds by their name; the **tag palette** (`name:` `group:` `alias:`; plain words keep its fuzzy ranking); the rating card's **act search** (`name:` `alias:` `text:` = the description) and its **object picker** (`name:` `alias:`).
+

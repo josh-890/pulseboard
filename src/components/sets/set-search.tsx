@@ -1,6 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import {
+  SearchSyntaxChips,
+  SearchSyntaxHelp,
+} from "@/components/shared/search-syntax-hint";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -41,30 +45,36 @@ export function SetSearch() {
   }
 
   return (
-    <div className="relative">
-      <Search
-        size={16}
-        className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-        aria-hidden="true"
-      />
-      <Input
-        type="search"
-        placeholder="Search sets..."
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
-        className={cn("pl-9", value && "pr-8")}
-        aria-label="Search sets by title"
-      />
-      {value && (
-        <button
-          type="button"
-          onClick={handleClear}
-          aria-label="Clear search"
-          className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <X size={14} />
-        </button>
-      )}
+    <div className="space-y-1">
+      <div className="flex items-center gap-1">
+        <div className="relative flex-1">
+          <Search
+            size={16}
+            className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 -translate-y-1/2"
+            aria-hidden="true"
+          />
+          <Input
+            type="search"
+            placeholder="Search sets…  (mar* · *ez · =x · !x)"
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            className={cn("pl-9", value && "pr-8")}
+            aria-label="Search sets by title"
+          />
+          {value && (
+            <button
+              type="button"
+              onClick={handleClear}
+              aria-label="Clear search"
+              className="text-muted-foreground hover:text-foreground focus-visible:ring-ring absolute top-1/2 right-2 -translate-y-1/2 rounded p-0.5 transition-colors focus-visible:ring-2 focus-visible:outline-none"
+            >
+              <X size={14} />
+            </button>
+          )}
+        </div>
+        <SearchSyntaxHelp />
+      </div>
+      <SearchSyntaxChips query={value} />
     </div>
   );
 }
