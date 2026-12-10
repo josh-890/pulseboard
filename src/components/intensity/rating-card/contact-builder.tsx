@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { X } from "lucide-react";
+import { Pencil, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { SpheresCatalog } from "@/lib/services/intensity-spheres-catalog-service";
 import { describeContact, type CardContact, type CardState } from "./rating-card-model";
@@ -34,6 +34,8 @@ const fmt = (v: number) => (v > 0 ? `+${v}` : v < 0 ? `−${-v}` : "±0");
 export function ContactBuilder({ cat, st, update, labelOf, strandName }: ContactBuilderProps) {
   const k = cat.contacts;
   const [d, setD] = useState<Draft>(EMPTY);
+  /** The sentence being changed (2026-12-10): ✎ loads it into the draft, Add then replaces it */
+  const [editing, setEditing] = useState<number | null>(null);
   const contacts = st.contacts ?? [];
   const people: Person[] = [...st.women.map((c) => ({ contributionId: c })), ...st.men.map((m) => ({ manPosition: m }))];
   const nameOf = (p: Person) => ("contributionId" in p ? labelOf(p.contributionId) : `M${p.manPosition}`);
@@ -64,7 +66,7 @@ export function ContactBuilder({ cat, st, update, labelOf, strandName }: Contact
       actor: d.actor!, target: d.target!, siteId: d.siteId!, actionId: d.actionId!,
       objectId: act!.fills ? d.objectId : null, instrument: act!.fills ? null : d.instrument, extraOptionIds: Object.values(d.extras).filter(Boolean),
     };
-    const next = [...contacts, c];
+    const next = editing != null && editing < contacts.length ? contacts.map((x, j) => (j === editing ? c : x)) : [...contacts, c];
     // the role suggestion for women not yet set: she acts on someone else → gives; her site → receives (oral: her mouth → gives)
     const sides = { ...st.sides };
     for (const w of st.women) {
@@ -77,6 +79,7 @@ export function ContactBuilder({ cat, st, update, labelOf, strandName }: Contact
     }
     update({ ...st, contacts: next, sides });
     setD({ ...EMPTY, actionId: d.actionId }); // "again": the action stays
+    setEditing(null);
   };
 
   return (
@@ -84,9 +87,16 @@ export function ContactBuilder({ cat, st, update, labelOf, strandName }: Contact
       <Line name="Sentences">
         {contacts.length === 0 && <span className="pt-1 text-[11px] text-white/40">None yet — build one below.</span>}
         {contacts.map((c, i) => (
-          <span key={i} className="inline-flex items-center gap-1 rounded-md border border-sky-400/40 bg-sky-400/10 px-2 py-1 text-[12px] text-white" data-testid="contact-sentence">
+          <span key={i} className={cn("inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[12px] text-white", editing === i ? "border-amber-300 bg-amber-400/20" : "border-sky-400/40 bg-sky-400/10")} data-testid="contact-sentence">
             {sentence(c)}
-            <button type="button" aria-label={`Remove: ${sentence(c)}`} className="text-white/50 hover:text-white" onClick={() => update({ ...st, contacts: contacts.filter((_, j) => j !== i) })}><X size={12} /></button>
+            <button type="button" aria-label={`Change: ${sentence(c)}`} title="Change this sentence below" className="text-white/50 hover:text-white"
+              onClick={() => {
+                const a = action(c.actionId);
+                const extras = Object.fromEntries((c.extraOptionIds ?? []).flatMap((id) => { const g = a?.extraGroups.find((x) => x.options.some((o) => o.id === id)); return g ? [[g.id, id]] : []; }));
+                setD({ actor: c.actor, actionId: c.actionId, target: c.target, siteId: c.siteId, objectId: c.objectId ?? null, instrument: c.instrument ?? null, extras });
+                setEditing(i);
+              }}><Pencil size={11} /></button>
+            <button type="button" aria-label={`Remove: ${sentence(c)}`} className="text-white/50 hover:text-white" onClick={() => { update({ ...st, contacts: contacts.filter((_, j) => j !== i) }); setEditing(null); setD(EMPTY); }}><X size={12} /></button>
           </span>
         ))}
       </Line>
@@ -136,9 +146,9 @@ export function ContactBuilder({ cat, st, update, labelOf, strandName }: Contact
       ))}
       <div className="flex flex-wrap items-center gap-2 pl-[5.75rem]">
         <button type="button" disabled={!ready} onClick={add} className="rounded-md border border-sky-400/80 bg-sky-400/20 px-3 py-1 text-[12px] font-semibold text-white disabled:opacity-40" data-testid="contact-add">
-          Add sentence
+          {editing != null ? "Change sentence" : "Add sentence"}
         </button>
-        {d.actor && <button type="button" className="text-[11px] text-white/50 underline" onClick={() => setD(EMPTY)}>clear</button>}
+        {(d.actor || editing != null) && <button type="button" className="text-[11px] text-white/50 underline" onClick={() => { setD(EMPTY); setEditing(null); }}>{editing != null ? "cancel" : "clear"}</button>}
       </div>
       <Line name="In turn">
         {[null, 2, 3, 4, 5].map((n) => (

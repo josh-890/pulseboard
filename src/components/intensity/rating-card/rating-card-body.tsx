@@ -12,7 +12,7 @@ import { EXPOSURE_GRADES, DETAILS_SIZES, DETAILS_HINTS } from "@/lib/intensity-p
 import type { Opening, PhotoActRoleName, Sphere } from "@/lib/intensity-spheres";
 import type { SpheresCatalog, SpheresModifier, SpheresStrand } from "@/lib/services/intensity-spheres-catalog-service";
 import {
-  applyPreset, peopleOf, presetFits, previewValues, rolesFor, searchActs, sideOf, sphereName,
+  applyPreset, peopleOf, REPLACED_BY_CONTACTS, presetFits, previewValues, rolesFor, searchActs, sideOf, sphereName,
   stateKey, stepFits, strandById, strandFits, strandsOf, toStrand, type CardState,
 } from "./rating-card-model";
 import { modifierApplies } from "@/lib/modifier-conditions";
@@ -46,7 +46,6 @@ const ORAL_COMBOS: { name: string; side: PhotoActRoleName; target: "Genital" | "
   { name: "69", side: "BOTH", target: "Genital", hint: "Both at once; the higher side counts" },
 ];
 /** Modifiers the sentences take over on a strand that reads contacts (2026-12-09) — retired in slice 5 */
-const REPLACED_BY_CONTACTS = new Set(["Region", "Means", "Throat", "Depth", "2nd opening", "Several objects", "Condom", "Rough", "In turn", "Expelling", "Target", "Deep", "From"]);
 const fmt = (v: number) => { const r = Math.round(v * 10) / 10; return Number.isInteger(r) ? String(r) : r.toFixed(1); };
 const sgn = (v: number) => (v > 0 ? `+${fmt(v)}` : v < 0 ? `−${fmt(-v)}` : "±0");
 const readLocal = (k: string, d: string) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };

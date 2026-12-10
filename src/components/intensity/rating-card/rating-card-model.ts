@@ -108,6 +108,15 @@ export function toStrand(cat: SpheresCatalog, s: CardState, strandId: string, st
   return { ...s, exposure, details, strandId, stepId: strand.kind === "OPENINGS" ? null : (stepId ?? first?.id ?? null), options: defaultOptions(strand), personOptions: {}, places: {}, sides: {}, fills, mouthDeep: false, objectId: strand.objectPicker ? (s.objectId ?? null) : null };
 }
 
+/** Modifiers a sentence strand says in its sentences instead (2026-12-09) — the card does not offer them there */
+export const REPLACED_BY_CONTACTS = new Set(["Region", "Means", "Throat", "Depth", "2nd opening", "Several objects", "Condom", "Rough", "In turn", "Expelling", "Target", "Deep", "From"]);
+/** A Display region as the sites she shows (2026-12-10: the old Region option carried into sentences) */
+export const REGION_SITES: Record<string, string[]> = { Breasts: ["Breasts"], Pussy: ["Pussy"], Anus: ["Anus"], Delta: ["Pussy", "Anus"] };
+/** Her own display sentence — she shows or spreads herself */
+export const isDisplaySentence = (cat: SpheresCatalog, c: CardContact, woman: string) =>
+  "contributionId" in c.actor && c.actor.contributionId === woman && "contributionId" in c.target && c.target.contributionId === woman
+  && ["show", "spread"].includes(cat.contacts.actions.find((a) => a.id === c.actionId)?.name ?? "");
+
 /** Keeps the state possible with the people chosen: strand, step, options, fills */
 export function normalise(cat: SpheresCatalog, s: CardState): CardState {
   const p = peopleOf(s);
@@ -126,6 +135,28 @@ export function normalise(cat: SpheresCatalog, s: CardState): CardState {
       const idx = step ? strand.steps.indexOf(step) : 0;
       const next = strand.steps.find((x, i) => i >= idx && stepFits(strand!, x, p)) ?? strand.steps.find((x) => stepFits(strand!, x, p));
       out = { ...out, stepId: next?.id ?? null };
+    }
+  }
+  // a sentence strand never keeps an option its sentences replace — invisible there, it could not be changed
+  // (2026-12-10); a Display region becomes her show sentence when she has none
+  if (strand.usesContacts) {
+    const hidden = strand.modifiers.filter((m) => REPLACED_BY_CONTACTS.has(m.name));
+    const hiddenIds = new Set(hidden.flatMap((m) => m.options.map((o) => o.id)));
+    if (out.options.some((o) => hiddenIds.has(o))) {
+      const region = hidden.find((m) => m.name === "Region");
+      const names = region ? region.options.filter((o) => out.options.includes(o.id)).flatMap((o) => REGION_SITES[o.name] ?? []) : [];
+      const show = cat.contacts?.actions.find((a) => a.name === "show");
+      let contacts = out.contacts ?? [];
+      if (strand.sphere === "DISPLAY" && show && names.length) {
+        for (const w of out.women) {
+          if (contacts.some((c) => isDisplaySentence(cat, c, w))) continue;
+          for (const n of [...new Set(names)]) {
+            const site = cat.contacts.sites.find((x) => x.name === n);
+            if (site) contacts = [...contacts, { actor: { contributionId: w }, target: { contributionId: w }, siteId: site.id, actionId: show.id, objectId: null, instrument: null, extraOptionIds: [] }];
+          }
+        }
+      }
+      out = { ...out, options: out.options.filter((o) => !hiddenIds.has(o)), contacts };
     }
   }
   const needsMen = new Set(strand.modifiers.flatMap((m) => m.options.filter((o) => o.needsMen).map((o) => o.id)));

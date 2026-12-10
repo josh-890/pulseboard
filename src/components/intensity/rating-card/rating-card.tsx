@@ -21,7 +21,8 @@ import { RatingCardBody } from "./rating-card-body";
 import { RatingCardLine as Line } from "./rating-card-line";
 import { RatingCardRated } from "./rating-card-rated";
 import { RatingCardSummary } from "./rating-card-summary";
-import { carryChanges, changedRows, summaryRows, type SummaryZone } from "./rating-card-summary-model";
+import { RatingCardQuickBar } from "./rating-card-quick-bar";
+import { carryChanges, changedRows, commonParts, pickParts, summaryRows, type SummaryZone } from "./rating-card-summary-model";
 
 export type RatingCardProps = {
   /** One photo (the viewer) or several (the panel beside the gallery: the same act on each) */
@@ -413,6 +414,10 @@ export function RatingCard({ items, intensity, onNext, onPrev, onSaved, navGuard
         )}
 
         {showCard && !empty && (
+          <RatingCardQuickBar cat={cat} st={st} update={update} labelOf={labelOf} max={ctx.max}
+            values={preview.map((v) => ({ contributionId: v.contributionId, value: v.value, saved: editedAct?.participants.find((p) => p.contributionId === v.contributionId)?.value ?? null }))} />
+        )}
+        {showCard && !empty && (
           <RatingCardSummary rows={summaryRows(cat, st, labelOf)} changed={changedRows(summaryRows(cat, st, labelOf), saved ? summaryRows(cat, saved, labelOf) : null)}
             preset={presetInfo ? { name: presetInfo.preset.name, description: presetInfo.preset.description, changed: presetChanged } : null}
             missingSentence={missingSentence}
@@ -449,18 +454,28 @@ export function RatingCard({ items, intensity, onNext, onPrev, onSaved, navGuard
               <button type="button" onClick={() => setQpOpen(!qpOpen)} aria-expanded={qpOpen} className={cn(label, "flex items-center gap-1 hover:text-white")} title="Every act set in this session keeps its place; they open again at every new rating">
                 <ChevronDown size={12} className={cn("transition-transform", !qpOpen && "-rotate-90")} /> Quick picks · {slots.length}
               </button>
-              {qpOpen && slots.map((q, i) => {
-                const vals = previewValues(cat, q.state, { cap: ctx.cap, extrasOf: () => 0, signsOf: () => 0, relationOf: () => 0 });
+              {qpOpen && (() => {
+                // told apart (2026-12-10): what all picks share once, above; each pick its own parts and value
+                const { common, own } = commonParts(slots.map((q) => pickParts(cat, q.state, labelOf)));
                 return (
-                  <button key={q.key} type="button" onClick={() => { setCard(normalise(cat, q.state)); setIsSuggestion(false); setEditingId(null); setSlots((p) => p.map((x, j) => (j === i ? { ...x, used: Date.now() } : x))); }}
-                    title={`Sets: ${q.state.women.map(labelOf).join(" + ")} · ${describeAct(cat, q.state)}`}
-                    className="flex w-full items-center gap-2 rounded-md border border-white/10 px-2 py-1 text-left text-[12px] hover:bg-white/5">
-                    <span className="font-mono text-[10px] text-white/40">{i + 1}</span>
-                    <span className="min-w-0 flex-1 truncate"><span className="font-medium">{q.state.women.map(labelOf).join(" + ")}{q.state.men.length ? ` · ${q.state.men.map((m) => `M${m}`).join(" ")}` : ""}</span> · {describeAct(cat, q.state)}</span>
-                    {vals.map((v) => <span key={v.contributionId} className="rounded px-1 font-mono text-[11px] text-black" style={{ background: intensityColor(v.value, ctx.max) }}>{fmt(v.value)}</span>)}
-                  </button>
+                  <>
+                    {common.length > 0 && <p className="px-1 text-[10px] text-white/40">{common.join(" · ")}</p>}
+                    {slots.map((q, i) => {
+                      const vals = previewValues(cat, q.state, { cap: ctx.cap, extrasOf: () => 0, signsOf: () => 0, relationOf: () => 0 });
+                      const parts = own[i] ?? [];
+                      return (
+                        <button key={q.key} type="button" onClick={() => { setCard(normalise(cat, q.state)); setIsSuggestion(false); setEditingId(null); setSlots((p) => p.map((x, j) => (j === i ? { ...x, used: Date.now() } : x))); }}
+                          title={`Sets: ${pickParts(cat, q.state, labelOf).join(" · ")}`} data-testid="quick-pick"
+                          className="flex w-full items-center gap-2 rounded-md border border-white/10 px-2 py-1 text-left text-[12px] hover:bg-white/5">
+                          <span className="font-mono text-[10px] text-white/40">{i + 1}</span>
+                          <span className="min-w-0 flex-1 truncate">{parts.length ? parts.join(" · ") : <span className="text-white/50">the same as above</span>}</span>
+                          {vals.map((v) => <span key={v.contributionId} className="rounded px-1 font-mono text-[11px] text-black" style={{ background: intensityColor(v.value, ctx.max) }}>{fmt(v.value)}</span>)}
+                        </button>
+                      );
+                    })}
+                  </>
                 );
-              })}
+              })()}
             </div>
           )}
           {empty && <p className="text-[11px] text-white/50">Choose who takes part — or take a quick pick. The rest of the card appears once someone is chosen.</p>}

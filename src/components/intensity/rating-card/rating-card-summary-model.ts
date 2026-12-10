@@ -2,7 +2,7 @@
 // left out — so the whole rating can be read at a glance. Each line names the card zone where it is changed. Pure.
 import { DETAILS_SIZES, EXPOSURE_GRADES } from "@/lib/intensity-presentation";
 import type { SpheresCatalog } from "@/lib/services/intensity-spheres-catalog-service";
-import { describeContact, sideOf, sphereName, strandById, type CardState } from "./rating-card-model";
+import { describeContact, isDisplaySentence, sideOf, sphereName, strandById, type CardContact, type CardState } from "./rating-card-model";
 
 export type SummaryZone = "who" | "base" | "modifiers" | "woman" | "frame";
 export type SummaryRow = { key: string; zone: SummaryZone; label: string; text: string };
@@ -77,4 +77,58 @@ export function carryChanges(target: CardState, saved: CardState, edited: CardSt
     if (JSON.stringify(saved[k] ?? null) !== JSON.stringify(edited[k] ?? null)) (out as Record<string, unknown>)[k] = edited[k];
   }
   return out;
+}
+
+// ── Where she shows herself (2026-12-10): the sites of her own display sentences, changed in one click ────────────
+/** The sites of her own show / spread sentences, in their order */
+export function displaySites(cat: SpheresCatalog, s: CardState, woman: string): string[] {
+  return [...new Set((s.contacts ?? []).filter((c) => isDisplaySentence(cat, c, woman)).map((c) => c.siteId))];
+}
+/** Her display sentences replaced by one per site — same action, instrument and extras as her first one (else show);
+ * her other sentences stay */
+export function setWhere(cat: SpheresCatalog, s: CardState, woman: string, siteIds: string[]): CardState {
+  const all = s.contacts ?? [];
+  const mine = all.filter((c) => isDisplaySentence(cat, c, woman));
+  const show = cat.contacts.actions.find((a) => a.name === "show");
+  const tpl: CardContact | null = mine[0] ?? (show ? { actor: { contributionId: woman }, target: { contributionId: woman }, siteId: "", actionId: show.id, objectId: null, instrument: null, extraOptionIds: [] } : null);
+  if (!tpl) return s;
+  const rest = all.filter((c) => !isDisplaySentence(cat, c, woman));
+  return { ...s, contacts: [...rest, ...siteIds.map((siteId) => ({ ...tpl, siteId }))] };
+}
+
+// ── Quick picks told apart (2026-12-10): short parts; what all picks share goes into one line above them ──────────
+const SHORT_EXPOSURE = ["Restr", "Clear", "Emph", "Max"];
+/** A pick as short parts: who · sphere · strand, step code, presentation, where, options, frame, other sentences */
+export function pickParts(cat: SpheresCatalog, s: CardState, labelOf: (contributionId: string) => string): string[] {
+  const strand = strandById(cat, s.strandId);
+  if (!strand) return [];
+  const parts: string[] = [[...s.women.map(labelOf), ...s.men.map((m) => `M${m}`)].join(" + "), `${sphereName(strand.sphere)} · ${strand.name}`];
+  const step = strand.steps.find((x) => x.id === s.stepId);
+  if (step && strand.kind !== "OPENINGS") parts.push(`${step.code} ${step.name}`);
+  if (strand.matrix) {
+    const e = s.exposure ?? strand.matrixDefault.exposure, d = s.details ?? strand.matrixDefault.details;
+    parts.push(`${SHORT_EXPOSURE[e] ?? e}×${DETAILS_SIZES[d] ?? d}`);
+  }
+  const siteName = (id: string) => cat.contacts.sites.find((x) => x.id === id)?.name ?? "?";
+  for (const w of s.women) {
+    const sites = displaySites(cat, s, w);
+    if (sites.length) parts.push(`${s.women.length > 1 ? `${labelOf(w)}: ` : ""}${sites.map(siteName).join("+")}`);
+  }
+  for (const m of strand.modifiers) for (const o of m.options) if (s.options.includes(o.id)) parts.push(o.name === m.name ? m.name : `${m.name} ${o.name}`);
+  for (const [c, ids] of Object.entries(s.personOptions)) for (const id of ids) {
+    const o = strand.modifiers.flatMap((m) => m.options).find((x) => x.id === id);
+    if (o) parts.push(`${s.women.length > 1 ? `${labelOf(c)}: ` : ""}${o.name}`);
+  }
+  (s.contacts ?? []).filter((c) => !s.women.some((w) => isDisplaySentence(cat, c, w))).forEach((c) => parts.push(describeContact(cat, c, labelOf)));
+  if (s.abuseOn) {
+    const f = cat.strands.filter((x) => x.sphere === "ABUSE").flatMap((x) => x.steps).find((x) => x.id === s.abuseStepId);
+    parts.push(f ? `${f.code} ${f.name}${s.dehumanising ? " · dehum." : ""}` : "frame");
+  }
+  return parts;
+}
+/** The parts every pick has (shown once), and each pick's own */
+export function commonParts(lists: string[][]): { common: string[]; own: string[][] } {
+  if (lists.length < 2) return { common: [], own: lists };
+  const common = lists[0]!.filter((p) => lists.every((l) => l.includes(p)));
+  return { common, own: lists.map((l) => l.filter((p) => !common.includes(p))) };
 }
