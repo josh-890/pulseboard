@@ -33,6 +33,8 @@ export type CardState = {
   contacts?: CardContact[];
   /** Several partners one after another: how many */
   inTurn?: number | null;
+  /** The preset it was set from (2026-12-10) — not part of what the act is (stateKey); kept while it still matches */
+  presetId?: string | null;
 };
 /** A sentence: who · action · where (person + site) · with what — women by contribution id, men by M-position */
 export type CardContact = PhotoActContactInput;
@@ -159,6 +161,7 @@ export function toInput(cat: SpheresCatalog, s: CardState, sessionId: string, me
     fills: strand.kind === "OPENINGS" && !strand.usesContacts ? s.fills : [],
     contacts: strand.usesContacts ? (s.contacts ?? []) : [],
     inTurn: strand.usesContacts ? (s.inTurn ?? null) : null,
+    presetId: s.presetId ?? null,
     objectId: strand.objectPicker ? (s.objectId ?? null) : null,
     exposure: s.exposure,
     details: s.details,
@@ -186,6 +189,7 @@ export type ActRowLike = {
     siteId: string; actionId: string; objectId: string | null; instrument: string | null; extraOptionIds: string[];
   }[];
   inTurn?: number | null;
+  presetId?: string | null;
 };
 export function fromRow(row: ActRowLike): CardState {
   return {
@@ -204,6 +208,7 @@ export function fromRow(row: ActRowLike): CardState {
       siteId: c.siteId, actionId: c.actionId, objectId: c.objectId, instrument: c.instrument, extraOptionIds: c.extraOptionIds,
     })),
     inTurn: row.inTurn ?? null,
+    presetId: row.presetId ?? null,
     objectId: row.objectId ?? null,
     exposure: row.exposure,
     details: row.details,
@@ -290,7 +295,27 @@ export function applyPreset(cat: SpheresCatalog, s: CardState, pr: SpheresPreset
     });
     out = { ...out, places };
   }
-  return normalise(cat, out);
+  return normalise(cat, { ...out, presetId: pr.id });
+}
+
+/** The preset an act comes from (2026-12-10): the one it was set from, or — an older act — the one it matches */
+export function presetOf(cat: SpheresCatalog, s: CardState): { preset: SpheresPreset; linked: boolean } | null {
+  const linked = s.presetId ? cat.presets.find((p) => p.id === s.presetId) : undefined;
+  if (linked) return { preset: linked, linked: true };
+  const key = stateKey(s);
+  const match = cat.presets.find((pr) => pr.strandId === s.strandId && stateKey(presetOnto(cat, s, pr)) === key);
+  return match ? { preset: match, linked: false } : null;
+}
+/** The preset laid onto the act as it is — what the preset leaves open (presentation, frame, object) stays the act's */
+export function presetOnto(cat: SpheresCatalog, s: CardState, pr: SpheresPreset): CardState {
+  const t = applyPreset(cat, { ...s }, pr);
+  return {
+    ...t,
+    ...(pr.payload.exposure === undefined && { exposure: s.exposure }),
+    ...(pr.payload.details === undefined && { details: s.details }),
+    ...(pr.payload.abuse === undefined && { abuseOn: s.abuseOn, abuseStepId: s.abuseStepId, dehumanising: s.dehumanising }),
+    ...(pr.payload.object === undefined && { objectId: s.objectId }),
+  };
 }
 
 export type SearchHit = { label: string; sub: string; sphere: string; ok: boolean; why: string; apply: (s: CardState) => CardState; /** a preset's meaning, in words */ description?: string | null };

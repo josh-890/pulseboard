@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { CardState } from "@/components/intensity/rating-card/rating-card-model";
+import { fromRow, normalise, stateKey, toInput, type CardState } from "@/components/intensity/rating-card/rating-card-model";
 import { carryChanges, changedRows, summaryRows } from "@/components/intensity/rating-card/rating-card-summary-model";
 import type { SpheresCatalog, SpheresStrand } from "@/lib/services/intensity-spheres-catalog-service";
 import { DEFAULT_CONNECTION_BONUS } from "@/lib/contact-value";
@@ -65,5 +65,50 @@ describe("a change carried onto other acts of a group", () => {
     expect(out.women).toEqual(["w2"]);
     expect(out.contacts).toEqual([]);
     expect(out.details).toBe(5);
+  });
+});
+
+describe("editing a saved act keeps its sentences (2026-12-10)", () => {
+  it("a changed step, presentation and option — the sentence stays in what is saved", () => {
+    const edited = normalise(cat, { ...act, stepId: "d6", exposure: 2, details: 2, options: ["af1"] });
+    expect(edited.contacts).toHaveLength(1);
+    const input = toInput(cat, edited, "s1", "m1");
+    expect(input.contacts).toHaveLength(1);
+    expect(input.contacts![0]).toMatchObject({ siteId: "anus", actionId: "show" });
+  });
+  it("a stored act read back into the card keeps its sentence and is not 'changed'", () => {
+    const row = {
+      id: "a1", sessionId: "s1", mediaItemId: "m1", strandId: "dsp", stepId: "d5", exposure: null, details: null, objectId: null, abuseStepId: null, dehumanising: false, mouthDeep: false, inTurn: null,
+      men: [], options: [], fills: [],
+      participants: [{ contributionId: "w1", role: "SELF" as const, value: 2, placeStepId: null, options: [] }],
+      contacts: [{ actorContributionId: "w1", actorManPosition: null, targetContributionId: "w1", targetManPosition: null, siteId: "anus", actionId: "show", objectId: null, instrument: null, extraOptionIds: [] }],
+    };
+    const s = normalise(cat, fromRow(row as unknown as Parameters<typeof fromRow>[0]));
+    expect(s.contacts).toHaveLength(1);
+    expect(stateKey(normalise(cat, s))).toBe(stateKey(s));
+  });
+});
+
+describe("the preset an act comes from (2026-12-10)", () => {
+  const preset = { id: "pr-show", name: "Showing anus", aliases: [], description: null, strandId: "dsp", stepId: "d5", limits: { minMen: null, minWomen: null, exactWomen: null, minOthers: null, maxOthers: null },
+    payload: { options: [["Anal focus", "Anal focus"]], roles: [], fills: [], mouthDeep: false, contacts: [["W1", "W1", "Anus", "show", null, []]] } } as unknown as SpheresCatalog["presets"][number];
+  const withPreset = { ...cat, presets: [preset] } as SpheresCatalog;
+  it("applying a preset links it", async () => {
+    const { applyPreset } = await import("@/components/intensity/rating-card/rating-card-model");
+    expect(applyPreset(withPreset, act, preset).presetId).toBe("pr-show");
+  });
+  it("finds the linked preset, and for an older act the one it matches; none when it matches none", async () => {
+    const { applyPreset, presetOf } = await import("@/components/intensity/rating-card/rating-card-model");
+    const set = applyPreset(withPreset, act, preset);
+    expect(presetOf(withPreset, set)).toMatchObject({ preset: { id: "pr-show" }, linked: true });
+    expect(presetOf(withPreset, { ...set, presetId: null })).toMatchObject({ preset: { id: "pr-show" }, linked: false });
+    expect(presetOf(withPreset, { ...act, stepId: "d6", presetId: null })).toBeNull();
+  });
+  it("what differs from the preset: a changed step, while presentation left open by the preset does not count", async () => {
+    const { applyPreset, presetOnto } = await import("@/components/intensity/rating-card/rating-card-model");
+    const set = applyPreset(withPreset, act, preset);
+    const edited = { ...set, stepId: "d6", exposure: 3 };
+    const diff = changedRows(summaryRows(withPreset, edited, label), summaryRows(withPreset, presetOnto(withPreset, edited, preset), label));
+    expect([...diff]).toEqual(["act"]);
   });
 });

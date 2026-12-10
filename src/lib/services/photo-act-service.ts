@@ -33,6 +33,8 @@ export type PhotoActInput = {
   contacts?: PhotoActContactInput[];
   /** Several partners one after another: how many (≥ 2), or null */
   inTurn?: number | null;
+  /** The preset it was set from (2026-12-10); null when it no longer matches one */
+  presetId?: string | null;
 };
 /** A person in a contact: a woman of the act by contribution, or a man by M-position */
 export type ContactPersonInput = { contributionId: string } | { manPosition: number };
@@ -238,6 +240,7 @@ function scalars(input: PhotoActInput) {
     mouthDeep: input.mouthDeep ?? false,
     objectId: input.objectId ?? null,
     inTurn: input.inTurn ?? null,
+    presetId: input.presetId ?? null,
   };
 }
 

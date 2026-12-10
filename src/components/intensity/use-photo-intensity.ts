@@ -25,7 +25,7 @@ import {
 } from "@/lib/intensity-participants";
 import type { GalleryItem } from "@/lib/types";
 import type { GalleryCastMember } from "@/lib/types/gallery";
-import { actKey, actletKey, signKey, type PhotoIntensityData, type PhotoLead } from "./photo-intensity";
+import { actKey, actletKey, signKey, type PhotoIntensityData, type PhotoLead, type PhotoSphereAct } from "./photo-intensity";
 
 /** Who a photo shows, as far as intensity goes */
 export type PeopleOnPhoto = {
@@ -70,6 +70,8 @@ export function usePhotoIntensity(
   const [chosen, setChosen] = useState<Participants>({ women: [], men: 0 });
   // Men on camera per session (2026-12-01), as said here since the data came
   const [menSaid, setMenSaid] = useState<Record<string, number | null>>({});
+  /** The spheres values of photos the rating card just saved (2026-12-10) — shown at once; the page's next load wins */
+  const [sphereLocal, setSphereLocal] = useState<Record<string, PhotoSphereAct[]>>({});
   const [, startTransition] = useTransition();
   if (seen !== data) {
     setSeen(data);
@@ -82,6 +84,7 @@ export function usePhotoIntensity(
     setEvMen(data?.evidenceMen ?? {});
     setEvShown(data?.evidenceShown ?? {});
     setMenSaid({});
+    setSphereLocal({});
   }
 
   const castById = useMemo(() => new Map(cast.map((c) => [c.id, c])), [cast]);
@@ -601,7 +604,7 @@ export function usePhotoIntensity(
 
   if (!data) return null;
   // The spheres model (S5b): the photo acts' cached values, when the page sent them
-  const sphereData = data.spheres;
+  const sphereData = data.spheres && { ...data.spheres, ...sphereLocal };
   const sphereOn = (item: GalleryItem) =>
     (sphereData?.[item.id] ?? []).flatMap((x) => {
       const lead = leadByContribution.get(x.contributionId);
@@ -622,6 +625,8 @@ export function usePhotoIntensity(
     spheres: sphereData !== undefined,
     /** Each woman's photo acts on a photo with her cached value (spheres model; [] otherwise) */
     sphereOn,
+    /** The rating card's saved acts of a photo, shown at once on its pill, crowns and peaks (2026-12-10) */
+    setSphereActs: (mediaId: string, acts: PhotoSphereAct[]) => setSphereLocal((prev) => (JSON.stringify(prev[mediaId] ?? null) === JSON.stringify(acts) ? prev : { ...prev, [mediaId]: acts })),
     /** A woman's peak from her photo acts — on a set only its photos (photo-less acts count everywhere) */
     spherePeakFor,
     /** A lead's presentation on a photo act (2026-12-04): Exposure grade and Details size as said there */

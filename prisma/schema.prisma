@@ -2789,6 +2789,7 @@ model IntensityPreset {
   maxOthers  Int?
   sortOrder  Int             @default(0)
   createdAt  DateTime        @default(now())
+  photoActs  PhotoAct[]
 }
 
 /// A sphere an extra does not count in (replaces the scenario exclusions)
@@ -2825,6 +2826,9 @@ model PhotoAct {
   /// Several partners one after another: how many (null = no) — the contact model's act switch (2026-12-09)
   inTurn          Int?
   contacts        PhotoActContact[]
+  /// The preset it was set from (2026-12-10) — kept while it still matches; null once changed and saved
+  presetId        String?
+  preset          IntensityPreset?            @relation(fields: [presetId], references: [id], onDelete: SetNull)
   isAnchor        Boolean                     @default(false)
   participants    PhotoActParticipant[]
   men             PhotoActMan[]
@@ -2840,6 +2844,7 @@ model PhotoAct {
   @@index([sessionId])
   @@index([mediaItemId])
   @@index([stepId])
+  @@index([presetId])
 }
 
 /// A woman in a photo act, with her role (and her place, in a PLACES strand)

@@ -12,8 +12,10 @@ import type { SpheresCatalog } from "@/lib/services/intensity-spheres-catalog-se
 import type { PhotoActRow } from "@/lib/services/photo-act-service";
 import type { RatingContext } from "@/lib/services/photo-act-value-service";
 import { deletePhotoActAction, deletePhotoActsAction, getRatingCardDataAction, savePhotoActAction, savePhotoActsAction, updatePhotoActsAction } from "@/lib/actions/photo-act-actions";
+import { createPresetAction, updatePresetAction } from "@/lib/actions/intensity-spheres-editor-actions";
 import {
-  describeAct, fromRow, normalise, previewValues, sessionSlots, stateKey, toInput, toStrand, type CardState, type Slot,
+  describeAct, fromRow, normalise, presetOf, presetOnto, previewValues, sessionSlots, stateKey, strandById, suggestLimits, toInput, toPresetPayload, toStrand,
+  type CardContact, type CardState, type Slot,
 } from "./rating-card-model";
 import { RatingCardBody } from "./rating-card-body";
 import { RatingCardLine as Line } from "./rating-card-line";
@@ -147,6 +149,15 @@ export function RatingCard({ items, intensity, onNext, onPrev, onSaved, navGuard
     navGuard.current = (go) => (dirtyRef.current ? setPendingLeave(() => go) : go());
     return () => { navGuard.current = null; };
   }, [navGuard]);
+  // what is saved shows at once on the photo's pill in the viewer and on its tile — not only once the page reloads
+  const setSphereActs = intensity.setSphereActs;
+  useEffect(() => {
+    if (!data || !catalog || !setSphereActs) return;
+    for (const it of items) {
+      const acts = data.acts.filter((a) => a.mediaItemId === it.id);
+      setSphereActs(it.id, acts.flatMap((a) => a.participants.flatMap((p) => (p.value == null ? [] : [{ contributionId: p.contributionId, value: p.value, act: describeAct(catalog, fromRow(a)) }]))));
+    }
+  }, [data, catalog, items, setSphereActs]);
   const labelOf = useCallback((contributionId: string) => intensity.leadOf(contributionId)?.label.replace(/ \(.*\)$/, "") ?? "?", [intensity]);
 
   if (!sessionId) return <p className="p-3 text-xs text-white/60">This photo has no session — rating needs one.</p>;
@@ -163,6 +174,26 @@ export function RatingCard({ items, intensity, onNext, onPrev, onSaved, navGuard
   const rated = photoActs.length > 0;
   const showCard = !rated || cardOpen;
   const closeCard = () => { setCardOpen(false); setEditingId(null); setIsSuggestion(false); };
+  // the preset the act comes from, and what differs from it (2026-12-10)
+  const presetInfo = !empty ? presetOf(cat, st) : null;
+  const presetDiff = presetInfo ? changedRows(summaryRows(cat, st, labelOf), summaryRows(cat, presetOnto(cat, st, presetInfo.preset), labelOf)) : null;
+  const presetChanged = presetDiff ? [...new Set([...summaryRows(cat, st, labelOf), ...summaryRows(cat, presetOnto(cat, st, presetInfo!.preset), labelOf)].filter((r) => presetDiff.has(r.key)).map((r) => r.label || "Sentences"))] : [];
+  const offPreset = !!presetInfo && !!presetDiff && presetDiff.size > 0;
+  // a strand that reads sentences, an act without one: who does what where is missing (2026-12-10)
+  const curStrand = strandById(cat, st.strandId);
+  const missingSentence = !empty && curStrand?.usesContacts && !(st.contacts ?? []).length ? { suggest: suggestSentence() } : null;
+  function suggestSentence(): { label: string; apply: () => void } | null {
+    if (!curStrand || curStrand.sphere !== "DISPLAY" || !st.women.length) return null;
+    const show = cat.contacts.actions.find((a) => a.name === "show");
+    const region = curStrand.modifiers.find((m) => m.name === "Region");
+    const chosen = region?.options.filter((o) => st.options.includes(o.id)).map((o) => o.name) ?? [];
+    const names = chosen.flatMap((n) => (n === "Delta" ? ["Pussy", "Anus"] : [n]));
+    const sites = names.flatMap((n) => { const x = cat.contacts.sites.find((y) => y.name === n); return x ? [x] : []; });
+    if (!show || !sites.length) return null;
+    const w = st.women[0]!;
+    const add: CardContact[] = sites.map((x) => ({ actor: { contributionId: w }, target: { contributionId: w }, siteId: x.id, actionId: show.id, objectId: null, instrument: null, extraOptionIds: [] }));
+    return { label: `${labelOf(w)} · show · ${sites.map((x) => x.name).join(" + ")}`, apply: () => update({ ...st, contacts: [...(st.contacts ?? []), ...add] }) };
+  }
   const preview = previewValues(cat, st, {
     cap: ctx.cap,
     extrasOf: (c, sp) => ctx.extras[c]?.bySphere[sp] ?? 0,
@@ -184,7 +215,45 @@ export function RatingCard({ items, intensity, onNext, onPrev, onSaved, navGuard
   const replaceAct = (act: PhotoActRow) => setData((d) => (d ? { ...d, acts: [...d.acts.filter((a) => a.id !== act.id), act] } : d));
   const dropAct = (id: string) => setData((d) => (d ? { ...d, acts: d.acts.filter((a) => a.id !== id) } : d));
 
-  const save = (stay: boolean, after?: () => void) => {
+  /** The preset link saved with the act: kept (or found, an older act) while it still matches; dropped once it does not */
+  const linkPreset = (s: CardState): CardState => {
+    const info = presetOf(cat, s);
+    if (!info) return { ...s, presetId: null };
+    return { ...s, presetId: stateKey(presetOnto(cat, s, info.preset)) === stateKey(s) ? info.preset.id : null };
+  };
+  const updatePreset = () => {
+    const info = presetOf(cat, st);
+    if (!info) return;
+    if (!confirm(`Write these settings into the preset “${info.preset.name}”? Acts already rated stay as they are — a preset is only a template.`)) return;
+    const pp = toPresetPayload(cat, st);
+    startTransition(async () => {
+      const r = await updatePresetAction(info.preset.id, pp);
+      if (!r.success) { toast.error(r.error ?? "Could not update the preset"); return; }
+      setData((d) => (d ? { ...d, catalog: { ...d.catalog, presets: d.catalog.presets.map((p) => (p.id === info.preset.id ? { ...p, ...pp } : p)) } } : d));
+      setCard({ ...st, presetId: info.preset.id });
+      toast.success(`Preset “${info.preset.name}” updated — save the act to keep it linked`);
+    });
+  };
+  const saveAsPreset = () => {
+    const info = presetOf(cat, st);
+    const name = prompt("Name of the new preset", info ? `${info.preset.name} · variant` : describeAct(cat, st).split(" · ").at(-1) ?? "");
+    if (!name?.trim()) return;
+    const pp = toPresetPayload(cat, st);
+    const limits = suggestLimits(st);
+    startTransition(async () => {
+      const r = await createPresetAction({ name: name.trim(), aliases: [], description: null, ...pp, limits });
+      if (!r.success || !r.id) { toast.error(r.error ?? "Could not save the preset"); return; }
+      const created = { id: r.id, name: name.trim(), aliases: [], description: null, ...pp, limits };
+      setData((d) => (d ? { ...d, catalog: { ...d.catalog, presets: [...d.catalog.presets, created] } } : d));
+      const next = { ...st, presetId: r.id };
+      setCard(next);
+      toast.success(`Preset “${name.trim()}” saved`);
+      if (editedAct || !multi) save(true, undefined, next);
+    });
+  };
+  const save = (stay: boolean, after?: () => void, over?: CardState) => {
+    // a state handed over (a preset just saved) is taken as it is; else the link follows whether it still matches
+    const cur = over ?? linkPreset(st);
     if (empty) { toast.error("Choose who takes part first"); return; }
     if (multi && groupActs.length) {
       // the same act on several photos, changed together: only what changed is carried onto each (its own rest stays)
@@ -228,15 +297,15 @@ export function RatingCard({ items, intensity, onNext, onPrev, onSaved, navGuard
       });
       return;
     }
-    const input = toInput(cat, st, sessionId, item.id);
+    const input = toInput(cat, cur, sessionId, item.id);
     const before = editingId ? photoActs.find((a) => a.id === editingId) : null;
     startTransition(async () => {
       const r = await savePhotoActAction(editingId, input, { quiet });
       if (!r.success) { toast.error(r.error); return; }
       replaceAct(r.act);
-      remember(st);
+      remember(cur);
       onSaved?.();
-      const label = `${st.women.map(labelOf).join(" + ")} · ${describeAct(cat, st)}`;
+      const label = `${cur.women.map(labelOf).join(" + ")} · ${describeAct(cat, cur)}`;
       toast.success(`Set: ${label}`, {
         action: {
           label: "Undo",
@@ -345,6 +414,8 @@ export function RatingCard({ items, intensity, onNext, onPrev, onSaved, navGuard
 
         {showCard && !empty && (
           <RatingCardSummary rows={summaryRows(cat, st, labelOf)} changed={changedRows(summaryRows(cat, st, labelOf), saved ? summaryRows(cat, saved, labelOf) : null)}
+            preset={presetInfo ? { name: presetInfo.preset.name, description: presetInfo.preset.description, changed: presetChanged } : null}
+            missingSentence={missingSentence}
             signs={multi ? [] : st.women.flatMap((c) => { const xs = intensity.signsOn(item, c); return xs.length ? [{ label: labelOf(c), text: xs.map((x) => `${x.name} ${sgn(x.points)}`).join(" · ") }] : []; })}
             onJump={jump} />
         )}
@@ -467,6 +538,13 @@ export function RatingCard({ items, intensity, onNext, onPrev, onSaved, navGuard
               <button type="button" onClick={() => { const go = pendingLeave; setPendingLeave(null); save(true, go); }} disabled={pending} className="rounded-md bg-amber-300 px-2 py-1 font-semibold text-black hover:bg-amber-200">Save</button>
               <button type="button" onClick={() => { const go = pendingLeave; discard(); go(); }} className="rounded-md border border-white/25 px-2 py-1 hover:bg-white/10">Discard</button>
               <button type="button" onClick={() => { setPendingLeave(null); refocus(); }} className="rounded-md px-2 py-1 text-white/70 hover:bg-white/10">Stay</button>
+            </div>
+          )}
+          {offPreset && !multi && (
+            <div className="flex flex-wrap items-center gap-1.5 rounded-md border border-violet-400/50 bg-violet-500/10 px-2 py-1.5 text-[12px]" data-testid="preset-differs">
+              <span className="min-w-0 flex-1 text-violet-100">Differs from preset <b>{presetInfo!.preset.name}</b>{presetChanged.length ? ` — ${presetChanged.join(", ")}` : ""}. <span className="text-violet-200/70">Save alone unlinks it.</span></span>
+              <button type="button" onClick={updatePreset} disabled={pending} title="Write these settings into the preset — acts already rated stay as they are" className="rounded-md border border-violet-300/60 px-2 py-1 hover:bg-violet-400/20">Update preset</button>
+              <button type="button" onClick={saveAsPreset} disabled={pending} title="A new preset with these settings — this act is linked to it and saved" className="rounded-md border border-violet-300/60 px-2 py-1 hover:bg-violet-400/20">Save as new preset…</button>
             </div>
           )}
           {editedAct ? (
