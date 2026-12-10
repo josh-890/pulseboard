@@ -73,15 +73,18 @@ export function RatingCardQuickBar({ cat, st, update, labelOf, values, max }: Ra
       )}
 
       {strand.matrix && (
-        <Row name="Shown">
-          {EXPOSURE_GRADES.map((g, e) => (
-            <button key={g} type="button" aria-pressed={exposure === e} title={`Exposure ${g}${e === strand.matrixDefault.exposure ? " (default)" : ""}`} onClick={() => update({ ...st, exposure: e })} className={chip(exposure === e)}>{SHORT_EXPOSURE[e]}</button>
-          ))}
-          <span className="px-0.5 text-white/30">·</span>
-          {DETAILS_SIZES.map((d, k) => (
-            <button key={d} type="button" aria-pressed={details === k} title={`Details ${d}${k === strand.matrixDefault.details ? " (default)" : ""}`} onClick={() => update({ ...st, details: k })} className={chip(details === k)}>{d}</button>
-          ))}
-        </Row>
+        <>
+          <Row name="Shown">
+            {EXPOSURE_GRADES.map((g, e) => (
+              <button key={g} type="button" aria-pressed={exposure === e} title={`Exposure ${g}${e === strand.matrixDefault.exposure ? " (default)" : ""}`} onClick={() => update({ ...st, exposure: e })} className={chip(exposure === e)}>{SHORT_EXPOSURE[e]}</button>
+            ))}
+          </Row>
+          <Row name="Details">
+            {DETAILS_SIZES.map((d, k) => (
+              <button key={d} type="button" aria-pressed={details === k} title={`Details ${d}${k === strand.matrixDefault.details ? " (default)" : ""}`} onClick={() => update({ ...st, details: k })} className={chip(details === k)}>{d}</button>
+            ))}
+          </Row>
+        </>
       )}
 
       {showWhere && st.women.map((w) => {
