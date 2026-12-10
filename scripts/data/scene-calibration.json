@@ -1,0 +1,8764 @@
+{
+ "source": "scene calibration 2026-12-09/10 \u2014 https://claude.ai/artifact/BD2QsNQD5VzbmZDS9bsU1J",
+ "catalogue": {
+  "strands": [
+   {
+    "sphere": "DISPLAY",
+    "name": "Showing herself",
+    "matrix": [
+     [
+      -1,
+      -0.7,
+      -0.5,
+      -0.3,
+      -0.2,
+      0,
+      0
+     ],
+     [
+      -0.5,
+      -0.5,
+      0,
+      0,
+      0.5,
+      0.5,
+      1
+     ],
+     [
+      -0.5,
+      0,
+      0.3,
+      0.5,
+      0.7,
+      1,
+      1.5
+     ],
+     [
+      -0.5,
+      0,
+      0.5,
+      1,
+      1.5,
+      1.5,
+      2
+     ]
+    ],
+    "steps": [
+     {
+      "code": "D1",
+      "name": "Dressed",
+      "description": "Lingerie, dressed erotic",
+      "sortOrder": 0,
+      "valueSelf": 0,
+      "valueReceives": null,
+      "valueGives": null,
+      "manBonus": 0,
+      "anusPoints": 1,
+      "includesSize": false,
+      "frameSurcharge": 0,
+      "isNew": false
+     },
+     {
+      "code": "D2",
+      "name": "Partial",
+      "description": "Breasts bare, or nude with the intimate area shadowed/covered (implied nude)",
+      "sortOrder": 1,
+      "valueSelf": 0.5,
+      "valueReceives": null,
+      "valueGives": null,
+      "manBonus": 0,
+      "anusPoints": 1,
+      "includesSize": false,
+      "frameSurcharge": 0,
+      "isNew": false
+     },
+     {
+      "code": "D3",
+      "name": "Nude",
+      "description": "Covers nothing, but not posing specifically for the intimate area",
+      "sortOrder": 2,
+      "valueSelf": 1,
+      "valueReceives": null,
+      "valueGives": null,
+      "manBonus": 0,
+      "anusPoints": 1,
+      "includesSize": false,
+      "frameSurcharge": 0,
+      "isNew": false
+     },
+     {
+      "code": "D4",
+      "name": "Showing",
+      "description": "Poses so the intimate area is clearly shown; how explicit: Exposure",
+      "sortOrder": 3,
+      "valueSelf": 2,
+      "valueReceives": null,
+      "valueGives": null,
+      "manBonus": 0,
+      "anusPoints": 1,
+      "includesSize": false,
+      "frameSurcharge": 0,
+      "isNew": false
+     },
+     {
+      "code": "D5",
+      "name": "Presenting",
+      "description": "Exposing poses: a held pose, or hands, improve the view without touching the region (holding the legs, cheeks pulled apart)",
+      "sortOrder": 4,
+      "valueSelf": 2,
+      "valueReceives": 3.5,
+      "valueGives": 3,
+      "manBonus": 0.5,
+      "anusPoints": 0.8,
+      "includesSize": false,
+      "frameSurcharge": 0,
+      "isNew": false
+     },
+     {
+      "code": "D6",
+      "name": "Revealing",
+      "description": "Anything she does directly at the region to show more \u2014 unfolding, spreading, tensing the skin; anus: the rim stretched. The entrance still closed",
+      "sortOrder": 5,
+      "valueSelf": 3,
+      "valueReceives": 4,
+      "valueGives": 3.5,
+      "manBonus": 0.5,
+      "anusPoints": 0.5,
+      "includesSize": false,
+      "frameSurcharge": 0,
+      "isNew": false
+     },
+     {
+      "code": "D7",
+      "name": "Open",
+      "description": "One sees inside",
+      "sortOrder": 6,
+      "valueSelf": 4,
+      "valueReceives": 5,
+      "valueGives": 4,
+      "manBonus": 0.5,
+      "anusPoints": 0,
+      "includesSize": false,
+      "frameSurcharge": 0,
+      "isNew": false
+     },
+     {
+      "code": "D8",
+      "name": "Wide open",
+      "description": "One sees into the depth",
+      "sortOrder": 7,
+      "valueSelf": 5,
+      "valueReceives": 5.5,
+      "valueGives": 4.5,
+      "manBonus": 0,
+      "anusPoints": 0,
+      "includesSize": false,
+      "frameSurcharge": 0,
+      "isNew": false
+     },
+     {
+      "code": "D9",
+      "name": "Gaping",
+      "description": "Extreme open, to the cervix",
+      "sortOrder": 8,
+      "valueSelf": 6.6,
+      "valueReceives": 6,
+      "valueGives": 5,
+      "manBonus": 0,
+      "anusPoints": 0,
+      "includesSize": false,
+      "frameSurcharge": 0,
+      "isNew": false
+     }
+    ],
+    "modifiers": [
+     {
+      "name": "Region",
+      "kind": "MULTI",
+      "load": false,
+      "giverOnly": false,
+      "perPerson": false,
+      "isNew": false,
+      "options": [
+       {
+        "name": "Breasts",
+        "points": -1,
+        "pointsReceiver": null,
+        "pointsGiver": -0.5,
+        "pointsGiverMan": null
+       },
+       {
+        "name": "Pussy",
+        "points": 0,
+        "pointsReceiver": null,
+        "pointsGiver": null,
+        "pointsGiverMan": null
+       },
+       {
+        "name": "Anus",
+        "points": 0.2,
+        "pointsReceiver": null,
+        "pointsGiver": 0.5,
+        "pointsGiverMan": null
+       },
+       {
+        "name": "Delta",
+        "points": 0.7,
+        "pointsReceiver": null,
+        "pointsGiver": 0.5,
+        "pointsGiverMan": null
+       }
+      ]
+     },
+     {
+      "name": "Seductive",
+      "kind": "TOGGLE",
+      "load": true,
+      "giverOnly": false,
+      "perPerson": false,
+      "isNew": false,
+      "options": [
+       {
+        "name": "Seductive",
+        "points": 0.5,
+        "pointsReceiver": null,
+        "pointsGiver": null,
+        "pointsGiverMan": null
+       }
+      ]
+     },
+     {
+      "name": "Anal focus",
+      "kind": "TOGGLE",
+      "load": true,
+      "giverOnly": false,
+      "perPerson": false,
+      "isNew": false,
+      "options": [
+       {
+        "name": "Anal focus",
+        "points": 0.5,
+        "pointsReceiver": null,
+        "pointsGiver": null,
+        "pointsGiverMan": null
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "sphere": "USE",
+    "name": "Openings",
+    "matrix": [
+     [
+      -1,
+      -0.7,
+      -0.5,
+      -0.5,
+      -0.2,
+      0,
+      0
+     ],
+     [
+      -0.5,
+      -0.5,
+      0,
+      0,
+      0.5,
+      0.5,
+      1
+     ],
+     [
+      -0.5,
+      0,
+      0.3,
+      0.5,
+      1,
+      1,
+      1.5
+     ],
+     [
+      -0.5,
+      0,
+      0.5,
+      1,
+      1.5,
+      1.5,
+      2
+     ]
+    ],
+    "steps": [
+     {
+      "code": "O1",
+      "name": "Penetrating",
+      "description": "Fingers or a toy inside",
+      "sortOrder": 0,
+      "valueSelf": 3.5,
+      "valueReceives": 4.2,
+      "valueGives": 4.5,
+      "manBonus": 0.3,
+      "anusPoints": 1.1,
+      "includesSize": false,
+      "frameSurcharge": 0,
+      "isNew": false
+     },
+     {
+      "code": "O2",
+      "name": "Stretch limit",
+      "description": "A fist, something very large, two in one opening",
+      "sortOrder": 1,
+      "valueSelf": 6,
+      "valueReceives": 6,
+      "valueGives": 5.5,
+      "manBonus": 0,
+      "anusPoints": 1,
+      "includesSize": true,
+      "frameSurcharge": 0,
+      "isNew": false
+     },
+     {
+      "code": "O3",
+      "name": "Beyond limit",
+      "description": "Prolapse \u2014 the body gives way as it should not",
+      "sortOrder": 2,
+      "valueSelf": 8,
+      "valueReceives": 8.5,
+      "valueGives": 5.5,
+      "manBonus": 0,
+      "anusPoints": 0.7,
+      "includesSize": true,
+      "frameSurcharge": 0,
+      "isNew": false
+     }
+    ],
+    "modifiers": [
+     {
+      "name": "Region",
+      "kind": "MULTI",
+      "load": false,
+      "giverOnly": false,
+      "perPerson": false,
+      "isNew": false,
+      "options": [
+       {
+        "name": "Pussy",
+        "points": 0,
+        "pointsReceiver": null,
+        "pointsGiver": null,
+        "pointsGiverMan": null
+       },
+       {
+        "name": "Anus",
+        "points": 0.5,
+        "pointsReceiver": null,
+        "pointsGiver": 0.5,
+        "pointsGiverMan": null
+       },
+       {
+        "name": "Mouth",
+        "points": 0,
+        "pointsReceiver": null,
+        "pointsGiver": null,
+        "pointsGiverMan": null
+       }
+      ]
+     },
+     {
+      "name": "Throat",
+      "kind": "TOGGLE",
+      "load": true,
+      "giverOnly": false,
+      "perPerson": false,
+      "isNew": false,
+      "options": [
+       {
+        "name": "Throat",
+        "points": 1.7,
+        "pointsReceiver": null,
+        "pointsGiver": null,
+        "pointsGiverMan": null
+       }
+      ]
+     },
+     {
+      "name": "Depth",
+      "kind": "ONE",
+      "load": true,
+      "giverOnly": false,
+      "perPerson": false,
+      "isNew": false,
+      "options": [
+       {
+        "name": "deep",
+        "points": 0.5,
+        "pointsReceiver": null,
+        "pointsGiver": null,
+        "pointsGiverMan": null
+       },
+       {
+        "name": "very deep",
+        "points": 1,
+        "pointsReceiver": null,
+        "pointsGiver": null,
+        "pointsGiverMan": null
+       }
+      ]
+     },
+     {
+      "name": "2nd opening",
+      "kind": "ONE",
+      "load": true,
+      "giverOnly": false,
+      "perPerson": false,
+      "isNew": false,
+      "options": [
+       {
+        "name": "light",
+        "points": 0.5,
+        "pointsReceiver": null,
+        "pointsGiver": 0,
+        "pointsGiverMan": null
+       },
+       {
+        "name": "heavy",
+        "points": 1,
+        "pointsReceiver": null,
+        "pointsGiver": 0,
+        "pointsGiverMan": null
+       },
+       {
+        "name": "extreme",
+        "points": 1.7,
+        "pointsReceiver": null,
+        "pointsGiver": 0,
+        "pointsGiverMan": null
+       }
+      ]
+     },
+     {
+      "name": "Mood",
+      "kind": "TOGGLE",
+      "load": true,
+      "giverOnly": false,
+      "perPerson": false,
+      "isNew": false,
+      "options": [
+       {
+        "name": "Playfull",
+        "points": 0.2,
+        "pointsReceiver": null,
+        "pointsGiver": null,
+        "pointsGiverMan": null
+       },
+       {
+        "name": "Experimenting",
+        "points": 1.1,
+        "pointsReceiver": null,
+        "pointsGiver": null,
+        "pointsGiverMan": null
+       }
+      ]
+     },
+     {
+      "name": "Several objects",
+      "kind": "TOGGLE",
+      "load": true,
+      "giverOnly": false,
+      "perPerson": false,
+      "isNew": false,
+      "options": [
+       {
+        "name": "Several objects",
+        "points": 0.7,
+        "pointsReceiver": null,
+        "pointsGiver": null,
+        "pointsGiverMan": null
+       }
+      ]
+     },
+     {
+      "name": "Expelling",
+      "kind": "TOGGLE",
+      "load": true,
+      "giverOnly": false,
+      "perPerson": false,
+      "isNew": false,
+      "options": [
+       {
+        "name": "Expelling",
+        "points": 0.5,
+        "pointsReceiver": null,
+        "pointsGiver": null,
+        "pointsGiverMan": null
+       }
+      ]
+     },
+     {
+      "name": "Anal focus",
+      "kind": "TOGGLE",
+      "load": true,
+      "giverOnly": false,
+      "perPerson": false,
+      "isNew": false,
+      "options": [
+       {
+        "name": "Anal focus",
+        "points": 0.5,
+        "pointsReceiver": null,
+        "pointsGiver": null,
+        "pointsGiverMan": null
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "sphere": "USE",
+    "name": "On the body",
+    "matrix": [
+     [
+      -1,
+      -0.7,
+      -0.5,
+      -0.5,
+      -0.2,
+      0,
+      0
+     ],
+     [
+      -0.5,
+      -0.5,
+      0,
+      0,
+      0.5,
+      0.5,
+      1
+     ],
+     [
+      -0.5,
+      0,
+      0.3,
+      0.5,
+      1,
+      1,
+      1.5
+     ],
+     [
+      -0.5,
+      0,
+      0.5,
+      1,
+      1.5,
+      1.5,
+      2
+     ]
+    ],
+    "steps": [
+     {
+      "code": "A1",
+      "name": "Playing",
+      "description": "Hand or toy plays at the region",
+      "sortOrder": 0,
+      "valueSelf": 3.2,
+      "valueReceives": 4,
+      "valueGives": 4,
+      "manBonus": 0.5,
+      "anusPoints": 0.5,
+      "includesSize": false,
+      "frameSurcharge": 0,
+      "isNew": false
+     },
+     {
+      "code": "A2",
+      "name": "Pulling",
+      "description": "Pulled, stretched, pinched",
+      "sortOrder": 1,
+      "valueSelf": 4,
+      "valueReceives": 5,
+      "valueGives": 4,
+      "manBonus": 0.5,
+      "anusPoints": 0.5,
+      "includesSize": false,
+      "frameSurcharge": 0,
+      "isNew": false
+     },
+     {
+      "code": "A3",
+      "name": "Deforming",
+      "description": "Visibly changed, swollen, sucked (a pump)",
+      "sortOrder": 2,
+      "valueSelf": 4.6,
+      "valueReceives": 5.5,
+      "valueGives": 4.5,
+      "manBonus": 0,
+      "anusPoints": 0.5,
+      "includesSize": false,
+      "frameSurcharge": 0,
+      "isNew": false
+     },
+     {
+      "code": "A4",
+      "name": "Load limit",
+      "description": "Visibly to the limit",
+      "sortOrder": 3,
+      "valueSelf": 6,
+      "valueReceives": 6,
+      "valueGives": 5,
+      "manBonus": 0,
+      "anusPoints": 0.5,
+      "includesSize": false,
+      "frameSurcharge": 0,
+      "isNew": false
+     }
+    ],
+    "modifiers": [
+     {
+      "name": "Region",
+      "kind": "MULTI",
+      "load": false,
+      "giverOnly": false,
+      "perPerson": false,
+      "isNew": false,
+      "options": [
+       {
+        "name": "Nipples",
+        "points": -1,
+        "pointsReceiver": null,
+        "pointsGiver": -0.5,
+        "pointsGiverMan": null
+       },
+       {
+        "name": "Outer labia",
+        "points": -0.5,
+        "pointsReceiver": null,
+        "pointsGiver": 0,
+        "pointsGiverMan": null
+       },
+       {
+        "name": "Inner labia",
+        "points": 0,
+        "pointsReceiver": null,
+        "pointsGiver": null,
+        "pointsGiverMan": null
+       },
+       {
+        "name": "Clitoris",
+        "points": 0.5,
+        "pointsReceiver": null,
+        "pointsGiver": 0,
+        "pointsGiverMan": null
+       },
+       {
+        "name": "Anus",
+        "points": 0.2,
+        "pointsReceiver": null,
+        "pointsGiver": 0.5,
+        "pointsGiverMan": null
+       }
+      ]
+     },
+     {
+      "name": "Means",
+      "kind": "ONE",
+      "load": true,
+      "giverOnly": false,
+      "perPerson": false,
+      "isNew": false,
+      "options": [
+       {
+        "name": "Fingers",
+        "points": 0,
+        "pointsReceiver": null,
+        "pointsGiver": null,
+        "pointsGiverMan": null
+       },
+       {
+        "name": "Toy",
+        "points": 0,
+        "pointsReceiver": null,
+        "pointsGiver": null,
+        "pointsGiverMan": null
+       },
+       {
+        "name": "Pump",
+        "points": 0.2,
+        "pointsReceiver": null,
+        "pointsGiver": null,
+        "pointsGiverMan": null
+       }
+      ]
+     },
+     {
+      "name": "Experimenting",
+      "kind": "TOGGLE",
+      "load": true,
+      "giverOnly": false,
+      "perPerson": false,
+      "isNew": false,
+      "options": [
+       {
+        "name": "Experimenting",
+        "points": 1,
+        "pointsReceiver": null,
+        "pointsGiver": null,
+        "pointsGiverMan": null
+       }
+      ]
+     },
+     {
+      "name": "Anal focus",
+      "kind": "TOGGLE",
+      "load": true,
+      "giverOnly": false,
+      "perPerson": false,
+      "isNew": false,
+      "options": [
+       {
+        "name": "Anal focus",
+        "points": 0.5,
+        "pointsReceiver": null,
+        "pointsGiver": null,
+        "pointsGiverMan": null
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "sphere": "USE",
+    "name": "Body function",
+    "matrix": [
+     [
+      -1,
+      -0.7,
+      -0.5,
+      -0.5,
+      -0.2,
+      0,
+      0
+     ],
+     [
+      -0.5,
+      -0.5,
+      0,
+      0,
+      0.5,
+      0.5,
+      1
+     ],
+     [
+      -0.5,
+      0,
+      0.3,
+      0.5,
+      1,
+      1,
+      1.5
+     ],
+     [
+      -0.5,
+      0,
+      0.5,
+      1,
+      1.5,
+      1.5,
+      2
+     ]
+    ],
+    "steps": [
+     {
+      "code": "K1",
+      "name": "Letting go",
+      "description": "Peeing, expelling, an enema",
+      "sortOrder": 0,
+      "valueSelf": 5.5,
+      "valueReceives": null,
+      "valueGives": null,
+      "manBonus": 0,
+      "anusPoints": null,
+      "includesSize": false,
+      "frameSurcharge": 0,
+      "isNew": false
+     },
+     {
+      "code": "K2",
+      "name": "On her body",
+      "description": null,
+      "sortOrder": 1,
+      "valueSelf": 6,
+      "valueReceives": 6,
+      "valueGives": 6,
+      "manBonus": 0,
+      "anusPoints": null,
+      "includesSize": false,
+      "frameSurcharge": 0,
+      "isNew": false
+     },
+     {
+      "code": "K3",
+      "name": "On her face",
+      "description": null,
+      "sortOrder": 2,
+      "valueSelf": 6.5,
+      "valueReceives": 6.5,
+      "valueGives": 6,
+      "manBonus": 0,
+      "anusPoints": null,
+      "includesSize": false,
+      "frameSurcharge": 0,
+      "isNew": false
+     },
+     {
+      "code": "K4",
+      "name": "In her mouth",
+      "description": null,
+      "sortOrder": 3,
+      "valueSelf": 7,
+      "valueReceives": 7,
+      "valueGives": 6,
+      "manBonus": 0,
+      "anusPoints": null,
+      "includesSize": false,
+      "frameSurcharge": 0,
+      "isNew": false
+     },
+     {
+      "code": "K5",
+      "name": "Swallowed",
+      "description": null,
+      "sortOrder": 4,
+      "valueSelf": 7.5,
+      "valueReceives": 7.5,
+      "valueGives": 6,
+      "manBonus": 0,
+      "anusPoints": null,
+      "includesSize": false,
+      "frameSurcharge": 0,
+      "isNew": false
+     }
+    ],
+    "modifiers": [
+     {
+      "name": "From",
+      "kind": "MULTI",
+      "load": false,
+      "giverOnly": false,
+      "perPerson": false,
+      "isNew": false,
+      "options": [
+       {
+        "name": "Urethra",
+        "points": 0,
+        "pointsReceiver": null,
+        "pointsGiver": null,
+        "pointsGiverMan": null
+       },
+       {
+        "name": "Anus",
+        "points": 1.5,
+        "pointsReceiver": 0,
+        "pointsGiver": 1.5,
+        "pointsGiverMan": null
+       }
+      ]
+     },
+     {
+      "name": "Means",
+      "kind": "ONE",
+      "load": false,
+      "giverOnly": false,
+      "perPerson": false,
+      "isNew": false,
+      "options": [
+       {
+        "name": "Urine",
+        "points": 0,
+        "pointsReceiver": null,
+        "pointsGiver": null,
+        "pointsGiverMan": null
+       },
+       {
+        "name": "Cum",
+        "points": 0,
+        "pointsReceiver": null,
+        "pointsGiver": null,
+        "pointsGiverMan": null
+       },
+       {
+        "name": "Fecal",
+        "points": 1,
+        "pointsReceiver": null,
+        "pointsGiver": 0,
+        "pointsGiverMan": null
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "sphere": "SEXUAL",
+    "name": "Stimulation",
+    "matrix": [
+     [
+      -0.5,
+      -0.5,
+      -0.5,
+      -0.5,
+      0,
+      0,
+      0
+     ],
+     [
+      -0.5,
+      -0.5,
+      0,
+      0,
+      0.3,
+      0.5,
+      0.5
+     ],
+     [
+      -0.5,
+      0,
+      0.3,
+      0.5,
+      0.5,
+      0.5,
+      0.8
+     ],
+     [
+      -0.3,
+      0,
+      0.5,
+      0.5,
+      0.8,
+      1,
+      1
+     ]
+    ],
+    "steps": [
+     {
+      "code": "St1",
+      "name": "Touching",
+      "description": "Erotic, not genital",
+      "sortOrder": 0,
+      "valueSelf": 1.2,
+      "valueReceives": 2,
+      "valueGives": 2,
+      "manBonus": 0.5,
+      "anusPoints": 0.5,
+      "includesSize": false,
+      "frameSurcharge": 0,
+      "isNew": false
+     },
+     {
+      "code": "St2",
+      "name": "Kissing",
+      "description": "Always mutual",
+      "sortOrder": 1,
+      "valueSelf": null,
+      "valueReceives": 3,
+      "valueGives": 3,
+      "manBonus": 0.5,
+      "anusPoints": 0.5,
+      "includesSize": false,
+      "frameSurcharge": 0,
+      "isNew": false
+     },
+     {
+      "code": "St3",
+      "name": "Petting",
+      "description": "Intimate, not genital; also touching herself",
+      "sortOrder": 2,
+      "valueSelf": 3.2,
+      "valueReceives": 4,
+      "valueGives": 4,
+      "manBonus": 0.5,
+      "anusPoints": 0.5,
+      "includesSize": false,
+      "frameSurcharge": 0,
+      "isNew": false
+     },
+     {
+      "code": "St4",
+      "name": "Pleasuring",
+      "description": "Hand or toy, with lust \u00b7 with another person: the interpersonal boundary",
+      "sortOrder": 3,
+      "valueSelf": 3.5,
+      "valueReceives": 5.1,
+      "valueGives": 5,
+      "manBonus": 0,
+      "anusPoints": 0.5,
+      "includesSize": false,
+      "frameSurcharge": 0,
+      "isNew": false
+     }
+    ],
+    "modifiers": [
+     {
+      "name": "Climax",
+      "kind": "ONE",
+      "load": true,
+      "giverOnly": false,
+      "perPerson": true,
+      "isNew": false,
+      "options": [
+       {
+        "name": "Orgasm",
+        "points": 0.5,
+        "pointsReceiver": null,
+        "pointsGiver": null,
+        "pointsGiverMan": null
+       },
+       {
+        "name": "Squirting",
+        "points": 1.2,
+        "pointsReceiver": null,
+        "pointsGiver": null,
+        "pointsGiverMan": null
+       }
+      ]
+     },
+     {
+      "name": "Region",
+      "kind": "MULTI",
+      "load": false,
+      "giverOnly": false,
+      "perPerson": false,
+      "isNew": false,
+      "options": [
+       {
+        "name": "Pussy",
+        "points": 0,
+        "pointsReceiver": null,
+        "pointsGiver": null,
+        "pointsGiverMan": null
+       },
+       {
+        "name": "Anus",
+        "points": 0.5,
+        "pointsReceiver": null,
+        "pointsGiver": 0.5,
+        "pointsGiverMan": null
+       },
+       {
+        "name": "Nipples",
+        "points": -0.5,
+        "pointsReceiver": null,
+        "pointsGiver": 0,
+        "pointsGiverMan": null
+       }
+      ]
+     },
+     {
+      "name": "Anal focus",
+      "kind": "TOGGLE",
+      "load": true,
+      "giverOnly": false,
+      "perPerson": false,
+      "isNew": false,
+      "options": [
+       {
+        "name": "Anal focus",
+        "points": 0.5,
+        "pointsReceiver": null,
+        "pointsGiver": null,
+        "pointsGiverMan": null
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "sphere": "SEXUAL",
+    "name": "Oral",
+    "matrix": [
+     [
+      -0.5,
+      -0.5,
+      -0.5,
+      -0.5,
+      0,
+      0,
+      0
+     ],
+     [
+      -0.5,
+      -0.5,
+      0,
+      0,
+      0.3,
+      0.5,
+      0.5
+     ],
+     [
+      -0.5,
+      0,
+      0.3,
+      0.5,
+      0.5,
+      0.5,
+      0.8
+     ],
+     [
+      -0.3,
+      0,
+      0.5,
+      0.5,
+      0.8,
+      1,
+      1
+     ]
+    ],
+    "steps": [
+     {
+      "code": "Or",
+      "name": "Oral",
+      "description": "Mouth on the genitals or the anus",
+      "sortOrder": 0,
+      "valueSelf": null,
+      "valueReceives": 5,
+      "valueGives": 5.5,
+      "manBonus": 0,
+      "anusPoints": 0.5,
+      "includesSize": false,
+      "frameSurcharge": 0,
+      "isNew": false
+     }
+    ],
+    "modifiers": [
+     {
+      "name": "Target",
+      "kind": "ONE",
+      "load": false,
+      "giverOnly": false,
+      "perPerson": false,
+      "isNew": false,
+      "options": [
+       {
+        "name": "Genital",
+        "points": 0,
+        "pointsReceiver": null,
+        "pointsGiver": null,
+        "pointsGiverMan": null
+       },
+       {
+        "name": "Anus",
+        "points": 0.2,
+        "pointsReceiver": null,
+        "pointsGiver": 0.5,
+        "pointsGiverMan": 1
+       }
+      ]
+     },
+     {
+      "name": "Deep",
+      "kind": "TOGGLE",
+      "load": false,
+      "giverOnly": true,
+      "perPerson": false,
+      "isNew": false,
+      "options": [
+       {
+        "name": "Deep",
+        "points": 1,
+        "pointsReceiver": null,
+        "pointsGiver": null,
+        "pointsGiverMan": null
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "sphere": "SEXUAL",
+    "name": "Penetration",
+    "matrix": [
+     [
+      -0.5,
+      -0.5,
+      -0.5,
+      -0.5,
+      0,
+      0,
+      0
+     ],
+     [
+      -0.5,
+      -0.5,
+      0,
+      0,
+      0.3,
+      0.5,
+      0.5
+     ],
+     [
+      -0.5,
+      0,
+      0.3,
+      0.5,
+      0.5,
+      0.5,
+      0.8
+     ],
+     [
+      -0.3,
+      0,
+      0.5,
+      0.5,
+      0.8,
+      1,
+      1
+     ]
+    ],
+    "steps": [
+     {
+      "code": "Pe",
+      "name": "Penetration",
+      "description": "A man in her pussy or anus",
+      "sortOrder": 0,
+      "valueSelf": null,
+      "valueReceives": 5.9,
+      "valueGives": 4.5,
+      "manBonus": 0,
+      "anusPoints": 0.7,
+      "includesSize": false,
+      "frameSurcharge": 0,
+      "isNew": false
+     }
+    ],
+    "modifiers": [
+     {
+      "name": "Condom",
+      "kind": "TOGGLE",
+      "load": false,
+      "giverOnly": false,
+      "perPerson": false,
+      "isNew": false,
+      "options": [
+       {
+        "name": "Condom",
+        "points": -0.5,
+        "pointsReceiver": null,
+        "pointsGiver": null,
+        "pointsGiverMan": null
+       }
+      ]
+     },
+     {
+      "name": "In turn",
+      "kind": "TOGGLE",
+      "load": false,
+      "giverOnly": false,
+      "perPerson": false,
+      "isNew": false,
+      "options": [
+       {
+        "name": "In turn",
+        "points": 0.5,
+        "pointsReceiver": null,
+        "pointsGiver": null,
+        "pointsGiverMan": null
+       }
+      ]
+     },
+     {
+      "name": "Rough",
+      "kind": "TOGGLE",
+      "load": false,
+      "giverOnly": false,
+      "perPerson": false,
+      "isNew": false,
+      "options": [
+       {
+        "name": "Rough",
+        "points": 1,
+        "pointsReceiver": null,
+        "pointsGiver": null,
+        "pointsGiverMan": null
+       }
+      ]
+     },
+     {
+      "name": "Anal focus",
+      "kind": "TOGGLE",
+      "load": true,
+      "giverOnly": false,
+      "perPerson": false,
+      "isNew": false,
+      "options": [
+       {
+        "name": "Anal focus",
+        "points": 0.5,
+        "pointsReceiver": null,
+        "pointsGiver": null,
+        "pointsGiverMan": null
+       }
+      ]
+     },
+     {
+      "name": "In a group",
+      "kind": "TOGGLE",
+      "load": false,
+      "giverOnly": false,
+      "perPerson": false,
+      "isNew": true,
+      "options": [
+       {
+        "name": "In a group",
+        "points": 0.5,
+        "pointsReceiver": null,
+        "pointsGiver": null,
+        "pointsGiverMan": null
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "sphere": "SEXUAL",
+    "name": "Finish",
+    "matrix": [
+     [
+      -0.5,
+      -0.5,
+      -0.5,
+      -0.5,
+      0,
+      0,
+      0
+     ],
+     [
+      -0.5,
+      -0.5,
+      0,
+      0,
+      0.3,
+      0.5,
+      0.5
+     ],
+     [
+      -0.5,
+      0,
+      0.3,
+      0.5,
+      0.5,
+      0.5,
+      0.8
+     ],
+     [
+      -0.3,
+      0,
+      0.5,
+      0.5,
+      0.8,
+      1,
+      1
+     ]
+    ],
+    "steps": [
+     {
+      "code": "F1",
+      "name": "On the body",
+      "description": null,
+      "sortOrder": 0,
+      "valueSelf": null,
+      "valueReceives": 5.5,
+      "valueGives": null,
+      "manBonus": 0,
+      "anusPoints": null,
+      "includesSize": false,
+      "frameSurcharge": 0,
+      "isNew": false
+     },
+     {
+      "code": "F2",
+      "name": "On the face",
+      "description": null,
+      "sortOrder": 1,
+      "valueSelf": null,
+      "valueReceives": 6,
+      "valueGives": null,
+      "manBonus": 0,
+      "anusPoints": null,
+      "includesSize": false,
+      "frameSurcharge": 0,
+      "isNew": false
+     },
+     {
+      "code": "F3",
+      "name": "In the mouth",
+      "description": null,
+      "sortOrder": 2,
+      "valueSelf": null,
+      "valueReceives": 6.5,
+      "valueGives": null,
+      "manBonus": 0,
+      "anusPoints": null,
+      "includesSize": false,
+      "frameSurcharge": 0,
+      "isNew": false
+     },
+     {
+      "code": "F4",
+      "name": "Swallowed",
+      "description": null,
+      "sortOrder": 3,
+      "valueSelf": null,
+      "valueReceives": 7,
+      "valueGives": null,
+      "manBonus": 0,
+      "anusPoints": null,
+      "includesSize": false,
+      "frameSurcharge": 0,
+      "isNew": false
+     },
+     {
+      "code": "F5",
+      "name": "Inside her",
+      "description": "Creampie",
+      "sortOrder": 4,
+      "valueSelf": null,
+      "valueReceives": 7,
+      "valueGives": null,
+      "manBonus": 0,
+      "anusPoints": null,
+      "includesSize": false,
+      "frameSurcharge": 0,
+      "isNew": false
+     }
+    ],
+    "modifiers": [
+     {
+      "name": "Region",
+      "kind": "MULTI",
+      "load": false,
+      "giverOnly": false,
+      "perPerson": false,
+      "isNew": false,
+      "options": [
+       {
+        "name": "Anus",
+        "points": 0.5,
+        "pointsReceiver": null,
+        "pointsGiver": null,
+        "pointsGiverMan": null
+       }
+      ]
+     },
+     {
+      "name": "Anal focus",
+      "kind": "TOGGLE",
+      "load": true,
+      "giverOnly": false,
+      "perPerson": false,
+      "isNew": false,
+      "options": [
+       {
+        "name": "Anal focus",
+        "points": 0.5,
+        "pointsReceiver": null,
+        "pointsGiver": null,
+        "pointsGiverMan": null
+       }
+      ]
+     },
+     {
+      "name": "Passed on",
+      "kind": "TOGGLE",
+      "load": true,
+      "giverOnly": false,
+      "perPerson": false,
+      "isNew": true,
+      "options": [
+       {
+        "name": "Passed on",
+        "points": 0.5,
+        "pointsReceiver": null,
+        "pointsGiver": null,
+        "pointsGiverMan": null
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "sphere": "ABUSE",
+    "name": "Physical",
+    "matrix": null,
+    "steps": [
+     {
+      "code": "B1",
+      "name": "Rough",
+      "description": "Force with a visible reaction but no marks: grabbing, hair pulling, a slap; an overdone throat \u2014 heavy saliva, gagging, tears",
+      "sortOrder": 0,
+      "valueSelf": 8,
+      "valueReceives": 8,
+      "valueGives": null,
+      "manBonus": 0,
+      "anusPoints": 0,
+      "includesSize": false,
+      "frameSurcharge": 0.2,
+      "isNew": false
+     },
+     {
+      "code": "B2",
+      "name": "Marks",
+      "description": "The body visibly overwhelmed: welts, redness, wax, vomiting \u00b7 also self-inflicted",
+      "sortOrder": 1,
+      "valueSelf": 8.5,
+      "valueReceives": 8.5,
+      "valueGives": null,
+      "manBonus": 0,
+      "anusPoints": 0,
+      "includesSize": false,
+      "frameSurcharge": 0.5,
+      "isNew": false
+     }
+    ],
+    "modifiers": []
+   },
+   {
+    "sphere": "ABUSE",
+    "name": "Control",
+    "matrix": null,
+    "steps": [
+     {
+      "code": "C0",
+      "name": "Restrained",
+      "description": "A reaction forced from her that she cannot resist: forced orgasm, held or tied and overwhelmed",
+      "sortOrder": 0,
+      "valueSelf": 6,
+      "valueReceives": 6,
+      "valueGives": null,
+      "manBonus": 0,
+      "anusPoints": 0,
+      "includesSize": false,
+      "frameSurcharge": 0.8,
+      "isNew": true
+     },
+     {
+      "code": "C1",
+      "name": "Forced reaction",
+      "description": "A reaction forced from her that she cannot resist: forced orgasm, held or tied and overwhelmed",
+      "sortOrder": 1,
+      "valueSelf": 8,
+      "valueReceives": 8,
+      "valueGives": null,
+      "manBonus": 0,
+      "anusPoints": 0,
+      "includesSize": false,
+      "frameSurcharge": 0.5,
+      "isNew": false
+     },
+     {
+      "code": "C2",
+      "name": "No stop",
+      "description": "A reaction forced from her that she cannot resist: forced orgasm, held or tied and overwhelmed",
+      "sortOrder": 2,
+      "valueSelf": 9.5,
+      "valueReceives": 9.5,
+      "valueGives": null,
+      "manBonus": 0,
+      "anusPoints": 0,
+      "includesSize": false,
+      "frameSurcharge": 0.5,
+      "isNew": true
+     }
+    ],
+    "modifiers": []
+   },
+   {
+    "sphere": "ABUSE",
+    "name": "Psychological",
+    "matrix": null,
+    "steps": [
+     {
+      "code": "P1",
+      "name": "Humiliation",
+      "description": "Visibly degrading acts: spitting, writing on the body, crawling, a leash",
+      "sortOrder": 0,
+      "valueSelf": 9,
+      "valueReceives": 9,
+      "valueGives": null,
+      "manBonus": 0,
+      "anusPoints": 0,
+      "includesSize": false,
+      "frameSurcharge": 0.5,
+      "isNew": false
+     }
+    ],
+    "modifiers": []
+   }
+  ],
+  "siteActions": [
+   {
+    "site": "Pussy",
+    "action": "show",
+    "points": 0,
+    "pointsGiver": null
+   },
+   {
+    "site": "Anus",
+    "action": "show",
+    "points": 0,
+    "pointsGiver": 0.5
+   },
+   {
+    "site": "Delta",
+    "action": "show",
+    "points": 1.5,
+    "pointsGiver": 0.5
+   },
+   {
+    "site": "Breasts",
+    "action": "show",
+    "points": -1,
+    "pointsGiver": -0.5
+   },
+   {
+    "site": "Buttocks",
+    "action": "show",
+    "points": -0.3,
+    "pointsGiver": null
+   },
+   {
+    "site": "Pussy",
+    "action": "spread",
+    "points": 0,
+    "pointsGiver": null
+   },
+   {
+    "site": "Anus",
+    "action": "spread",
+    "points": 0,
+    "pointsGiver": null
+   },
+   {
+    "site": "Inner labia",
+    "action": "spread",
+    "points": 0,
+    "pointsGiver": null
+   },
+   {
+    "site": "Outer labia",
+    "action": "spread",
+    "points": 0,
+    "pointsGiver": null
+   },
+   {
+    "site": "Buttocks",
+    "action": "spread",
+    "points": 0.5,
+    "pointsGiver": null
+   },
+   {
+    "site": "Mouth",
+    "action": "touch",
+    "points": 0,
+    "pointsGiver": null
+   },
+   {
+    "site": "Pussy",
+    "action": "touch",
+    "points": 0,
+    "pointsGiver": null
+   },
+   {
+    "site": "Anus",
+    "action": "touch",
+    "points": 0,
+    "pointsGiver": 0.5
+   },
+   {
+    "site": "Clitoris",
+    "action": "touch",
+    "points": 0.1,
+    "pointsGiver": 0
+   },
+   {
+    "site": "Inner labia",
+    "action": "touch",
+    "points": 0,
+    "pointsGiver": null
+   },
+   {
+    "site": "Outer labia",
+    "action": "touch",
+    "points": -0.5,
+    "pointsGiver": 0
+   },
+   {
+    "site": "Perineum",
+    "action": "touch",
+    "points": 0,
+    "pointsGiver": null
+   },
+   {
+    "site": "Nipples",
+    "action": "touch",
+    "points": -0.5,
+    "pointsGiver": 0
+   },
+   {
+    "site": "Breasts",
+    "action": "touch",
+    "points": -0.5,
+    "pointsGiver": null
+   },
+   {
+    "site": "Buttocks",
+    "action": "touch",
+    "points": 0,
+    "pointsGiver": null
+   },
+   {
+    "site": "Face",
+    "action": "touch",
+    "points": 0,
+    "pointsGiver": null
+   },
+   {
+    "site": "Body",
+    "action": "touch",
+    "points": 0,
+    "pointsGiver": null
+   },
+   {
+    "site": "Penis",
+    "action": "touch",
+    "points": 0,
+    "pointsGiver": 0
+   },
+   {
+    "site": "His anus",
+    "action": "touch",
+    "points": 0,
+    "pointsGiver": 0.5
+   },
+   {
+    "site": "His nipples",
+    "action": "touch",
+    "points": 0,
+    "pointsGiver": 0
+   },
+   {
+    "site": "Pussy",
+    "action": "lick",
+    "points": 0,
+    "pointsGiver": null
+   },
+   {
+    "site": "Anus",
+    "action": "lick",
+    "points": 0,
+    "pointsGiver": 0.5
+   },
+   {
+    "site": "Clitoris",
+    "action": "lick",
+    "points": 0.5,
+    "pointsGiver": 0
+   },
+   {
+    "site": "Inner labia",
+    "action": "lick",
+    "points": 0,
+    "pointsGiver": null
+   },
+   {
+    "site": "Outer labia",
+    "action": "lick",
+    "points": -0.5,
+    "pointsGiver": null
+   },
+   {
+    "site": "Perineum",
+    "action": "lick",
+    "points": 0,
+    "pointsGiver": null
+   },
+   {
+    "site": "Nipples",
+    "action": "lick",
+    "points": -0.5,
+    "pointsGiver": null
+   },
+   {
+    "site": "Breasts",
+    "action": "lick",
+    "points": -0.7,
+    "pointsGiver": null
+   },
+   {
+    "site": "Face",
+    "action": "lick",
+    "points": 0,
+    "pointsGiver": null
+   },
+   {
+    "site": "Body",
+    "action": "lick",
+    "points": 0,
+    "pointsGiver": null
+   },
+   {
+    "site": "Penis",
+    "action": "lick",
+    "points": 0,
+    "pointsGiver": 0
+   },
+   {
+    "site": "His anus",
+    "action": "lick",
+    "points": 0,
+    "pointsGiver": 1
+   },
+   {
+    "site": "His nipples",
+    "action": "lick",
+    "points": 0,
+    "pointsGiver": 0
+   },
+   {
+    "site": "Mouth",
+    "action": "insert",
+    "points": 0,
+    "pointsGiver": null
+   },
+   {
+    "site": "Pussy",
+    "action": "insert",
+    "points": 0,
+    "pointsGiver": null
+   },
+   {
+    "site": "Anus",
+    "action": "insert",
+    "points": 0,
+    "pointsGiver": 0.5
+   },
+   {
+    "site": "His anus",
+    "action": "insert",
+    "points": 0,
+    "pointsGiver": 1
+   },
+   {
+    "site": "His mouth",
+    "action": "insert",
+    "points": 0,
+    "pointsGiver": 0
+   },
+   {
+    "site": "Clitoris",
+    "action": "clamp",
+    "points": 0.5,
+    "pointsGiver": null
+   },
+   {
+    "site": "Inner labia",
+    "action": "clamp",
+    "points": 0,
+    "pointsGiver": null
+   },
+   {
+    "site": "Outer labia",
+    "action": "clamp",
+    "points": -0.3,
+    "pointsGiver": null
+   },
+   {
+    "site": "Nipples",
+    "action": "clamp",
+    "points": -1,
+    "pointsGiver": -0.5
+   },
+   {
+    "site": "His nipples",
+    "action": "clamp",
+    "points": 0,
+    "pointsGiver": 0
+   },
+   {
+    "site": "Clitoris",
+    "action": "pull",
+    "points": 0.5,
+    "pointsGiver": null
+   },
+   {
+    "site": "Inner labia",
+    "action": "pull",
+    "points": -0.3,
+    "pointsGiver": null
+   },
+   {
+    "site": "Outer labia",
+    "action": "pull",
+    "points": -0.5,
+    "pointsGiver": null
+   },
+   {
+    "site": "Nipples",
+    "action": "pull",
+    "points": -1,
+    "pointsGiver": null
+   },
+   {
+    "site": "Pussy",
+    "action": "pump",
+    "points": 0,
+    "pointsGiver": null
+   },
+   {
+    "site": "Clitoris",
+    "action": "pump",
+    "points": 0.1,
+    "pointsGiver": null
+   },
+   {
+    "site": "Nipples",
+    "action": "pump",
+    "points": -0.8,
+    "pointsGiver": null
+   },
+   {
+    "site": "Breasts",
+    "action": "pump",
+    "points": -1,
+    "pointsGiver": null
+   },
+   {
+    "site": "Clitoris",
+    "action": "weight",
+    "points": 0.5,
+    "pointsGiver": null
+   },
+   {
+    "site": "Inner labia",
+    "action": "weight",
+    "points": -0.3,
+    "pointsGiver": null
+   },
+   {
+    "site": "Nipples",
+    "action": "weight",
+    "points": -1,
+    "pointsGiver": null
+   },
+   {
+    "site": "Pussy",
+    "action": "expel",
+    "points": 0,
+    "pointsGiver": null
+   },
+   {
+    "site": "Anus",
+    "action": "expel",
+    "points": 0,
+    "pointsGiver": null
+   },
+   {
+    "site": "Anus",
+    "action": "lets go",
+    "points": 1.5,
+    "pointsGiver": null
+   },
+   {
+    "site": "Urethra",
+    "action": "lets go",
+    "points": 0,
+    "pointsGiver": null
+   },
+   {
+    "site": "Mouth",
+    "action": "lands",
+    "points": 1,
+    "pointsGiver": null
+   },
+   {
+    "site": "Pussy",
+    "action": "lands",
+    "points": 1.5,
+    "pointsGiver": null
+   },
+   {
+    "site": "Anus",
+    "action": "lands",
+    "points": 2,
+    "pointsGiver": null
+   },
+   {
+    "site": "Breasts",
+    "action": "lands",
+    "points": 0,
+    "pointsGiver": null
+   },
+   {
+    "site": "Buttocks",
+    "action": "lands",
+    "points": 0,
+    "pointsGiver": null
+   },
+   {
+    "site": "Face",
+    "action": "lands",
+    "points": 0.5,
+    "pointsGiver": null
+   },
+   {
+    "site": "Body",
+    "action": "lands",
+    "points": 0,
+    "pointsGiver": null
+   }
+  ],
+  "extraGroups": [
+   {
+    "action": "insert",
+    "name": "Depth",
+    "sites": [
+     "Pussy",
+     "Anus"
+    ],
+    "withWhat": [],
+    "isNew": false,
+    "options": [
+     {
+      "name": "normal",
+      "points": 0,
+      "pointsGiver": null
+     },
+     {
+      "name": "deep",
+      "points": 0.2,
+      "pointsGiver": null
+     },
+     {
+      "name": "very deep",
+      "points": 1,
+      "pointsGiver": null
+     }
+    ]
+   },
+   {
+    "action": "insert",
+    "name": "Depth \u00b7 mouth",
+    "sites": [
+     "Mouth"
+    ],
+    "withWhat": [],
+    "isNew": false,
+    "options": [
+     {
+      "name": "normal",
+      "points": 0,
+      "pointsGiver": null
+     },
+     {
+      "name": "deep",
+      "points": 1,
+      "pointsGiver": null
+     },
+     {
+      "name": "throat, he leads",
+      "points": 2,
+      "pointsGiver": null
+     }
+    ]
+   },
+   {
+    "action": "insert",
+    "name": "Pace",
+    "sites": [],
+    "withWhat": [],
+    "isNew": false,
+    "options": [
+     {
+      "name": "rough",
+      "points": 1,
+      "pointsGiver": null
+     }
+    ]
+   },
+   {
+    "action": "insert",
+    "name": "Condom",
+    "sites": [],
+    "withWhat": [
+     "Penis"
+    ],
+    "isNew": false,
+    "options": [
+     {
+      "name": "condom",
+      "points": -0.5,
+      "pointsGiver": null
+     }
+    ]
+   },
+   {
+    "action": "insert",
+    "name": "Gagging",
+    "sites": [
+     "Mouth"
+    ],
+    "withWhat": [],
+    "isNew": true,
+    "options": [
+     {
+      "name": "sloppy",
+      "points": 0.5,
+      "pointsGiver": null
+     }
+    ]
+   },
+   {
+    "action": "clamp",
+    "name": "Count",
+    "sites": [],
+    "withWhat": [],
+    "isNew": false,
+    "options": [
+     {
+      "name": "1",
+      "points": 0,
+      "pointsGiver": null
+     },
+     {
+      "name": "2",
+      "points": 0,
+      "pointsGiver": null
+     },
+     {
+      "name": "more",
+      "points": 0,
+      "pointsGiver": null
+     }
+    ]
+   },
+   {
+    "action": "clamp",
+    "name": "Loaded",
+    "sites": [],
+    "withWhat": [],
+    "isNew": false,
+    "options": [
+     {
+      "name": "light",
+      "points": 0.5,
+      "pointsGiver": null
+     },
+     {
+      "name": "heavy",
+      "points": 1,
+      "pointsGiver": null
+     }
+    ]
+   },
+   {
+    "action": "clamp",
+    "name": "Pulled",
+    "sites": [],
+    "withWhat": [],
+    "isNew": false,
+    "options": [
+     {
+      "name": "pulled",
+      "points": 0.5,
+      "pointsGiver": null
+     }
+    ]
+   },
+   {
+    "action": "pull",
+    "name": "Strength",
+    "sites": [],
+    "withWhat": [],
+    "isNew": false,
+    "options": [
+     {
+      "name": "light",
+      "points": 0,
+      "pointsGiver": null
+     },
+     {
+      "name": "hard",
+      "points": 0.5,
+      "pointsGiver": null
+     }
+    ]
+   },
+   {
+    "action": "pump",
+    "name": "Degree",
+    "sites": [],
+    "withWhat": [],
+    "isNew": false,
+    "options": [
+     {
+      "name": "light",
+      "points": 0,
+      "pointsGiver": null
+     },
+     {
+      "name": "strong",
+      "points": 0.2,
+      "pointsGiver": null
+     }
+    ]
+   },
+   {
+    "action": "weight",
+    "name": "Load",
+    "sites": [],
+    "withWhat": [],
+    "isNew": false,
+    "options": [
+     {
+      "name": "light",
+      "points": 0,
+      "pointsGiver": null
+     },
+     {
+      "name": "heavy",
+      "points": 1,
+      "pointsGiver": null
+     }
+    ]
+   },
+   {
+    "action": "lets go",
+    "name": "Substance",
+    "sites": [],
+    "withWhat": [],
+    "isNew": false,
+    "options": [
+     {
+      "name": "urine",
+      "points": 0,
+      "pointsGiver": null
+     },
+     {
+      "name": "fecal",
+      "points": 0.5,
+      "pointsGiver": null
+     }
+    ]
+   },
+   {
+    "action": "lands",
+    "name": "Substance",
+    "sites": [],
+    "withWhat": [],
+    "isNew": false,
+    "options": [
+     {
+      "name": "cum",
+      "points": 0,
+      "pointsGiver": null
+     },
+     {
+      "name": "urine",
+      "points": 0.5,
+      "pointsGiver": null
+     },
+     {
+      "name": "fecal",
+      "points": 1,
+      "pointsGiver": null
+     }
+    ]
+   },
+   {
+    "action": "lands",
+    "name": "Swallowed",
+    "sites": [
+     "Mouth"
+    ],
+    "withWhat": [],
+    "isNew": false,
+    "options": [
+     {
+      "name": "swallowed",
+      "points": 0.5,
+      "pointsGiver": null
+     }
+    ]
+   }
+  ],
+  "objectScale": {
+   "classes": [
+    {
+     "upTo": 2.5,
+     "label": "Very low",
+     "points": 0
+    },
+    {
+     "upTo": 4,
+     "label": "Low",
+     "points": 0
+    },
+    {
+     "upTo": 5.5,
+     "label": "Medium",
+     "points": 0
+    },
+    {
+     "upTo": 7,
+     "label": "High",
+     "points": 0.1
+    },
+    {
+     "upTo": 8.5,
+     "label": "Very high",
+     "points": 1
+    },
+    {
+     "upTo": 10,
+     "label": "Extreme",
+     "points": 1.5
+    }
+   ],
+   "weirdPoints": [
+    0,
+    0.5,
+    1,
+    1.5
+   ]
+  },
+  "bonus": {
+   "sameOpeningPartner": 0.7,
+   "sameOpeningObject": 0.5,
+   "openings": [
+    [
+     2,
+     0.3
+    ],
+    [
+     3,
+     1.5
+    ]
+   ],
+   "several": [
+    [
+     2,
+     1
+    ],
+    [
+     3,
+     1.4
+    ],
+    [
+     5,
+     2
+    ]
+   ],
+   "inTurn": 0.5
+  }
+ },
+ "texts": {
+  "steps": [
+   {
+    "strand": "Physical",
+    "code": "B1",
+    "description": "Force with a visible reaction but no marks: grabbing, hair pulling, a slap; a throat he uses against her reflex \u2014 heavy saliva, gagging, tears"
+   },
+   {
+    "strand": "Control",
+    "code": "C0",
+    "name": "Restrained",
+    "description": "Freedom of movement given up \u2014 tied, cuffed, held, locked; play, not force"
+   },
+   {
+    "strand": "Control",
+    "code": "C2",
+    "name": "No stop",
+    "description": "The stop no longer holds in the scene \u2014 staged non-consent"
+   }
+  ],
+  "modifiers": [
+   {
+    "strand": "Finish",
+    "name": "Passed on",
+    "hint": "Kept in the mouth and passed on \u2014 a cum swap"
+   },
+   {
+    "strand": "Penetration",
+    "name": "In a group",
+    "hint": "Other couples at it too \u2014 an orgy; her intimacy given up before several"
+   }
+  ],
+  "extraGroups": [
+   {
+    "action": "insert",
+    "name": "Gagging"
+   }
+  ]
+ },
+ "presets": [
+  {
+   "name": "Lingerie",
+   "aliases": [
+    "Dessous",
+    "Boudoir classic",
+    "Non-nude"
+   ],
+   "strand": "Showing herself",
+   "step": "D1",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": []
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": 0
+   },
+   "expected": 0
+  },
+  {
+   "name": "Swimwear pin-up",
+   "aliases": [
+    "Bikini",
+    "Cheesecake",
+    "Pin-up"
+   ],
+   "strand": "Showing herself",
+   "step": "D1",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": []
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": 0
+   },
+   "expected": 0
+  },
+  {
+   "name": "Implied nude",
+   "aliases": [
+    "Angedeutet nackt",
+    "Boudoir implied",
+    "Handbra"
+   ],
+   "strand": "Showing herself",
+   "step": "D2",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": []
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": 0
+   },
+   "expected": 0.5
+  },
+  {
+   "name": "Topless",
+   "aliases": [
+    "Oben ohne"
+   ],
+   "strand": "Showing herself",
+   "step": "D2",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "W1",
+      "Breasts",
+      "show",
+      null,
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": 0
+   },
+   "expected": 0
+  },
+  {
+   "name": "See-through",
+   "aliases": [
+    "Transparent",
+    "Durchsichtig",
+    "Wet T-shirt"
+   ],
+   "strand": "Showing herself",
+   "step": "D2",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": []
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": 0
+   },
+   "expected": 0.5
+  },
+  {
+   "name": "Upskirt",
+   "aliases": [
+    "Unterm Rock"
+   ],
+   "strand": "Showing herself",
+   "step": "D2",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": []
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": 0
+   },
+   "expected": 0.5
+  },
+  {
+   "name": "Art nude",
+   "aliases": [
+    "Aktfotografie",
+    "Fine-art nude",
+    "Figure study",
+    "Acad\u00e9mie"
+   ],
+   "strand": "Showing herself",
+   "step": "D3",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [],
+    "exposure": 0
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": 0
+   },
+   "expected": 0.7
+  },
+  {
+   "name": "Glamour nude",
+   "aliases": [
+    "Glamour",
+    "Softcore",
+    "Playboy-style"
+   ],
+   "strand": "Showing herself",
+   "step": "D3",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": []
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": 0
+   },
+   "expected": 1
+  },
+  {
+   "name": "Outdoor nude",
+   "aliases": [
+    "Nackt drau\u00dfen",
+    "Naturist"
+   ],
+   "strand": "Showing herself",
+   "step": "D3",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": []
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": 0
+   },
+   "expected": 1
+  },
+  {
+   "name": "Public flashing",
+   "aliases": [
+    "Flashing",
+    "Public nudity",
+    "Anasyrma"
+   ],
+   "strand": "Showing herself",
+   "step": "D4",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "W1",
+      "Pussy",
+      "show",
+      null,
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": 0
+   },
+   "expected": 2
+  },
+  {
+   "name": "Full frontal",
+   "aliases": [
+    "Frontal nackt"
+   ],
+   "strand": "Showing herself",
+   "step": "D3",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": []
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": 0
+   },
+   "expected": 1
+  },
+  {
+   "name": "Showing",
+   "aliases": [],
+   "strand": "Showing herself",
+   "step": "D4",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "W1",
+      "Pussy",
+      "show",
+      null,
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": 0
+   },
+   "expected": 2
+  },
+  {
+   "name": "Butt pose",
+   "aliases": [
+    "Po-Pose",
+    "Mooning",
+    "From behind"
+   ],
+   "strand": "Showing herself",
+   "step": "D4",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "W1",
+      "Buttocks",
+      "show",
+      null,
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": 0
+   },
+   "expected": 1.7
+  },
+  {
+   "name": "Seductive striptease",
+   "aliases": [
+    "Striptease",
+    "Tease"
+   ],
+   "strand": "Showing herself",
+   "step": "D3",
+   "payload": {
+    "options": [
+     [
+      "Seductive",
+      "Seductive"
+     ]
+    ],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": []
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": 0
+   },
+   "expected": 1.5
+  },
+  {
+   "name": "Spread legs",
+   "aliases": [
+    "Beine gespreizt",
+    "Spread",
+    "Open legs"
+   ],
+   "strand": "Showing herself",
+   "step": "D4",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "W1",
+      "Pussy",
+      "show",
+      null,
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": 0
+   },
+   "expected": 2
+  },
+  {
+   "name": "Pussy Portrait",
+   "aliases": [
+    "Close-up",
+    "Pussy close-up",
+    "Muschi-Portr\u00e4t"
+   ],
+   "strand": "Showing herself",
+   "step": "D5",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "exposure": 2,
+    "details": 4,
+    "contacts": [
+     [
+      "W1",
+      "W1",
+      "Pussy",
+      "show",
+      null,
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": 0
+   },
+   "expected": 2.7
+  },
+  {
+   "name": "Ass spread pose",
+   "aliases": [
+    "Doggy pose",
+    "Presenting from behind",
+    "Arsch hochgestreckt"
+   ],
+   "strand": "Showing herself",
+   "step": "D5",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "W1",
+      "Pussy",
+      "show",
+      null,
+      []
+     ],
+     [
+      "W1",
+      "W1",
+      "Anus",
+      "show",
+      null,
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": 0
+   },
+   "expected": 2.8
+  },
+  {
+   "name": "Anus presented",
+   "aliases": [
+    "Asshole close-up",
+    "Rosette"
+   ],
+   "strand": "Showing herself",
+   "step": "D5",
+   "payload": {
+    "options": [
+     [
+      "Anal focus",
+      "Anal focus"
+     ]
+    ],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "W1",
+      "Anus",
+      "show",
+      null,
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": 0
+   },
+   "expected": 3.3
+  },
+  {
+   "name": "Spread with fingers",
+   "aliases": [
+    "Lippen gespreizt",
+    "Pussy spread",
+    "Spreading"
+   ],
+   "strand": "Showing herself",
+   "step": "D6",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "W1",
+      "Inner labia",
+      "spread",
+      "fingers",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": 0
+   },
+   "expected": 3
+  },
+  {
+   "name": "Butt cheeks spread",
+   "aliases": [
+    "Pobacken gespreizt",
+    "Cheeks spread"
+   ],
+   "strand": "Showing herself",
+   "step": "D6",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "W1",
+      "Buttocks",
+      "spread",
+      "hands",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": 0
+   },
+   "expected": 3.5
+  },
+  {
+   "name": "Pink shot",
+   "aliases": [
+    "Pink",
+    "Wide pink"
+   ],
+   "strand": "Showing herself",
+   "step": "D7",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "W1",
+      "Pussy",
+      "spread",
+      "fingers",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": 0
+   },
+   "expected": 4
+  },
+  {
+   "name": "Spread pussy",
+   "aliases": [],
+   "strand": "Showing herself",
+   "step": "D7",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "W1",
+      "Pussy",
+      "spread",
+      "fingers",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": 0
+   },
+   "expected": 4
+  },
+  {
+   "name": "Anal spread",
+   "aliases": [
+    "Asshole spread",
+    "Arschloch gespreizt"
+   ],
+   "strand": "Showing herself",
+   "step": "D7",
+   "payload": {
+    "options": [
+     [
+      "Anal focus",
+      "Anal focus"
+     ]
+    ],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "W1",
+      "Anus",
+      "spread",
+      "fingers",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": 0
+   },
+   "expected": 4.5
+  },
+  {
+   "name": "Speculum",
+   "aliases": [
+    "Spekulum",
+    "Gyno"
+   ],
+   "strand": "Showing herself",
+   "step": "D8",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "W1",
+      "Pussy",
+      "spread",
+      "speculum",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": 0
+   },
+   "expected": 5
+  },
+  {
+   "name": "Wide open",
+   "aliases": [
+    "Weit offen"
+   ],
+   "strand": "Showing herself",
+   "step": "D8",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "W1",
+      "Pussy",
+      "spread",
+      "hands",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": 0
+   },
+   "expected": 5
+  },
+  {
+   "name": "Anal gape",
+   "aliases": [
+    "Gaping",
+    "Gape"
+   ],
+   "strand": "Showing herself",
+   "step": "D9",
+   "payload": {
+    "options": [
+     [
+      "Anal focus",
+      "Anal focus"
+     ]
+    ],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "W1",
+      "Anus",
+      "show",
+      null,
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": 0
+   },
+   "expected": 7.1
+  },
+  {
+   "name": "Pussy gape",
+   "aliases": [
+    "Gaping",
+    "Pussy gaping"
+   ],
+   "strand": "Showing herself",
+   "step": "D9",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "W1",
+      "Pussy",
+      "show",
+      null,
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": 0
+   },
+   "expected": 6.6
+  },
+  {
+   "name": "Extreme exposure, self-opened",
+   "aliases": [
+    "Extrem exponiert, selbst ge\u00f6ffnet"
+   ],
+   "strand": "Showing herself",
+   "step": "D7",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "W1",
+      "Pussy",
+      "spread",
+      "fingers",
+      []
+     ],
+     [
+      "W1",
+      "W1",
+      "Anus",
+      "spread",
+      "fingers",
+      []
+     ]
+    ],
+    "exposure": 3,
+    "details": 6
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": 0
+   },
+   "expected": 6
+  },
+  {
+   "name": "Extreme exposure, no hands",
+   "aliases": [
+    "Extrem exponiert, ohne H\u00e4nde"
+   ],
+   "strand": "Showing herself",
+   "step": "D5",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "W1",
+      "Pussy",
+      "show",
+      null,
+      []
+     ],
+     [
+      "W1",
+      "W1",
+      "Anus",
+      "show",
+      null,
+      []
+     ]
+    ],
+    "exposure": 3,
+    "details": 6
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": 0
+   },
+   "expected": 4.8
+  },
+  {
+   "name": "Extreme wide open (check)",
+   "aliases": [
+    "Pr\u00fcfung: weit offen, extrem"
+   ],
+   "strand": "Showing herself",
+   "step": "D8",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "W1",
+      "Pussy",
+      "spread",
+      "hands",
+      []
+     ],
+     [
+      "W1",
+      "W1",
+      "Anus",
+      "spread",
+      "hands",
+      []
+     ]
+    ],
+    "exposure": 3,
+    "details": 6
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": 0
+   },
+   "expected": 7
+  },
+  {
+   "name": "Body painting",
+   "aliases": [
+    "Bodypainting"
+   ],
+   "strand": "Showing herself",
+   "step": "D3",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": []
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": 0
+   },
+   "expected": 1
+  },
+  {
+   "name": "Oiled body",
+   "aliases": [
+    "\u00d6l",
+    "Wet look",
+    "Oiled"
+   ],
+   "strand": "Showing herself",
+   "step": "D3",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": []
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": 0
+   },
+   "expected": 1
+  },
+  {
+   "name": "Lesbian posing",
+   "aliases": [
+    "Girls together",
+    "Zwei Frauen nackt"
+   ],
+   "strand": "Showing herself",
+   "step": "D3",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": []
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 2,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 1
+  },
+  {
+   "name": "Fingering herself inside",
+   "aliases": [
+    "Finger inside",
+    "Fingern"
+   ],
+   "strand": "Openings",
+   "step": "O1",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "W1",
+      "Pussy",
+      "insert",
+      "2 fingers",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 3.5
+  },
+  {
+   "name": "Toy insertion",
+   "aliases": [
+    "Dildo",
+    "Toy"
+   ],
+   "strand": "Openings",
+   "step": "O1",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "W1",
+      "Pussy",
+      "insert",
+      "Toy M (generic)",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 3.5
+  },
+  {
+   "name": "Dildo riding",
+   "aliases": [
+    "Dildo reiten"
+   ],
+   "strand": "Openings",
+   "step": "O1",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "W1",
+      "Pussy",
+      "insert",
+      "Realistic dildo L",
+      [
+       "Depth:deep"
+      ]
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 3.8
+  },
+  {
+   "name": "Anal toy",
+   "aliases": [
+    "Anal dildo",
+    "Anal-Toy"
+   ],
+   "strand": "Openings",
+   "step": "O1",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "W1",
+      "Anus",
+      "insert",
+      "Toy M (generic)",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 4.6
+  },
+  {
+   "name": "Butt plug",
+   "aliases": [
+    "Plug",
+    "Analplug"
+   ],
+   "strand": "Openings",
+   "step": "O1",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "W1",
+      "Anus",
+      "insert",
+      "Butt plug M",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 4.7
+  },
+  {
+   "name": "Anal beads",
+   "aliases": [
+    "Analkugeln"
+   ],
+   "strand": "Openings",
+   "step": "O1",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "W1",
+      "Anus",
+      "insert",
+      "Anal beads L",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 4.6
+  },
+  {
+   "name": "Love balls",
+   "aliases": [
+    "Liebeskugeln",
+    "Ben Wa balls",
+    "Kegel balls"
+   ],
+   "strand": "Openings",
+   "step": "O1",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "W1",
+      "Pussy",
+      "insert",
+      "Love eggs (Kegel balls)",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 3.5
+  },
+  {
+   "name": "Double toys",
+   "aliases": [
+    "Two toys",
+    "Self DP",
+    "Toy DP"
+   ],
+   "strand": "Openings",
+   "step": "O1",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "W1",
+      "Pussy",
+      "insert",
+      "Toy M (generic)",
+      []
+     ],
+     [
+      "W1",
+      "W1",
+      "Anus",
+      "insert",
+      "Toy M (generic)",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 4.9
+  },
+  {
+   "name": "Fucking machine",
+   "aliases": [
+    "Sexmaschine",
+    "Machine"
+   ],
+   "strand": "Openings",
+   "step": "O1",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "W1",
+      "Pussy",
+      "insert",
+      "Machine attachment",
+      [
+       "Pace:rough"
+      ]
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 4.5
+  },
+  {
+   "name": "Vegetable insertion",
+   "aliases": [
+    "Gem\u00fcse",
+    "Food play"
+   ],
+   "strand": "Openings",
+   "step": "O1",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "W1",
+      "Pussy",
+      "insert",
+      "Cucumber",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 4
+  },
+  {
+   "name": "Bottle insertion",
+   "aliases": [
+    "Flasche"
+   ],
+   "strand": "Openings",
+   "step": "O1",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "W1",
+      "Pussy",
+      "insert",
+      "Wine bottle (neck)",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 4
+  },
+  {
+   "name": "Big toy",
+   "aliases": [
+    "Huge dildo",
+    "Monster dildo",
+    "XXL"
+   ],
+   "strand": "Openings",
+   "step": "O2",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "W1",
+      "Pussy",
+      "insert",
+      "Toy XL (generic)",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 6
+  },
+  {
+   "name": "Anal stretching",
+   "aliases": [
+    "Anal-Dehnung"
+   ],
+   "strand": "Openings",
+   "step": "O2",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "W1",
+      "Anus",
+      "insert",
+      "Butt plug XL",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 7
+  },
+  {
+   "name": "Fisting",
+   "aliases": [
+    "Faustfick",
+    "Fist"
+   ],
+   "strand": "Openings",
+   "step": "O2",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "M1",
+      "W1",
+      "Pussy",
+      "insert",
+      "Fist",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": 1,
+    "maxOthers": null
+   },
+   "expected": 6
+  },
+  {
+   "name": "Self-fisting",
+   "aliases": [
+    "Selbst-Fisting"
+   ],
+   "strand": "Openings",
+   "step": "O2",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "W1",
+      "Pussy",
+      "insert",
+      "Fist",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 6
+  },
+  {
+   "name": "Anal fisting",
+   "aliases": [
+    "Anal-Faust"
+   ],
+   "strand": "Openings",
+   "step": "O2",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "M1",
+      "W1",
+      "Anus",
+      "insert",
+      "Fist",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": 1,
+    "maxOthers": null
+   },
+   "expected": 7
+  },
+  {
+   "name": "Double fisting",
+   "aliases": [
+    "Zwei F\u00e4uste"
+   ],
+   "strand": "Openings",
+   "step": "O2",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "M1",
+      "W1",
+      "Pussy",
+      "insert",
+      "Fist",
+      []
+     ],
+     [
+      "M1",
+      "W1",
+      "Anus",
+      "insert",
+      "Fist",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": 1,
+    "maxOthers": null
+   },
+   "expected": 7.3
+  },
+  {
+   "name": "Two toys in one",
+   "aliases": [
+    "Double anal toys",
+    "DA toys"
+   ],
+   "strand": "Openings",
+   "step": "O2",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "W1",
+      "Anus",
+      "insert",
+      "Toy M (generic)",
+      []
+     ],
+     [
+      "W1",
+      "W1",
+      "Anus",
+      "insert",
+      "Toy M (generic)",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 7.5
+  },
+  {
+   "name": "Prolapse",
+   "aliases": [
+    "Rosebud",
+    "Rosebudding"
+   ],
+   "strand": "Openings",
+   "step": "O3",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "W1",
+      "Anus",
+      "insert",
+      "Toy L (generic)",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 8.7
+  },
+  {
+   "name": "Throat toy",
+   "aliases": [
+    "Dildo deepthroat"
+   ],
+   "strand": "Openings",
+   "step": "O1",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "W1",
+      "Mouth",
+      "insert",
+      "Realistic dildo M",
+      [
+       "Depth \u00b7 mouth:deep"
+      ]
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 4.6
+  },
+  {
+   "name": "Gag",
+   "aliases": [
+    "Knebel",
+    "Ball gag"
+   ],
+   "strand": "Openings",
+   "step": "O1",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "M1",
+      "W1",
+      "Mouth",
+      "insert",
+      "Ball gag",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": null
+  },
+  {
+   "name": "Expelling",
+   "aliases": [
+    "Rauspressen",
+    "Egg laying"
+   ],
+   "strand": "Openings",
+   "step": "O1",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "W1",
+      "Pussy",
+      "expel",
+      null,
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 3.5
+  },
+  {
+   "name": "Experimenting",
+   "aliases": [],
+   "strand": "Openings",
+   "step": "O1",
+   "payload": {
+    "options": [
+     [
+      "Mood",
+      "Experimenting"
+     ]
+    ],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "W1",
+      "Pussy",
+      "insert",
+      "Everyday object (generic)",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 5.1
+  },
+  {
+   "name": "Facefuck",
+   "aliases": [],
+   "strand": "Openings",
+   "step": "O1",
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "M1",
+      "W1",
+      "Mouth",
+      "insert",
+      "Penis",
+      [
+       "Depth \u00b7 mouth:throat, he leads",
+       "Gagging:sloppy"
+      ]
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": 1,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 7
+  },
+  {
+   "name": "Nipple play",
+   "aliases": [
+    "Nippel"
+   ],
+   "strand": "On the body",
+   "step": "A1",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "W1",
+      "Nipples",
+      "touch",
+      "fingers",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 2.7
+  },
+  {
+   "name": "Nipple clamps",
+   "aliases": [
+    "Nippelklemmen",
+    "Clamps"
+   ],
+   "strand": "On the body",
+   "step": "A2",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "W1",
+      "Nipples",
+      "clamp",
+      "clamps",
+      [
+       "Count:2"
+      ]
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 3
+  },
+  {
+   "name": "Weighted nipple clamps",
+   "aliases": [
+    "Gewichte an Nippeln"
+   ],
+   "strand": "On the body",
+   "step": "A3",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "W1",
+      "Nipples",
+      "clamp",
+      "clamps",
+      [
+       "Count:2",
+       "Loaded:heavy"
+      ]
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 4.6
+  },
+  {
+   "name": "Labia clamps",
+   "aliases": [
+    "Schamlippenklammern",
+    "Pussy clamps"
+   ],
+   "strand": "On the body",
+   "step": "A2",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "W1",
+      "Inner labia",
+      "clamp",
+      "clamps",
+      [
+       "Count:more"
+      ]
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 4
+  },
+  {
+   "name": "Clothespins",
+   "aliases": [
+    "W\u00e4scheklammern"
+   ],
+   "strand": "On the body",
+   "step": "A2",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "W1",
+      "Outer labia",
+      "clamp",
+      "clothespins",
+      [
+       "Count:more"
+      ]
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 3.7
+  },
+  {
+   "name": "Labia pulling",
+   "aliases": [],
+   "strand": "On the body",
+   "step": "A2",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "W1",
+      "Inner labia",
+      "pull",
+      "fingers",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 3.7
+  },
+  {
+   "name": "Labia weights",
+   "aliases": [
+    "Gewichte",
+    "Labia stretching"
+   ],
+   "strand": "On the body",
+   "step": "A3",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "W1",
+      "Inner labia",
+      "weight",
+      "weights",
+      [
+       "Load:heavy"
+      ]
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 5.3
+  },
+  {
+   "name": "Pussy pump",
+   "aliases": [],
+   "strand": "On the body",
+   "step": "A3",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "W1",
+      "Pussy",
+      "pump",
+      "pussy pump",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 4.6
+  },
+  {
+   "name": "Nipple pump",
+   "aliases": [
+    "Nippelpumpe"
+   ],
+   "strand": "On the body",
+   "step": "A3",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "W1",
+      "Nipples",
+      "pump",
+      "nipple pump",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 3.8
+  },
+  {
+   "name": "Clit pump",
+   "aliases": [
+    "Klitpumpe"
+   ],
+   "strand": "On the body",
+   "step": "A3",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "W1",
+      "Clitoris",
+      "pump",
+      "clit pump",
+      [
+       "Degree:strong"
+      ]
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 4.9
+  },
+  {
+   "name": "Breast bondage",
+   "aliases": [
+    "Brust-Bondage",
+    "Tit bondage"
+   ],
+   "strand": "On the body",
+   "step": "A3",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "M1",
+      "W1",
+      "Breasts",
+      "touch",
+      "hand",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": null
+  },
+  {
+   "name": "Wax play",
+   "aliases": [
+    "Wachs",
+    "Hot wax"
+   ],
+   "strand": "On the body",
+   "step": "A1",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "M1",
+      "W1",
+      "Body",
+      "touch",
+      "hand",
+      []
+     ]
+    ],
+    "abuse": {
+     "strand": "Physical",
+     "step": "B2",
+     "dehumanising": false
+    }
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 8.5
+  },
+  {
+   "name": "Writing on the body",
+   "aliases": [
+    "Body writing",
+    "Beschriften"
+   ],
+   "strand": "On the body",
+   "step": "A1",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "M1",
+      "W1",
+      "Body",
+      "touch",
+      "hand",
+      []
+     ]
+    ],
+    "abuse": {
+     "strand": "Psychological",
+     "step": "P1",
+     "dehumanising": false
+    }
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 9
+  },
+  {
+   "name": "Pissing",
+   "aliases": [
+    "Pinkeln",
+    "Peeing"
+   ],
+   "strand": "Body function",
+   "step": "K1",
+   "payload": {
+    "options": [
+     [
+      "Means",
+      "Urine"
+     ]
+    ],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 5.5
+  },
+  {
+   "name": "Squirting show",
+   "aliases": [
+    "Squirt"
+   ],
+   "strand": "Body function",
+   "step": "K1",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": null
+  },
+  {
+   "name": "Golden shower",
+   "aliases": [
+    "Natursekt",
+    "NS",
+    "Urolagnia"
+   ],
+   "strand": "Body function",
+   "step": "K2",
+   "payload": {
+    "options": [
+     [
+      "Means",
+      "Urine"
+     ]
+    ],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": null,
+    "minOthers": 1,
+    "maxOthers": null
+   },
+   "expected": 6
+  },
+  {
+   "name": "Pee in mouth",
+   "aliases": [
+    "NS in den Mund"
+   ],
+   "strand": "Body function",
+   "step": "K4",
+   "payload": {
+    "options": [
+     [
+      "Means",
+      "Urine"
+     ]
+    ],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": null,
+    "minOthers": 1,
+    "maxOthers": null
+   },
+   "expected": 7
+  },
+  {
+   "name": "Pee drinking",
+   "aliases": [
+    "NS trinken"
+   ],
+   "strand": "Body function",
+   "step": "K5",
+   "payload": {
+    "options": [
+     [
+      "Means",
+      "Urine"
+     ]
+    ],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": null,
+    "minOthers": 1,
+    "maxOthers": null
+   },
+   "expected": 7.5
+  },
+  {
+   "name": "Bukkake",
+   "aliases": [
+    "Bukkake"
+   ],
+   "strand": "Body function",
+   "step": "K3",
+   "payload": {
+    "options": [
+     [
+      "Means",
+      "Cum"
+     ]
+    ],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false
+   },
+   "limits": {
+    "minMen": 2,
+    "minWomen": null,
+    "exactWomen": null,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 7.5
+  },
+  {
+   "name": "Gokkun",
+   "aliases": [
+    "Cum drinking",
+    "Sperma trinken"
+   ],
+   "strand": "Body function",
+   "step": "K5",
+   "payload": {
+    "options": [
+     [
+      "Means",
+      "Cum"
+     ]
+    ],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false
+   },
+   "limits": {
+    "minMen": 1,
+    "minWomen": null,
+    "exactWomen": null,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 7.5
+  },
+  {
+   "name": "Enema",
+   "aliases": [
+    "Klistier",
+    "Einlauf"
+   ],
+   "strand": "Body function",
+   "step": "K1",
+   "payload": {
+    "options": [
+     [
+      "From",
+      "Anus"
+     ],
+     [
+      "Means",
+      "Urine"
+     ]
+    ],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": null
+  },
+  {
+   "name": "Ass to mouth",
+   "aliases": [
+    "ATM"
+   ],
+   "strand": "Body function",
+   "step": "K4",
+   "payload": {
+    "options": [
+     [
+      "Means",
+      "Fecal"
+     ]
+    ],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false
+   },
+   "limits": {
+    "minMen": 1,
+    "minWomen": null,
+    "exactWomen": null,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 8
+  },
+  {
+   "name": "ATOGM",
+   "aliases": [
+    "Ass to other girl's mouth"
+   ],
+   "strand": "Body function",
+   "step": "K4",
+   "payload": {
+    "options": [
+     [
+      "Means",
+      "Fecal"
+     ]
+    ],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false
+   },
+   "limits": {
+    "minMen": 1,
+    "minWomen": null,
+    "exactWomen": 2,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 8
+  },
+  {
+   "name": "Golden shower \u00b7 degrading",
+   "aliases": [
+    "NS als Dem\u00fctigung"
+   ],
+   "strand": "Body function",
+   "step": "K2",
+   "payload": {
+    "options": [
+     [
+      "Means",
+      "Urine"
+     ]
+    ],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "abuse": {
+     "strand": "Psychological",
+     "step": "P1",
+     "dehumanising": false
+    }
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": null,
+    "minOthers": 1,
+    "maxOthers": null
+   },
+   "expected": 9
+  },
+  {
+   "name": "Pee in mouth \u00b7 degrading",
+   "aliases": [
+    "NS in den Mund, erniedrigend"
+   ],
+   "strand": "Body function",
+   "step": "K4",
+   "payload": {
+    "options": [
+     [
+      "Means",
+      "Urine"
+     ]
+    ],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "abuse": {
+     "strand": "Psychological",
+     "step": "P1",
+     "dehumanising": false
+    }
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": null,
+    "minOthers": 1,
+    "maxOthers": null
+   },
+   "expected": 9
+  },
+  {
+   "name": "Pee drinking \u00b7 degrading",
+   "aliases": [
+    "NS trinken, erniedrigend"
+   ],
+   "strand": "Body function",
+   "step": "K5",
+   "payload": {
+    "options": [
+     [
+      "Means",
+      "Urine"
+     ]
+    ],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "abuse": {
+     "strand": "Psychological",
+     "step": "P1",
+     "dehumanising": true
+    }
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": null,
+    "minOthers": 1,
+    "maxOthers": null
+   },
+   "expected": 9.5
+  },
+  {
+   "name": "Ass to mouth \u00b7 degrading",
+   "aliases": [
+    "ATM erniedrigend"
+   ],
+   "strand": "Body function",
+   "step": "K4",
+   "payload": {
+    "options": [
+     [
+      "Means",
+      "Fecal"
+     ]
+    ],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "abuse": {
+     "strand": "Psychological",
+     "step": "P1",
+     "dehumanising": false
+    }
+   },
+   "limits": {
+    "minMen": 1,
+    "minWomen": null,
+    "exactWomen": null,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 9
+  },
+  {
+   "name": "Caressing",
+   "aliases": [
+    "Streicheln",
+    "Touching"
+   ],
+   "strand": "Stimulation",
+   "step": "St1",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "W1",
+      "Body",
+      "touch",
+      "hand",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 1.2
+  },
+  {
+   "name": "Breast play",
+   "aliases": [
+    "Br\u00fcste streicheln"
+   ],
+   "strand": "Stimulation",
+   "step": "St3",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "W1",
+      "Breasts",
+      "touch",
+      "hand",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 2.7
+  },
+  {
+   "name": "Kissing",
+   "aliases": [
+    "K\u00fcssen",
+    "Making out"
+   ],
+   "strand": "Stimulation",
+   "step": "St2",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "W2",
+      "Mouth",
+      "touch",
+      "tongue",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": null,
+    "minOthers": 1,
+    "maxOthers": null
+   },
+   "expected": 3
+  },
+  {
+   "name": "Lesbian kissing",
+   "aliases": [
+    "Girls kissing"
+   ],
+   "strand": "Stimulation",
+   "step": "St2",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "W2",
+      "Mouth",
+      "touch",
+      "tongue",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 2,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 3
+  },
+  {
+   "name": "Petting",
+   "aliases": [
+    "Fummeln"
+   ],
+   "strand": "Stimulation",
+   "step": "St3",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "M1",
+      "W1",
+      "Breasts",
+      "touch",
+      "hand",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": null,
+    "minOthers": 1,
+    "maxOthers": null
+   },
+   "expected": 4
+  },
+  {
+   "name": "Masturbation",
+   "aliases": [
+    "Solo",
+    "Selbstbefriedigung",
+    "Rubbing"
+   ],
+   "strand": "Stimulation",
+   "step": "St4",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "W1",
+      "Pussy",
+      "touch",
+      "fingers",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": null,
+    "minOthers": null,
+    "maxOthers": 0
+   },
+   "expected": 3.5
+  },
+  {
+   "name": "Vibrator",
+   "aliases": [
+    "Vibrator",
+    "Wand",
+    "Magic wand"
+   ],
+   "strand": "Stimulation",
+   "step": "St4",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "W1",
+      "Clitoris",
+      "touch",
+      "fingers",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": null,
+    "minOthers": null,
+    "maxOthers": 0
+   },
+   "expected": 3.6
+  },
+  {
+   "name": "Solo orgasm",
+   "aliases": [
+    "Orgasmus"
+   ],
+   "strand": "Stimulation",
+   "step": "St4",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "W1",
+      "Clitoris",
+      "touch",
+      "fingers",
+      []
+     ]
+    ],
+    "personOptions": [
+     [
+      [
+       "Climax",
+       "Orgasm"
+      ]
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": null,
+    "minOthers": null,
+    "maxOthers": 0
+   },
+   "expected": 4.1
+  },
+  {
+   "name": "Squirting orgasm",
+   "aliases": [
+    "Squirting",
+    "Female ejaculation",
+    "Abspritzen"
+   ],
+   "strand": "Stimulation",
+   "step": "St4",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "W1",
+      "Pussy",
+      "touch",
+      "fingers",
+      []
+     ]
+    ],
+    "personOptions": [
+     [
+      [
+       "Climax",
+       "Squirting"
+      ]
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 4.7
+  },
+  {
+   "name": "Fingering",
+   "aliases": [
+    "Fingern"
+   ],
+   "strand": "Stimulation",
+   "step": "St4",
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "M1",
+      "W1",
+      "Pussy",
+      "touch",
+      "fingers",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": null,
+    "minOthers": 1,
+    "maxOthers": null
+   },
+   "expected": 5.1
+  },
+  {
+   "name": "Anal fingering",
+   "aliases": [
+    "Anal fingern"
+   ],
+   "strand": "Stimulation",
+   "step": "St4",
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "M1",
+      "W1",
+      "Anus",
+      "touch",
+      "fingers",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": null,
+    "minOthers": 1,
+    "maxOthers": null
+   },
+   "expected": 5.6
+  },
+  {
+   "name": "Handjob",
+   "aliases": [
+    "Wichsen",
+    "HJ"
+   ],
+   "strand": "Stimulation",
+   "step": "St4",
+   "payload": {
+    "options": [],
+    "roles": [
+     "GIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "M1",
+      "Penis",
+      "touch",
+      "hand",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": 1,
+    "minWomen": null,
+    "exactWomen": null,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 5
+  },
+  {
+   "name": "Footjob",
+   "aliases": [
+    "Fu\u00dferotik",
+    "FJ"
+   ],
+   "strand": "Stimulation",
+   "step": "St4",
+   "payload": {
+    "options": [],
+    "roles": [
+     "GIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "M1",
+      "Penis",
+      "touch",
+      "foot",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": 1,
+    "minWomen": null,
+    "exactWomen": null,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 5
+  },
+  {
+   "name": "Titjob",
+   "aliases": [
+    "Tittenfick",
+    "Mammary intercourse",
+    "Paizuri"
+   ],
+   "strand": "Stimulation",
+   "step": "St4",
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "M1",
+      "W1",
+      "Breasts",
+      "touch",
+      "penis",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": 1,
+    "minWomen": null,
+    "exactWomen": null,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 4.6
+  },
+  {
+   "name": "Tribbing",
+   "aliases": [
+    "Scissoring",
+    "Tribadism",
+    "Scheren"
+   ],
+   "strand": "Stimulation",
+   "step": "St4",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "W2",
+      "Pussy",
+      "touch",
+      "penis",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 2,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 5.1
+  },
+  {
+   "name": "Lesbian fingering",
+   "aliases": [
+    "Girl/girl fingering"
+   ],
+   "strand": "Stimulation",
+   "step": "St4",
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES",
+     "GIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W2",
+      "W1",
+      "Pussy",
+      "touch",
+      "fingers",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 2,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 5.1
+  },
+  {
+   "name": "Mutual masturbation",
+   "aliases": [
+    "Gegenseitig"
+   ],
+   "strand": "Stimulation",
+   "step": "St4",
+   "payload": {
+    "options": [],
+    "roles": [
+     "BOTH"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "M1",
+      "Penis",
+      "touch",
+      "hand",
+      []
+     ],
+     [
+      "M1",
+      "W1",
+      "Pussy",
+      "touch",
+      "fingers",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": 1,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 5.1
+  },
+  {
+   "name": "Shocker",
+   "aliases": [
+    "Shocker"
+   ],
+   "strand": "Stimulation",
+   "step": "St4",
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "M1",
+      "W1",
+      "Pussy",
+      "touch",
+      "fingers",
+      []
+     ],
+     [
+      "M1",
+      "W1",
+      "Anus",
+      "touch",
+      "fingers",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": null,
+    "minOthers": 1,
+    "maxOthers": null
+   },
+   "expected": 5.6
+  },
+  {
+   "name": "Dry humping",
+   "aliases": [
+    "Frottage",
+    "Grinding"
+   ],
+   "strand": "Stimulation",
+   "step": "St3",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": []
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": null,
+    "minOthers": 1,
+    "maxOthers": null
+   },
+   "expected": null
+  },
+  {
+   "name": "Lap dance",
+   "aliases": [
+    "Lapdance"
+   ],
+   "strand": "Stimulation",
+   "step": "St3",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": []
+   },
+   "limits": {
+    "minMen": 1,
+    "minWomen": null,
+    "exactWomen": null,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": null
+  },
+  {
+   "name": "Forced orgasm",
+   "aliases": [
+    "Erzwungener Orgasmus"
+   ],
+   "strand": "Stimulation",
+   "step": "St4",
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "M1",
+      "W1",
+      "Clitoris",
+      "touch",
+      "fingers",
+      []
+     ]
+    ],
+    "personOptions": [
+     [
+      [
+       "Climax",
+       "Orgasm"
+      ]
+     ]
+    ],
+    "abuse": {
+     "strand": "Control",
+     "step": "C1",
+     "dehumanising": false
+    }
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": null,
+    "minOthers": 1,
+    "maxOthers": null
+   },
+   "expected": 8
+  },
+  {
+   "name": "Orgasm denial",
+   "aliases": [
+    "Edging",
+    "Tease and denial"
+   ],
+   "strand": "Stimulation",
+   "step": "St4",
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "M1",
+      "W1",
+      "Clitoris",
+      "touch",
+      "fingers",
+      []
+     ]
+    ],
+    "abuse": {
+     "strand": "Control",
+     "step": "C1",
+     "dehumanising": false
+    }
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": null,
+    "minOthers": 1,
+    "maxOthers": null
+   },
+   "expected": 8
+  },
+  {
+   "name": "Tickling",
+   "aliases": [
+    "Kitzeln"
+   ],
+   "strand": "Stimulation",
+   "step": "St1",
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "M1",
+      "W1",
+      "Body",
+      "touch",
+      "fingers",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": null,
+    "minOthers": 1,
+    "maxOthers": null
+   },
+   "expected": 2.5
+  },
+  {
+   "name": "Blowjob",
+   "aliases": [
+    "Blasen",
+    "BJ",
+    "Fellatio"
+   ],
+   "strand": "Oral",
+   "step": null,
+   "payload": {
+    "options": [],
+    "roles": [
+     "GIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "M1",
+      "W1",
+      "Mouth",
+      "insert",
+      "Penis",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": 1,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 5.5
+  },
+  {
+   "name": "Deepthroat",
+   "aliases": [
+    "Deep throat"
+   ],
+   "strand": "Oral",
+   "step": null,
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "M1",
+      "W1",
+      "Mouth",
+      "insert",
+      "Penis",
+      [
+       "Depth \u00b7 mouth:deep"
+      ]
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": 1,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 6.5
+  },
+  {
+   "name": "Sloppy blowjob",
+   "aliases": [
+    "Sloppy",
+    "Gagging"
+   ],
+   "strand": "Oral",
+   "step": null,
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "M1",
+      "W1",
+      "Mouth",
+      "insert",
+      "Penis",
+      [
+       "Depth \u00b7 mouth:deep",
+       "Gagging:sloppy"
+      ]
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": 1,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 7
+  },
+  {
+   "name": "Irrumatio",
+   "aliases": [
+    "Throat fucking",
+    "Mundfick"
+   ],
+   "strand": "Oral",
+   "step": null,
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "M1",
+      "W1",
+      "Mouth",
+      "insert",
+      "Penis",
+      [
+       "Depth \u00b7 mouth:throat, he leads",
+       "Pace:rough"
+      ]
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": 1,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": null
+  },
+  {
+   "name": "Ball licking",
+   "aliases": [
+    "Eier lecken"
+   ],
+   "strand": "Oral",
+   "step": null,
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "M1",
+      "Penis",
+      "lick",
+      "tongue",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": 1,
+    "minWomen": null,
+    "exactWomen": null,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 5.5
+  },
+  {
+   "name": "Blowbang",
+   "aliases": [
+    "Gangsuck",
+    "Lineup"
+   ],
+   "strand": "Oral",
+   "step": null,
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "M1",
+      "W1",
+      "Mouth",
+      "insert",
+      "Penis",
+      []
+     ],
+     [
+      "M2",
+      "W1",
+      "Mouth",
+      "insert",
+      "Penis",
+      []
+     ],
+     [
+      "M3",
+      "W1",
+      "Mouth",
+      "insert",
+      "Penis",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": 3,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 8.3
+  },
+  {
+   "name": "Double blowjob",
+   "aliases": [
+    "Two girls one cock",
+    "Gemeinsam blasen"
+   ],
+   "strand": "Oral",
+   "step": null,
+   "payload": {
+    "options": [],
+    "roles": [
+     "GIVES",
+     "GIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "M1",
+      "W1",
+      "Mouth",
+      "insert",
+      "Penis",
+      []
+     ],
+     [
+      "W2",
+      "M1",
+      "Penis",
+      "lick",
+      "tongue",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": 1,
+    "minWomen": null,
+    "exactWomen": 2,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 5.5
+  },
+  {
+   "name": "Two cocks in mouth",
+   "aliases": [
+    "Double mouth"
+   ],
+   "strand": "Oral",
+   "step": null,
+   "payload": {
+    "options": [],
+    "roles": [],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "M1",
+      "W1",
+      "Mouth",
+      "insert",
+      "Penis",
+      []
+     ],
+     [
+      "M2",
+      "W1",
+      "Mouth",
+      "insert",
+      "Penis",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": 2,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 7.2
+  },
+  {
+   "name": "Cunnilingus",
+   "aliases": [
+    "Lecken",
+    "Eating out"
+   ],
+   "strand": "Oral",
+   "step": null,
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES",
+     "GIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W2",
+      "W1",
+      "Pussy",
+      "lick",
+      "tongue",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": null,
+    "minOthers": 1,
+    "maxOthers": null
+   },
+   "expected": 5
+  },
+  {
+   "name": "Cunnilingus by him",
+   "aliases": [
+    "He licks her"
+   ],
+   "strand": "Oral",
+   "step": null,
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "M1",
+      "W1",
+      "Pussy",
+      "lick",
+      "tongue",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": 1,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 5
+  },
+  {
+   "name": "Rimming",
+   "aliases": [
+    "Anilingus",
+    "Rimjob",
+    "Arsch lecken"
+   ],
+   "strand": "Oral",
+   "step": null,
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W2",
+      "W1",
+      "Anus",
+      "lick",
+      "tongue",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": null,
+    "minOthers": 1,
+    "maxOthers": null
+   },
+   "expected": 5.5
+  },
+  {
+   "name": "Rimming him",
+   "aliases": [
+    "Sie leckt ihn",
+    "Rusty trombone"
+   ],
+   "strand": "Oral",
+   "step": null,
+   "payload": {
+    "options": [],
+    "roles": [
+     "GIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "M1",
+      "His anus",
+      "lick",
+      "tongue",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": 1,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 6.5
+  },
+  {
+   "name": "69",
+   "aliases": [
+    "Sixty-nine",
+    "Neunundsechzig"
+   ],
+   "strand": "Oral",
+   "step": null,
+   "payload": {
+    "options": [],
+    "roles": [
+     "BOTH"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "M1",
+      "Mouth",
+      "insert",
+      "Penis",
+      []
+     ],
+     [
+      "M1",
+      "W1",
+      "Pussy",
+      "lick",
+      "tongue",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": null,
+    "minOthers": 1,
+    "maxOthers": 1
+   },
+   "expected": 5.5
+  },
+  {
+   "name": "Lesbian 69",
+   "aliases": [
+    "Girl/girl 69"
+   ],
+   "strand": "Oral",
+   "step": null,
+   "payload": {
+    "options": [],
+    "roles": [
+     "BOTH",
+     "BOTH"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "W2",
+      "Pussy",
+      "lick",
+      "tongue",
+      []
+     ],
+     [
+      "W2",
+      "W1",
+      "Pussy",
+      "lick",
+      "tongue",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 2,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 5.5
+  },
+  {
+   "name": "Facesitting",
+   "aliases": [
+    "Face sitting",
+    "Queening",
+    "Gesichtssitzen"
+   ],
+   "strand": "Oral",
+   "step": null,
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "M1",
+      "W1",
+      "Pussy",
+      "lick",
+      "tongue",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": null,
+    "minOthers": 1,
+    "maxOthers": null
+   },
+   "expected": null
+  },
+  {
+   "name": "Daisy chain",
+   "aliases": [
+    "Kette"
+   ],
+   "strand": "Oral",
+   "step": null,
+   "payload": {
+    "options": [],
+    "roles": [
+     "BOTH",
+     "GIVES",
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W2",
+      "W1",
+      "Pussy",
+      "lick",
+      "tongue",
+      []
+     ],
+     [
+      "W1",
+      "W3",
+      "Pussy",
+      "lick",
+      "tongue",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": 3,
+    "exactWomen": null,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 5.5
+  },
+  {
+   "name": "Sex",
+   "aliases": [
+    "Vaginal",
+    "Ficken",
+    "Boy/girl",
+    "Missionary",
+    "Doggy style",
+    "Cowgirl",
+    "Reverse cowgirl",
+    "Spooning",
+    "Standing"
+   ],
+   "strand": "Penetration",
+   "step": null,
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "M1",
+      "W1",
+      "Pussy",
+      "insert",
+      "Penis",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": 1,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 5.9
+  },
+  {
+   "name": "Sex with condom",
+   "aliases": [
+    "Safe sex",
+    "Mit Gummi"
+   ],
+   "strand": "Penetration",
+   "step": null,
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "M1",
+      "W1",
+      "Pussy",
+      "insert",
+      "Penis",
+      [
+       "Condom:condom"
+      ]
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": 1,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 5.4
+  },
+  {
+   "name": "Rough sex",
+   "aliases": [
+    "Hart",
+    "Pounding"
+   ],
+   "strand": "Penetration",
+   "step": null,
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "M1",
+      "W1",
+      "Pussy",
+      "insert",
+      "Penis",
+      [
+       "Pace:rough"
+      ]
+     ]
+    ],
+    "abuse": {
+     "strand": "Physical",
+     "step": "B1",
+     "dehumanising": false
+    }
+   },
+   "limits": {
+    "minMen": 1,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 8
+  },
+  {
+   "name": "Deep sex",
+   "aliases": [
+    "Tief"
+   ],
+   "strand": "Penetration",
+   "step": null,
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "M1",
+      "W1",
+      "Pussy",
+      "insert",
+      "Penis",
+      [
+       "Depth:deep"
+      ]
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": 1,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 6.1
+  },
+  {
+   "name": "Piledriver",
+   "aliases": [
+    "Piledriver"
+   ],
+   "strand": "Penetration",
+   "step": null,
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "M1",
+      "W1",
+      "Pussy",
+      "insert",
+      "Penis",
+      [
+       "Depth:very deep"
+      ]
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": 1,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": null
+  },
+  {
+   "name": "Anal",
+   "aliases": [
+    "Anal sex",
+    "Arschfick",
+    "AVN Best Anal"
+   ],
+   "strand": "Penetration",
+   "step": null,
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "M1",
+      "W1",
+      "Anus",
+      "insert",
+      "Penis",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": 1,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": null
+  },
+  {
+   "name": "Rough anal",
+   "aliases": [
+    "Hartes Anal"
+   ],
+   "strand": "Penetration",
+   "step": null,
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "M1",
+      "W1",
+      "Anus",
+      "insert",
+      "Penis",
+      [
+       "Pace:rough",
+       "Depth:deep"
+      ]
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": 1,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 7.8
+  },
+  {
+   "name": "Anal creampie scene",
+   "aliases": [
+    "Anal + finish"
+   ],
+   "strand": "Penetration",
+   "step": null,
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "M1",
+      "W1",
+      "Anus",
+      "insert",
+      "Penis",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": 1,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": null
+  },
+  {
+   "name": "Strap-on",
+   "aliases": [
+    "Umschnalldildo",
+    "Lesbian strap-on"
+   ],
+   "strand": "Penetration",
+   "step": null,
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES",
+     "GIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W2",
+      "W1",
+      "Pussy",
+      "insert",
+      "Strap-on dildo",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 2,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 5.9
+  },
+  {
+   "name": "Pegging",
+   "aliases": [
+    "Femdom strap-on"
+   ],
+   "strand": "Penetration",
+   "step": null,
+   "payload": {
+    "options": [],
+    "roles": [
+     "GIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "M1",
+      "His anus",
+      "insert",
+      "Strap-on dildo",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": 1,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 5.5
+  },
+  {
+   "name": "Threesome FFM",
+   "aliases": [
+    "Dreier FFM",
+    "Girl/girl/boy"
+   ],
+   "strand": "Penetration",
+   "step": null,
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "M1",
+      "W1",
+      "Pussy",
+      "insert",
+      "Penis",
+      []
+     ],
+     [
+      "W2",
+      "W1",
+      "Pussy",
+      "lick",
+      "tongue",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": 1,
+    "minWomen": null,
+    "exactWomen": 2,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 6.9
+  },
+  {
+   "name": "Threesome MMF",
+   "aliases": [
+    "Dreier MMF",
+    "Boy/boy/girl",
+    "Tag team"
+   ],
+   "strand": "Penetration",
+   "step": null,
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "M1",
+      "W1",
+      "Pussy",
+      "insert",
+      "Penis",
+      []
+     ],
+     [
+      "M2",
+      "W1",
+      "Mouth",
+      "insert",
+      "Penis",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": 2,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 6.9
+  },
+  {
+   "name": "Spitroast",
+   "aliases": [
+    "Spit-roast",
+    "Eiffel tower"
+   ],
+   "strand": "Penetration",
+   "step": null,
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "M1",
+      "W1",
+      "Pussy",
+      "insert",
+      "Penis",
+      []
+     ],
+     [
+      "M2",
+      "W1",
+      "Mouth",
+      "insert",
+      "Penis",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": 2,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 6.9
+  },
+  {
+   "name": "Anal spitroast",
+   "aliases": [
+    "Spitroast anal"
+   ],
+   "strand": "Penetration",
+   "step": null,
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "M1",
+      "W1",
+      "Anus",
+      "insert",
+      "Penis",
+      []
+     ],
+     [
+      "M2",
+      "W1",
+      "Mouth",
+      "insert",
+      "Penis",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": 2,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 7.6
+  },
+  {
+   "name": "DP",
+   "aliases": [
+    "Double penetration",
+    "Sandwich"
+   ],
+   "strand": "Penetration",
+   "step": null,
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "M1",
+      "W1",
+      "Pussy",
+      "insert",
+      "Penis",
+      []
+     ],
+     [
+      "M2",
+      "W1",
+      "Anus",
+      "insert",
+      "Penis",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": 2,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 7.6
+  },
+  {
+   "name": "DP with toy",
+   "aliases": [
+    "Toy DP",
+    "Dildo DP"
+   ],
+   "strand": "Penetration",
+   "step": null,
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "M1",
+      "W1",
+      "Pussy",
+      "insert",
+      "Penis",
+      []
+     ],
+     [
+      "W1",
+      "W1",
+      "Anus",
+      "insert",
+      "Toy M (generic)",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": 1,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 6.9
+  },
+  {
+   "name": "DVP",
+   "aliases": [
+    "Double vaginal",
+    "Double stuffing"
+   ],
+   "strand": "Penetration",
+   "step": null,
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "M1",
+      "W1",
+      "Pussy",
+      "insert",
+      "Penis",
+      []
+     ],
+     [
+      "M2",
+      "W1",
+      "Pussy",
+      "insert",
+      "Penis",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": 2,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 7.6
+  },
+  {
+   "name": "DAP",
+   "aliases": [
+    "Double anal"
+   ],
+   "strand": "Penetration",
+   "step": null,
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "M1",
+      "W1",
+      "Anus",
+      "insert",
+      "Penis",
+      []
+     ],
+     [
+      "M2",
+      "W1",
+      "Anus",
+      "insert",
+      "Penis",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": 2,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 8.3
+  },
+  {
+   "name": "Airtight",
+   "aliases": [
+    "Airtight DP",
+    "Triple"
+   ],
+   "strand": "Penetration",
+   "step": null,
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "M1",
+      "W1",
+      "Pussy",
+      "insert",
+      "Penis",
+      []
+     ],
+     [
+      "M2",
+      "W1",
+      "Anus",
+      "insert",
+      "Penis",
+      []
+     ],
+     [
+      "M3",
+      "W1",
+      "Mouth",
+      "insert",
+      "Penis",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": 3,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 8.1
+  },
+  {
+   "name": "TP",
+   "aliases": [
+    "Triple penetration",
+    "DAP + pussy",
+    "DVDA"
+   ],
+   "strand": "Penetration",
+   "step": null,
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "M1",
+      "W1",
+      "Pussy",
+      "insert",
+      "Penis",
+      []
+     ],
+     [
+      "M2",
+      "W1",
+      "Anus",
+      "insert",
+      "Penis",
+      []
+     ],
+     [
+      "M3",
+      "W1",
+      "Anus",
+      "insert",
+      "Penis",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": 3,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 8.7
+  },
+  {
+   "name": "Gangbang",
+   "aliases": [
+    "Gang bang",
+    "Rudelbums"
+   ],
+   "strand": "Penetration",
+   "step": null,
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "M1",
+      "W1",
+      "Pussy",
+      "insert",
+      "Penis",
+      []
+     ],
+     [
+      "M2",
+      "W1",
+      "Mouth",
+      "insert",
+      "Penis",
+      []
+     ],
+     [
+      "M3",
+      "W1",
+      "Anus",
+      "insert",
+      "Penis",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": 3,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 8.1
+  },
+  {
+   "name": "Orgy",
+   "aliases": [
+    "Orgie",
+    "Group sex",
+    "Foursome"
+   ],
+   "strand": "Penetration",
+   "step": null,
+   "payload": {
+    "options": [
+     [
+      "In a group",
+      "In a group"
+     ]
+    ],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "M1",
+      "W1",
+      "Pussy",
+      "insert",
+      "Penis",
+      []
+     ],
+     [
+      "M2",
+      "W2",
+      "Pussy",
+      "insert",
+      "Penis",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": 2,
+    "minWomen": null,
+    "exactWomen": 2,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 6.4
+  },
+  {
+   "name": "Reverse gangbang",
+   "aliases": [
+    "Several women one man"
+   ],
+   "strand": "Penetration",
+   "step": null,
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "M1",
+      "W1",
+      "Pussy",
+      "insert",
+      "Penis",
+      []
+     ],
+     [
+      "W2",
+      "W1",
+      "Breasts",
+      "lick",
+      "tongue",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": 1,
+    "minWomen": 3,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 6.2
+  },
+  {
+   "name": "369",
+   "aliases": [
+    "Three-sixty-nine"
+   ],
+   "strand": "Penetration",
+   "step": null,
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "M1",
+      "W1",
+      "Pussy",
+      "insert",
+      "Penis",
+      []
+     ],
+     [
+      "W2",
+      "W1",
+      "Clitoris",
+      "lick",
+      "tongue",
+      []
+     ],
+     [
+      "W1",
+      "W2",
+      "Pussy",
+      "lick",
+      "tongue",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": 1,
+    "minWomen": null,
+    "exactWomen": 2,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 6
+  },
+  {
+   "name": "Fucking with fingers in anus",
+   "aliases": [
+    "Finger in Po beim Sex"
+   ],
+   "strand": "Penetration",
+   "step": null,
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "M1",
+      "W1",
+      "Pussy",
+      "insert",
+      "Penis",
+      []
+     ],
+     [
+      "M1",
+      "W1",
+      "Anus",
+      "insert",
+      "1 finger",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": 1,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 6.9
+  },
+  {
+   "name": "Gape after anal",
+   "aliases": [
+    "Gape",
+    "Anal gape shot"
+   ],
+   "strand": "Penetration",
+   "step": null,
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "M1",
+      "W1",
+      "Anus",
+      "insert",
+      "Penis",
+      []
+     ]
+    ]
+   },
+   "limits": {
+    "minMen": 1,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": null
+  },
+  {
+   "name": "Creampie gangbang",
+   "aliases": [
+    "Mehrfach-Creampie"
+   ],
+   "strand": "Penetration",
+   "step": null,
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": []
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": null
+  },
+  {
+   "name": "Cum on body",
+   "aliases": [
+    "Cumshot",
+    "Abspritzen auf den K\u00f6rper",
+    "Pop shot"
+   ],
+   "strand": "Finish",
+   "step": "F1",
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false
+   },
+   "limits": {
+    "minMen": 1,
+    "minWomen": null,
+    "exactWomen": null,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 5.5
+  },
+  {
+   "name": "Cum on tits",
+   "aliases": [
+    "Auf die Br\u00fcste"
+   ],
+   "strand": "Finish",
+   "step": "F1",
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false
+   },
+   "limits": {
+    "minMen": 1,
+    "minWomen": null,
+    "exactWomen": null,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": null
+  },
+  {
+   "name": "Cum on ass",
+   "aliases": [
+    "Auf den Arsch"
+   ],
+   "strand": "Finish",
+   "step": "F1",
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false
+   },
+   "limits": {
+    "minMen": 1,
+    "minWomen": null,
+    "exactWomen": null,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": null
+  },
+  {
+   "name": "Facial",
+   "aliases": [
+    "Gesichtsbesamung",
+    "Money shot"
+   ],
+   "strand": "Finish",
+   "step": "F2",
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false
+   },
+   "limits": {
+    "minMen": 1,
+    "minWomen": null,
+    "exactWomen": null,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 6
+  },
+  {
+   "name": "Cum in mouth",
+   "aliases": [
+    "CIM",
+    "In den Mund"
+   ],
+   "strand": "Finish",
+   "step": "F3",
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false
+   },
+   "limits": {
+    "minMen": 1,
+    "minWomen": null,
+    "exactWomen": null,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 6.5
+  },
+  {
+   "name": "Swallow",
+   "aliases": [
+    "Schlucken"
+   ],
+   "strand": "Finish",
+   "step": "F4",
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false
+   },
+   "limits": {
+    "minMen": 1,
+    "minWomen": null,
+    "exactWomen": null,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 7
+  },
+  {
+   "name": "Creampie",
+   "aliases": [
+    "Besamung",
+    "Internal cumshot"
+   ],
+   "strand": "Finish",
+   "step": "F5",
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false
+   },
+   "limits": {
+    "minMen": 1,
+    "minWomen": null,
+    "exactWomen": null,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 7
+  },
+  {
+   "name": "Anal creampie",
+   "aliases": [
+    "Anal-Besamung"
+   ],
+   "strand": "Finish",
+   "step": "F5",
+   "payload": {
+    "options": [
+     [
+      "Region",
+      "Anus"
+     ]
+    ],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false
+   },
+   "limits": {
+    "minMen": 1,
+    "minWomen": null,
+    "exactWomen": null,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 7.5
+  },
+  {
+   "name": "Multiple facials",
+   "aliases": [
+    "Mehrere Gesichtsbesamungen"
+   ],
+   "strand": "Finish",
+   "step": "F2",
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false
+   },
+   "limits": {
+    "minMen": 2,
+    "minWomen": null,
+    "exactWomen": null,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 7
+  },
+  {
+   "name": "Felching",
+   "aliases": [
+    "Felching"
+   ],
+   "strand": "Finish",
+   "step": "F5",
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": null,
+    "minOthers": 1,
+    "maxOthers": null
+   },
+   "expected": null
+  },
+  {
+   "name": "Cum play",
+   "aliases": [
+    "Mit Sperma spielen"
+   ],
+   "strand": "Finish",
+   "step": "F3",
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false
+   },
+   "limits": {
+    "minMen": 1,
+    "minWomen": null,
+    "exactWomen": null,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": null
+  },
+  {
+   "name": "Cum swap",
+   "aliases": [
+    "Snowballing",
+    "Sperma tauschen"
+   ],
+   "strand": "Finish",
+   "step": "F3",
+   "payload": {
+    "options": [
+     [
+      "Passed on",
+      "Passed on"
+     ]
+    ],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false
+   },
+   "limits": {
+    "minMen": 1,
+    "minWomen": null,
+    "exactWomen": 2,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 7
+  },
+  {
+   "name": "Spanking",
+   "aliases": [
+    "Versohlen",
+    "Po-Klatscher"
+   ],
+   "strand": "On the body",
+   "step": "A1",
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "M1",
+      "W1",
+      "Buttocks",
+      "touch",
+      "hand",
+      []
+     ]
+    ],
+    "abuse": {
+     "strand": "Physical",
+     "step": "B1",
+     "dehumanising": false
+    }
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": null,
+    "minOthers": 1,
+    "maxOthers": null
+   },
+   "expected": 8
+  },
+  {
+   "name": "Hard spanking",
+   "aliases": [
+    "Paddle",
+    "Caning",
+    "Flogging",
+    "Whipping",
+    "Rohrstock"
+   ],
+   "strand": "On the body",
+   "step": "A1",
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "M1",
+      "W1",
+      "Buttocks",
+      "touch",
+      "hand",
+      []
+     ]
+    ],
+    "abuse": {
+     "strand": "Physical",
+     "step": "B2",
+     "dehumanising": false
+    }
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": null,
+    "minOthers": 1,
+    "maxOthers": null
+   },
+   "expected": 8.5
+  },
+  {
+   "name": "Face slapping",
+   "aliases": [
+    "Ohrfeige",
+    "Slapping"
+   ],
+   "strand": "On the body",
+   "step": "A1",
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "M1",
+      "W1",
+      "Face",
+      "touch",
+      "hand",
+      []
+     ]
+    ],
+    "abuse": {
+     "strand": "Physical",
+     "step": "B1",
+     "dehumanising": false
+    }
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": null,
+    "minOthers": 1,
+    "maxOthers": null
+   },
+   "expected": 8
+  },
+  {
+   "name": "Pussy slapping",
+   "aliases": [
+    "Muschi-Klatscher"
+   ],
+   "strand": "On the body",
+   "step": "A1",
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "M1",
+      "W1",
+      "Pussy",
+      "touch",
+      "hand",
+      []
+     ]
+    ],
+    "abuse": {
+     "strand": "Physical",
+     "step": "B1",
+     "dehumanising": false
+    }
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": null,
+    "minOthers": 1,
+    "maxOthers": null
+   },
+   "expected": 8
+  },
+  {
+   "name": "Breast slapping",
+   "aliases": [
+    "Tit slapping"
+   ],
+   "strand": "On the body",
+   "step": "A1",
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "M1",
+      "W1",
+      "Breasts",
+      "touch",
+      "hand",
+      []
+     ]
+    ],
+    "abuse": {
+     "strand": "Physical",
+     "step": "B1",
+     "dehumanising": false
+    }
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": null,
+    "minOthers": 1,
+    "maxOthers": null
+   },
+   "expected": 8
+  },
+  {
+   "name": "Hair pulling",
+   "aliases": [
+    "An den Haaren ziehen"
+   ],
+   "strand": "Penetration",
+   "step": null,
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "M1",
+      "W1",
+      "Pussy",
+      "insert",
+      "Penis",
+      [
+       "Pace:rough"
+      ]
+     ]
+    ],
+    "abuse": {
+     "strand": "Physical",
+     "step": "B1",
+     "dehumanising": false
+    }
+   },
+   "limits": {
+    "minMen": 1,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 8
+  },
+  {
+   "name": "Choking",
+   "aliases": [
+    "W\u00fcrgen",
+    "Breath play"
+   ],
+   "strand": "Penetration",
+   "step": null,
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "M1",
+      "W1",
+      "Pussy",
+      "insert",
+      "Penis",
+      []
+     ]
+    ],
+    "abuse": {
+     "strand": "Physical",
+     "step": "B1",
+     "dehumanising": false
+    }
+   },
+   "limits": {
+    "minMen": 1,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 8
+  },
+  {
+   "name": "Rough throat",
+   "aliases": [
+    "Gagging",
+    "Throat abuse"
+   ],
+   "strand": "Openings",
+   "step": "O1",
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "M1",
+      "W1",
+      "Mouth",
+      "insert",
+      "Penis",
+      [
+       "Depth \u00b7 mouth:throat, he leads",
+       "Gagging:sloppy",
+       "Pace:rough"
+      ]
+     ]
+    ],
+    "abuse": {
+     "strand": "Physical",
+     "step": "B1",
+     "dehumanising": false
+    }
+   },
+   "limits": {
+    "minMen": 1,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 8.2
+  },
+  {
+   "name": "Bondage sex",
+   "aliases": [
+    "Gefesselt",
+    "Tied up sex",
+    "Shibari sex"
+   ],
+   "strand": "Penetration",
+   "step": null,
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "M1",
+      "W1",
+      "Pussy",
+      "insert",
+      "Penis",
+      []
+     ]
+    ],
+    "abuse": {
+     "strand": "Control",
+     "step": "C0",
+     "dehumanising": false
+    }
+   },
+   "limits": {
+    "minMen": 1,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 6.7
+  },
+  {
+   "name": "Rope bondage",
+   "aliases": [
+    "Shibari",
+    "Kinbaku",
+    "Fesselung"
+   ],
+   "strand": "Showing herself",
+   "step": "D4",
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "W1",
+      "W1",
+      "Pussy",
+      "show",
+      null,
+      []
+     ]
+    ],
+    "abuse": {
+     "strand": "Control",
+     "step": "C0",
+     "dehumanising": false
+    }
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 6
+  },
+  {
+   "name": "Suspension",
+   "aliases": [
+    "H\u00e4ngebondage"
+   ],
+   "strand": "Showing herself",
+   "step": "D4",
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [],
+    "abuse": {
+     "strand": "Control",
+     "step": "C0",
+     "dehumanising": false
+    }
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 6
+  },
+  {
+   "name": "Collar and leash",
+   "aliases": [
+    "Halsband",
+    "Leine",
+    "Pet play"
+   ],
+   "strand": "Showing herself",
+   "step": "D3",
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [],
+    "abuse": {
+     "strand": "Psychological",
+     "step": "P1",
+     "dehumanising": false
+    }
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 9
+  },
+  {
+   "name": "Humiliation",
+   "aliases": [
+    "Erniedrigung",
+    "Degradation"
+   ],
+   "strand": "Showing herself",
+   "step": "D3",
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [],
+    "abuse": {
+     "strand": "Psychological",
+     "step": "P1",
+     "dehumanising": true
+    }
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 9.5
+  },
+  {
+   "name": "Spit in face",
+   "aliases": [
+    "Ins Gesicht spucken"
+   ],
+   "strand": "Penetration",
+   "step": null,
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "M1",
+      "W1",
+      "Pussy",
+      "insert",
+      "Penis",
+      []
+     ]
+    ],
+    "abuse": {
+     "strand": "Psychological",
+     "step": "P1",
+     "dehumanising": false
+    }
+   },
+   "limits": {
+    "minMen": 1,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 9
+  },
+  {
+   "name": "Rape play",
+   "aliases": [
+    "CNC",
+    "Consensual non-consent",
+    "Abduction play"
+   ],
+   "strand": "Penetration",
+   "step": null,
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "M1",
+      "W1",
+      "Pussy",
+      "insert",
+      "Penis",
+      []
+     ]
+    ],
+    "abuse": {
+     "strand": "Control",
+     "step": "C2",
+     "dehumanising": false
+    }
+   },
+   "limits": {
+    "minMen": 1,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 9.5
+  },
+  {
+   "name": "Electro play",
+   "aliases": [
+    "Elektro",
+    "E-stim"
+   ],
+   "strand": "On the body",
+   "step": "A1",
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [],
+    "abuse": {
+     "strand": "Physical",
+     "step": "B1",
+     "dehumanising": false
+    }
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": null,
+    "minOthers": 1,
+    "maxOthers": null
+   },
+   "expected": null
+  },
+  {
+   "name": "Needle play",
+   "aliases": [
+    "Nadeln"
+   ],
+   "strand": "On the body",
+   "step": "A3",
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [],
+    "abuse": {
+     "strand": "Physical",
+     "step": "B2",
+     "dehumanising": false
+    }
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": null,
+    "minOthers": 1,
+    "maxOthers": null
+   },
+   "expected": null
+  },
+  {
+   "name": "Figging",
+   "aliases": [
+    "Ingwer"
+   ],
+   "strand": "Openings",
+   "step": "O1",
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "M1",
+      "W1",
+      "Anus",
+      "insert",
+      "Everyday object (generic)",
+      []
+     ]
+    ],
+    "abuse": {
+     "strand": "Physical",
+     "step": "B1",
+     "dehumanising": false
+    }
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": null,
+    "minOthers": 1,
+    "maxOthers": null
+   },
+   "expected": 8
+  },
+  {
+   "name": "Chastity",
+   "aliases": [
+    "Keuschheitsg\u00fcrtel"
+   ],
+   "strand": "Showing herself",
+   "step": "D1",
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [],
+    "abuse": {
+     "strand": "Control",
+     "step": "C0",
+     "dehumanising": false
+    }
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 6
+  },
+  {
+   "name": "Smothering",
+   "aliases": [
+    "Ersticken mit Br\u00fcsten/Po"
+   ],
+   "strand": "Oral",
+   "step": null,
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [],
+    "abuse": {
+     "strand": "Control",
+     "step": "C1",
+     "dehumanising": false
+    }
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": null,
+    "minOthers": 1,
+    "maxOthers": null
+   },
+   "expected": null
+  },
+  {
+   "name": "Knife play",
+   "aliases": [
+    "Messer"
+   ],
+   "strand": "On the body",
+   "step": "A1",
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [],
+    "abuse": {
+     "strand": "Control",
+     "step": "C1",
+     "dehumanising": false
+    }
+   },
+   "limits": {
+    "minMen": null,
+    "minWomen": null,
+    "exactWomen": null,
+    "minOthers": 1,
+    "maxOthers": null
+   },
+   "expected": null
+  },
+  {
+   "name": "Ass slapping during sex",
+   "aliases": [
+    "Klatsch beim Sex"
+   ],
+   "strand": "Penetration",
+   "step": null,
+   "payload": {
+    "options": [],
+    "roles": [
+     "RECEIVES"
+    ],
+    "fills": [],
+    "mouthDeep": false,
+    "contacts": [
+     [
+      "M1",
+      "W1",
+      "Pussy",
+      "insert",
+      "Penis",
+      []
+     ],
+     [
+      "M1",
+      "W1",
+      "Buttocks",
+      "touch",
+      "hand",
+      []
+     ]
+    ],
+    "abuse": {
+     "strand": "Physical",
+     "step": "B1",
+     "dehumanising": false
+    }
+   },
+   "limits": {
+    "minMen": 1,
+    "minWomen": null,
+    "exactWomen": 1,
+    "minOthers": null,
+    "maxOthers": null
+   },
+   "expected": 8
+  }
+ ],
+ "correct": [
+  "Experimenting",
+  "Facefuck",
+  "Fisting",
+  "Kissing",
+  "Prolapse",
+  "Pussy Portrait",
+  "Spread pussy"
+ ],
+ "renames": [
+  {
+   "from": "Gaping",
+   "to": "Pussy gape"
+  }
+ ]
+}
