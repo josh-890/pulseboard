@@ -6,7 +6,7 @@ import { intensityColor } from "@/lib/intensity";
 import { DETAILS_SIZES, EXPOSURE_GRADES } from "@/lib/intensity-presentation";
 import type { SpheresCatalog } from "@/lib/services/intensity-spheres-catalog-service";
 import { peopleOf, stepFits, strandById, type CardState } from "./rating-card-model";
-import { displaySites, setWhere } from "./rating-card-summary-model";
+import { displaySites, setWhere, toggleSite } from "./rating-card-summary-model";
 
 export type RatingCardQuickBarProps = {
   cat: SpheresCatalog;
@@ -23,10 +23,9 @@ const chip = (on: boolean, extra?: string) =>
   cn("inline-flex min-w-7 items-center justify-center rounded border px-1.5 py-0.5 text-[11px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 disabled:opacity-30 [@media(pointer:coarse)]:min-h-8",
     on ? "border-sky-400/80 bg-sky-400/25 font-semibold text-white" : "border-white/15 bg-white/5 text-white/75 hover:border-white/40", extra);
 const SHORT_EXPOSURE = ["Restr", "Clear", "Emph", "Max"];
-/** Where she shows herself on Display, by site names; Delta is the triangle around the perineum (anus to pelvic rim) */
-const WHERE: { label: string; sites: string[] }[] = [
-  { label: "Breasts", sites: ["Breasts"] }, { label: "Pussy", sites: ["Pussy"] }, { label: "Anus", sites: ["Anus"] }, { label: "Pussy+Anus", sites: ["Pussy", "Anus"] }, { label: "Delta", sites: ["Delta"] },
-];
+/** Where she shows herself on Display — toggles, several at once (2026-12-11); Delta is the triangle around the
+ * perineum (anus to pelvic rim) and excludes the sites it covers */
+const WHERE = ["Breasts", "Pussy", "Anus", "Delta"];
 
 // The settings changed most, in one place on top of the card (2026-12-10): step, presentation, where she shows
 // herself (her display sentences) and the abuse frame. Every click goes through the card's update — the summary
@@ -90,15 +89,16 @@ export function RatingCardQuickBar({ cat, st, update, labelOf, values, max }: Ra
       {showWhere && st.women.map((w) => {
         const have = displaySites(cat, st, w);
         const haveNames = have.map((id) => cat.contacts.sites.find((x) => x.id === id)?.name ?? "?");
-        const known = new Set(WHERE.flatMap((x) => x.sites));
+        const known = new Set(WHERE);
         const others = haveNames.filter((n) => !known.has(n));
         return (
           <Row key={w} name={st.women.length > 1 ? `Where · ${labelOf(w)}` : "Where"}>
-            {WHERE.map((x) => {
-              const ids = x.sites.map(siteId).filter((id): id is string => !!id);
-              if (ids.length !== x.sites.length) return null;
-              const on = have.length === ids.length && ids.every((id) => have.includes(id));
-              return <button key={x.label} type="button" aria-pressed={on} title={`${labelOf(w)} shows her ${x.label.toLowerCase().replace("+", " and ")} — changes her sentence`} onClick={() => update(setWhere(cat, st, w, ids))} className={chip(on)}>{x.label}</button>;
+            {WHERE.map((n) => {
+              const id = siteId(n);
+              if (!id) return null;
+              const on = have.includes(id);
+              return <button key={n} type="button" aria-pressed={on} title={`${labelOf(w)} shows her ${n.toLowerCase()} — toggles; one sentence each${n === "Delta" ? " (Delta covers pussy, anus and perineum)" : ""}`}
+                onClick={() => update(setWhere(cat, st, w, toggleSite(cat, have, id)))} className={chip(on)}>{n}</button>;
             })}
             {others.map((n) => <span key={n} className={chip(true, "cursor-default")} title="Set in her sentences">{n}</span>)}
           </Row>

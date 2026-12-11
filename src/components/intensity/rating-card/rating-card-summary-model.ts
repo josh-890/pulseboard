@@ -84,6 +84,26 @@ export function carryChanges(target: CardState, saved: CardState, edited: CardSt
 export function displaySites(cat: SpheresCatalog, s: CardState, woman: string): string[] {
   return [...new Set((s.contacts ?? []).filter((c) => isDisplaySentence(cat, c, woman)).map((c) => c.siteId))];
 }
+/** What Delta covers (2026-12-11): the triangle holds pussy, anus and perineum — with Delta chosen they are said
+ * already; labia and clitoris stay details of their own */
+export const DELTA_COVERS = ["Pussy", "Anus", "Perineum"];
+/** A site toggled in a Where choice: Delta and the sites it covers exclude each other, so nothing counts twice */
+export function toggleSite(cat: SpheresCatalog, ids: string[], id: string): string[] {
+  if (ids.includes(id)) return ids.filter((x) => x !== id);
+  const name = (x: string) => cat.contacts.sites.find((s) => s.id === x)?.name ?? "";
+  const n = name(id);
+  const keep = ids.filter((x) => (n === "Delta" ? !DELTA_COVERS.includes(name(x)) : !(DELTA_COVERS.includes(n) && name(x) === "Delta")));
+  return [...keep, id];
+}
+
+/** Two sites that say the same place: the same site, or Delta and a site it covers */
+export function siteClash(cat: SpheresCatalog, a: string, b: string): boolean {
+  if (a === b) return true;
+  const name = (x: string) => cat.contacts.sites.find((s) => s.id === x)?.name ?? "";
+  const [na, nb] = [name(a), name(b)];
+  return (na === "Delta" && DELTA_COVERS.includes(nb)) || (nb === "Delta" && DELTA_COVERS.includes(na));
+}
+
 /** Her display sentences replaced by one per site — same action, instrument and extras as her first one (else show);
  * her other sentences stay */
 export function setWhere(cat: SpheresCatalog, s: CardState, woman: string, siteIds: string[]): CardState {

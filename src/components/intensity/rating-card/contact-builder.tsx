@@ -5,6 +5,7 @@ import { Pencil, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { SpheresCatalog } from "@/lib/services/intensity-spheres-catalog-service";
 import { describeContact, type CardContact, type CardState } from "./rating-card-model";
+import { siteClash, toggleSite } from "./rating-card-summary-model";
 import { RatingCardLine as Line } from "./rating-card-line";
 import { ObjectPicker } from "./object-picker";
 
@@ -18,8 +19,9 @@ export type ContactBuilderProps = {
 };
 
 type Person = CardContact["actor"];
-/** alsoSiteId: a second site the same sentence is said of (Pussy+Anus, 2026-12-11) — Add makes one sentence each */
-type Draft = { actor: Person | null; actionId: string | null; target: Person | null; siteId: string | null; alsoSiteId?: string | null; objectId: string | null; instrument: string | null; extras: Record<string, string> };
+/** moreSiteIds: further sites the same sentence is said of (several at once, 2026-12-11) — Add makes one sentence
+ * each; siteId stays the first */
+type Draft = { actor: Person | null; actionId: string | null; target: Person | null; siteId: string | null; moreSiteIds?: string[]; objectId: string | null; instrument: string | null; extras: Record<string, string> };
 const EMPTY: Draft = { actor: null, actionId: null, target: null, siteId: null, objectId: null, instrument: null, extras: {} };
 
 const chip = (on: boolean) =>
@@ -52,7 +54,8 @@ export function ContactBuilder({ cat, st, update, labelOf, strandName }: Contact
   };
   const chosenSite = d.siteId ? site(d.siteId) : null;
   const withWhat = d.objectId ? objectName(d.objectId) : d.instrument;
-  const groups = act ? act.extraGroups.filter((g) => (!g.siteIds.length || (d.siteId && g.siteIds.includes(d.siteId))) && (!g.withWhat.length || (withWhat && g.withWhat.includes(withWhat)))) : [];
+  const chosen = d.siteId ? [d.siteId, ...(d.moreSiteIds ?? [])] : [];
+  const groups = act ? act.extraGroups.filter((g) => (!g.siteIds.length || chosen.some((id) => g.siteIds.includes(id))) && (!g.withWhat.length || (withWhat && g.withWhat.includes(withWhat)))) : [];
   const defaultObject = (actor: Person | null, target: Person | null) => {
     const by = (n: string) => cat.objects.find((o) => o.name === n)?.id ?? null;
     if (actor && "manPosition" in actor) return by("Penis");
@@ -67,12 +70,17 @@ export function ContactBuilder({ cat, st, update, labelOf, strandName }: Contact
       actor: d.actor!, target: d.target!, siteId: d.siteId!, actionId: d.actionId!,
       objectId: act!.fills ? d.objectId : null, instrument: act!.fills ? null : d.instrument, extraOptionIds: Object.values(d.extras).filter(Boolean),
     };
-    // Pussy+Anus: the same sentence at the second site, with the extras that apply there
-    const also = d.alsoSiteId
-      ? [{ ...c, siteId: d.alsoSiteId, extraOptionIds: (c.extraOptionIds ?? []).filter((id) => { const g = act!.extraGroups.find((x) => x.options.some((o) => o.id === id)); return !!g && (!g.siteIds.length || g.siteIds.includes(d.alsoSiteId!)); }) }]
-      : [];
-    const made = [c, ...also];
-    const next = editing != null && editing < contacts.length ? contacts.flatMap((x, j) => (j === editing ? made : [x])) : [...contacts, ...made];
+    // several sites: the same sentence at each, with the extras that apply there
+    const fitsSite = (sid: string) => (id: string) => { const g = act!.extraGroups.find((x) => x.options.some((o) => o.id === id)); return !!g && (!g.siteIds.length || g.siteIds.includes(sid)); };
+    const made = chosen.map((sid) => ({ ...c, siteId: sid, extraOptionIds: (c.extraOptionIds ?? []).filter(fitsSite(sid)) }));
+    // her sentences of the same doing at a site a new one already says (the same site, or Delta and what it covers)
+    // go — nothing counts twice
+    const sameDoing = (a: CardContact, b: CardContact) => a.actionId === b.actionId && same(a.actor, b.actor) && same(a.target, b.target);
+    const clashes = (x: CardContact) => made.some((m) => sameDoing(m, x) && siteClash(cat, m.siteId, x.siteId));
+    const kept = contacts.flatMap((x, j) => (j === editing ? [] : [{ x, j }])).filter(({ x }) => !clashes(x));
+    const at = editing != null && editing < contacts.length ? kept.findIndex(({ j }) => j > editing) : -1;
+    const rest = kept.map(({ x }) => x);
+    const next = at < 0 ? [...rest, ...made] : [...rest.slice(0, at), ...made, ...rest.slice(at)];
     // the role suggestion for women not yet set: she acts on someone else → gives; her site → receives (oral: her mouth → gives)
     const sides = { ...st.sides };
     for (const w of st.women) {
@@ -112,7 +120,7 @@ export function ContactBuilder({ cat, st, update, labelOf, strandName }: Contact
       {d.actor && (
         <Line name="Does">
           {k.actions.map((a) => <button key={a.id} type="button" aria-pressed={d.actionId === a.id} title={a.description ?? undefined} className={chip(d.actionId === a.id)}
-            onClick={() => setD({ ...d, actionId: a.id, target: null, siteId: null, instrument: a.instruments[0] ?? null, objectId: null, extras: {} })}>{a.name}</button>)}
+            onClick={() => setD({ ...d, actionId: a.id, target: null, siteId: null, moreSiteIds: [], instrument: a.instruments[0] ?? null, objectId: null, extras: {} })}>{a.name}</button>)}
         </Line>
       )}
       {d.actor && act && (
@@ -124,18 +132,16 @@ export function ContactBuilder({ cat, st, update, labelOf, strandName }: Contact
               <span key={nameOf(p)} className="flex flex-wrap items-center gap-1">
                 <span className="text-[11px] text-white/45">{nameOf(p)}</span>
                 {sites.map((x) => {
-                  const on = same(d.target, p) && d.siteId === x.id && !d.alsoSiteId;
-                  return <button key={x.id} type="button" aria-pressed={on} title={x.description ?? undefined} className={chip(on)}
-                    onClick={() => setD({ ...d, target: p, siteId: x.id, alsoSiteId: null, objectId: act.fills ? defaultObject(d.actor, p) : null, extras: {} })}>{x.name}</button>;
+                  const mine = same(d.target, p);
+                  const on = mine && chosen.includes(x.id);
+                  const pick = () => {
+                    // an action that fills takes one site (one object is in one place); the others toggle, several at once
+                    if (act.fills || !mine) return setD({ ...d, target: p, siteId: x.id, moreSiteIds: [], objectId: act.fills ? defaultObject(d.actor, p) : null, extras: mine ? d.extras : {} });
+                    const next = toggleSite(cat, chosen, x.id);
+                    setD({ ...d, target: p, siteId: next[0] ?? null, moreSiteIds: next.slice(1) });
+                  };
+                  return <button key={x.id} type="button" aria-pressed={on} title={`${x.description ?? x.name}${act.fills ? "" : " — several at once: one sentence each"}${x.name === "Delta" ? " (covers pussy, anus and perineum)" : ""}`} className={chip(on)} onClick={pick}>{x.name}</button>;
                 })}
-                {(() => {
-                  // both openings in one go — not for an action that fills (one object is not in two places)
-                  const pu = sites.find((x) => x.name === "Pussy"), an = sites.find((x) => x.name === "Anus");
-                  if (!pu || !an || act.fills) return null;
-                  const on = same(d.target, p) && d.siteId === pu.id && d.alsoSiteId === an.id;
-                  return <button type="button" aria-pressed={on} title="Pussy and anus — makes one sentence for each" className={chip(on)} data-testid="where-pussy-anus"
-                    onClick={() => setD({ ...d, target: p, siteId: pu.id, alsoSiteId: an.id, objectId: null, extras: {} })}>Pussy+Anus</button>;
-                })()}
               </span>
             );
           })}
@@ -160,7 +166,7 @@ export function ContactBuilder({ cat, st, update, labelOf, strandName }: Contact
       ))}
       <div className="flex flex-wrap items-center gap-2 pl-[5.75rem]">
         <button type="button" disabled={!ready} onClick={add} className="rounded-md border border-sky-400/80 bg-sky-400/20 px-3 py-1 text-[12px] font-semibold text-white disabled:opacity-40" data-testid="contact-add">
-          {editing != null ? "Change sentence" : d.alsoSiteId ? "Add 2 sentences" : "Add sentence"}
+          {editing != null ? (chosen.length > 1 ? `Change into ${chosen.length} sentences` : "Change sentence") : chosen.length > 1 ? `Add ${chosen.length} sentences` : "Add sentence"}
         </button>
         {(d.actor || editing != null) && <button type="button" className="text-[11px] text-white/50 underline" onClick={() => { setD(EMPTY); setEditing(null); }}>{editing != null ? "cancel" : "clear"}</button>}
       </div>

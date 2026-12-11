@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { normalise, type CardState } from "@/components/intensity/rating-card/rating-card-model";
-import { commonParts, displaySites, pickParts, setWhere } from "@/components/intensity/rating-card/rating-card-summary-model";
+import { commonParts, displaySites, pickParts, setWhere, siteClash, toggleSite } from "@/components/intensity/rating-card/rating-card-summary-model";
 import type { SpheresCatalog, SpheresStrand } from "@/lib/services/intensity-spheres-catalog-service";
 import { DEFAULT_CONNECTION_BONUS } from "@/lib/contact-value";
 import { DEFAULT_OBJECT_SCALE } from "@/lib/intensity-objects";
@@ -20,7 +20,7 @@ const display: SpheresStrand = {
 const cat = {
   strands: [display], fillings: [], presets: [], boundaries: [], objectGroups: [], objectScale: DEFAULT_OBJECT_SCALE, objects: [],
   contacts: {
-    sites: [{ id: "pussy", name: "Pussy", owner: "WOMAN", opening: "PUSSY" }, { id: "anus", name: "Anus", owner: "WOMAN", opening: "ANUS" }, { id: "breasts", name: "Breasts", owner: "WOMAN", opening: null }, { id: "labia", name: "Inner labia", owner: "WOMAN", opening: null }, { id: "delta", name: "Delta", owner: "WOMAN", opening: null }],
+    sites: [{ id: "pussy", name: "Pussy", owner: "WOMAN", opening: "PUSSY" }, { id: "anus", name: "Anus", owner: "WOMAN", opening: "ANUS" }, { id: "breasts", name: "Breasts", owner: "WOMAN", opening: null }, { id: "labia", name: "Inner labia", owner: "WOMAN", opening: null }, { id: "delta", name: "Delta", owner: "WOMAN", opening: null }, { id: "perineum", name: "Perineum", owner: "WOMAN", opening: null }],
     actions: [{ id: "show", name: "show", fills: false, instruments: [], extraGroups: [] }, { id: "spread", name: "spread", fills: false, instruments: ["fingers"], extraGroups: [] }, { id: "touch", name: "touch", fills: false, instruments: ["hand"], extraGroups: [] }],
     siteActions: [], bonus: DEFAULT_CONNECTION_BONUS,
   },
@@ -73,5 +73,15 @@ describe("quick picks told apart", () => {
     const { common, own } = commonParts([a, b]);
     expect(common).toEqual(["Mika", "Display · Showing herself", "D7 Open", "Emph×L", "Mika · touch · Mika Breasts · hand"]);
     expect(own).toEqual([["Pussy"], ["Pussy+Anus", "Anal focus"]]);
+  });
+});
+
+describe("several sites at once", () => {
+  it("toggles; Delta and the sites it covers exclude each other; labia and breasts stay", () => {
+    expect(toggleSite(cat, ["pussy"], "anus")).toEqual(["pussy", "anus"]);
+    expect(toggleSite(cat, ["pussy", "anus"], "pussy")).toEqual(["anus"]);
+    expect(toggleSite(cat, ["pussy", "anus", "perineum", "labia", "breasts"], "delta")).toEqual(["labia", "breasts", "delta"]);
+    expect(toggleSite(cat, ["delta", "labia"], "anus")).toEqual(["labia", "anus"]);
+    expect([siteClash(cat, "delta", "pussy"), siteClash(cat, "anus", "anus"), siteClash(cat, "delta", "labia"), siteClash(cat, "pussy", "anus")]).toEqual([true, true, false, false]);
   });
 });
