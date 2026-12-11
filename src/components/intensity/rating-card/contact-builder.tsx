@@ -18,7 +18,8 @@ export type ContactBuilderProps = {
 };
 
 type Person = CardContact["actor"];
-type Draft = { actor: Person | null; actionId: string | null; target: Person | null; siteId: string | null; objectId: string | null; instrument: string | null; extras: Record<string, string> };
+/** alsoSiteId: a second site the same sentence is said of (Pussy+Anus, 2026-12-11) — Add makes one sentence each */
+type Draft = { actor: Person | null; actionId: string | null; target: Person | null; siteId: string | null; alsoSiteId?: string | null; objectId: string | null; instrument: string | null; extras: Record<string, string> };
 const EMPTY: Draft = { actor: null, actionId: null, target: null, siteId: null, objectId: null, instrument: null, extras: {} };
 
 const chip = (on: boolean) =>
@@ -66,7 +67,12 @@ export function ContactBuilder({ cat, st, update, labelOf, strandName }: Contact
       actor: d.actor!, target: d.target!, siteId: d.siteId!, actionId: d.actionId!,
       objectId: act!.fills ? d.objectId : null, instrument: act!.fills ? null : d.instrument, extraOptionIds: Object.values(d.extras).filter(Boolean),
     };
-    const next = editing != null && editing < contacts.length ? contacts.map((x, j) => (j === editing ? c : x)) : [...contacts, c];
+    // Pussy+Anus: the same sentence at the second site, with the extras that apply there
+    const also = d.alsoSiteId
+      ? [{ ...c, siteId: d.alsoSiteId, extraOptionIds: (c.extraOptionIds ?? []).filter((id) => { const g = act!.extraGroups.find((x) => x.options.some((o) => o.id === id)); return !!g && (!g.siteIds.length || g.siteIds.includes(d.alsoSiteId!)); }) }]
+      : [];
+    const made = [c, ...also];
+    const next = editing != null && editing < contacts.length ? contacts.flatMap((x, j) => (j === editing ? made : [x])) : [...contacts, ...made];
     // the role suggestion for women not yet set: she acts on someone else → gives; her site → receives (oral: her mouth → gives)
     const sides = { ...st.sides };
     for (const w of st.women) {
@@ -118,10 +124,18 @@ export function ContactBuilder({ cat, st, update, labelOf, strandName }: Contact
               <span key={nameOf(p)} className="flex flex-wrap items-center gap-1">
                 <span className="text-[11px] text-white/45">{nameOf(p)}</span>
                 {sites.map((x) => {
-                  const on = same(d.target, p) && d.siteId === x.id;
+                  const on = same(d.target, p) && d.siteId === x.id && !d.alsoSiteId;
                   return <button key={x.id} type="button" aria-pressed={on} title={x.description ?? undefined} className={chip(on)}
-                    onClick={() => setD({ ...d, target: p, siteId: x.id, objectId: act.fills ? defaultObject(d.actor, p) : null, extras: {} })}>{x.name}</button>;
+                    onClick={() => setD({ ...d, target: p, siteId: x.id, alsoSiteId: null, objectId: act.fills ? defaultObject(d.actor, p) : null, extras: {} })}>{x.name}</button>;
                 })}
+                {(() => {
+                  // both openings in one go — not for an action that fills (one object is not in two places)
+                  const pu = sites.find((x) => x.name === "Pussy"), an = sites.find((x) => x.name === "Anus");
+                  if (!pu || !an || act.fills) return null;
+                  const on = same(d.target, p) && d.siteId === pu.id && d.alsoSiteId === an.id;
+                  return <button type="button" aria-pressed={on} title="Pussy and anus — makes one sentence for each" className={chip(on)} data-testid="where-pussy-anus"
+                    onClick={() => setD({ ...d, target: p, siteId: pu.id, alsoSiteId: an.id, objectId: null, extras: {} })}>Pussy+Anus</button>;
+                })()}
               </span>
             );
           })}
@@ -146,7 +160,7 @@ export function ContactBuilder({ cat, st, update, labelOf, strandName }: Contact
       ))}
       <div className="flex flex-wrap items-center gap-2 pl-[5.75rem]">
         <button type="button" disabled={!ready} onClick={add} className="rounded-md border border-sky-400/80 bg-sky-400/20 px-3 py-1 text-[12px] font-semibold text-white disabled:opacity-40" data-testid="contact-add">
-          {editing != null ? "Change sentence" : "Add sentence"}
+          {editing != null ? "Change sentence" : d.alsoSiteId ? "Add 2 sentences" : "Add sentence"}
         </button>
         {(d.actor || editing != null) && <button type="button" className="text-[11px] text-white/50 underline" onClick={() => { setD(EMPTY); setEditing(null); }}>{editing != null ? "cancel" : "clear"}</button>}
       </div>
