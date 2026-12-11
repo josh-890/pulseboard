@@ -108,8 +108,9 @@ export function toStrand(cat: SpheresCatalog, s: CardState, strandId: string, st
   return { ...s, exposure, details, strandId, stepId: strand.kind === "OPENINGS" ? null : (stepId ?? first?.id ?? null), options: defaultOptions(strand), personOptions: {}, places: {}, sides: {}, fills, mouthDeep: false, objectId: strand.objectPicker ? (s.objectId ?? null) : null };
 }
 
-/** Modifiers a sentence strand says in its sentences instead (2026-12-09) — the card does not offer them there */
-export const REPLACED_BY_CONTACTS = new Set(["Region", "Means", "Throat", "Depth", "2nd opening", "Several objects", "Condom", "Rough", "In turn", "Expelling", "Target", "Deep", "From"]);
+/** Modifiers a sentence strand says in its sentences instead — the card does not offer them there */
+export { REPLACED_BY_CONTACTS } from "@/lib/intensity-spheres";
+import { REPLACED_BY_CONTACTS } from "@/lib/intensity-spheres";
 /** A Display region as the sites she shows (2026-12-10: the old Region option carried into sentences); Delta is a
  * site of its own — the triangle around the perineum, the anus its lower corner, the pelvic rim its base */
 export const REGION_SITES: Record<string, string[]> = { Breasts: ["Breasts"], Pussy: ["Pussy"], Anus: ["Anus"], Delta: ["Delta"] };

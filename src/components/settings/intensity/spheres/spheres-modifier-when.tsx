@@ -3,7 +3,7 @@
 import { Plus, X } from "lucide-react";
 import type { ContactSite, SpheresModifier, SpheresStrand } from "@/lib/services/intensity-spheres-catalog-service";
 import type { ModifierCondition } from "@/lib/modifier-conditions";
-import { OPENINGS, type Opening } from "@/lib/intensity-spheres";
+import { OPENINGS, replacedBySentences, type Opening } from "@/lib/intensity-spheres";
 import { cn } from "@/lib/utils";
 
 export type SpheresModifierWhenProps = {
@@ -24,7 +24,8 @@ const toggle = (on: boolean) =>
 // conditions that must all hold — within one, any of its values will do.
 export function SpheresModifierWhen({ strand, sites, modifier: m, onSteps, onConditions }: SpheresModifierWhenProps) {
   const herSites = sites.filter((x) => x.owner !== "MAN");
-  const others = strand.modifiers.filter((x) => x.id !== m.id && x.options.length > 0);
+  const others = strand.modifiers.filter((x) => x.id !== m.id && x.options.length > 0 && !replacedBySentences(strand, x));
+  const deadIds = new Set(strand.modifiers.filter((x) => replacedBySentences(strand, x)).map((x) => x.id));
   const flipStep = (id: string) => onSteps(m.stepIds.includes(id) ? m.stepIds.filter((x) => x !== id) : strand.steps.filter((s) => s.id === id || m.stepIds.includes(s.id)).map((s) => s.id));
   const setAt = (i: number, c: ModifierCondition | null) => onConditions(c ? m.conditions.map((x, k) => (k === i ? c : x)) : m.conditions.filter((_, k) => k !== i));
   const has = (kind: ModifierCondition["kind"]) => m.conditions.some((c) => c.kind === kind);
@@ -65,6 +66,11 @@ export function SpheresModifierWhen({ strand, sites, modifier: m, onSteps, onCon
               return (
                 <li key={i} className="flex flex-wrap items-center gap-1" data-testid={`condition-${i}`}>
                   {and || <span className="w-7 shrink-0" />}
+                  {deadIds.has(c.modifierId) && (
+                    <span className="rounded border border-amber-300/50 bg-amber-400/10 px-1.5 text-[11px] text-amber-200" title="This modifier is replaced by sentences — the condition can never hold; remove it or ask for a site">
+                      never holds — {mod?.name} is replaced by sentences
+                    </span>
+                  )}
                   <select className={SELECT} value={c.modifierId} aria-label={`Condition ${i + 1}: modifier`}
                     onChange={(e) => { const x = others.find((o) => o.id === e.target.value); if (x) setAt(i, { kind: "option", modifierId: x.id, optionIds: [x.options[0]!.id] }); }}>
                     {others.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}

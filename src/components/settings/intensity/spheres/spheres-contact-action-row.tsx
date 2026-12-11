@@ -108,12 +108,13 @@ export function SpheresContactActionRow({ contacts, action: a, index, open, onTo
 
           <div className="space-y-1">
             <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Where</h3>
+            <p className="text-[11px] text-muted-foreground"><em>for her</em>: the woman whose site it is (done to herself, only this counts) · <em>for the doer</em>: a woman doing it to someone else.</p>
             <table className="w-full text-xs">
               <thead>
                 <tr className="text-left text-muted-foreground">
                   <th className="py-0.5 font-normal">Site</th>
-                  <th className="w-20 py-0.5 font-normal" title="For the one at whose site it happens">her</th>
-                  <th className="w-20 py-0.5 font-normal" title="For the one who acts — empty: nothing">giver</th>
+                  <th className="w-20 py-0.5 font-normal" title="For the woman at whose site it happens — also when she does it herself">for her</th>
+                  <th className="w-20 py-0.5 font-normal" title="For a woman who does it to someone else — empty: nothing. Done to herself, only “for her” counts">for the doer</th>
                   <th className="w-12 py-0.5 text-right font-normal">uses</th>
                   <th className="w-9" />
                 </tr>

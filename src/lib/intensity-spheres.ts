@@ -105,3 +105,9 @@ export function parsePresetPayload(raw: unknown): PresetPayload {
     }),
   };
 }
+
+/** Modifiers a sentence strand says in its sentences instead (2026-12-09) — on a strand that reads sentences they
+ * are not offered and count nothing; the catalogue shows them as such (2026-12-11) */
+export const REPLACED_BY_CONTACTS = new Set(["Region", "Means", "Throat", "Depth", "2nd opening", "Several objects", "Condom", "Rough", "In turn", "Expelling", "Target", "Deep", "From"]);
+/** Does this modifier count on its strand? Not when the strand reads sentences and the sentences say it */
+export const replacedBySentences = (strand: { usesContacts: boolean }, modifier: { name: string }) => strand.usesContacts && REPLACED_BY_CONTACTS.has(modifier.name);

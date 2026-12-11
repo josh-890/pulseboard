@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Plus } from "lucide-react";
 import type { ContactCatalogData } from "@/lib/services/intensity-spheres-catalog-service";
 import { createContactActionAction } from "@/lib/actions/intensity-spheres-editor-actions";
@@ -21,7 +22,9 @@ const TABS = [
 // "Places & actions" (contact model, slice 4, 2026-12-09): what the sentences of the rating card are made of.
 export function SpheresContactsPanel({ contacts }: SpheresContactsPanelProps) {
   const { save } = useSpheresEdit();
-  const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("actions");
+  const params = useSearchParams();
+  const asked = params.get("ctab");
+  const [tab, setTab] = useState<(typeof TABS)[number]["id"]>(TABS.find((t) => t.id === asked)?.id ?? "actions");
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState("");
 
