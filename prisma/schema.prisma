@@ -2983,6 +2983,8 @@ model TagDefinition {
   nameNorm           String?
   description        String?
   typicalLevel       TagLevel?
+  /// A framing tag's intensity Details size, 0 XXS … 6 XXL, for a subject in the shot's focus (2026-12-13); null = none
+  detailsSize        Int?
   sortOrder          Int                  @default(0)
   createdAt          DateTime             @default(now())
   personTags         PersonTag[]

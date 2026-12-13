@@ -16,6 +16,7 @@ import { PROTECTED_TAG_NOTE, isProtectedTag } from "@/lib/protected-tags";
 import { TagMoveDialog } from "./tag-move-dialog";
 import { TagNameClashHint } from "./tag-name-clash-hint";
 import { TagParentDialog } from "./tag-parent-dialog";
+import { DETAILS_HINTS, DETAILS_SIZES } from "@/lib/intensity-presentation";
 
 export type TagEditPanelProps = {
   /** The tag, with its usage counts (from the catalogue tree) */
@@ -44,6 +45,9 @@ export function TagEditPanel({ tag, aliases, groups, initiallyOpen = false }: Ta
   const protectedTag = isProtectedTag(tag);
   const [description, setDescription] = useState(tag.description ?? "");
   const [level, setLevel] = useState<TagLevel | "">(tag.typicalLevel ?? "");
+  // a framing tag says how large a subject in its focus is (2026-12-13) — offered on the Framing group, or once set
+  const showDetails = tag.group.name === "Framing" || tag.detailsSize != null;
+  const [details, setDetails] = useState<string>(tag.detailsSize != null ? String(tag.detailsSize) : "");
   const [alias, setAlias] = useState("");
   const [dialog, setDialog] = useState<"move" | "parent" | "merge" | "delete" | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -60,6 +64,7 @@ export function TagEditPanel({ tag, aliases, groups, initiallyOpen = false }: Ta
         ...(next !== tag.name ? { name: next } : {}),
         description: description.trim() || null,
         typicalLevel: level || null,
+        ...(showDetails ? { detailsSize: details === "" ? null : Number(details) } : {}),
       });
       if (!res.success) {
         toast.error(res.error ?? "Could not save");
@@ -137,6 +142,30 @@ export function TagEditPanel({ tag, aliases, groups, initiallyOpen = false }: Ta
             ))}
           </select>
         </div>
+        {showDetails && (
+          <div className="space-y-1.5">
+            <label htmlFor="tag-details" className="text-xs font-medium text-muted-foreground">
+              Details size (intensity)
+            </label>
+            <select
+              id="tag-details"
+              value={details}
+              onChange={(e) => setDetails(e.target.value)}
+              aria-describedby="tag-details-hint"
+              className="h-9 w-full rounded-md border border-white/15 bg-background/60 px-2 text-sm focus:outline-none focus:ring-1 focus:ring-ring [&>option]:text-black"
+            >
+              <option value="">— none</option>
+              {DETAILS_SIZES.map((d, i) => (
+                <option key={d} value={String(i)}>
+                  {d} — {DETAILS_HINTS[i]}
+                </option>
+              ))}
+            </select>
+            <p id="tag-details-hint" className="text-xs text-muted-foreground">
+              How large a subject in this shot&apos;s focus is — the rating card suggests it (±1 for a larger or smaller subject).
+            </p>
+          </div>
+        )}
       </div>
 
       <div className="space-y-1.5">

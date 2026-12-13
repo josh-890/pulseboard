@@ -32,6 +32,8 @@ export type TagDefinitionWithGroup = {
   description: string | null;
   parentId: string | null;
   typicalLevel: TagLevel | null;
+  /** A framing tag's intensity Details size (0 XXS … 6 XXL), where the list carries it */
+  detailsSize?: number | null;
   sortOrder: number;
   group: {
     id: string;
@@ -299,6 +301,7 @@ export async function updateTagDefinition(
     description?: string | null;
     parentId?: string | null;
     typicalLevel?: TagLevel | null;
+    detailsSize?: number | null;
   },
 ) {
   if (data.parentId !== undefined) await assertNoCycle(id, data.parentId);
@@ -315,6 +318,7 @@ export async function updateTagDefinition(
   if (data.description !== undefined) updateData.description = data.description;
   if (data.parentId !== undefined) updateData.parentId = data.parentId;
   if (data.typicalLevel !== undefined) updateData.typicalLevel = data.typicalLevel;
+  if (data.detailsSize !== undefined) updateData.detailsSize = data.detailsSize;
 
   return prisma.$transaction(async (tx) => {
     const before = await tx.tagDefinition.findUniqueOrThrow({ where: { id }, select: { name: true } });

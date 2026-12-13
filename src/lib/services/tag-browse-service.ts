@@ -60,6 +60,7 @@ export async function getTagTree(): Promise<TagTreeGroup[]> {
         description: t.description,
         parentId: t.parentId,
         typicalLevel: t.typicalLevel,
+        detailsSize: t.detailsSize,
         sortOrder: t.sortOrder,
         group,
         aliases: t.aliases,

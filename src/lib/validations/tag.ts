@@ -38,6 +38,8 @@ export const updateTagDefinitionSchema = z.object({
   description: z.string().max(500).nullable().optional(),
   parentId: z.string().cuid().nullable().optional(),
   typicalLevel: z.enum(TAG_LEVELS).nullable().optional(),
+  /** A framing tag's intensity Details size, 0 XXS … 6 XXL */
+  detailsSize: z.number().int().min(0).max(6).nullable().optional(),
 });
 
 export const createTagAliasSchema = z.object({

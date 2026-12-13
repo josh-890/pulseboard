@@ -252,7 +252,7 @@ TagGroup (domain · typicalLevel? · kind · isExclusive · color)
   ids, sortOrder) — a named composition; ids of deleted tags drop out on read.
 - **Composer facets (ADR-0043):** `TagGroup.composerChoice` (ONE | MANY, per
   person — not `isExclusive`, which is per photo), `framingFill/framingTop/tileAspect`
-  (example framing per facet). `TagDefinition.drawingKey` (uploaded line drawing),
+  (example framing per facet). `TagDefinition.drawingKey` (uploaded line drawing), `TagDefinition.detailsSize` (a framing tag's intensity Details size 0–6, 2026-12-13),
   `regionCatalogId` (Region tag → body-region catalogue). `ComposerPath.personal`.
   `TagRelevance` (`tag_relevance`: contextTagId → targetKind PATH | GROUP | TAG +
   targetId, level TYPICAL | POSSIBLE | IMPOSSIBLE; unique per context + target;
