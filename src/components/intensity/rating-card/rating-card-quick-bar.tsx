@@ -7,6 +7,7 @@ import { DETAILS_SIZES, EXPOSURE_GRADES } from "@/lib/intensity-presentation";
 import type { SpheresCatalog } from "@/lib/services/intensity-spheres-catalog-service";
 import { peopleOf, stepFits, strandById, type CardState } from "./rating-card-model";
 import { displaySites, setWhere, toggleSite } from "./rating-card-summary-model";
+import { FOCUS_LABEL, framingSubject, suggestDetails, suggestFraming, type FramingTag } from "@/lib/framing";
 
 export type RatingCardQuickBarProps = {
   cat: SpheresCatalog;
@@ -16,6 +17,8 @@ export type RatingCardQuickBarProps = {
   /** Each woman's value now and, for a saved act, as saved */
   values: { contributionId: string; value: number; saved: number | null }[];
   max: number;
+  /** The photo's framing tag and the Framing vocabulary (one photo); null = no hints */
+  framing?: { tags: FramingTag[]; current: FramingTag | null; onSet: (t: FramingTag) => void } | null;
 };
 
 const fmt = (v: number) => { const r = Math.round(v * 10) / 10; return Number.isInteger(r) ? String(r) : r.toFixed(1); };
@@ -30,7 +33,7 @@ const WHERE = ["Breasts", "Pussy", "Anus", "Delta"];
 // The settings changed most, in one place on top of the card (2026-12-10): step, presentation, where she shows
 // herself (her display sentences) and the abuse frame. Every click goes through the card's update — the summary
 // marks it, Save keeps it.
-export function RatingCardQuickBar({ cat, st, update, labelOf, values, max }: RatingCardQuickBarProps) {
+export function RatingCardQuickBar({ cat, st, update, labelOf, values, max, framing = null }: RatingCardQuickBarProps) {
   const strand = strandById(cat, st.strandId);
   if (!strand) return null;
   const people = peopleOf(st);
@@ -44,6 +47,10 @@ export function RatingCardQuickBar({ cat, st, update, labelOf, values, max }: Ra
   const siteId = (name: string) => cat.contacts.sites.find((x) => x.name === name)?.id;
   const abuse = cat.strands.filter((x) => x.sphere === "ABUSE");
   const frame = abuse.flatMap((x) => x.steps.map((t) => ({ strand: x, step: t }))).find((x) => x.step.id === st.abuseStepId) ?? null;
+  // what her sentences show decides the shot's focus and the size step (breasts +1, anus −1)
+  const siteName = (id: string) => cat.contacts.sites.find((x) => x.id === id)?.name ?? "";
+  const subject = framingSubject((st.contacts ?? []).filter((c) => "contributionId" in c.target).map((c) => siteName(c.siteId)));
+  const hint = framing ? suggestDetails(framing.current, subject) : null;
 
   return (
     <section aria-label="Quick changes" className="space-y-1.5 border-b border-white/10 bg-sky-400/[0.04] px-3 py-2" data-testid="quick-bar">
@@ -80,9 +87,11 @@ export function RatingCardQuickBar({ cat, st, update, labelOf, values, max }: Ra
           </Row>
           <Row name="Details">
             {DETAILS_SIZES.map((d, k) => (
-              <button key={d} type="button" aria-pressed={details === k} title={`Details ${d}${k === strand.matrixDefault.details ? " (default)" : ""}`} onClick={() => update({ ...st, details: k })} className={chip(details === k)}>{d}</button>
+              <button key={d} type="button" aria-pressed={details === k} title={`Details ${d}${k === strand.matrixDefault.details ? " (default)" : ""}`} onClick={() => update({ ...st, details: k })}
+                className={chip(details === k, hint?.kind === "size" && hint.details === k && details !== k ? "border-dashed border-amber-300/70" : undefined)}>{d}</button>
             ))}
           </Row>
+          {framing && <FramingHint framing={framing} hint={hint} details={details} subject={subject} onDetails={(k) => update({ ...st, details: k })} />}
         </>
       )}
 
@@ -125,5 +134,44 @@ function Row({ name, children }: { name: string; children: React.ReactNode }) {
       <span className="text-[10px] uppercase tracking-wider text-white/45">{name}</span>
       <div className="flex flex-wrap items-center gap-1">{children}</div>
     </div>
+  );
+}
+
+const SUBJECT_NOTE = { breasts: "breasts +1", anus: "anus −1", pelvis: "" } as const;
+
+/** Under Details: the photo's shot and the size it suggests — or, with no framing tag, the shots that fit (2026-12-13) */
+function FramingHint({ framing, hint, details, subject, onDetails }: {
+  framing: NonNullable<RatingCardQuickBarProps["framing"]>;
+  hint: ReturnType<typeof suggestDetails> | null;
+  details: number;
+  subject: ReturnType<typeof framingSubject>;
+  onDetails: (k: number) => void;
+}) {
+  const cur = framing.current;
+  if (cur && hint?.kind === "size") {
+    const note = subject ? SUBJECT_NOTE[subject] : "";
+    return (
+      <Row name="">
+        <button type="button" disabled={hint.details === details} onClick={() => onDetails(hint.details)} data-testid="framing-suggests"
+          title={`The photo is tagged ${cur.name} — a subject in its focus is ${DETAILS_SIZES[hint.base]}${note ? `; ${note}` : ""}`}
+          className="inline-flex items-center gap-1 rounded border border-amber-300/40 bg-amber-400/10 px-1.5 py-0.5 text-[11px] text-amber-100 transition-colors duration-150 hover:bg-amber-400/20 disabled:border-white/10 disabled:bg-transparent disabled:text-white/45">
+          {cur.name} → {DETAILS_SIZES[hint.details]}{note ? ` (${note})` : ""}{hint.details === details ? " ✓" : ""}
+        </button>
+      </Row>
+    );
+  }
+  if (cur && hint?.kind === "outside") {
+    return <Row name=""><span className="text-[11px] text-white/45" data-testid="framing-outside">{cur.name}: the {FOCUS_LABEL[hint.focus]} in focus — her sentences&apos; place is not</span></Row>;
+  }
+  if (cur) return <Row name=""><span className="text-[11px] text-white/45">{cur.name} — no Details size set for this shot</span></Row>;
+  const fits = suggestFraming(framing.tags, details, subject);
+  return (
+    <Row name="">
+      <span className="text-[11px] text-white/45">no framing tag{fits.length ? " — set:" : ""}</span>
+      {fits.map((t) => (
+        <button key={t.id} type="button" onClick={() => framing.onSet(t)} title={t.description ?? t.name} data-testid="framing-set"
+          className="rounded border border-white/15 bg-white/5 px-1.5 py-0.5 text-[11px] text-white/75 transition-colors duration-150 hover:border-white/40">{t.name}</button>
+      ))}
+    </Row>
   );
 }

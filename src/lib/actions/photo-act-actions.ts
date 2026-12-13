@@ -6,6 +6,8 @@ import { withTenantFromHeaders } from "@/lib/tenant-context";
 import { getSpheresCatalog, type SpheresCatalog } from "@/lib/services/intensity-spheres-catalog-service";
 import { createPhotoAct, createPhotoActs, deletePhotoAct, deletePhotoActs, listPhotoActs, updatePhotoAct, updatePhotoActs, type PhotoActInput, type PhotoActRow } from "@/lib/services/photo-act-service";
 import { getRatingContext, type RatingContext } from "@/lib/services/photo-act-value-service";
+import { getPhotoFraming, setPhotoFraming } from "@/lib/services/photo-framing-service";
+import type { FramingTag } from "@/lib/framing";
 
 // The rating card (ADR-0036 round 6, S3): the catalogue, the acts of a session and what previews their values;
 // saving and deleting a photo act.
@@ -110,6 +112,31 @@ export async function getSessionPhotoActsAction(sessionId: string): Promise<{ su
     } catch (err) {
       console.error("rating-card", err);
       return { success: false as const, error: err instanceof Error ? err.message : "Unexpected error" };
+    }
+  });
+}
+
+/** The photo's framing tag and the Framing vocabulary — the card's Details ↔ Framing hints (2026-12-13) */
+export async function getPhotoFramingAction(mediaItemId: string): Promise<{ tags: FramingTag[]; current: FramingTag | null }> {
+  return withTenantFromHeaders(async () => {
+    try {
+      return await getPhotoFraming(mediaItemId);
+    } catch (err) {
+      console.error("photo-framing", err);
+      return { tags: [], current: null };
+    }
+  });
+}
+
+/** Sets the photo's framing tag from the card — quiet: nothing is revalidated (the viewer's panel reads it again) */
+export async function setPhotoFramingAction(mediaItemId: string, tagId: string): Promise<{ success: boolean; error?: string }> {
+  return withTenantFromHeaders(async () => {
+    try {
+      await setPhotoFraming(mediaItemId, tagId);
+      return { success: true };
+    } catch (err) {
+      console.error("photo-framing", err);
+      return { success: false, error: err instanceof Error ? err.message : "Unexpected error" };
     }
   });
 }

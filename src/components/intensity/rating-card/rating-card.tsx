@@ -11,7 +11,8 @@ import type { PhotoActRoleName } from "@/lib/intensity-spheres";
 import type { SpheresCatalog } from "@/lib/services/intensity-spheres-catalog-service";
 import type { PhotoActRow } from "@/lib/services/photo-act-service";
 import type { RatingContext } from "@/lib/services/photo-act-value-service";
-import { deletePhotoActAction, deletePhotoActsAction, getRatingCardDataAction, savePhotoActAction, savePhotoActsAction, updatePhotoActsAction } from "@/lib/actions/photo-act-actions";
+import { deletePhotoActAction, deletePhotoActsAction, getPhotoFramingAction, getRatingCardDataAction, savePhotoActAction, savePhotoActsAction, setPhotoFramingAction, updatePhotoActsAction } from "@/lib/actions/photo-act-actions";
+import type { FramingTag } from "@/lib/framing";
 import { createPresetAction, updatePresetAction } from "@/lib/actions/intensity-spheres-editor-actions";
 import {
   describeAct, fromRow, normalise, presetOf, presetOnto, previewValues, sessionSlots, stateKey, strandById, suggestLimits, toInput, toPresetPayload, toStrand,
@@ -71,6 +72,18 @@ export function RatingCard({ items, intensity, onNext, onPrev, onSaved, navGuard
   const menNotes = useMemo(() => Object.fromEntries(intensity.menInfoOf(sessionId).map((m) => [m.position, m.note])), [intensity, sessionId]);
 
   const [data, setData] = useState<{ sessionId: string; catalog: SpheresCatalog; acts: PhotoActRow[]; context: RatingContext } | null>(null);
+  // the photo's framing tag (2026-12-13): suggests the Details size, or — missing — is suggested from it; one photo only
+  const [framing, setFraming] = useState<{ itemId: string; tags: FramingTag[]; current: FramingTag | null } | null>(null);
+  useEffect(() => {
+    if (multi) return;
+    let live = true;
+    void getPhotoFramingAction(item.id).then((r) => { if (live) setFraming({ itemId: item.id, ...r }); });
+    return () => { live = false; };
+  }, [item.id, multi]);
+  const setPhotoFraming = (t: FramingTag) => {
+    setFraming((f) => (f && f.itemId === item.id ? { ...f, current: t } : f));
+    void setPhotoFramingAction(item.id, t.id).then((r) => { if (!r.success) { toast.error(r.error ?? "Could not set the framing tag"); void getPhotoFramingAction(item.id).then((x) => setFraming({ itemId: item.id, ...x })); } });
+  };
   const [loadError, setLoadError] = useState<string | null>(null);
   useEffect(() => {
     if (!sessionId || data?.sessionId === sessionId) return;
@@ -415,6 +428,7 @@ export function RatingCard({ items, intensity, onNext, onPrev, onSaved, navGuard
 
         {showCard && !empty && (
           <RatingCardQuickBar cat={cat} st={st} update={update} labelOf={labelOf} max={ctx.max}
+            framing={framing && framing.itemId === item.id && framing.tags.length ? { tags: framing.tags, current: framing.current, onSet: setPhotoFraming } : null}
             values={preview.map((v) => ({ contributionId: v.contributionId, value: v.value, saved: editedAct?.participants.find((p) => p.contributionId === v.contributionId)?.value ?? null }))} />
         )}
         {showCard && !empty && (
