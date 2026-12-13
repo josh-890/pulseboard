@@ -3,7 +3,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { intensityCap } from "@/lib/intensity";
 import { parseConditions } from "@/lib/modifier-conditions";
 import { getIntensityMax } from "@/lib/services/intensity-catalog-service";
-import { counterRoleOf, photoActValue, valueContextOf, type ValueStrand } from "@/lib/photo-act-value";
+import { abuseFrameValue, counterRoleOf, photoActValue, valueContextOf, type ValueStrand } from "@/lib/photo-act-value";
 import type { PhotoActRoleName } from "@/lib/intensity-spheres";
 import { describeLoad, objectLoad, OBJECT_SCALE_KEY, parseObjectScale, type IntensityObjectLike, type ObjectScale } from "@/lib/intensity-objects";
 import { CONNECTION_BONUS_KEY, contactCatalogOf, parseConnectionBonus, type ContactCatalog } from "@/lib/contact-value";
@@ -49,7 +49,7 @@ async function loadStrands(db: Db = prisma): Promise<ValueCatalogue> {
       },
     }),
     db.intensityFilling.findMany({ select: { id: true, loadPoints: true } }),
-    db.intensityObject.findMany({ select: { id: true, name: true, diameterCm: true, form: true, texture: true, weird: true } }),
+    db.intensityObject.findMany({ select: { id: true, name: true, kind: true, diameterCm: true, form: true, texture: true, weird: true } }),
     db.setting.findUnique({ where: { key: OBJECT_SCALE_KEY } }),
     db.intensitySite.findMany({ select: { id: true, name: true, opening: true } }),
     db.intensityAction.findMany({ select: { id: true, name: true, fills: true, extraGroups: { select: { options: { select: { id: true, name: true, points: true, pointsGiver: true } } } } } }),
@@ -78,6 +78,7 @@ async function loadStrands(db: Db = prisma): Promise<ValueCatalogue> {
       return { points: l.points, label: `${o.name} (${describeLoad(o, opening, l, scale)})` };
     },
     (id) => objectMap.get(id)?.name ?? "object",
+    (id) => objectMap.get(id)?.kind === "BODY",
   );
   return {
     strands,
@@ -116,7 +117,7 @@ export async function getSphereValues(sessionIds: string[], db: Db = prisma): Pr
         options: { select: { optionId: true } },
         fills: { select: { opening: true, manPosition: true, fillingId: true, objectId: true, contributionId: true } },
         contacts: { orderBy: { sortOrder: "asc" } },
-        abuseStep: { select: { valueSelf: true, valueReceives: true, anusPoints: true, frameSurcharge: true } },
+        abuseStep: { select: { valueSelf: true, valueReceives: true, valueGives: true, anusPoints: true, frameSurcharge: true } },
       },
       orderBy: { createdAt: "asc" },
     }),
@@ -159,7 +160,7 @@ export async function getSphereValues(sessionIds: string[], db: Db = prisma): Pr
       const own = c.intensityExtras.map((e) => e.extra).filter((e) => !e.isMax && counts(e)).reduce((s, e) => s + e.points, 0);
       const off = new Set(c.standingExtrasOff.map((o) => o.extraId));
       const standing = c.person.intensityStandingExtras.map((e) => e.extra).filter((e) => !off.has(e.id) && counts(e)).reduce((s, e) => s + e.points, 0);
-      const abuseValue = a.abuseStep ? (p.role === "SELF" ? a.abuseStep.valueSelf : a.abuseStep.valueReceives) : null;
+      const abuseValue = a.abuseStep ? abuseFrameValue(a.abuseStep, p.role) : null;
       const v = photoActValue(strand, {
         stepId: a.stepId, men: menPos, optionIds: a.options.map((o) => o.optionId), fills: a.fills, objectId: a.objectId,
         exposure: a.exposure, details: a.details, mouthDeep: a.mouthDeep,

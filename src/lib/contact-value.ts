@@ -57,6 +57,8 @@ export type ContactCatalog = {
   /** An object in an opening → its load points and a short label */
   objectLoad: (objectId: string, opening: Opening) => { points: number; label: string };
   objectName: (objectId: string) => string;
+  /** A body part (fingers, a fist, a penis) — not an object between the doer and her (2026-12-13) */
+  objectIsBody?: (objectId: string) => boolean;
   bonus: ConnectionBonus;
 };
 
@@ -108,11 +110,14 @@ export function contactValue(contacts: ContactLike[], woman: string, cat: Contac
     if (!isHer(c.actor, woman) || sameRef(c.actor, c.target)) continue;
     const sa = cat.siteActions.get(`${c.siteId}|${c.actionId}`);
     if (!sa) continue;
-    let score = sa.pointsGiver ?? 0;
+    // with an object between (a toy, a strap-on) the doer's site points count half — no direct contact (2026-12-13)
+    const between = !!c.objectId && !cat.objectIsBody?.(c.objectId);
+    const site = between ? (sa.pointsGiver ?? 0) / 2 : (sa.pointsGiver ?? 0);
+    let score = site;
     for (const id of c.extraOptionIds) score += cat.extraOptions.get(id)?.pointsGiver ?? 0;
     const key = `${refKey(c.target)}|${c.siteId}`;
     const had = given.get(key);
-    if (!had || score > had.score) given.set(key, { score, line: `gives: ${label(c)} ${sgn(score)}` });
+    if (!had || score > had.score) given.set(key, { score, line: `gives: ${label(c)} ${sgn(score)}${between && sa.pointsGiver ? " (with an object: half)" : ""}` });
   }
   for (const g of given.values()) { if (g.score) { points += g.score; parts.push(g.line); } }
 
@@ -151,6 +156,7 @@ export function contactCatalogOf(
   data: { sites: { id: string; name: string; opening: Opening | null }[]; actions: { id: string; name: string; fills: boolean; extraGroups: { options: { id: string; name: string; points: number; pointsGiver: number | null }[] }[] }[]; siteActions: { siteId: string; actionId: string; points: number; pointsGiver: number | null }[]; bonus: ConnectionBonus },
   objectLoad: ContactCatalog["objectLoad"],
   objectName: ContactCatalog["objectName"],
+  objectIsBody: ContactCatalog["objectIsBody"] = () => false,
 ): ContactCatalog {
   return {
     sites: new Map(data.sites.map((x) => [x.id, { name: x.name, opening: x.opening }])),
@@ -159,6 +165,7 @@ export function contactCatalogOf(
     extraOptions: new Map(data.actions.flatMap((a) => a.extraGroups.flatMap((g) => g.options.map((o) => [o.id, { name: o.name, points: o.points, pointsGiver: o.pointsGiver }] as const)))),
     objectLoad,
     objectName,
+    objectIsBody,
     bonus: data.bonus,
   };
 }

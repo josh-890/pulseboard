@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import type { Prisma } from "@/generated/prisma/client";
 import { getContactUsage, type ContactUsage } from "@/lib/services/intensity-contacts-editor-service";
 import { parsePresetPayload, type Opening, type PresetPayload, type Sphere } from "@/lib/intensity-spheres";
 import { parseConditions, type ModifierCondition } from "@/lib/modifier-conditions";
@@ -141,29 +142,30 @@ function asMatrix(raw: unknown): number[][] | null {
   return raw.every((r) => Array.isArray(r) && r.length === 7 && r.every((v) => typeof v === "number")) ? (raw as number[][]) : null;
 }
 
-export async function getSpheresCatalog(): Promise<SpheresCatalog> {
+/** db: a transaction to read a catalogue changed inside it (dry runs, the simulation) */
+export async function getSpheresCatalog(db: Prisma.TransactionClient | typeof prisma = prisma): Promise<SpheresCatalog> {
   const [strands, fillings, presets, boundaries, objects, objectGroups, scaleRow, pictures, sites, actions, siteActions, bonusRow] = await Promise.all([
-    prisma.intensityStrand.findMany({
+    db.intensityStrand.findMany({
       orderBy: { sortOrder: "asc" },
       include: {
         steps: { orderBy: { sortOrder: "asc" }, include: { boundary: { select: { value: true, title: true } } } },
         modifiers: { orderBy: { sortOrder: "asc" }, include: { options: { orderBy: { sortOrder: "asc" } } } },
       },
     }),
-    prisma.intensityFilling.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, name: true, loadPoints: true } }),
-    prisma.intensityPreset.findMany({ orderBy: { sortOrder: "asc" } }),
-    prisma.intensitySphereBoundary.findMany({ orderBy: [{ sphere: "asc" }, { value: "asc" }], select: { id: true, sphere: true, value: true, title: true, description: true } }),
-    prisma.intensityObject.findMany({ orderBy: [{ sortOrder: "asc" }, { name: "asc" }], include: { _count: { select: { acts: true, fills: true } } } }),
-    prisma.intensityObjectGroup.findMany({ orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true, sortOrder: true, parentId: true } }),
-    prisma.setting.findUnique({ where: { key: OBJECT_SCALE_KEY } }),
+    db.intensityFilling.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, name: true, loadPoints: true } }),
+    db.intensityPreset.findMany({ orderBy: { sortOrder: "asc" } }),
+    db.intensitySphereBoundary.findMany({ orderBy: [{ sphere: "asc" }, { value: "asc" }], select: { id: true, sphere: true, value: true, title: true, description: true } }),
+    db.intensityObject.findMany({ orderBy: [{ sortOrder: "asc" }, { name: "asc" }], include: { _count: { select: { acts: true, fills: true } } } }),
+    db.intensityObjectGroup.findMany({ orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true, sortOrder: true, parentId: true } }),
+    db.setting.findUnique({ where: { key: OBJECT_SCALE_KEY } }),
     getObjectTitleExamples(),
-    prisma.intensitySite.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, name: true, owner: true, opening: true, area: true, description: true } }),
-    prisma.intensityAction.findMany({
+    db.intensitySite.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, name: true, owner: true, opening: true, area: true, description: true } }),
+    db.intensityAction.findMany({
       orderBy: { sortOrder: "asc" },
       include: { extraGroups: { orderBy: { sortOrder: "asc" }, include: { options: { orderBy: { sortOrder: "asc" }, select: { id: true, name: true, hint: true, points: true, pointsGiver: true } } } } },
     }),
-    prisma.intensitySiteAction.findMany({ select: { siteId: true, actionId: true, points: true, pointsGiver: true } }),
-    prisma.setting.findUnique({ where: { key: CONNECTION_BONUS_KEY } }),
+    db.intensitySiteAction.findMany({ select: { siteId: true, actionId: true, points: true, pointsGiver: true } }),
+    db.setting.findUnique({ where: { key: CONNECTION_BONUS_KEY } }),
   ]);
   return {
     strands: strands.map((s) => ({

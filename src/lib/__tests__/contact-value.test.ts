@@ -70,7 +70,7 @@ describe("contact value", () => {
   it("a strap-on: she receives the load, the woman with it gives by the giver's points", () => {
     const cs = [c(W2, W1, "anus", "insert", "strapon")];
     expect(v(cs, "w1").points).toBe(1.5);
-    expect(v(cs, "w2").points).toBe(0.5); // anus · insert · giver 0.5, none of the loads
+    expect(v(cs, "w2").points).toBe(0.3); // anus · insert · giver 0.5, half with the strap-on (2026-12-13), none of the loads
   });
 
   it("what she does to a man counts by the giver's points: rimming him +1", () => {
@@ -85,5 +85,17 @@ describe("contact value", () => {
   it("reads the bonus table, falling back to the defaults", () => {
     expect(parseConnectionBonus('{"sameOpeningPartner":3}').sameOpeningPartner).toBe(3);
     expect(parseConnectionBonus("nonsense")).toEqual(DEFAULT_CONNECTION_BONUS);
+  });
+
+  it("with an object between, the doer's site points count half (2026-12-13) — a toy, a strap-on", () => {
+    // anus · insert: for the doer 0.5 here — by hand full, by a strap-on half
+    expect(v([c(W1, W2, "anus", "insert")]).points).toBe(0.5);
+    const strap = v([c(W1, W2, "anus", "insert", "strapon")]);
+    expect(strap.points).toBe(0.3); // 0.25, rounded to tenths
+    expect(strap.parts.some((p) => p.endsWith("(with an object: half)"))).toBe(true);
+    expect(v([c(W1, M1, "hisanus", "lick")]).points).toBe(1); // no object: full
+    // a body part (fingers, a fist) is no object between: full
+    const body = contactValue([c(W1, W2, "anus", "insert", "fingers")], "w1", { ...cat, objectIsBody: (id) => id === "fingers" });
+    expect(body.points).toBe(0.5);
   });
 });

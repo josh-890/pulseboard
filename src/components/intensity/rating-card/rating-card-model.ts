@@ -1,7 +1,7 @@
 // The rating card's state (ADR-0036 round 6, S3) — pure, no React: one pass = one act. Ported from the prototype
 // "Rating Card Prototype": the people chosen decide what is offered, the roles and whose value is whose.
 import { rolesOpen, type Opening, type PhotoActRoleName, type PresetContact, type Sphere } from "@/lib/intensity-spheres";
-import { counterRoleOf, photoActValue, valueContextOf, type ValueContext, type ValueStrand } from "@/lib/photo-act-value";
+import { abuseFrameValue, counterRoleOf, photoActValue, valueContextOf, type ValueContext, type ValueStrand } from "@/lib/photo-act-value";
 import type { SpheresCatalog, SpheresPreset, SpheresStep, SpheresStrand } from "@/lib/services/intensity-spheres-catalog-service";
 import type { PhotoActContactInput, PhotoActInput } from "@/lib/services/photo-act-service";
 import { contactCatalogOf, type ContactLike } from "@/lib/contact-value";
@@ -404,6 +404,7 @@ export function cardValueContext(cat: SpheresCatalog, cap: number): ValueContext
         return { points: l.points, label: `${o.name} (${describeLoad(o, opening, l, cat.objectScale)})` };
       },
       (id) => objects.get(id)?.name ?? "object",
+      (id) => objects.get(id)?.kind === "BODY",
     ),
   };
 }
@@ -414,7 +415,7 @@ export function previewValues(cat: SpheresCatalog, s: CardState, ctx: PreviewCon
   return s.women.map((c) => {
     const role = sideOf(cat, s, c);
     const others = s.women.filter((o) => o !== c).map((o) => sideOf(cat, s, o));
-    const abuseValue = abuse ? (role === "SELF" ? abuse.valueSelf : abuse.valueReceives) : null;
+    const abuseValue = abuse ? abuseFrameValue(abuse, role) : null;
     const v = photoActValue(valueStrand(strand), {
       stepId: strand.kind === "OPENINGS" ? null : s.stepId, men: s.men, optionIds: s.options, fills: s.fills, objectId: s.objectId ?? null,
       contacts: (s.contacts ?? []).map(contactLike), inTurn: s.inTurn ?? null,

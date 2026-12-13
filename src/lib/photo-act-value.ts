@@ -74,6 +74,8 @@ export type ValueAct = {
   exposure: number | null;
   details: number | null;
   /** The Abuse frame: its step's value for her role (receives, or herself when self-inflicted) */
+  /** The frame for this person: SELF its self value, GIVES its gives value (the one who does it), else receives —
+   * see abuseFrameValue (2026-12-13) */
   abuse: { value: number; dehumanising: boolean; /** the frame step's anal premium */ anusPoints?: number | null; /** added on top of the act (2026-12-10) */ surcharge?: number } | null;
   mouthDeep: boolean;
   /** The sentences — who · action · where · with what (strands with usesContacts) */
@@ -256,7 +258,7 @@ export function photoActValue(
 
   let value = Math.max(0, Math.min(ctx.cap, lv));
   if (act.abuse) {
-    const anal = act.abuse.anusPoints && who.contributionId && touchesHerAnus(act, who.contributionId, ctx) ? act.abuse.anusPoints : 0;
+    const anal = act.abuse.anusPoints && who.role !== "GIVES" && who.contributionId && touchesHerAnus(act, who.contributionId, ctx) ? act.abuse.anusPoints : 0;
     const av = Math.min(ctx.cap, act.abuse.value + (act.abuse.dehumanising ? 0.5 : 0) + anal);
     parts.push(`abuse frame ${fmt(av)}${anal ? ` (anus ${sgn(anal)})` : ""}`);
     // the frame as a surcharge (2026-12-10): it lifts the act to its level AND adds on top of the act — the higher counts
@@ -267,6 +269,14 @@ export function photoActValue(
   }
   // catalogue values go in tenths (2026-12-07): round off what adding them leaves (0.1 + 0.2)
   return { value: Math.round(value * 10) / 10, parts, valid };
+}
+
+/** The abuse frame a person is lifted to (2026-12-13): the one who does it (GIVES) to the frame step's gives value —
+ * the perpetrator carries less than the one it is done to; without one, the receive value as before */
+export function abuseFrameValue(step: { valueSelf: number | null; valueReceives: number | null; valueGives: number | null }, role: PhotoActRoleName): number | null {
+  if (role === "SELF") return step.valueSelf;
+  if (role === "GIVES") return step.valueGives ?? step.valueReceives;
+  return step.valueReceives;
 }
 
 /** Her counter role on an act: the men (her counterpart) and the women whose role differs from hers */
