@@ -27,7 +27,7 @@ describe("translating old acts into sentences", () => {
 
   it("Openings: a facefuck — a man in her mouth with the throat", () => {
     const t = translateAct(act({ women: [{ ref: "W1", role: "RECEIVES" }], men: ["M1"], options: [["Region", "Mouth"], ["Throat", "Throat"]] }), allowed);
-    expect(t.contacts).toEqual([{ actor: "M1", target: "W1", site: "Mouth", action: "insert", with: "Penis", extras: ["Depth · mouth:throat, he leads"] }]);
+    expect(t.contacts).toEqual([{ actor: "M1", target: "W1", site: "Mouth", action: "insert", with: "Penis", extras: ["Depth · mouth:deep", "Lead · mouth:he leads"] }]);
   });
 
   it("Penetration: fills by man, strap-on and object; condom and rough once; in turn", () => {

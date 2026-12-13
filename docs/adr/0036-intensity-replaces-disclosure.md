@@ -646,6 +646,11 @@ where the difference is certain to see; where it flows, it is a step or a modifi
      **Facefuck** = Use · Openings · Penetrating · Mouth + **Throat** +2 (he leads deep and sets the pace) = 7, with a
      preset. Overdone with visible effects it takes the Abuse frame: heavy saliva, gagging, tears → Rough 8;
      vomiting → Marks 8.5.
+     *Amended 2026-12-13:* depth and lead are two extras at the mouth. **Depth · mouth** normal 0 · deep (into the
+     throat) +1, whoever leads; **Lead · mouth** (with a penis) she leads 0 · **he leads +1**. Facefuck is the lead
+     (he penetrates her mouth and sets the pace), not the depth: O1 receives 5.5 + man 0.3 + he leads 1 = 6.8; with
+     the throat 7.8. O1 receives became 5.5 (being entered by another person crosses the step to the counterpart, as
+     St4 does) and O1 self 4 (inside is half a step above Pleasuring alone, 3.7).
    - **Experimenting is an attitude**, not an act: a modifier +1 on Openings and On the body (curious, playful trying
      out, up to "does it still fit?"; several things at once may be part of it), plus a preset.
    - Migration by rule:

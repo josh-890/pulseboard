@@ -66,7 +66,7 @@ export function translateAct(a: OldAct, allowed: Allowed, loadOf: LoadOf = () =>
           const what = a.object && r === home ? a.object : r === "Mouth" && actor.startsWith("M") ? "Penis" : "1 finger";
           const extras: string[] = [];
           if (r !== "Mouth") for (const d of opt("Depth")) extras.push(`Depth:${d}`);
-          if (r === "Mouth" && opt("Throat").length) extras.push("Depth · mouth:throat, he leads");
+          if (r === "Mouth" && opt("Throat").length) extras.push("Depth · mouth:deep", "Lead · mouth:he leads");
           push({ actor, target: w.ref, site: r, action: "insert", with: what, extras });
           if (opt("Several objects").length) push({ actor, target: w.ref, site: r, action: "insert", with: what, extras: [] });
         }
