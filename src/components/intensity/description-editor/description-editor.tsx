@@ -11,7 +11,7 @@ import { DescriptionPill } from "./description-pill";
 import { DescriptionSentenceRow } from "./description-sentence-row";
 import { DescriptionNewSentence } from "./description-new-sentence";
 import { DescriptionAroused } from "./description-aroused";
-import { emptyDraft, personDraft, personLabel, portsOf, withPerson } from "./description-model";
+import { emptyDraft, personDraft, personTone, personLabel, portsOf, withPerson } from "./description-model";
 
 export type DescriptionEditorProps = {
   mediaItemId: string;
@@ -124,7 +124,9 @@ export function DescriptionEditor({ mediaItemId, onSaved }: DescriptionEditorPro
               const inheritedMood = data.inherited.moods[ref.w];
               return (
                 <li key={ref.w} className="flex flex-wrap items-center gap-1" data-testid={`description-person-${ref.w}`}>
-                  <span className="mr-1 truncate text-[12px] font-medium text-white">{p.label}</span>
+                  <span className="mr-1 inline-flex min-w-0 items-center gap-1.5 truncate text-[12px] font-medium text-white">
+                    <span aria-hidden="true" className={cn("h-2.5 w-2.5 shrink-0 rounded-full", personTone(data, p.ref).dot)} />{p.label}
+                  </span>
                   <DescriptionAroused aroused={pd.aroused} visibleSigns={pd.visibleSigns} who={p.label}
                     onChange={(aroused, visibleSigns) => setDraft(withPerson(draft, { ...pd, aroused, visibleSigns: aroused && visibleSigns }))} />
                   <DescriptionPill label={`Mood of ${p.label}`} options={data.moods.map((m) => ({ id: m.id, label: m.name }))} value={pd.moodId} clearable

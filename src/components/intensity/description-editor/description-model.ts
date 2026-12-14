@@ -9,6 +9,37 @@ export const isW = (r: Ref | null): r is { w: string } => !!r && "w" in r;
 export const isM = (r: Ref | null): r is { m: number } => !!r && "m" in r;
 export const sameRef = (a: Ref | null, b: Ref | null) => (isW(a) && isW(b) && a.w === b.w) || (isM(a) && isM(b) && a.m === b.m) || (!!a && !!b && "someone" in a && "someone" in b);
 
+/** A person's colour (layout L4, 2026-12-15 — identity by colour, as Kumu / ComfyUI): the same in every sentence and in
+ * the People zone. Full class strings so Tailwind keeps them. */
+const PERSON_TONES = [
+  { head: "bg-sky-500/30 border-sky-400/60", dot: "bg-sky-400" },
+  { head: "bg-teal-500/30 border-teal-400/60", dot: "bg-teal-400" },
+  { head: "bg-fuchsia-500/30 border-fuchsia-400/60", dot: "bg-fuchsia-400" },
+  { head: "bg-lime-500/25 border-lime-400/60", dot: "bg-lime-400" },
+  { head: "bg-amber-500/30 border-amber-400/60", dot: "bg-amber-400" },
+  { head: "bg-orange-500/30 border-orange-400/60", dot: "bg-orange-400" },
+  { head: "bg-rose-500/30 border-rose-400/60", dot: "bg-rose-400" },
+] as const;
+const NOBODY = { head: "bg-white/10 border-white/20", dot: "bg-white/40" };
+export function personTone(data: EditorData, r: Ref | null) {
+  if (!r || "someone" in r) return NOBODY;
+  const i = data.people.findIndex((p) => sameRef(p.ref, r));
+  if (i < 0) return NOBODY;
+  // women from the start of the palette, men from its end — a man never takes a woman's colour in a small session
+  const p = data.people[i]!;
+  const k = p.kind === "woman" ? data.people.filter((x) => x.kind === "woman").indexOf(p) : PERSON_TONES.length - 1 - data.people.filter((x) => x.kind === "man").indexOf(p);
+  return PERSON_TONES[((k % PERSON_TONES.length) + PERSON_TONES.length) % PERSON_TONES.length]!;
+}
+
+/** The second line of a person's header: a woman's family name and ICG-ID, a man's note */
+export function personSub(data: EditorData, r: Ref | null): string | null {
+  if (!r || "someone" in r) return null;
+  const p = data.people.find((x) => sameRef(x.ref, r));
+  if (!p) return null;
+  const rest = p.label.split(" ").slice(1).join(" ");
+  return rest || null;
+}
+
 /** `Name (ICG-ID)`, `M1 the blond one`, `someone`, `—` */
 export function personLabel(data: EditorData, r: Ref | null, short = false): string {
   if (!r) return "—";

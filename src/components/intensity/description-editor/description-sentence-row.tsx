@@ -6,7 +6,9 @@ import type { EditorData, SentenceDraft } from "@/lib/services/description-edito
 import { cn } from "@/lib/utils";
 import { DescriptionAddMenu, type DescriptionAddItem } from "./description-add-menu";
 import { DescriptionPill } from "./description-pill";
-import { FLUID_RESULTS, depthLabel, actionsFor, extrasFor, gradesFor, meansPortsOf, personLabel, portName, portsOf, sentenceTitle, targetsFor } from "./description-model";
+import {
+  FLUID_RESULTS, depthLabel, actionsFor, extrasFor, gradesFor, meansPortsOf, personLabel, personSub, personTone, portName, portsOf, sentenceTitle, targetsFor,
+} from "./description-model";
 
 export type DescriptionSentenceRowProps = {
   data: EditorData;
@@ -17,11 +19,19 @@ export type DescriptionSentenceRowProps = {
 
 const LEADS: Record<string, string> = { SOURCE: "from leads", TARGET: "to leads", BOTH: "both lead" };
 
-/** One end of the arrow: a person and a port, its details below, its "+" */
-function End({ side, children }: { side: "from" | "to"; children: ReactNode }) {
+/** One end of the arrow (layout L4 — a node box): the person's header in their colour (description below, muted), the
+ * port band with the socket at the inner edge, the body with the end's details (a thin "+" line when empty) */
+function End({ side, tone, head, sub, socket, body }: { side: "from" | "to"; tone: { head: string }; head: ReactNode; sub: string | null; socket: ReactNode; body: ReactNode }) {
   return (
-    <div className={cn("min-w-0 space-y-1 rounded-md border p-1.5", side === "from" ? "border-sky-400/25 bg-sky-400/[0.06]" : "border-violet-400/25 bg-violet-400/[0.06]")}>
-      {children}
+    <div className="min-w-0 overflow-hidden rounded-md border border-white/15 bg-black/20">
+      <div className={cn("h-[34px] border-b px-1.5 py-0.5", tone.head)}>
+        <div className="truncate leading-4">{head}</div>
+        <div className="truncate text-[10px] leading-3 text-white/60">{sub ?? " "}</div>
+      </div>
+      <div className={cn("flex h-8 items-center border-b border-white/10 bg-violet-400/[0.08] px-1", side === "from" ? "justify-end" : "justify-start")}>
+        {socket}
+      </div>
+      <div className="flex min-h-6 flex-wrap items-center gap-1 px-1.5 py-1">{body}</div>
     </div>
   );
 }
@@ -98,65 +108,78 @@ export function DescriptionSentenceRow({ data, sentence: s, onChange, onRemove }
         </button>
       </div>
 
-      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-1.5">
-        <End side="from">
-          <DescriptionPill tone="person" label="Who" options={[...people, { id: JSON.stringify({ someone: true }), label: "someone (not in the picture)" }]}
-            value={JSON.stringify(s.from)} clearable onChange={(id) => set({ from: parse(id), fromSiteId: null, size: null })} title={personLabel(data, s.from)}>
-            {s.from ? personLabel(data, s.from, true) : "— (sits)"}
-          </DescriptionPill>
-          {fromPort && (
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start">
+        <End side="from" tone={personTone(data, s.from)}
+          head={
+            <DescriptionPill tone="person" label="Who" options={[...people, { id: JSON.stringify({ someone: true }), label: "someone (not in the picture)" }]}
+              value={JSON.stringify(s.from)} clearable onChange={(id) => set({ from: parse(id), fromSiteId: null, size: null })} title={personLabel(data, s.from)} className="border-transparent bg-transparent px-0 text-[13px] font-semibold">
+              {s.from ? personLabel(data, s.from, true) : (data.objects.find((o) => o.id === s.objectId)?.name ?? "— sits")}
+            </DescriptionPill>
+          }
+          sub={personSub(data, s.from)}
+          socket={fromPort ? (
             <DescriptionPill tone="port" label="With" options={meansPortsOf(data, s.from).map((p) => ({ id: p.id, label: p.name, group: p.area }))} value={s.fromSiteId} clearable
               onChange={(id) => set({ fromSiteId: id, size: null })}>
               {fromPort.name}
             </DescriptionPill>
-          )}
-          <div className="flex flex-wrap items-center gap-1">
+          ) : null}
+          body={<>
             {s.size && means && <DescriptionPill label="Size" options={means.sizes.map((x) => ({ id: x, label: x }))} value={s.size} clearable onChange={(size) => set({ size })}>{s.size}</DescriptionPill>}
-            {s.objectId && (
+            {s.objectId && s.from && (
               <DescriptionPill label="Object" options={objects.map((o) => ({ id: o.id, label: o.name, group: o.kind }))} value={s.objectId} clearable onChange={(objectId) => set({ objectId })}>
                 {data.objects.find((o) => o.id === s.objectId)?.name}
               </DescriptionPill>
             )}
             <DescriptionAddMenu items={meansAdd} label="Add to the means: port, size, object" />
-          </div>
-        </End>
+          </>}
+        />
 
-        <div className="flex min-w-[64px] flex-col items-center gap-0.5 pt-1">
-          <DescriptionPill tone="verb" label="Does" options={actionsFor(data, s.fromSiteId).map((a) => ({ id: a.id, label: a.name, group: a.family ?? "no family" }))} value={s.actionId}
-            onChange={(id) => id && set({ actionId: id, gradeStepId: null, extraOptionIds: [], manners: [] })}>
-            {action?.name ?? "?"}
-          </DescriptionPill>
-          <span aria-hidden="true" className="font-mono text-[12px] leading-none text-white/50">
-            {s.leads === "SOURCE" || s.leads === "BOTH" ? "●" : "─"}──{s.leads === "TARGET" || s.leads === "BOTH" ? "◀▶" : "─▶"}
-          </span>
-          {s.leads && (
-            <DescriptionPill label="Who leads" options={Object.entries(LEADS).map(([id, label]) => ({ id, label }))} value={s.leads} clearable onChange={(v) => set({ leads: v as SentenceDraft["leads"] })}>
-              ● {s.leads === "SOURCE" ? personLabel(data, s.from, true) : s.leads === "TARGET" ? personLabel(data, s.to, true) : "both"}
+        <div className="flex min-w-[76px] flex-col items-stretch pt-[39px]" aria-label="The action">
+          <div className="flex items-center">
+            <span aria-hidden="true" className={cn("h-px flex-1", s.leads === "SOURCE" || s.leads === "BOTH" ? "bg-white" : "bg-white/40")} />
+            {(s.leads === "SOURCE" || s.leads === "BOTH") && <span aria-hidden="true" className="-ml-1 h-1.5 w-1.5 rounded-full bg-white" />}
+            <DescriptionPill tone="verb" label="Does" options={actionsFor(data, s.fromSiteId).map((a) => ({ id: a.id, label: a.name, group: a.family ?? "no family" }))} value={s.actionId}
+              onChange={(id) => id && set({ actionId: id, gradeStepId: null, extraOptionIds: [], manners: [] })} className="mx-0.5 shrink-0">
+              {action?.name ?? "?"}
             </DescriptionPill>
-          )}
-          {s.manners.map((m) => (
-            <button key={m} type="button" onClick={() => set({ manners: s.manners.filter((x) => x !== m) })} title="Click to remove"
-              className="rounded-full border border-white/20 bg-white/10 px-1.5 text-[11px] text-white/80 hover:border-white/50">{m}</button>
-          ))}
-          <DescriptionAddMenu items={howAdd} label="Add to the action: who leads, ways" />
+            <span aria-hidden="true" className="h-px flex-1 bg-white/40" />
+            <span aria-hidden="true" className={cn("-ml-px text-[10px] leading-none", s.leads === "TARGET" || s.leads === "BOTH" ? "text-white" : "text-white/50")}>▶</span>
+          </div>
+          <div className="mt-1 flex flex-wrap justify-center gap-0.5">
+            {s.leads && (
+              <DescriptionPill label="Who leads" options={Object.entries(LEADS).map(([id, label]) => ({ id, label }))} value={s.leads} clearable onChange={(v) => set({ leads: v as SentenceDraft["leads"] })}>
+                ● {s.leads === "SOURCE" ? personLabel(data, s.from, true) : s.leads === "TARGET" ? personLabel(data, s.to, true) : "both"}
+              </DescriptionPill>
+            )}
+            {s.manners.map((m) => (
+              <button key={m} type="button" onClick={() => set({ manners: s.manners.filter((x) => x !== m) })} title="Click to remove"
+                className="rounded-full border border-white/20 bg-white/10 px-1.5 text-[11px] text-white/80 hover:border-white/50">{m}</button>
+            ))}
+            <DescriptionAddMenu items={howAdd} label="Add to the action: who leads, ways" />
+          </div>
         </div>
 
-        <End side="to">
-          <DescriptionPill tone="person" label="To whom" options={people} value={JSON.stringify(s.to)} onChange={(id) => { const to = parse(id); if (to) set({ to }); }} title={personLabel(data, s.to)}>
-            {personLabel(data, s.to, true)}
-          </DescriptionPill>
-          <DescriptionPill tone="port" label="Where" options={(targets.length ? targets : portsOf(data, s.to)).map((p) => ({ id: p.id, label: p.name, group: p.area }))} value={s.toSiteId}
-            onChange={(id) => id && set({ toSiteId: id, depth: null, extraOptionIds: s.extraOptionIds.filter((x) => !portExtras.some((g) => g.options.some((o) => o.id === x))) })}>
-            {portName(data, s.toSiteId)}
-          </DescriptionPill>
-          <div className="flex flex-wrap items-center gap-1">
+        <End side="to" tone={personTone(data, s.to)}
+          head={
+            <DescriptionPill tone="person" label="To whom" options={people} value={JSON.stringify(s.to)} onChange={(id) => { const to = parse(id); if (to) set({ to }); }} title={personLabel(data, s.to)}
+              className="border-transparent bg-transparent px-0 text-[13px] font-semibold">
+              {personLabel(data, s.to, true)}
+            </DescriptionPill>
+          }
+          sub={personSub(data, s.to)}
+          socket={
+            <DescriptionPill tone="port" label="Where" options={(targets.length ? targets : portsOf(data, s.to)).map((p) => ({ id: p.id, label: p.name, group: p.area }))} value={s.toSiteId}
+              onChange={(id) => id && set({ toSiteId: id, depth: null, extraOptionIds: s.extraOptionIds.filter((x) => !portExtras.some((g) => g.options.some((o) => o.id === x))) })}>
+              {portName(data, s.toSiteId)}
+            </DescriptionPill>
+          }
+          body={<>
             {s.depth && toPort && <DescriptionPill label="Depth" options={toPort.depthReach.map((x) => ({ id: x, label: depthLabel(toPort, x) }))} value={s.depth} clearable onChange={(depth) => set({ depth })}>{depthLabel(toPort, s.depth)}</DescriptionPill>}
             {portExtras.map(extraChip)}
             <DescriptionAddMenu items={receiveAdd} label="Add to the receiving end: depth, port extras" />
-          </div>
-        </End>
+          </>}
+        />
       </div>
-
       {(below.length > 0 || restAdd.length > 0) && (
         <div className="flex flex-wrap items-center gap-1 px-0.5">
           {below}
