@@ -404,6 +404,12 @@ export async function mergeSetRecords(
     await cascadeDeleteSet(tx, absorbedId)
   }, { timeout: 30_000 })
 
+  // the moved photo acts' values (session merge step 2b): relations and men may differ in the surviving session
+  if (sessionsMerged && survivingSession) {
+    const { recomputeSphereValues } = await import("@/lib/services/photo-act-value-service")
+    await recomputeSphereValues([survivingSession.sessionId])
+  }
+
   return {
     survivingId,
     absorbedId,

@@ -467,6 +467,8 @@ export async function mergeSessionsInTx(tx: TxClient, survivingId: string, absor
   const absorbedContributions = await tx.sessionContribution.findMany({
     where: { sessionId: absorbedId },
   });
+  /** absorbed contribution → the surviving one it was merged into (not re-pointed) */
+  const mergedInto = new Map<string, string>();
   for (const c of absorbedContributions) {
     const existing = await tx.sessionContribution.findUnique({
       where: {
@@ -478,6 +480,7 @@ export async function mergeSessionsInTx(tx: TxClient, survivingId: string, absor
       },
     });
     if (existing) {
+      mergedInto.set(c.id, existing.id);
       // Intensity (ADR-0036): acts and extras the surviving one lacks come over
       await mergeContributionIntensityInTx(tx, c.id, existing.id);
       // Keep higher confidence from absorbed contribution
@@ -500,6 +503,12 @@ export async function mergeSessionsInTx(tx: TxClient, survivingId: string, absor
       await tx.sessionContribution.update({ where: { id: c.id }, data: { sessionId: survivingId } });
     }
   }
+
+  // 2b. The spheres model (ADR-0036 round 6) hangs its photo acts and men on camera on the SESSION: they would go
+  // with the absorbed session's delete (2026-12-14 fix). The acts move; the people in them follow their
+  // contribution; a man at a position the surviving session lacks comes over, one at a position it has is the
+  // same man (a merge joins one shoot) — his note and relation only fill gaps.
+  await moveSphereDataInTx(tx, survivingId, absorbedId, mergedInto);
 
   // 3. Reassign SetSession rows: absorbed → surviving
   const absorbedSetLinks = await tx.setSession.findMany({
@@ -580,8 +589,35 @@ export async function mergeSessionsInTx(tx: TxClient, survivingId: string, absor
   return { affectedSetIds };
 }
 
+/** Step 2b of a session merge: the absorbed session's photo acts and men on camera move to the surviving one */
+export async function moveSphereDataInTx(tx: TxClient, survivingId: string, absorbedId: string, mergedInto: Map<string, string>) {
+  for (const [fromId, toId] of mergedInto) {
+    // a composite key — options follow by ON UPDATE CASCADE
+    await tx.$executeRaw`UPDATE "PhotoActParticipant" SET "contributionId" = ${toId} WHERE "contributionId" = ${fromId}`;
+    await tx.photoActFill.updateMany({ where: { contributionId: fromId }, data: { contributionId: toId } });
+    await tx.photoActContact.updateMany({ where: { actorContributionId: fromId }, data: { actorContributionId: toId } });
+    await tx.photoActContact.updateMany({ where: { targetContributionId: fromId }, data: { targetContributionId: toId } });
+  }
+  await tx.photoAct.updateMany({ where: { sessionId: absorbedId }, data: { sessionId: survivingId } });
+  const [here, there] = await Promise.all([
+    tx.sessionMan.findMany({ where: { sessionId: survivingId } }),
+    tx.sessionMan.findMany({ where: { sessionId: absorbedId } }),
+  ]);
+  for (const m of there) {
+    const same = here.find((h) => h.position === m.position);
+    if (!same) await tx.sessionMan.update({ where: { id: m.id }, data: { sessionId: survivingId } });
+    else if ((!same.note && m.note) || (!same.relationExtraId && m.relationExtraId)) {
+      await tx.sessionMan.update({ where: { id: same.id }, data: { note: same.note ?? m.note, relationExtraId: same.relationExtraId ?? m.relationExtraId } });
+    }
+  }
+}
+
 export async function mergeSessionsRecord(survivingId: string, absorbedId: string) {
-  return prisma.$transaction((tx) => mergeSessionsInTx(tx, survivingId, absorbedId));
+  const out = await prisma.$transaction((tx) => mergeSessionsInTx(tx, survivingId, absorbedId));
+  // the moved acts' values: relations and men may differ in the surviving session
+  const { recomputeSphereValues } = await import("@/lib/services/photo-act-value-service");
+  await recomputeSphereValues([survivingId]);
+  return out;
 }
 
 export async function linkSessionToSet(
