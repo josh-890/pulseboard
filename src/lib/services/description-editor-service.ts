@@ -44,6 +44,8 @@ export type EditorPerson = { ref: { w: string } | { m: number }; label: string; 
 export type EditorPort = {
   id: string; name: string; owner: "WOMAN" | "MAN" | "BOTH"; area: string; closeness: "NONE" | "INTIMATE" | "GENITAL";
   depthReach: string[]; fluids: string[];
+  /** the points of each depth grade and what "maxed out" means here */
+  depthPoints: number[]; depthAnchor: string | null;
   /** the actions it takes (receiving) */
   takes: string[];
   /** the actions it does as a means, with the sizes */
@@ -125,7 +127,7 @@ export async function getEditorData(mediaItemId: string): Promise<EditorData> {
       ...men.map((m): EditorPerson => ({ ref: { m: m.position }, label: `M${m.position}${m.note ? ` ${m.note}` : ""}`, kind: "man" })),
     ],
     ports: sites.map((s) => ({
-      id: s.id, name: s.name, owner: s.owner, area: s.area, closeness: s.closeness, depthReach: s.depthReach, fluids: s.fluids,
+      id: s.id, name: s.name, owner: s.owner, area: s.area, closeness: s.closeness, depthReach: s.depthReach, fluids: s.fluids, depthPoints: s.depthPoints, depthAnchor: s.depthAnchor,
       takes: s.actions.map((a) => a.actionId), means: s.means,
     })),
     actions: actions.map((a) => ({

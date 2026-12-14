@@ -64,6 +64,8 @@ export type FileContacts = {
     closeness?: "NONE" | "INTIMATE" | "GENITAL"; depthReach?: string[]; fluids?: string[];
     /** S2c — absent in older files: left as it is */
     focusPoints?: number | null;
+    /** Depth grades (2026-12-15) — absent in older files: left as they are */
+    depthPoints?: number[]; depthAnchor?: string | null;
   }[];
   /** Action families (S1) — absent in older files: left as they are */
   families?: { name: string; description: string | null; rule: "SHOW" | "CONTACT" | "INSERT" | "MANIPULATE" | "FLUID" | "AUDIENCE" | "NONE" }[];
@@ -316,6 +318,8 @@ function readContacts(raw: unknown): FileContacts {
       ...(x.depthReach !== undefined && { depthReach: arr(x, "depthReach", w).filter((v): v is string => typeof v === "string") }),
       ...(x.fluids !== undefined && { fluids: arr(x, "fluids", w).filter((v): v is string => typeof v === "string") }),
       ...(x.focusPoints !== undefined && { focusPoints: optNum(x, "focusPoints", w) }),
+      ...(x.depthPoints !== undefined && { depthPoints: arr(x, "depthPoints", w).map((v) => (typeof v === "number" ? v : fail(w, "depthPoints must be numbers"))) }),
+      ...(x.depthAnchor !== undefined && { depthAnchor: optStr(x, "depthAnchor") }),
     };
   });
   unique(sites.map((s) => s.name), "Contacts", "the site");

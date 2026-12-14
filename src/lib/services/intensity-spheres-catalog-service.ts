@@ -116,6 +116,8 @@ export type ContactSite = {
   id: string; name: string; owner: "WOMAN" | "MAN" | "BOTH"; opening: Opening | null; area: string; description: string | null;
   /** The scene-description port (S1, 2026-12-14) */
   closeness: "NONE" | "INTIMATE" | "GENITAL"; depthReach: string[]; fluids: string[];
+  /** The points of each depth grade (order of depthReach) and what "maxed out" means here (2026-12-15) */
+  depthPoints: number[]; depthAnchor: string | null;
   /** Its value as the photo's focus (S2c); null = "?" */
   focusPoints: number | null;
 };
@@ -178,7 +180,7 @@ export async function getSpheresCatalog(db: Prisma.TransactionClient | typeof pr
     db.intensityObjectGroup.findMany({ orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true, sortOrder: true, parentId: true } }),
     db.setting.findUnique({ where: { key: OBJECT_SCALE_KEY } }),
     getObjectTitleExamples(),
-    db.intensitySite.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, name: true, owner: true, opening: true, area: true, description: true, closeness: true, depthReach: true, fluids: true, focusPoints: true } }),
+    db.intensitySite.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, name: true, owner: true, opening: true, area: true, description: true, closeness: true, depthReach: true, fluids: true, focusPoints: true, depthPoints: true, depthAnchor: true } }),
     db.intensityAction.findMany({
       orderBy: { sortOrder: "asc" },
       include: { extraGroups: { orderBy: { sortOrder: "asc" }, include: { options: { orderBy: { sortOrder: "asc" }, select: { id: true, name: true, hint: true, points: true, pointsGiver: true } } } } },

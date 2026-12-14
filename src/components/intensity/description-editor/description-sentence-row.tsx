@@ -6,7 +6,7 @@ import type { EditorData, SentenceDraft } from "@/lib/services/description-edito
 import { cn } from "@/lib/utils";
 import { DescriptionAddMenu, type DescriptionAddItem } from "./description-add-menu";
 import { DescriptionPill } from "./description-pill";
-import { FLUID_RESULTS, actionsFor, extrasFor, gradesFor, meansPortsOf, personLabel, portName, portsOf, sentenceTitle, targetsFor } from "./description-model";
+import { FLUID_RESULTS, depthLabel, actionsFor, extrasFor, gradesFor, meansPortsOf, personLabel, portName, portsOf, sentenceTitle, targetsFor } from "./description-model";
 
 export type DescriptionSentenceRowProps = {
   data: EditorData;
@@ -68,7 +68,7 @@ export function DescriptionSentenceRow({ data, sentence: s, onChange, onRemove }
     ...(action?.manners ?? []).filter((m) => !s.manners.includes(m)).map((m) => ({ group: "ways", label: m, onPick: () => set({ manners: [...s.manners, m] }) })),
   ];
   const receiveAdd: DescriptionAddItem[] = [
-    ...(toPort && !s.depth ? toPort.depthReach.map((x) => ({ group: "depth", label: x, onPick: () => set({ depth: x }) })) : []),
+    ...(toPort && !s.depth ? toPort.depthReach.map((x) => ({ group: "depth", label: depthLabel(toPort, x), onPick: () => set({ depth: x }) })) : []),
     ...extraItems(portExtras),
   ];
   const restAdd: DescriptionAddItem[] = [
@@ -150,7 +150,7 @@ export function DescriptionSentenceRow({ data, sentence: s, onChange, onRemove }
             {portName(data, s.toSiteId)}
           </DescriptionPill>
           <div className="flex flex-wrap items-center gap-1">
-            {s.depth && toPort && <DescriptionPill label="Depth" options={toPort.depthReach.map((x) => ({ id: x, label: x }))} value={s.depth} clearable onChange={(depth) => set({ depth })}>{s.depth}</DescriptionPill>}
+            {s.depth && toPort && <DescriptionPill label="Depth" options={toPort.depthReach.map((x) => ({ id: x, label: depthLabel(toPort, x) }))} value={s.depth} clearable onChange={(depth) => set({ depth })}>{depthLabel(toPort, s.depth)}</DescriptionPill>}
             {portExtras.map(extraChip)}
             <DescriptionAddMenu items={receiveAdd} label="Add to the receiving end: depth, port extras" />
           </div>

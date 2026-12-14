@@ -2483,6 +2483,10 @@ model IntensitySite {
   fluids      String[]              @default([])
   /// Its value as the photo's focus (S2c, 2026-12-14): added to every act whose sentences touch it; null = "?" (open, counts 0)
   focusPoints Float?
+  /// The points of each depth grade, in the order of depthReach (2026-12-15: barely inside · significant · maxed out)
+  depthPoints Float[]               @default([])
+  /// What "maxed out" means here (throat, cervix, very deep)
+  depthAnchor String?
   description String?
   sortOrder   Int                   @default(0)
   /// What happens to it (receiving), with its points
@@ -2645,6 +2649,8 @@ model PhotoActContact {
   instrument           String?
   /// Chosen extra options (IntensityActionExtraOption ids)
   extraOptionIds       String[]         @default([])
+  /// How deep, a grade of the site's depthReach (2026-12-15) — its points from the site's depthPoints
+  depth                String?
   sortOrder            Int              @default(0)
 
   @@index([photoActId])

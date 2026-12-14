@@ -55,7 +55,16 @@ export function gradesFor(data: EditorData, actionId: string) {
 /** The extras offered on a sentence: the action's groups at this port and grade */
 export function extrasFor(data: EditorData, s: SentenceDraft) {
   const a = data.actions.find((x) => x.id === s.actionId);
-  return (a?.extras ?? []).filter((g) => (!g.siteIds.length || g.siteIds.includes(s.toSiteId)) && (!g.stepIds.length || (!!s.gradeStepId && g.stepIds.includes(s.gradeStepId))));
+  // the Depth extras retire (2026-12-15): depth is the port's grade under the receiving end
+  return (a?.extras ?? []).filter((g) => !/^Depth\b/.test(g.name)).filter((g) => (!g.siteIds.length || g.siteIds.includes(s.toSiteId)) && (!g.stepIds.length || (!!s.gradeStepId && g.stepIds.includes(s.gradeStepId))));
+}
+
+/** A depth grade with what it means here and its points: "maxed out — throat (+1)" */
+export function depthLabel(port: EditorPort, grade: string): string {
+  const i = port.depthReach.indexOf(grade);
+  const pts = port.depthPoints[i] ?? 0;
+  const anchor = i === port.depthReach.length - 1 && port.depthAnchor ? ` — ${port.depthAnchor}` : "";
+  return `${grade}${anchor}${pts ? ` (+${pts})` : ""}`;
 }
 
 export const FLUID_RESULTS = ["lands", "swallowed", "passed on", "spat"];

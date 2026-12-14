@@ -28,6 +28,8 @@ const CLOSENESS = [
   { id: "GENITAL", label: "genital", hint: "A hand plays (On the body), a mouth is Oral" },
 ] as const;
 const csv = (xs: string[]) => xs.join(", ") || null;
+/** The depth grades of every opening port (2026-12-15, the user's idea) */
+const DEPTH_GRADES = ["barely inside", "significant", "maxed out"] as const;
 
 // The sites of the contact model (slice 4, 2026-12-09), by whose they are — the ports of the scene-description model
 // (S1, 2026-12-14). An opening reads the load of what fills it by that opening's table; the area is the body area
@@ -99,11 +101,25 @@ export function SpheresContactSitesTab({ contacts }: SpheresContactSitesTabProps
                     </div>
                     <SpheresTextInput value={s.description} optional placeholder="Description" label={`Description of ${s.name}`} onCommit={(v) => save(() => updateSiteAction(s.id, { description: v }))} className="w-full text-xs" />
                     <div className="grid gap-1 sm:grid-cols-2">
-                      <label className="flex items-center gap-1 text-xs text-muted-foreground" title="How deep something reaches into it, shallow first; empty: not an opening">
+                      <div className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground" title="How deep it goes — three grades for every opening port; the points of each and what 'maxed out' means here">
                         <span className="shrink-0">depth</span>
-                        <SpheresTextInput value={csv(s.depthReach)} optional placeholder="barely inside, deep …" label={`Depth reach of ${s.name}`}
-                          onCommit={(v) => save(() => updateSiteAction(s.id, { depthReach: (v ?? "").split(",") }))} className="w-full" />
-                      </label>
+                        {s.depthReach.length === 0 ? (
+                          <button type="button" className="rounded-md px-1.5 py-0.5 hover:bg-muted/50 hover:text-foreground"
+                            onClick={() => run(() => updateSiteAction(s.id, { depthReach: [...DEPTH_GRADES], depthPoints: [0, 0, 1] }))}>+ depth grades</button>
+                        ) : (
+                          <>
+                            {s.depthReach.map((g, k) => (
+                              <span key={g} className="inline-flex items-center gap-0.5">
+                                <span>{g}</span>
+                                <SpheresValueInput value={s.depthPoints[k] ?? 0} allowNegative label={`${s.name} depth ${g}: points`} className="w-12"
+                                  onCommit={(v) => save(() => updateSiteAction(s.id, { depthPoints: s.depthReach.map((_, j) => (j === k ? (v ?? 0) : (s.depthPoints[j] ?? 0))) }), () => updateSiteAction(s.id, { depthPoints: s.depthPoints }))} />
+                              </span>
+                            ))}
+                            <SpheresTextInput value={s.depthAnchor} optional placeholder="maxed out = …" label={`What maxed out means at ${s.name}`}
+                              onCommit={(v) => save(() => updateSiteAction(s.id, { depthAnchor: v }))} className="w-28" />
+                          </>
+                        )}
+                      </div>
                       <label className="flex items-center gap-1 text-xs text-muted-foreground" title="The fluids that flow out of it">
                         <span className="shrink-0">fluids</span>
                         <SpheresTextInput value={csv(s.fluids)} optional placeholder="cum, urine …" label={`Fluids of ${s.name}`}

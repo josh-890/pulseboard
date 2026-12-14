@@ -87,6 +87,8 @@ export type SitePatch = Partial<{
   closeness: Closeness; depthReach: string[]; fluids: string[];
   /** Its value as the photo's focus (S2c); null = "?" */
   focusPoints: number | null;
+  /** The depth grades' points (order of depthReach) and what "maxed out" means here (2026-12-15) */
+  depthPoints: number[]; depthAnchor: string | null;
 }>;
 
 export async function createSite(input: { name: string; owner: SiteOwner }): Promise<{ id: string }> {
@@ -118,6 +120,8 @@ export async function updateSite(id: string, patch: SitePatch): Promise<EditResu
         ...(patch.depthReach && { depthReach: list(patch.depthReach) }),
         ...(patch.fluids && { fluids: list(patch.fluids) }),
         ...(patch.focusPoints !== undefined && { focusPoints: patch.focusPoints }),
+        ...(patch.depthPoints && { depthPoints: patch.depthPoints }),
+        ...(patch.depthAnchor !== undefined && { depthAnchor: clean(patch.depthAnchor) }),
       },
     });
     if (name && name !== cur.name) await rewritePresets(tx, (c) => (c[2] === cur.name ? [c[0], c[1], name, c[3], c[4], c[5]] : c));

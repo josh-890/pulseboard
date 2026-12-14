@@ -198,7 +198,7 @@ export async function writeDescriptionCacheInTx(tx: Prisma.TransactionClient, de
             // nobody (an object that sits) or someone unseen: a row without an actor — the value reads it as from someone else
             const actor = s.from && "w" in s.from ? { actorContributionId: s.from.w } : s.from && "m" in s.from ? { actorManPosition: s.from.m } : {};
             const target = "w" in s.to ? { targetContributionId: s.to.w } : { targetManPosition: s.to.m };
-            return [{ ...actor, ...target, siteId: s.toSiteId, actionId: s.actionId, objectId: meansObject(cat, s), extraOptionIds: s.extraOptionIds, sortOrder: i }];
+            return [{ ...actor, ...target, siteId: s.toSiteId, actionId: s.actionId, objectId: meansObject(cat, s), extraOptionIds: s.extraOptionIds, depth: s.depth, sortOrder: i }];
           }),
         },
       },

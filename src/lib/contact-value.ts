@@ -14,6 +14,8 @@ export type ContactLike = {
   objectId?: string | null;
   instrument?: string | null;
   extraOptionIds: string[];
+  /** How deep — a grade of the site (2026-12-15) */
+  depth?: string | null;
 };
 
 export type ConnectionBonus = {
@@ -49,7 +51,7 @@ export function parseConnectionBonus(raw: string | null | undefined): Connection
 }
 
 export type ContactCatalog = {
-  sites: Map<string, { name: string; opening: Opening | null }>;
+  sites: Map<string, { name: string; opening: Opening | null; /** depth grade → points (2026-12-15) */ depth?: Map<string, number> }>;
   actions: Map<string, { name: string; fills: boolean }>;
   /** `${siteId}|${actionId}` */
   siteActions: Map<string, { points: number; pointsGiver: number | null }>;
@@ -93,6 +95,9 @@ export function contactValue(contacts: ContactLike[], woman: string, cat: Contac
       const o = cat.extraOptions.get(id);
       if (o && o.points) { score += o.points; bits.push(`${o.name} ${sgn(o.points)}`); }
     }
+    // how deep: the site's points for the grade (2026-12-15)
+    const dp = c.depth ? cat.sites.get(c.siteId)?.depth?.get(c.depth) : undefined;
+    if (dp) { score += dp; bits.push(`${c.depth} ${sgn(dp)}`); }
     const opening = cat.sites.get(c.siteId)?.opening ?? null;
     if (!opts.noLoad && cat.actions.get(c.actionId)?.fills && c.objectId && opening) {
       const l = cat.objectLoad(c.objectId, opening);
@@ -153,13 +158,13 @@ export function contactValue(contacts: ContactLike[], woman: string, cat: Contac
 
 /** The engine's catalogue from the loaded catalogue data and an object-load function */
 export function contactCatalogOf(
-  data: { sites: { id: string; name: string; opening: Opening | null }[]; actions: { id: string; name: string; fills: boolean; extraGroups: { options: { id: string; name: string; points: number; pointsGiver: number | null }[] }[] }[]; siteActions: { siteId: string; actionId: string; points: number; pointsGiver: number | null }[]; bonus: ConnectionBonus },
+  data: { sites: { id: string; name: string; opening: Opening | null; depthReach?: string[]; depthPoints?: number[] }[]; actions: { id: string; name: string; fills: boolean; extraGroups: { options: { id: string; name: string; points: number; pointsGiver: number | null }[] }[] }[]; siteActions: { siteId: string; actionId: string; points: number; pointsGiver: number | null }[]; bonus: ConnectionBonus },
   objectLoad: ContactCatalog["objectLoad"],
   objectName: ContactCatalog["objectName"],
   objectIsBody: ContactCatalog["objectIsBody"] = () => false,
 ): ContactCatalog {
   return {
-    sites: new Map(data.sites.map((x) => [x.id, { name: x.name, opening: x.opening }])),
+    sites: new Map(data.sites.map((x) => [x.id, { name: x.name, opening: x.opening, depth: new Map((x.depthReach ?? []).map((g, i) => [g, x.depthPoints?.[i] ?? 0])) }])),
     actions: new Map(data.actions.map((a) => [a.id, { name: a.name, fills: a.fills }])),
     siteActions: new Map(data.siteActions.map((x) => [`${x.siteId}|${x.actionId}`, { points: x.points, pointsGiver: x.pointsGiver }])),
     extraOptions: new Map(data.actions.flatMap((a) => a.extraGroups.flatMap((g) => g.options.map((o) => [o.id, { name: o.name, points: o.points, pointsGiver: o.pointsGiver }] as const)))),

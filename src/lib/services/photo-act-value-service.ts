@@ -52,7 +52,7 @@ async function loadStrands(db: Db = prisma): Promise<ValueCatalogue> {
     db.intensityFilling.findMany({ select: { id: true, loadPoints: true } }),
     db.intensityObject.findMany({ select: { id: true, name: true, kind: true, diameterCm: true, form: true, texture: true, weird: true } }),
     db.setting.findUnique({ where: { key: OBJECT_SCALE_KEY } }),
-    db.intensitySite.findMany({ select: { id: true, name: true, opening: true } }),
+    db.intensitySite.findMany({ select: { id: true, name: true, opening: true, depthReach: true, depthPoints: true } }),
     db.intensityAction.findMany({ select: { id: true, name: true, fills: true, extraGroups: { select: { options: { select: { id: true, name: true, points: true, pointsGiver: true } } } } } }),
     db.intensitySiteAction.findMany({ select: { siteId: true, actionId: true, points: true, pointsGiver: true } }),
     db.setting.findUnique({ where: { key: CONNECTION_BONUS_KEY } }),
@@ -111,12 +111,12 @@ async function loadStrands(db: Db = prisma): Promise<ValueCatalogue> {
 /** A stored contact as the engine reads it */
 export function contactLikeOf(c: {
   actorContributionId: string | null; actorManPosition: number | null; targetContributionId: string | null; targetManPosition: number | null;
-  siteId: string; actionId: string; objectId: string | null; instrument: string | null; extraOptionIds: string[];
+  siteId: string; actionId: string; objectId: string | null; instrument: string | null; extraOptionIds: string[]; depth?: string | null;
 }) {
   const ref = (w: string | null, m: number | null) => (w ? { woman: w } : { man: m ?? 0 });
   return {
     actor: ref(c.actorContributionId, c.actorManPosition), target: ref(c.targetContributionId, c.targetManPosition),
-    siteId: c.siteId, actionId: c.actionId, objectId: c.objectId, instrument: c.instrument, extraOptionIds: c.extraOptionIds,
+    siteId: c.siteId, actionId: c.actionId, objectId: c.objectId, instrument: c.instrument, extraOptionIds: c.extraOptionIds, depth: c.depth ?? null,
   };
 }
 

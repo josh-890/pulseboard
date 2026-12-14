@@ -40,7 +40,7 @@ type SentenceIn = {
   fromContributionId?: string | null; fromManPosition?: number | null; fromSomeone?: boolean; fromSiteId?: string | null;
   objectId?: string | null; size?: string | null; fluid?: string | null;
   toContributionId?: string | null; toManPosition?: number | null; toSiteId: string; actionId: string;
-  leads?: "SOURCE" | "TARGET" | "BOTH" | null; manners?: string[]; result?: string | null; gradeStepId?: string | null; extraOptionIds?: string[];
+  leads?: "SOURCE" | "TARGET" | "BOTH" | null; depth?: string | null; manners?: string[]; result?: string | null; gradeStepId?: string | null; extraOptionIds?: string[];
 };
 /** Deviations the user accepted one by one (2026-12-14) */
 const ACCEPTED: Record<string, string> = { "Hloe - Anal Pleasure - 069.jpg": "accepted −0.1 (the anus premium at A1)" };
@@ -151,6 +151,10 @@ async function main() {
         };
         const INSTRUMENT_PORT: Record<string, string> = { fingers: "Hand", hand: "Hand", tongue: "Mouth", mouth: "Mouth", lips: "Mouth", foot: "Feet" };
         const FLUID_PORT: Record<string, [string, string | null]> = { K2: ["Trunk", null], K3: ["Face", null], K4: ["Mouth", null], K5: ["Mouth", "swallowed"], F1: ["Trunk", null], F2: ["Face", null], F3: ["Mouth", null], F4: ["Pussy", null], F5: ["Mouth", "swallowed"] };
+        // depth (2026-12-15): the Depth extras retire — their choice becomes the sentence's depth grade
+        const depthGroups = await tx.intensityActionExtraGroup.findMany({ where: { name: { startsWith: "Depth" } }, include: { options: true } });
+        const DEPTH_OF: Record<string, string> = { normal: "significant", deep: "significant", "very deep": "maxed out" };
+        const depthOf = new Map(depthGroups.flatMap((g) => g.options.map((o) => [o.id, g.name === "Depth · mouth" && o.name === "deep" ? "maxed out" : (DEPTH_OF[o.name] ?? "significant")] as const)));
         // fecal: the Substance extra of "lets go" (the modifier "Means · Fecal" retires)
         const substanceFecal = (await tx.intensityActionExtraOption.findFirst({ where: { name: "fecal", group: { name: "Substance", action: { name: "lets go" } } }, select: { id: true } }))?.id ?? null;
         const descriptionIds: { id: string; key: string; name: string; conv: string[]; open: string[]; women: string[]; dropped: string[]; droppedWomen: string[] }[] = [];
@@ -258,6 +262,8 @@ async function main() {
               }
             }
             for (const s of actSentences) {
+              const d = (s.extraOptionIds ?? []).find((id) => depthOf.has(id));
+              if (d) { s.depth = depthOf.get(d)!; s.extraOptionIds = s.extraOptionIds!.filter((id) => !depthOf.has(id)); conv.push(`Depth → ${s.depth}`); }
               const k = JSON.stringify([s.fromContributionId, s.fromManPosition, s.fromSiteId, s.toContributionId, s.toManPosition, s.toSiteId, s.actionId, s.objectId, s.size]);
               const dup = sentences.find((x) => JSON.stringify([x.fromContributionId, x.fromManPosition, x.fromSiteId, x.toContributionId, x.toManPosition, x.toSiteId, x.actionId, x.objectId, x.size]) === k);
               if (dup) { if (s.gradeStepId && !dup.gradeStepId) dup.gradeStepId = s.gradeStepId; dup.extraOptionIds = [...new Set([...(dup.extraOptionIds ?? []), ...(s.extraOptionIds ?? [])])]; continue; }
@@ -293,6 +299,9 @@ async function main() {
           if (new Set(pa.map((a) => `${a.exposure}|${a.details}`)).size > 1) conv.push("acts with different presentations — the Display act's taken");
           descriptionIds.push({ id: d.id, key, name, conv: [...new Set(conv)], open, women, dropped, droppedWomen: [...new Set(droppedWomen)] });
         }
+
+        // the retired Depth extras go (their choices are depths now; old sentences went with their acts)
+        if (depthGroups.length) { await tx.intensityActionExtraGroup.deleteMany({ where: { id: { in: depthGroups.map((g) => g.id) } } }); catalogueNotes.push(`retired ${depthGroups.map((g) => g.name).join(", ")} (→ depth grades)`); }
 
         // ── derive and write the cache, value, compare ──
         const notesOf = new Map<string, string[]>();
