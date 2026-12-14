@@ -195,9 +195,8 @@ export async function writeDescriptionCacheInTx(tx: Prisma.TransactionClient, de
         contacts: {
           create: a.sentences.flatMap((s, i) => {
             if (!("w" in s.to) && !("m" in s.to)) return [];
-            // the contact model needs an actor: an object that sits (nobody) counts as on herself; someone unseen has no row
-            const actor = s.from && "w" in s.from ? { actorContributionId: s.from.w } : s.from && "m" in s.from ? { actorManPosition: s.from.m } : s.from ? null : "w" in s.to ? { actorContributionId: s.to.w } : null;
-            if (!actor) return [];
+            // nobody (an object that sits) or someone unseen: a row without an actor — the value reads it as from someone else
+            const actor = s.from && "w" in s.from ? { actorContributionId: s.from.w } : s.from && "m" in s.from ? { actorManPosition: s.from.m } : {};
             const target = "w" in s.to ? { targetContributionId: s.to.w } : { targetManPosition: s.to.m };
             return [{ ...actor, ...target, siteId: s.toSiteId, actionId: s.actionId, objectId: meansObject(cat, s), extraOptionIds: s.extraOptionIds, sortOrder: i }];
           }),

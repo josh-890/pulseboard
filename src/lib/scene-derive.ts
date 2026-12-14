@@ -318,7 +318,8 @@ export function deriveActs(d: ResolvedDescription, cat: DeriveCatalogue): Derive
       strand, stepCode, roles, men: [...men].sort((a, b) => a - b), sentences,
       arousal: AROUSAL_STRANDS.has(strand) ? women.filter((w) => personOf(w)?.aroused) : [],
       moods, abuse,
-      focus: d.focus && touched.has(`${d.focus.w}|${d.focus.siteId}`) ? d.focus : null,
+      // the focus counts on her acts that touch the port, and on her Show act always — the picture centres on it (2026-12-14)
+      focus: d.focus && (touched.has(`${d.focus.w}|${d.focus.siteId}`) || (strand === STRAND.show && d.focus.w in roles)) ? d.focus : null,
       exposure: d.exposure, details: d.details, publicId: d.publicId,
       notes: [...new Set(notes)],
     });

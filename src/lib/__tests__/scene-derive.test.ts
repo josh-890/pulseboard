@@ -110,6 +110,8 @@ describe("deriving acts from a description", () => {
     });
     expect(a).toMatchObject({ moods: { w1: "experimenting" }, abuse: { w1: "C1" }, focus: { w: "w1", siteId: "Anus" }, exposure: 2, details: 4, publicId: "crowded" });
     expect(one([s(M1, "Hand", "insert", W1, "Pussy")], { focus: { w: "w1", siteId: "Anus" } })!.focus).toBeNull();
+    // her Show act always carries it: the picture centres on that port
+    expect(one([s(W1, null, "show", W1, "Pussy", { gradeStepId: "D4" })], { focus: { w: "w1", siteId: "Anus" } })!.focus).toEqual({ w: "w1", siteId: "Anus" });
   });
 });
 
