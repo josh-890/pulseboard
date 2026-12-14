@@ -61,6 +61,7 @@ import {
   type ActionPatch, type ExtraGroupPatch, type ExtraOptionPatch, type FamilyPatch, type MoodPatch, type SitePatch,
 } from "@/lib/services/intensity-contacts-editor-service";
 import type { ConnectionBonus } from "@/lib/contact-value";
+import { previewRederive, rederive, type RederiveChange } from "@/lib/services/scene-description-service";
 
 // The spheres catalogue editor (ADR-0036 round 6, S4). Each action revalidates the whole app: values move everywhere.
 
@@ -313,6 +314,20 @@ export async function setMoodPointsAction(moodId: string, strandId: string, valu
 }
 export async function removeMoodPointsAction(moodId: string, strandId: string) {
   return run(() => removeMoodPoints(moodId, strandId));
+}
+// ── Stale descriptions (scene-description S2b, 2026-12-14) ────────────────────
+export async function previewRederiveAction(): Promise<{ success: boolean; changes?: RederiveChange[]; error?: string }> {
+  return withTenantFromHeaders(async () => {
+    try {
+      return { success: true, changes: await previewRederive() };
+    } catch (e) {
+      console.error("[spheres-editor] previewRederive", e);
+      return { success: false, error: e instanceof Error ? e.message : "Could not compare" };
+    }
+  });
+}
+export async function rederiveAction() {
+  return run(async () => { await rederive(); });
 }
 // ── Played role pairs (scene-description S2a, 2026-12-14) ─────────────────────
 export async function createPlayedRoleAction(sideA: string, sideB: string) {

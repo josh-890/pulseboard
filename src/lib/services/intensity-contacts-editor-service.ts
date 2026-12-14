@@ -5,6 +5,7 @@ import { parseConditions, type ModifierCondition } from "@/lib/modifier-conditio
 import { moveId } from "@/lib/intensity-spheres-editor";
 import { CONNECTION_BONUS_KEY, type ConnectionBonus } from "@/lib/contact-value";
 import { withImpact, type EditResult } from "@/lib/services/intensity-spheres-editor-service";
+import { markDescriptionsStale } from "@/lib/services/scene-description-service";
 
 // The contact model's catalogue editor (slice 4, 2026-12-09): sites, actions, which action a site takes with its
 // points, the actions' extras and the connection bonuses. Every change that can move a value runs through withImpact.
@@ -120,6 +121,8 @@ export async function updateSite(id: string, patch: SitePatch): Promise<EditResu
       },
     });
     if (name && name !== cur.name) await rewritePresets(tx, (c) => (c[2] === cur.name ? [c[0], c[1], name, c[3], c[4], c[5]] : c));
+    // the scene description derives by closeness and opening (S2b): descriptions may derive differently now
+    if ((patch.closeness && patch.closeness !== cur.closeness) || (patch.opening !== undefined && patch.opening !== cur.opening)) await markDescriptionsStale(tx);
   });
 }
 
@@ -184,6 +187,8 @@ export async function updateAction(id: string, patch: ActionPatch): Promise<Edit
       },
     });
     if (name && name !== cur.name) await rewritePresets(tx, (c) => (c[3] === cur.name ? [c[0], c[1], c[2], name, c[4], c[5]] : c));
+    // the scene description derives by the action's family (S2b)
+    if (patch.familyId !== undefined && patch.familyId !== cur.familyId) await markDescriptionsStale(tx);
   });
 }
 
@@ -243,6 +248,9 @@ export async function createFamily(name: string): Promise<{ id: string }> {
 }
 
 export async function updateFamily(id: string, patch: FamilyPatch): Promise<void> {
+  const cur = await prisma.intensityActionFamily.findUniqueOrThrow({ where: { id }, select: { rule: true } });
+  // the scene description derives by the family's rule (S2b)
+  if (patch.rule && patch.rule !== cur.rule) await markDescriptionsStale();
   await prisma.intensityActionFamily.update({
     where: { id },
     data: {

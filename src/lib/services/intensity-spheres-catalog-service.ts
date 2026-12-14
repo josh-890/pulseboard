@@ -138,6 +138,8 @@ export type ContactCatalogData = {
   families: ContactFamily[];
   moods: ContactMood[];
   playedRoles: ContactPlayedRole[];
+  /** Descriptions a catalogue change derives differently (S2b) */
+  staleDescriptions: number;
   bonus: ConnectionBonus;
   /** How many sentences on acts use each site, action, pair and extra option (the editor's delete guard) */
   use: ContactUsage;
@@ -161,7 +163,7 @@ function asMatrix(raw: unknown): number[][] | null {
 
 /** db: a transaction to read a catalogue changed inside it (dry runs, the simulation) */
 export async function getSpheresCatalog(db: Prisma.TransactionClient | typeof prisma = prisma): Promise<SpheresCatalog> {
-  const [strands, fillings, presets, boundaries, objects, objectGroups, scaleRow, pictures, sites, actions, siteActions, bonusRow, means, families, moods, playedRoles] = await Promise.all([
+  const [strands, fillings, presets, boundaries, objects, objectGroups, scaleRow, pictures, sites, actions, siteActions, bonusRow, means, families, moods, playedRoles, staleDescriptions] = await Promise.all([
     db.intensityStrand.findMany({
       orderBy: { sortOrder: "asc" },
       include: {
@@ -187,6 +189,7 @@ export async function getSpheresCatalog(db: Prisma.TransactionClient | typeof pr
     db.intensityActionFamily.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, name: true, description: true, rule: true } }),
     db.intensityMood.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, name: true, description: true, points: { select: { strandId: true, points: true, stepIds: true } } } }),
     db.intensityPlayedRole.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, sideA: true, sideB: true, leads: true, description: true, _count: { select: { scenes: true } } } }),
+    db.photoDescription.count({ where: { stale: true } }),
   ]);
   return {
     strands: strands.map((s) => ({
@@ -271,6 +274,7 @@ export async function getSpheresCatalog(db: Prisma.TransactionClient | typeof pr
       families,
       moods,
       playedRoles: playedRoles.map(({ _count, leads, ...r }) => ({ ...r, leads: leads === "A" || leads === "B" ? leads : null, used: _count.scenes })),
+      staleDescriptions,
       bonus: parseConnectionBonus(bonusRow?.value),
       use: await getContactUsage(),
     },

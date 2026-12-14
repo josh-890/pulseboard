@@ -12,6 +12,7 @@ import { SpheresContactBonusTab } from "./spheres-contact-bonus-tab";
 import { SpheresContactFamiliesTab } from "./spheres-contact-families-tab";
 import { SpheresContactMoodsTab } from "./spheres-contact-moods-tab";
 import { SpheresContactPlayedRolesTab } from "./spheres-contact-played-roles-tab";
+import { SpheresStaleDescriptions } from "./spheres-stale-descriptions";
 import { useSpheresEdit } from "./use-spheres-edit";
 
 export type SpheresContactsPanelProps = { contacts: ContactCatalogData; strands: SpheresStrand[] };
@@ -40,6 +41,7 @@ export function SpheresContactsPanel({ contacts, strands }: SpheresContactsPanel
         A sentence is <em>who · does · where · with what</em>. Its value: per site of hers the strongest sentence (the action at the site, its extras, the
         load of what fills an opening), plus the connection bonuses.
       </p>
+      <SpheresStaleDescriptions count={contacts.staleDescriptions} />
       <div role="tablist" aria-label="Places & actions" className="flex gap-1 border-b border-white/10">
         {TABS.map((t) => (
           <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}

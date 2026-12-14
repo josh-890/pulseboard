@@ -48,6 +48,9 @@ export type ValueModifier = {
   options: ValueOption[];
 };
 export type ValueStrand = {
+  /** Its id and name — the scene description's mood points and arousal surcharge read them (S2b) */
+  id?: string;
+  name?: string;
   kind: "STEPS" | "OPENINGS" | "PLACES";
   matrix: number[][] | null;
   /** The pair an act that names none gets; absent → Clear × M */
@@ -82,6 +85,9 @@ export type ValueAct = {
   contacts?: ContactLike[];
   /** Several partners one after another: how many */
   inTurn?: number | null;
+  /** From the description (S2b): the focus port this act touches (her focus value), the public frame */
+  focus?: { contributionId: string; siteId: string } | null;
+  publicId?: string | null;
 };
 
 export type ValueFor = {
@@ -98,6 +104,9 @@ export type ValueFor = {
   signPoints?: number;
   /** Extras of the session that count here (relation, location, first time, standing traits), summed */
   extraPoints?: number;
+  /** From the description (S2b): she is aroused (the surcharge where it applies), her mood */
+  aroused?: boolean;
+  moodId?: string | null;
 };
 
 /** Clear × M — the pair a strand starts with */
@@ -115,7 +124,19 @@ export type ValueContext = {
   objectByRegion?: (objectId: string, regionNames: string[]) => { points: number; label: string };
   /** The contact model's catalogue (strands with usesContacts) */
   contacts?: ContactCatalog;
+  /** The scene description's points (S2b): a mood in a strand at a step, a port as the focus, a public grade — null: none */
+  description?: DescriptionPoints;
 };
+
+/** The scene description's catalogue points the engine reads (S2b, 2026-12-14) */
+export type DescriptionPoints = {
+  mood: (moodId: string, strandId: string, stepId: string | null) => { name: string; points: number } | null;
+  focus: (siteId: string) => { name: string; points: number } | null;
+  public: (extraId: string) => { name: string; points: number } | null;
+};
+/** The arousal surcharge (decided 2026-12-14): +0.5 on her act in these strands, every role — lust is already in the others */
+export const AROUSAL_POINTS = 0.5;
+export const AROUSAL_STRAND_NAMES: ReadonlySet<string> = new Set(["Showing herself", "Stimulation", "On the body", "Openings"]);
 
 const fmt = (v: number) => { const r = Math.round(v * 10) / 10; return Number.isInteger(r) ? String(r) : r.toFixed(1); };
 const sgn = (v: number) => (v > 0 ? `+${fmt(v)}` : v < 0 ? `−${fmt(-v)}` : "±0");
@@ -252,6 +273,20 @@ export function photoActValue(
     const def = strand.matrixDefault ?? MATRIX_DEFAULT;
     const cell = strand.matrix[act.exposure ?? def.exposure]?.[act.details ?? def.details] ?? 0;
     if (cell) { lv += cell; parts.push(`presentation ${sgn(cell)}`); }
+  }
+  // the scene description (S2b, 2026-12-14): focus (not for the giver), aroused, mood, public
+  if (act.focus && who.role !== "GIVES" && who.contributionId === act.focus.contributionId) {
+    const f = ctx.description?.focus(act.focus.siteId);
+    if (f?.points) { lv += f.points; parts.push(`focus ${f.name} ${sgn(f.points)}`); }
+  }
+  if (who.aroused && strand.name && AROUSAL_STRAND_NAMES.has(strand.name)) { lv += AROUSAL_POINTS; parts.push(`aroused ${sgn(AROUSAL_POINTS)}`); }
+  if (who.moodId && strand.id) {
+    const m = ctx.description?.mood(who.moodId, strand.id, step?.id ?? null);
+    if (m?.points) { lv += m.points; parts.push(`${m.name} ${sgn(m.points)}`); }
+  }
+  if (act.publicId) {
+    const pu = ctx.description?.public(act.publicId);
+    if (pu?.points) { lv += pu.points; parts.push(`${pu.name} ${sgn(pu.points)}`); }
   }
   if (who.signPoints) { lv += who.signPoints; parts.push(`signs ${sgn(who.signPoints)}`); }
   if (who.extraPoints) { lv += who.extraPoints; parts.push(`extras ${sgn(who.extraPoints)}`); }
