@@ -299,6 +299,41 @@ export async function removeMoodPoints(moodId: string, strandId: string): Promis
   await prisma.intensityMoodPoints.deleteMany({ where: { moodId, strandId } });
 }
 
+// ── Played role pairs (S2a, 2026-12-14) ───────────────────────────────────────
+// Relation level 2: a pair of named sides (Dom / Sub), one may lead. Value 0 — context only, so no value moves.
+export type PlayedRolePatch = Partial<{ sideA: string; sideB: string; leads: "A" | "B" | null; description: string | null }>;
+
+export async function createPlayedRole(sideA: string, sideB: string): Promise<{ id: string }> {
+  const last = await prisma.intensityPlayedRole.aggregate({ _max: { sortOrder: true } });
+  return prisma.intensityPlayedRole.create({
+    data: { sideA: required(sideA, "A side"), sideB: required(sideB, "The other side"), sortOrder: (last._max.sortOrder ?? -1) + 1 },
+    select: { id: true },
+  });
+}
+
+export async function updatePlayedRole(id: string, patch: PlayedRolePatch): Promise<void> {
+  await prisma.intensityPlayedRole.update({
+    where: { id },
+    data: {
+      ...(patch.sideA !== undefined && { sideA: required(patch.sideA, "A side") }),
+      ...(patch.sideB !== undefined && { sideB: required(patch.sideB, "The other side") }),
+      ...(patch.leads !== undefined && { leads: patch.leads }),
+      ...(patch.description !== undefined && { description: clean(patch.description) }),
+    },
+  });
+}
+
+export async function deletePlayedRole(id: string): Promise<void> {
+  const r = await prisma.intensityPlayedRole.findUniqueOrThrow({ where: { id }, include: { _count: { select: { scenes: true } } } });
+  if (r._count.scenes) throw new Error(`“${r.sideA} / ${r.sideB}” is played in ${r._count.scenes} Szene${r._count.scenes === 1 ? "" : "n"} — it cannot be deleted`);
+  await prisma.intensityPlayedRole.delete({ where: { id } });
+}
+
+export async function movePlayedRole(id: string, dir: -1 | 1): Promise<void> {
+  const ids = (await prisma.intensityPlayedRole.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true } })).map((x) => x.id);
+  await reorder(ids, id, dir, (x, n) => prisma.intensityPlayedRole.update({ where: { id: x }, data: { sortOrder: n } }));
+}
+
 // ── Extras ─────────────────────────────────────────────────────────────────────
 export type ExtraGroupPatch = Partial<{ name: string; hint: string | null; siteIds: string[]; withWhat: string[]; stepIds: string[] }>;
 export type ExtraOptionPatch = Partial<{ name: string; hint: string | null; points: number; pointsGiver: number | null }>;

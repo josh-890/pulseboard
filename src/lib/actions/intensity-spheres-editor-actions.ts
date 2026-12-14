@@ -57,6 +57,7 @@ import {
   moveExtraOption, moveSite, removeSiteAction, setSiteAction, updateAction, updateConnectionBonus, updateExtraGroup, updateExtraOption, updateSite,
   createFamily, deleteFamily, moveFamily, removeSiteMeans, setSiteMeans, updateFamily,
   createMood, deleteMood, moveMood, removeMoodPoints, setMoodPoints, updateMood,
+  createPlayedRole, deletePlayedRole, movePlayedRole, updatePlayedRole, type PlayedRolePatch,
   type ActionPatch, type ExtraGroupPatch, type ExtraOptionPatch, type FamilyPatch, type MoodPatch, type SitePatch,
 } from "@/lib/services/intensity-contacts-editor-service";
 import type { ConnectionBonus } from "@/lib/contact-value";
@@ -312,6 +313,19 @@ export async function setMoodPointsAction(moodId: string, strandId: string, valu
 }
 export async function removeMoodPointsAction(moodId: string, strandId: string) {
   return run(() => removeMoodPoints(moodId, strandId));
+}
+// ── Played role pairs (scene-description S2a, 2026-12-14) ─────────────────────
+export async function createPlayedRoleAction(sideA: string, sideB: string) {
+  return run(async () => ({ id: (await createPlayedRole(sideA, sideB)).id }));
+}
+export async function updatePlayedRoleAction(id: string, patch: PlayedRolePatch) {
+  return run(() => updatePlayedRole(id, patch));
+}
+export async function deletePlayedRoleAction(id: string) {
+  return run(() => deletePlayedRole(id));
+}
+export async function movePlayedRoleAction(id: string, dir: -1 | 1) {
+  return run(() => movePlayedRole(id, dir));
 }
 export async function createExtraGroupAction(actionId: string, name: string) {
   return run(async () => ({ id: (await createExtraGroup(actionId, name)).id }));

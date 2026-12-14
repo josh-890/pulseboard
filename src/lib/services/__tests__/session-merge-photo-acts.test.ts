@@ -36,8 +36,10 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  await prisma.sessionScene.deleteMany({ where: { sessionId: { in: [ids.a!, ids.b!, ids.c!, ids.d!].filter(Boolean) } } });
   await prisma.photoAct.deleteMany({ where: { sessionId: { in: [ids.a!, ids.b!] } } });
   await prisma.sessionContribution.deleteMany({ where: { personId: { in: [ids.anna!, ids.bea!] } } });
+  await prisma.photoDescription.deleteMany({ where: { sessionId: { in: [ids.a!, ids.b!, ids.c!, ids.d!].filter(Boolean) } } });
   await prisma.session.deleteMany({ where: { name: { startsWith: RUN } } });
   await prisma.person.deleteMany({ where: { id: { in: [ids.anna!, ids.bea!] } } });
 });
@@ -57,5 +59,29 @@ describe("session merge with photo acts", () => {
     const men = await prisma.sessionMan.findMany({ where: { sessionId: ids.a }, orderBy: { position: "asc" }, select: { position: true, note: true } });
     // M1 is the same man (his note fills the gap); M2 came over
     expect(men).toEqual([{ position: 1, note: "the blond one" }, { position: 2, note: "the tall one" }]);
+  });
+
+  it("carries the Szenen: the absorbed Szene 1 joins Szene 1, its other Szenen come renumbered; descriptions travel", async () => {
+    ids.c = (await prisma.session.create({ data: { name: `${RUN} c` } })).id;
+    ids.d = (await prisma.session.create({ data: { name: `${RUN} d` } })).id;
+    const annaD = (await prisma.sessionContribution.create({ data: { sessionId: ids.d, personId: ids.bea!, roleDefinitionId: "crd_model" } })).id;
+    const site = await prisma.intensitySite.findFirstOrThrow({ select: { id: true } });
+    const action = await prisma.intensityAction.findFirstOrThrow({ select: { id: true } });
+    const sentence = (who: string) => ({ create: [{ fromContributionId: who, toContributionId: who, toSiteId: site.id, actionId: action.id }] });
+    const c1 = await prisma.sessionScene.create({ data: { sessionId: ids.c, number: 1 } });
+    await prisma.sessionScene.create({ data: { sessionId: ids.c, number: 2 } });
+    await prisma.photoDescription.create({ data: { sessionId: ids.c, sceneId: c1.id } });
+    const d1 = await prisma.sessionScene.create({ data: { sessionId: ids.d, number: 1 } });
+    const d2 = await prisma.sessionScene.create({ data: { sessionId: ids.d, number: 2, name: "outside" } });
+    await prisma.photoDescription.create({ data: { sessionId: ids.d, sceneId: d1.id, sentences: sentence(annaD) } });
+    await prisma.photoDescription.create({ data: { sessionId: ids.d, sceneId: d2.id, sentences: sentence(annaD) } });
+
+    await mergeSessionsRecord(ids.c!, ids.d!);
+    const scenes = await prisma.sessionScene.findMany({
+      where: { sessionId: ids.c }, orderBy: { number: "asc" },
+      select: { number: true, name: true, description: { select: { sentences: { select: { fromContributionId: true } } } } },
+    });
+    expect(scenes.map((x) => [x.number, x.name, x.description?.sentences.length ?? 0])).toEqual([[1, null, 1], [2, null, 0], [3, "outside", 1]]);
+    expect(await prisma.photoDescription.count({ where: { sessionId: ids.d } })).toBe(0);
   });
 });

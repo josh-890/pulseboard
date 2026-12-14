@@ -599,6 +599,7 @@ export async function moveSphereDataInTx(tx: TxClient, survivingId: string, abso
     await tx.photoActContact.updateMany({ where: { targetContributionId: fromId }, data: { targetContributionId: toId } });
   }
   await tx.photoAct.updateMany({ where: { sessionId: absorbedId }, data: { sessionId: survivingId } });
+  await moveSceneDataInTx(tx, survivingId, absorbedId, mergedInto);
   const [here, there] = await Promise.all([
     tx.sessionMan.findMany({ where: { sessionId: survivingId } }),
     tx.sessionMan.findMany({ where: { sessionId: absorbedId } }),
@@ -609,6 +610,55 @@ export async function moveSphereDataInTx(tx: TxClient, survivingId: string, abso
     else if ((!same.note && m.note) || (!same.relationExtraId && m.relationExtraId)) {
       await tx.sessionMan.update({ where: { id: same.id }, data: { note: same.note ?? m.note, relationExtraId: same.relationExtraId ?? m.relationExtraId } });
     }
+  }
+}
+
+/**
+ * The scene description in a session merge (S2a, 2026-12-14, decided with the user): the descriptions travel with their
+ * photos; the absorbed session's own Szenen (2, 3 …) come along renumbered after the surviving ones; its Szene 1 joins
+ * the surviving Szene 1 — its sentences without a photo, moods and played roles the survivor lacks; its photos fall to
+ * Szene 1. People follow their contribution.
+ */
+async function moveSceneDataInTx(tx: TxClient, survivingId: string, absorbedId: string, mergedInto: Map<string, string>) {
+  for (const [fromId, toId] of mergedInto) {
+    await tx.sceneAbsent.updateMany({ where: { contributionId: fromId }, data: { contributionId: toId } });
+    await tx.scenePlayed.updateMany({ where: { aContributionId: fromId }, data: { aContributionId: toId } });
+    await tx.scenePlayed.updateMany({ where: { bContributionId: fromId }, data: { bContributionId: toId } });
+    await tx.$executeRaw`UPDATE "SceneMood" SET "contributionId" = ${toId} WHERE "contributionId" = ${fromId}`;
+    await tx.descriptionPerson.updateMany({ where: { contributionId: fromId }, data: { contributionId: toId } });
+    await tx.descriptionSentence.updateMany({ where: { fromContributionId: fromId }, data: { fromContributionId: toId } });
+    await tx.descriptionSentence.updateMany({ where: { toContributionId: fromId }, data: { toContributionId: toId } });
+    await tx.photoDescription.updateMany({ where: { focusContributionId: fromId }, data: { focusContributionId: toId } });
+  }
+  await tx.photoDescription.updateMany({ where: { sessionId: absorbedId }, data: { sessionId: survivingId } });
+  const [mine, theirs, absorbed] = await Promise.all([
+    tx.sessionScene.findMany({ where: { sessionId: survivingId }, include: { description: { select: { id: true } }, moods: true, played: true } }),
+    tx.sessionScene.findMany({ where: { sessionId: absorbedId }, orderBy: { number: "asc" }, include: { description: { select: { id: true } }, moods: true, played: true } }),
+    tx.session.findUniqueOrThrow({ where: { id: absorbedId }, select: { scenePublicId: true } }),
+  ]);
+  let next = Math.max(1, ...mine.map((x) => x.number)) + 1;
+  const myFirst = mine.find((x) => x.number === 1);
+  for (const sc of theirs) {
+    if (sc.number !== 1 || !myFirst) {
+      await tx.sessionScene.update({ where: { id: sc.id }, data: { sessionId: survivingId, number: sc.number === 1 ? 1 : next++ } });
+      continue;
+    }
+    // Szene 1 joins Szene 1
+    if (sc.description) {
+      if (myFirst.description) {
+        await tx.descriptionSentence.updateMany({ where: { descriptionId: sc.description.id }, data: { descriptionId: myFirst.description.id } });
+        await tx.photoDescription.delete({ where: { id: sc.description.id } });
+      } else {
+        await tx.photoDescription.update({ where: { id: sc.description.id }, data: { sceneId: myFirst.id } });
+      }
+    }
+    for (const m of sc.moods) if (!myFirst.moods.some((x) => x.contributionId === m.contributionId)) await tx.sceneMood.create({ data: { sceneId: myFirst.id, contributionId: m.contributionId, moodId: m.moodId } });
+    await tx.scenePlayed.updateMany({ where: { sceneId: sc.id }, data: { sceneId: myFirst.id } });
+    await tx.sceneAssignment.deleteMany({ where: { sceneId: sc.id } });
+    await tx.sessionScene.delete({ where: { id: sc.id } });
+  }
+  if (absorbed.scenePublicId) {
+    await tx.session.updateMany({ where: { id: survivingId, scenePublicId: null }, data: { scenePublicId: absorbed.scenePublicId } });
   }
 }
 

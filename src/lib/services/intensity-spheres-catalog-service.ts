@@ -119,6 +119,8 @@ export type ContactSite = {
   /** Its value as the photo's focus (S2c); null = "?" */
   focusPoints: number | null;
 };
+/** A played role pair (S2a, 2026-12-14): two named sides, one may lead; value 0 */
+export type ContactPlayedRole = { id: string; sideA: string; sideB: string; leads: "A" | "B" | null; description: string | null; used: number };
 /** A mood (S2c, 2026-12-14): a frame per woman, with what it adds per strand */
 export type ContactMood = { id: string; name: string; description: string | null; points: { strandId: string; points: number | null; stepIds: string[] }[] };
 /** An action family (S1, 2026-12-14) and the rule the code derives by */
@@ -135,6 +137,7 @@ export type ContactCatalogData = {
   means: { siteId: string; actionId: string; sizes: string[] }[];
   families: ContactFamily[];
   moods: ContactMood[];
+  playedRoles: ContactPlayedRole[];
   bonus: ConnectionBonus;
   /** How many sentences on acts use each site, action, pair and extra option (the editor's delete guard) */
   use: ContactUsage;
@@ -158,7 +161,7 @@ function asMatrix(raw: unknown): number[][] | null {
 
 /** db: a transaction to read a catalogue changed inside it (dry runs, the simulation) */
 export async function getSpheresCatalog(db: Prisma.TransactionClient | typeof prisma = prisma): Promise<SpheresCatalog> {
-  const [strands, fillings, presets, boundaries, objects, objectGroups, scaleRow, pictures, sites, actions, siteActions, bonusRow, means, families, moods] = await Promise.all([
+  const [strands, fillings, presets, boundaries, objects, objectGroups, scaleRow, pictures, sites, actions, siteActions, bonusRow, means, families, moods, playedRoles] = await Promise.all([
     db.intensityStrand.findMany({
       orderBy: { sortOrder: "asc" },
       include: {
@@ -183,6 +186,7 @@ export async function getSpheresCatalog(db: Prisma.TransactionClient | typeof pr
     db.intensitySiteMeans.findMany({ select: { siteId: true, actionId: true, sizes: true } }),
     db.intensityActionFamily.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, name: true, description: true, rule: true } }),
     db.intensityMood.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, name: true, description: true, points: { select: { strandId: true, points: true, stepIds: true } } } }),
+    db.intensityPlayedRole.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, sideA: true, sideB: true, leads: true, description: true, _count: { select: { scenes: true } } } }),
   ]);
   return {
     strands: strands.map((s) => ({
@@ -266,6 +270,7 @@ export async function getSpheresCatalog(db: Prisma.TransactionClient | typeof pr
       means,
       families,
       moods,
+      playedRoles: playedRoles.map(({ _count, leads, ...r }) => ({ ...r, leads: leads === "A" || leads === "B" ? leads : null, used: _count.scenes })),
       bonus: parseConnectionBonus(bonusRow?.value),
       use: await getContactUsage(),
     },

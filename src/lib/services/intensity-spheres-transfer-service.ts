@@ -90,6 +90,7 @@ export async function exportSpheres(): Promise<SpheresFile> {
           focusPoints: x.focusPoints,
         })),
         families: cat.contacts.families.map((f) => ({ name: f.name, description: f.description, rule: f.rule })),
+        playedRoles: cat.contacts.playedRoles.map((r) => ({ sideA: r.sideA, sideB: r.sideB, leads: r.leads, description: r.description })),
         moods: cat.contacts.moods.map((m) => ({
           name: m.name, description: m.description,
           points: m.points.flatMap((p) => {
@@ -262,6 +263,10 @@ export async function applySpheresImport(raw: unknown, fingerprint: string): Pro
             await tx.intensityActionExtraOption.upsert({ where: { groupId_name: { groupId, name: o.name } }, create: { groupId, name: o.name, ...odata }, update: odata });
           }
         }
+      }
+      for (const [i, r] of (incoming.contacts.playedRoles ?? []).entries()) {
+        const data = { leads: r.leads, description: r.description, sortOrder: i };
+        await tx.intensityPlayedRole.upsert({ where: { sideA_sideB: { sideA: r.sideA, sideB: r.sideB } }, create: { sideA: r.sideA, sideB: r.sideB, ...data }, update: data });
       }
       const value = JSON.stringify(incoming.contacts.bonus);
       await tx.setting.upsert({ where: { key: CONNECTION_BONUS_KEY }, create: { key: CONNECTION_BONUS_KEY, value }, update: { value } });

@@ -77,6 +77,8 @@ describe("contacts in the spheres file", () => {
     expect(back.sites[0]!.focusPoints).toBeNull();
     expect(back.moods).toEqual(c.moods);
     expect(back.actions[0]!.extras[0]!.steps).toEqual({ strand: "Showing herself", codes: ["D4", "D6"] });
+    c.playedRoles = [{ sideA: "Dom", sideB: "Sub", leads: "A", description: null }];
+    expect(parseSpheresFile(JSON.parse(JSON.stringify(file(c, [show])))).contacts!.playedRoles).toEqual(c.playedRoles);
     const bad = contacts(); bad.moods = [{ name: "x", description: null, points: [{ strand: "Showing herself", points: 1, steps: ["D9"] }] }];
     expect(() => parseSpheresFile(file(bad, [show]))).toThrow(/D9/);
     expect(() => parseSpheresFile(file(bad))).toThrow(/Showing herself/);

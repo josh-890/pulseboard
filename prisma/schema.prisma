@@ -1217,6 +1217,11 @@ model Session {
   setSessionLinks SetSession[]
   sessionTags     SessionTag[]
 
+  /// Scene description (S2a, 2026-12-14): its Szenen, the descriptions, the public frame by default
+  scenes          SessionScene[]
+  descriptions    PhotoDescription[]
+  scenePublicId   String?
+  scenePublic     IntensityExtra? @relation("SessionPublic", fields: [scenePublicId], references: [id], onDelete: SetNull)
   @@index([projectId])
   @@index([labelId])
   @@index([personId])
@@ -1428,6 +1433,9 @@ model MediaItem {
   /// Whom its tags describe (ADR-0043)
   tagPersons        MediaItemTagPerson[]
 
+  /// Scene description (S2a)
+  sceneAssignment SceneAssignment?
+  description     PhotoDescription?
   @@index([sessionId])
   @@index([hash])
   @@index([phash])
@@ -1512,6 +1520,15 @@ model SessionContribution {
   /// Openings she fills with a strap-on (2026-12-08)
   photoActFills     PhotoActFill[]
 
+  /// Scene description (S2a)
+  sceneAbsent       SceneAbsent[]
+  sceneMoods        SceneMood[]
+  playedA           ScenePlayed[]         @relation("PlayedA")
+  playedB           ScenePlayed[]         @relation("PlayedB")
+  descriptionPeople DescriptionPerson[]
+  sentencesFrom     DescriptionSentence[] @relation("SentenceFrom")
+  sentencesTo       DescriptionSentence[] @relation("SentenceTo")
+  focusOf           PhotoDescription[]
   @@unique([sessionId, personId, roleDefinitionId])
   @@index([resolvedAliasId])
   @@index([sessionId])
@@ -2144,6 +2161,10 @@ model IntensityExtra {
   /// Spheres it does not count in (ADR-0036 round 6)
   spheresOff        IntensityExtraSphereOff[]
   createdAt         DateTime                       @default(now())
+  /// The public frame (S2a)
+  sessionsPublic     Session[]          @relation("SessionPublic")
+  scenesPublic       SessionScene[]
+  descriptionsPublic PhotoDescription[]
 }
 
 /// A sign (2026-11-30, ADR-0036 amendment "dimensions"): something visible on a photo of one person that lifts every
@@ -2468,6 +2489,10 @@ model IntensitySite {
   means       IntensitySiteMeans[]
   contacts    PhotoActContact[]
   createdAt   DateTime              @default(now())
+  /// Scene description (S2a)
+  sentencesFrom DescriptionSentence[] @relation("SentenceFromPort")
+  sentencesTo   DescriptionSentence[] @relation("SentenceToPort")
+  focusOf       PhotoDescription[]
 }
 
 /// A port as a MEANS (S1, 2026-12-14): the action it performs (the hand touches, inserts …), with the sizes the means
@@ -2493,6 +2518,8 @@ model IntensityMood {
   sortOrder   Int                  @default(0)
   points      IntensityMoodPoints[]
   createdAt   DateTime             @default(now())
+  scenes        SceneMood[]
+  descriptions  DescriptionPerson[]
 }
 
 /// What a mood adds in one strand (S2c): points on her act there; null = "?" (open, counts 0); only at some steps
@@ -2541,6 +2568,7 @@ model IntensityAction {
   extraGroups IntensityActionExtraGroup[]
   contacts    PhotoActContact[]
   createdAt   DateTime                    @default(now())
+  sentences     DescriptionSentence[]
 }
 
 /// The concept model: which action a site takes, and its points (for the one at whose site it happens; the giver)
@@ -2703,6 +2731,8 @@ model IntensityStep {
   places        PhotoActParticipant[]
   createdAt     DateTime                 @default(now())
 
+  sentenceGrades DescriptionSentence[] @relation("SentenceGrade")
+  abuseOf        DescriptionPerson[]   @relation("DescriptionAbuse")
   @@unique([strandId, code])
 }
 
@@ -2834,6 +2864,7 @@ model IntensityObject {
   examples   IntensityObjectExample[]
   contacts   PhotoActContact[]
   createdAt  DateTime              @default(now())
+  sentences     DescriptionSentence[]
 }
 
 /// An object's example (2026-12-08): one of the user's own photos with a crop, as the Tag examples (ADR-0042) —
@@ -2882,6 +2913,7 @@ model IntensityPreset {
   sortOrder  Int             @default(0)
   createdAt  DateTime        @default(now())
   photoActs  PhotoAct[]
+  descriptions  PhotoDescription[]
 }
 
 /// A sphere an extra does not count in (replaces the scenario exclusions)
@@ -2932,9 +2964,13 @@ model PhotoAct {
   createdAt       DateTime                    @default(now())
   updatedAt       DateTime                    @updatedAt
 
+  /// The description it is derived from (S2a/S2b) — a cache row; null = hand-made (before the switch)
+  descriptionId String?
+  description   PhotoDescription? @relation(fields: [descriptionId], references: [id], onDelete: Cascade)
   @@index([objectId])
   @@index([sessionId])
   @@index([mediaItemId])
+  @@index([descriptionId])
   @@index([stepId])
   @@index([presetId])
 }
@@ -4449,4 +4485,207 @@ model PoseSketchDismissal {
 
   @@id([baseTagId, tagId])
   @@map("pose_sketch_dismissal")
+}
+
+// ── Scene description (S2a, 2026-12-14 — plan ~/.claude/plans/be-my-senior-software-parallel-stallman.md) ──────────
+// The description of a photo is the SOURCE of its rating: sentences port → port, interpretations on the people and
+// photo properties; strand, step and value are derived into PhotoAct rows (a cache). A session is split into Szenen by
+// hand (every photo is in Szene 1 unless assigned); frames cascade session → Szene → photo.
+
+/// What "who leads" says on an arrow: the source end, the target end (filled head), both
+enum SentenceLead {
+  SOURCE
+  TARGET
+  BOTH
+}
+
+/// A played role pair (relation level 2): two named sides, one may lead (Dom). Value 0 — context only (S2a)
+model IntensityPlayedRole {
+  id          String        @id @default(cuid())
+  sideA       String
+  sideB       String
+  /// "A" / "B": the side that leads — the default ● on arrows between them, the abuse counterpart; null = none
+  leads       String?
+  description String?
+  sortOrder   Int           @default(0)
+  scenes      ScenePlayed[]
+  createdAt   DateTime      @default(now())
+
+  @@unique([sideA, sideB])
+}
+
+/// A Szene: a part of a session. Number 1 is the default every photo belongs to unless assigned (made on need)
+model SessionScene {
+  id          String            @id @default(cuid())
+  sessionId   String
+  session     Session           @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  number      Int
+  name        String?
+  /// The public frame here; null = the session's
+  publicId    String?
+  public      IntensityExtra?   @relation(fields: [publicId], references: [id], onDelete: SetNull)
+  absent      SceneAbsent[]
+  played      ScenePlayed[]
+  moods       SceneMood[]
+  assignments SceneAssignment[]
+  /// The Szene description: its acts without a photo; sentences marked "sits" are suggested onto its photos
+  description PhotoDescription?
+  createdAt   DateTime          @default(now())
+
+  @@unique([sessionId, number])
+}
+
+/// Someone of the session not present in a Szene (present = everyone by default): a woman, or a man by M-position
+model SceneAbsent {
+  id             String               @id @default(cuid())
+  sceneId        String
+  scene          SessionScene         @relation(fields: [sceneId], references: [id], onDelete: Cascade)
+  contributionId String?
+  contribution   SessionContribution? @relation(fields: [contributionId], references: [id], onDelete: Cascade)
+  manPosition    Int?
+
+  @@index([sceneId])
+}
+
+/// A played role in a Szene: A holds side A of the pair towards B (a woman, or a man by M-position)
+model ScenePlayed {
+  id              String               @id @default(cuid())
+  sceneId         String
+  scene           SessionScene         @relation(fields: [sceneId], references: [id], onDelete: Cascade)
+  roleId          String
+  role            IntensityPlayedRole  @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  aContributionId String?
+  aContribution   SessionContribution? @relation("PlayedA", fields: [aContributionId], references: [id], onDelete: Cascade)
+  aManPosition    Int?
+  bContributionId String?
+  bContribution   SessionContribution? @relation("PlayedB", fields: [bContributionId], references: [id], onDelete: Cascade)
+  bManPosition    Int?
+
+  @@index([sceneId])
+  @@index([roleId])
+}
+
+/// Her mood in a Szene (default for its photos)
+model SceneMood {
+  sceneId        String
+  scene          SessionScene        @relation(fields: [sceneId], references: [id], onDelete: Cascade)
+  contributionId String
+  contribution   SessionContribution @relation(fields: [contributionId], references: [id], onDelete: Cascade)
+  moodId         String
+  mood           IntensityMood       @relation(fields: [moodId], references: [id], onDelete: Restrict)
+
+  @@id([sceneId, contributionId])
+}
+
+/// A photo moved into a Szene by hand; none = Szene 1
+model SceneAssignment {
+  mediaItemId String       @id
+  mediaItem   MediaItem    @relation(fields: [mediaItemId], references: [id], onDelete: Cascade)
+  sceneId     String
+  scene       SessionScene @relation(fields: [sceneId], references: [id], onDelete: Cascade)
+
+  @@index([sceneId])
+}
+
+/// The Bildbeschreibung: of a photo (mediaItemId) or of a Szene (sceneId — its acts without a photo); one of the two
+model PhotoDescription {
+  id                  String                @id @default(cuid())
+  sessionId           String
+  session             Session               @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  mediaItemId         String?               @unique
+  mediaItem           MediaItem?            @relation(fields: [mediaItemId], references: [id], onDelete: Cascade)
+  sceneId             String?               @unique
+  scene               SessionScene?         @relation(fields: [sceneId], references: [id], onDelete: Cascade)
+  /// Presentation: what the photo centres on (a woman's port, optional) × Exposure × Details
+  focusContributionId String?
+  focusContribution   SessionContribution?  @relation(fields: [focusContributionId], references: [id], onDelete: SetNull)
+  focusSiteId         String?
+  focusSite           IntensitySite?        @relation(fields: [focusSiteId], references: [id], onDelete: SetNull)
+  exposure            Int?
+  details             Int?
+  exposureChecked     Boolean               @default(true)
+  /// The public frame on this photo; null = the Szene's
+  publicId            String?
+  public              IntensityExtra?       @relation(fields: [publicId], references: [id], onDelete: SetNull)
+  /// The template (preset) it was set from — named while it still matches
+  templateId          String?
+  template            IntensityPreset?      @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  /// "Strand · step" of derived acts that are anchors (re-set on every derive while the act still derives)
+  anchors             String[]              @default([])
+  /// The Szene's "sits" sentences switched off on this photo
+  sitsOff             String[]              @default([])
+  /// A catalogue change derives it differently: shown before → after, re-derived on demand
+  stale               Boolean               @default(false)
+  persons             DescriptionPerson[]
+  sentences           DescriptionSentence[]
+  acts                PhotoAct[]
+  createdAt           DateTime              @default(now())
+  updatedAt           DateTime              @updatedAt
+
+  @@index([sessionId])
+}
+
+/// The interpretations on one person of a description: aroused (+ visible signs, no points), mood, abuse
+model DescriptionPerson {
+  id             String               @id @default(cuid())
+  descriptionId  String
+  description    PhotoDescription     @relation(fields: [descriptionId], references: [id], onDelete: Cascade)
+  contributionId String?
+  contribution   SessionContribution? @relation(fields: [contributionId], references: [id], onDelete: Cascade)
+  manPosition    Int?
+  aroused        Boolean              @default(false)
+  visibleSigns   Boolean              @default(false)
+  /// Her mood on this photo; null = the Szene's
+  moodId         String?
+  mood           IntensityMood?       @relation(fields: [moodId], references: [id], onDelete: SetNull)
+  /// The abuse frame on her (B1…P1)
+  abuseStepId    String?
+  abuseStep      IntensityStep?       @relation("DescriptionAbuse", fields: [abuseStepId], references: [id], onDelete: SetNull)
+
+  @@index([descriptionId])
+}
+
+/// A sentence: port → port. From what enters or touches (a person's means port, with an object and its size — or
+/// someone unseen, or nobody when an object sits) to the receiving port of a person; the action and how it happens
+model DescriptionSentence {
+  id                 String               @id @default(cuid())
+  descriptionId      String
+  description        PhotoDescription     @relation(fields: [descriptionId], references: [id], onDelete: Cascade)
+  sortOrder          Int                  @default(0)
+  fromContributionId String?
+  fromContribution   SessionContribution? @relation("SentenceFrom", fields: [fromContributionId], references: [id], onDelete: Cascade)
+  fromManPosition    Int?
+  /// Someone not in the picture
+  fromSomeone        Boolean              @default(false)
+  fromSiteId         String?
+  fromSite           IntensitySite?       @relation("SentenceFromPort", fields: [fromSiteId], references: [id], onDelete: Restrict)
+  objectId           String?
+  object             IntensityObject?     @relation(fields: [objectId], references: [id], onDelete: Restrict)
+  /// The size of the means (2 fingers, fist …)
+  size               String?
+  /// A fluid flowing out of the source port (cum, urine …)
+  fluid              String?
+  toContributionId   String?
+  toContribution     SessionContribution? @relation("SentenceTo", fields: [toContributionId], references: [id], onDelete: Cascade)
+  toManPosition      Int?
+  toSiteId           String
+  toSite             IntensitySite        @relation("SentenceToPort", fields: [toSiteId], references: [id], onDelete: Restrict)
+  actionId           String
+  action             IntensityAction      @relation(fields: [actionId], references: [id], onDelete: Restrict)
+  /// Who leads; null = as usual (the source end)
+  leads              SentenceLead?
+  depth              String?
+  manners            String[]             @default([])
+  /// lands, swallowed, passed on …
+  result             String?
+  /// The grade of the action (show D1–D9, insert O1–O3 …)
+  gradeStepId        String?
+  gradeStep          IntensityStep?       @relation("SentenceGrade", fields: [gradeStepId], references: [id], onDelete: Restrict)
+  /// Chosen extras (IntensityActionExtraOption ids, port extras included)
+  extraOptionIds     String[]             @default([])
+  /// On a Szene description: it sits — suggested onto every photo of the Szene
+  sits               Boolean              @default(false)
+
+  @@index([descriptionId])
+  @@index([actionId])
 }

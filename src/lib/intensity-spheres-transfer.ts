@@ -69,6 +69,8 @@ export type FileContacts = {
   families?: { name: string; description: string | null; rule: "SHOW" | "CONTACT" | "INSERT" | "MANIPULATE" | "FLUID" | "AUDIENCE" | "NONE" }[];
   /** Moods (S2c) with what they add per strand (by name), at steps by code — absent in older files: left as they are */
   moods?: { name: string; description: string | null; points: { strand: string; points: number | null; steps: string[] }[] }[];
+  /** Played role pairs (S2a) — absent in older files: left as they are */
+  playedRoles?: { sideA: string; sideB: string; leads: "A" | "B" | null; description: string | null }[];
   actions: {
     name: string; description: string | null; fills: boolean; instruments: string[];
     /** S1 — absent in older files: left as they are */
@@ -374,7 +376,15 @@ function readContacts(raw: unknown): FileContacts {
     return { name: str(x, "name", w), description: optStr(x, "description"), points };
   });
   if (moods) unique(moods.map((m) => m.name), "Contacts", "the mood");
-  return { sites, ...(families && { families }), ...(moods && { moods }), actions, bonus: parseConnectionBonus(JSON.stringify(raw.bonus ?? null)) };
+  const playedRoles = raw.playedRoles === undefined ? undefined : arr(raw, "playedRoles", "Contacts").map((x, i): NonNullable<FileContacts["playedRoles"]>[number] => {
+    if (!isObj(x)) return fail(`Played role ${i + 1}`, "not an entry");
+    const w = `Played role ${i + 1}`;
+    const leads = optStr(x, "leads");
+    if (leads !== null && leads !== "A" && leads !== "B") fail(w, "leads must be A, B or null");
+    return { sideA: str(x, "sideA", w), sideB: str(x, "sideB", w), leads: leads as "A" | "B" | null, description: optStr(x, "description") };
+  });
+  if (playedRoles) unique(playedRoles.map((r) => `${r.sideA} / ${r.sideB}`), "Contacts", "the played role");
+  return { sites, ...(families && { families }), ...(moods && { moods }), ...(playedRoles && { playedRoles }), actions, bonus: parseConnectionBonus(JSON.stringify(raw.bonus ?? null)) };
 }
 
 // ── The plan ──────────────────────────────────────────────────────────────────
@@ -425,6 +435,9 @@ export function planSpheresImport(current: SpheresFile, incoming: SpheresFile): 
     const cc = current.contacts;
     for (const s of incoming.contacts.sites) compare("Sites", s.name, cc?.sites.find((x) => x.name === s.name), s);
     for (const f of incoming.contacts.families ?? []) compare("Families", f.name, cc?.families?.find((x) => x.name === f.name), f);
+    for (const r of incoming.contacts.playedRoles ?? []) {
+      compare("Played roles", `${r.sideA} / ${r.sideB}`, cc?.playedRoles?.find((x) => x.sideA === r.sideA && x.sideB === r.sideB), r);
+    }
     for (const m of incoming.contacts.moods ?? []) {
       const cm = cc?.moods?.find((x) => x.name === m.name);
       compare("Moods", m.name, cm, m, ["points"]);
