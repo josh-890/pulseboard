@@ -62,15 +62,19 @@ export type FileContacts = {
     name: string; owner: "WOMAN" | "MAN" | "BOTH"; opening: Opening | null; area: string; description: string | null;
     /** The scene-description port (S1, 2026-12-14) — absent in older files: left as it is */
     closeness?: "NONE" | "INTIMATE" | "GENITAL"; depthReach?: string[]; fluids?: string[];
+    /** S2c — absent in older files: left as it is */
+    focusPoints?: number | null;
   }[];
   /** Action families (S1) — absent in older files: left as they are */
   families?: { name: string; description: string | null; rule: "SHOW" | "CONTACT" | "INSERT" | "MANIPULATE" | "FLUID" | "AUDIENCE" | "NONE" }[];
+  /** Moods (S2c) with what they add per strand (by name), at steps by code — absent in older files: left as they are */
+  moods?: { name: string; description: string | null; points: { strand: string; points: number | null; steps: string[] }[] }[];
   actions: {
     name: string; description: string | null; fills: boolean; instruments: string[];
     /** S1 — absent in older files: left as they are */
     family?: string | null; manners?: string[]; means?: { site: string; sizes: string[] }[];
     sites: { site: string; points: number; pointsGiver: number | null }[];
-    extras: { name: string; hint?: string | null; sites: string[]; withWhat: string[]; options: { name: string; hint?: string | null; points: number; pointsGiver: number | null }[] }[];
+    extras: { name: string; hint?: string | null; sites: string[]; withWhat: string[]; steps?: { strand: string; codes: string[] }; options: { name: string; hint?: string | null; points: number; pointsGiver: number | null }[] }[];
   }[];
   bonus: ConnectionBonus;
 };
@@ -277,6 +281,16 @@ export function parseSpheresFile(raw: unknown): SpheresFile {
     if (objects) unique(objects.map((o) => o.name), "Objects", "the object");
     const objectScale = f.objectScale === undefined ? undefined : parseObjectScale(JSON.stringify(f.objectScale));
     const contacts = f.contacts === undefined ? undefined : readContacts(f.contacts);
+    if (contacts) {
+      // the steps an extra or a mood is limited to must be the file's (S2c)
+      const check = (where: string, strand: string, codes: string[]) => {
+        const st = strands.find((x) => x.name === strand);
+        if (!st) fail(where, `the strand “${strand}” is not in the file`);
+        for (const c of codes) if (!st!.steps.some((y) => y.code === c)) fail(where, `step ${c} is not in “${strand}”`);
+      };
+      for (const a of contacts.actions) for (const e of a.extras) if (e.steps) check(`Action ${a.name} · ${e.name}`, e.steps.strand, e.steps.codes);
+      for (const m of contacts.moods ?? []) for (const p of m.points) check(`Mood ${m.name}`, p.strand, p.steps);
+    }
     return {
       kind: SPHERES_FILE_KIND, version: SPHERES_FILE_VERSION, boundaries, fillings, strands,
       ...(objectGroups && { objectGroups }), ...(objectGroupParents && { objectGroupParents }), ...(objects && { objects }), ...(objectScale && { objectScale }), ...(contacts && { contacts }),
@@ -299,6 +313,7 @@ function readContacts(raw: unknown): FileContacts {
       ...(x.closeness !== undefined && { closeness: oneOf(x, "closeness", ["NONE", "INTIMATE", "GENITAL"] as const, w) }),
       ...(x.depthReach !== undefined && { depthReach: arr(x, "depthReach", w).filter((v): v is string => typeof v === "string") }),
       ...(x.fluids !== undefined && { fluids: arr(x, "fluids", w).filter((v): v is string => typeof v === "string") }),
+      ...(x.focusPoints !== undefined && { focusPoints: optNum(x, "focusPoints", w) }),
     };
   });
   unique(sites.map((s) => s.name), "Contacts", "the site");
@@ -328,7 +343,12 @@ function readContacts(raw: unknown): FileContacts {
       const options = arr(y, "options", wg).map((o, n) => (isObj(o) ? { name: str(o, "name", wg), ...(o.hint !== undefined && { hint: optStr(o, "hint") }), points: num(o, "points", wg), pointsGiver: optNum(o, "pointsGiver", wg) } : fail(`${wg} option ${n + 1}`, "not an entry")));
       if (!options.length) fail(wg, "needs an option");
       unique(options.map((o) => o.name), wg, "the option");
-      return { name: str(y, "name", wg), ...(y.hint !== undefined && { hint: optStr(y, "hint") }), sites: gs, withWhat: texts(y, "withWhat", wg), options };
+      let steps: { strand: string; codes: string[] } | undefined;
+      if (y.steps != null) {
+        if (!isObj(y.steps)) return fail(wg, "steps must be { strand, codes }");
+        steps = { strand: str(y.steps, "strand", wg), codes: texts(y.steps, "codes", wg) };
+      }
+      return { name: str(y, "name", wg), ...(y.hint !== undefined && { hint: optStr(y, "hint") }), sites: gs, withWhat: texts(y, "withWhat", wg), ...(steps && { steps }), options };
     });
     unique(extras.map((e) => e.name), w, "the extra");
     const family = x.family === undefined ? undefined : optStr(x, "family");
@@ -346,7 +366,15 @@ function readContacts(raw: unknown): FileContacts {
     };
   });
   unique(actions.map((a) => a.name), "Contacts", "the action");
-  return { sites, ...(families && { families }), actions, bonus: parseConnectionBonus(JSON.stringify(raw.bonus ?? null)) };
+  const moods = raw.moods === undefined ? undefined : arr(raw, "moods", "Contacts").map((x, i): NonNullable<FileContacts["moods"]>[number] => {
+    if (!isObj(x)) return fail(`Mood ${i + 1}`, "not an entry");
+    const w = `Mood ${typeof x.name === "string" ? x.name : i + 1}`;
+    const points = arr(x, "points", w).map((y, k) => (isObj(y) ? { strand: str(y, "strand", w), points: optNum(y, "points", w), steps: texts(y, "steps", w) } : fail(`${w} points ${k + 1}`, "not an entry")));
+    unique(points.map((p) => p.strand), w, "the strand");
+    return { name: str(x, "name", w), description: optStr(x, "description"), points };
+  });
+  if (moods) unique(moods.map((m) => m.name), "Contacts", "the mood");
+  return { sites, ...(families && { families }), ...(moods && { moods }), actions, bonus: parseConnectionBonus(JSON.stringify(raw.bonus ?? null)) };
 }
 
 // ── The plan ──────────────────────────────────────────────────────────────────
@@ -397,6 +425,11 @@ export function planSpheresImport(current: SpheresFile, incoming: SpheresFile): 
     const cc = current.contacts;
     for (const s of incoming.contacts.sites) compare("Sites", s.name, cc?.sites.find((x) => x.name === s.name), s);
     for (const f of incoming.contacts.families ?? []) compare("Families", f.name, cc?.families?.find((x) => x.name === f.name), f);
+    for (const m of incoming.contacts.moods ?? []) {
+      const cm = cc?.moods?.find((x) => x.name === m.name);
+      compare("Moods", m.name, cm, m, ["points"]);
+      for (const p of m.points) compare("Moods", `${m.name} in ${p.strand}`, cm?.points.find((x) => x.strand === p.strand), p);
+    }
     for (const a of incoming.contacts.actions) {
       const ca = cc?.actions.find((x) => x.name === a.name);
       compare("Actions", a.name, ca, a, ["sites", "extras"]);

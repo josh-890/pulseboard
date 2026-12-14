@@ -56,7 +56,8 @@ import {
   createAction, createExtraGroup, createExtraOption, createSite, deleteAction, deleteExtraGroup, deleteExtraOption, deleteSite, moveAction, moveExtraGroup,
   moveExtraOption, moveSite, removeSiteAction, setSiteAction, updateAction, updateConnectionBonus, updateExtraGroup, updateExtraOption, updateSite,
   createFamily, deleteFamily, moveFamily, removeSiteMeans, setSiteMeans, updateFamily,
-  type ActionPatch, type ExtraGroupPatch, type ExtraOptionPatch, type FamilyPatch, type SitePatch,
+  createMood, deleteMood, moveMood, removeMoodPoints, setMoodPoints, updateMood,
+  type ActionPatch, type ExtraGroupPatch, type ExtraOptionPatch, type FamilyPatch, type MoodPatch, type SitePatch,
 } from "@/lib/services/intensity-contacts-editor-service";
 import type { ConnectionBonus } from "@/lib/contact-value";
 
@@ -292,6 +293,25 @@ export async function deleteFamilyAction(id: string) {
 }
 export async function moveFamilyAction(id: string, dir: -1 | 1) {
   return run(() => moveFamily(id, dir));
+}
+// ── Moods (scene-description S2c, 2026-12-14) ─────────────────────────────────
+export async function createMoodAction(name: string) {
+  return run(async () => ({ id: (await createMood(name)).id }));
+}
+export async function updateMoodAction(id: string, patch: MoodPatch) {
+  return run(() => updateMood(id, patch));
+}
+export async function deleteMoodAction(id: string) {
+  return run(() => deleteMood(id));
+}
+export async function moveMoodAction(id: string, dir: -1 | 1) {
+  return run(() => moveMood(id, dir));
+}
+export async function setMoodPointsAction(moodId: string, strandId: string, values: { points: number | null; stepIds: string[] }) {
+  return run(() => setMoodPoints(moodId, strandId, values));
+}
+export async function removeMoodPointsAction(moodId: string, strandId: string) {
+  return run(() => removeMoodPoints(moodId, strandId));
 }
 export async function createExtraGroupAction(actionId: string, name: string) {
   return run(async () => ({ id: (await createExtraGroup(actionId, name)).id }));

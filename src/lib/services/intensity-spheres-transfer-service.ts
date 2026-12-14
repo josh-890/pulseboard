@@ -87,8 +87,16 @@ export async function exportSpheres(): Promise<SpheresFile> {
       return {
         sites: cat.contacts.sites.map((x) => ({
           name: x.name, owner: x.owner, opening: x.opening, area: x.area, description: x.description, closeness: x.closeness, depthReach: x.depthReach, fluids: x.fluids,
+          focusPoints: x.focusPoints,
         })),
         families: cat.contacts.families.map((f) => ({ name: f.name, description: f.description, rule: f.rule })),
+        moods: cat.contacts.moods.map((m) => ({
+          name: m.name, description: m.description,
+          points: m.points.flatMap((p) => {
+            const st = cat.strands.find((x) => x.id === p.strandId);
+            return st ? [{ strand: st.name, points: p.points, steps: p.stepIds.flatMap((id) => { const t = st.steps.find((y) => y.id === id); return t ? [t.code] : []; }) }] : [];
+          }),
+        })),
         actions: cat.contacts.actions.map((a) => ({
           name: a.name, description: a.description, fills: a.fills, instruments: a.instruments,
           family: cat.contacts.families.find((f) => f.id === a.familyId)?.name ?? null, manners: a.manners,
@@ -102,6 +110,10 @@ export async function exportSpheres(): Promise<SpheresFile> {
           }),
           extras: a.extraGroups.map((g) => ({
             name: g.name, hint: g.hint, sites: g.siteIds.flatMap((id) => { const n = siteName.get(id); return n ? [n] : []; }), withWhat: g.withWhat,
+            ...(() => {
+              const st = cat.strands.find((x) => x.steps.some((y) => g.stepIds.includes(y.id)));
+              return st ? { steps: { strand: st.name, codes: st.steps.filter((y) => g.stepIds.includes(y.id)).map((y) => y.code) } } : {};
+            })(),
             options: g.options.map((o) => ({ name: o.name, hint: o.hint, points: o.points, pointsGiver: o.pointsGiver })),
           })),
         })),
@@ -219,6 +231,7 @@ export async function applySpheresImport(raw: unknown, fingerprint: string): Pro
         const data = {
           owner: s.owner, opening: s.opening, area: s.area, description: s.description, sortOrder: i,
           ...(s.closeness && { closeness: s.closeness }), ...(s.depthReach && { depthReach: s.depthReach }), ...(s.fluids && { fluids: s.fluids }),
+          ...(s.focusPoints !== undefined && { focusPoints: s.focusPoints }),
         };
         sid.set(s.name, (await tx.intensitySite.upsert({ where: { name: s.name }, create: { name: s.name, ...data }, update: data, select: { id: true } })).id);
       }
@@ -340,6 +353,32 @@ export async function applySpheresImport(raw: unknown, fingerprint: string): Pro
     const presetNames = incoming.strands.flatMap((s) => s.presets.map((p) => p.name));
     const otherPresets = await tx.intensityPreset.findMany({ where: { name: { notIn: presetNames } }, orderBy: { sortOrder: "asc" }, select: { id: true } });
     for (const p of otherPresets) await tx.intensityPreset.update({ where: { id: p.id }, data: { sortOrder: presetOrder++ } });
+    // what is limited to steps (S2c): once the strands and their steps exist — extras of actions, and the moods
+    if (incoming.contacts) {
+      const strandRows = await tx.intensityStrand.findMany({ select: { id: true, name: true, steps: { select: { id: true, code: true } } } });
+      const stepIdsOf = (strand: string, codes: string[]) => {
+        const st = strandRows.find((x) => x.name === strand);
+        return st ? codes.flatMap((c) => { const t = st.steps.find((y) => y.code === c); return t ? [t.id] : []; }) : [];
+      };
+      for (const a of incoming.contacts.actions) {
+        const action = await tx.intensityAction.findUnique({ where: { name: a.name }, select: { id: true } });
+        if (!action) continue;
+        for (const e of a.extras) {
+          if (e.steps === undefined) continue;
+          await tx.intensityActionExtraGroup.update({ where: { actionId_name: { actionId: action.id, name: e.name } }, data: { stepIds: stepIdsOf(e.steps.strand, e.steps.codes) } });
+        }
+      }
+      for (const [i, m] of (incoming.contacts.moods ?? []).entries()) {
+        const data = { description: m.description, sortOrder: i };
+        const moodId = (await tx.intensityMood.upsert({ where: { name: m.name }, create: { name: m.name, ...data }, update: data, select: { id: true } })).id;
+        for (const p of m.points) {
+          const strandId = strandRows.find((x) => x.name === p.strand)?.id;
+          if (!strandId) continue;
+          const pdata = { points: p.points, stepIds: stepIdsOf(p.strand, p.steps) };
+          await tx.intensityMoodPoints.upsert({ where: { moodId_strandId: { moodId, strandId } }, create: { moodId, strandId, ...pdata }, update: pdata });
+        }
+      }
+    }
     const otherStrands = await tx.intensityStrand.findMany({ where: { id: { notIn: strandIds } }, orderBy: { sortOrder: "asc" }, select: { id: true } });
     for (const [i, id] of [...strandIds, ...otherStrands.map((x) => x.id)].entries()) await tx.intensityStrand.update({ where: { id }, data: { sortOrder: i } });
   }, { timeout: 120_000 });

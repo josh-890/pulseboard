@@ -15,7 +15,8 @@ const contacts = (): FileContacts => ({
   }],
   bonus: DEFAULT_CONNECTION_BONUS,
 });
-const file = (c: unknown): SpheresFile => ({ kind: SPHERES_FILE_KIND, version: SPHERES_FILE_VERSION, boundaries: [], fillings: [], strands: [], contacts: c as FileContacts });
+const file = (c: unknown, strands: unknown[] = []): SpheresFile =>
+  ({ kind: SPHERES_FILE_KIND, version: SPHERES_FILE_VERSION, boundaries: [], fillings: [], strands, contacts: c as FileContacts }) as SpheresFile;
 
 describe("contacts in the spheres file", () => {
   it("reads its own shape back", () => {
@@ -59,5 +60,25 @@ describe("contacts in the spheres file", () => {
     expect(old.actions[0]!.family).toBeUndefined();
     const bad = contacts(); bad.families = []; bad.actions[0] = { ...bad.actions[0]!, family: "Nope" };
     expect(() => parseSpheresFile(file(bad))).toThrow(/Nope/);
+  });
+
+  it("carries the moods, the focus value and the step scope of S2c — checked against the file's strands", () => {
+    const show = { sphere: "SEXUAL", name: "Showing herself", hint: null, kind: "STEPS", matrix: null, exposureAnchors: null,
+      limits: { minWomen: null, maxWomen: null, minMen: null, minOthers: null },
+      steps: ["D4", "D5", "D6"].map((code) => ({ code, name: code, description: null, valueSelf: null, valueReceives: null, valueGives: null, manBonus: 0, bothAllowed: false, needsOthers: false, boundary: null })),
+      modifiers: [], presets: [] };
+    const c = contacts();
+    c.sites[0] = { ...c.sites[0]!, focusPoints: null };
+    c.sites[1] = { ...c.sites[1]!, focusPoints: 0.5 };
+    c.actions[0]!.extras[0] = { ...c.actions[0]!.extras[0]!, steps: { strand: "Showing herself", codes: ["D4", "D6"] } };
+    c.moods = [{ name: "seductive", description: null, points: [{ strand: "Showing herself", points: 0.5, steps: ["D5"] }] }];
+    const back = parseSpheresFile(JSON.parse(JSON.stringify(file(c, [show])))).contacts!;
+    expect(back.sites[1]!.focusPoints).toBe(0.5);
+    expect(back.sites[0]!.focusPoints).toBeNull();
+    expect(back.moods).toEqual(c.moods);
+    expect(back.actions[0]!.extras[0]!.steps).toEqual({ strand: "Showing herself", codes: ["D4", "D6"] });
+    const bad = contacts(); bad.moods = [{ name: "x", description: null, points: [{ strand: "Showing herself", points: 1, steps: ["D9"] }] }];
+    expect(() => parseSpheresFile(file(bad, [show]))).toThrow(/D9/);
+    expect(() => parseSpheresFile(file(bad))).toThrow(/Showing herself/);
   });
 });

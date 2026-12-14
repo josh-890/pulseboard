@@ -6,6 +6,7 @@ import type { ContactCatalogData, ContactSite } from "@/lib/services/intensity-s
 import { createSiteAction, deleteSiteAction, moveSiteAction, updateSiteAction } from "@/lib/actions/intensity-spheres-editor-actions";
 import type { Opening } from "@/lib/intensity-spheres";
 import { SpheresTextInput } from "./spheres-text-input";
+import { SpheresValueInput } from "./spheres-value-input";
 import { useSpheresEdit } from "./use-spheres-edit";
 
 export type SpheresContactSitesTabProps = { contacts: ContactCatalogData };
@@ -79,6 +80,11 @@ export function SpheresContactSitesTab({ contacts }: SpheresContactSitesTabProps
                           onChange={(e) => run(() => updateSiteAction(s.id, { closeness: e.target.value as ContactSite["closeness"] }), () => updateSiteAction(s.id, { closeness: s.closeness }))}>
                           {CLOSENESS.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
                         </select>
+                      </label>
+                      <label className="inline-flex items-center gap-1 text-xs text-muted-foreground" title="Its value as the photo's focus — added to every act whose sentences touch it; empty = ? (open, counts 0)">
+                        focus
+                        <SpheresValueInput value={s.focusPoints} allowNull allowNegative label={`Focus value of ${s.name}`} className="w-14"
+                          onCommit={(v) => save(() => updateSiteAction(s.id, { focusPoints: v }), () => updateSiteAction(s.id, { focusPoints: s.focusPoints }))} />
                       </label>
                       {used > 0 && <span className="text-[11px] tabular-nums text-muted-foreground">{used} sentences</span>}
                       <span className="ml-auto flex items-center">

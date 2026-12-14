@@ -3,26 +3,28 @@
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Plus } from "lucide-react";
-import type { ContactCatalogData } from "@/lib/services/intensity-spheres-catalog-service";
+import type { ContactCatalogData, SpheresStrand } from "@/lib/services/intensity-spheres-catalog-service";
 import { createContactActionAction } from "@/lib/actions/intensity-spheres-editor-actions";
 import { cn } from "@/lib/utils";
 import { SpheresContactActionRow } from "./spheres-contact-action-row";
 import { SpheresContactSitesTab } from "./spheres-contact-sites-tab";
 import { SpheresContactBonusTab } from "./spheres-contact-bonus-tab";
 import { SpheresContactFamiliesTab } from "./spheres-contact-families-tab";
+import { SpheresContactMoodsTab } from "./spheres-contact-moods-tab";
 import { useSpheresEdit } from "./use-spheres-edit";
 
-export type SpheresContactsPanelProps = { contacts: ContactCatalogData };
+export type SpheresContactsPanelProps = { contacts: ContactCatalogData; strands: SpheresStrand[] };
 
 const TABS = [
   { id: "actions", label: "Actions" },
   { id: "families", label: "Families" },
   { id: "sites", label: "Ports" },
+  { id: "moods", label: "Moods" },
   { id: "bonus", label: "Bonus" },
 ] as const;
 
 // "Places & actions" (contact model, slice 4, 2026-12-09): what the sentences of the rating card are made of.
-export function SpheresContactsPanel({ contacts }: SpheresContactsPanelProps) {
+export function SpheresContactsPanel({ contacts, strands }: SpheresContactsPanelProps) {
   const { save } = useSpheresEdit();
   const params = useSearchParams();
   const asked = params.get("ctab");
@@ -42,7 +44,7 @@ export function SpheresContactsPanel({ contacts }: SpheresContactsPanelProps) {
             className={cn("-mb-px border-b-2 px-3 py-1.5 text-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               tab === t.id ? "border-primary font-semibold text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}>
             {t.label}
-            <span className="ml-1 text-xs tabular-nums text-muted-foreground">{t.id === "actions" ? contacts.actions.length : t.id === "sites" ? contacts.sites.length : t.id === "families" ? contacts.families.length : ""}</span>
+            <span className="ml-1 text-xs tabular-nums text-muted-foreground">{t.id === "actions" ? contacts.actions.length : t.id === "sites" ? contacts.sites.length : t.id === "families" ? contacts.families.length : t.id === "moods" ? contacts.moods.length : ""}</span>
           </button>
         ))}
       </div>
@@ -50,7 +52,7 @@ export function SpheresContactsPanel({ contacts }: SpheresContactsPanelProps) {
       {tab === "actions" && (
         <div className="space-y-2">
           {contacts.actions.map((a, i) => (
-            <SpheresContactActionRow key={a.id} contacts={contacts} action={a} index={i} open={open === a.id} onToggle={() => setOpen(open === a.id ? null : a.id)} />
+            <SpheresContactActionRow key={a.id} contacts={contacts} strands={strands} action={a} index={i} open={open === a.id} onToggle={() => setOpen(open === a.id ? null : a.id)} />
           ))}
           <form className="flex items-center gap-1" onSubmit={(e) => {
             e.preventDefault();
@@ -65,6 +67,7 @@ export function SpheresContactsPanel({ contacts }: SpheresContactsPanelProps) {
       )}
       {tab === "families" && <SpheresContactFamiliesTab contacts={contacts} />}
       {tab === "sites" && <SpheresContactSitesTab contacts={contacts} />}
+      {tab === "moods" && <SpheresContactMoodsTab contacts={contacts} strands={strands} />}
       {tab === "bonus" && <SpheresContactBonusTab bonus={contacts.bonus} />}
     </div>
   );

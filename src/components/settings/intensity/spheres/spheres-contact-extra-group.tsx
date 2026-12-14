@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { ArrowDown, ArrowUp, Plus, Trash2, X } from "lucide-react";
-import type { ContactAction, ContactSite } from "@/lib/services/intensity-spheres-catalog-service";
+import type { ContactAction, ContactSite, SpheresStrand } from "@/lib/services/intensity-spheres-catalog-service";
 import {
   createExtraOptionAction,
   deleteExtraGroupAction,
@@ -13,6 +13,7 @@ import {
   updateExtraOptionAction,
 } from "@/lib/actions/intensity-spheres-editor-actions";
 import { cn } from "@/lib/utils";
+import { SpheresStepScope } from "./spheres-step-scope";
 import { SpheresTextInput } from "./spheres-text-input";
 import { SpheresValueInput } from "./spheres-value-input";
 import { useSpheresEdit } from "./use-spheres-edit";
@@ -25,6 +26,8 @@ export type SpheresContactExtraGroupProps = {
   sites: ContactSite[];
   /** Sentences per extra option id */
   use: Record<string, number>;
+  /** The strands whose steps it can be limited to (S2c) */
+  strands: SpheresStrand[];
 };
 
 const ICON_BTN =
@@ -35,9 +38,13 @@ const toggle = (on: boolean) =>
 
 // An extra of an action (slice 4, 2026-12-09): one option at a time, each with points for her and for the giver;
 // offered at all of the action's sites or only some, and only with certain things (Condom ← Penis).
-export function SpheresContactExtraGroup({ action, group: g, index, sites, use }: SpheresContactExtraGroupProps) {
+export function SpheresContactExtraGroup({ action, group: g, index, sites, use, strands }: SpheresContactExtraGroupProps) {
   const { save, run } = useSpheresEdit();
   const [adding, setAdding] = useState("");
+  // the strand whose steps it is limited to: the one its chosen steps belong to, or picked here
+  const [stepStrand, setStepStrand] = useState(() => strands.find((s) => s.steps.some((t) => g.stepIds.includes(t.id)))?.id ?? "");
+  const scopeStrand = strands.find((s) => s.id === stepStrand);
+  const setSteps = (ids: string[]) => run(() => updateExtraGroupAction(g.id, { stepIds: ids }), () => updateExtraGroupAction(g.id, { stepIds: g.stepIds }));
   const flipSite = (id: string) => {
     const next = g.siteIds.includes(id) ? g.siteIds.filter((x) => x !== id) : [...g.siteIds, id];
     run(() => updateExtraGroupAction(g.id, { siteIds: next }), () => updateExtraGroupAction(g.id, { siteIds: g.siteIds }));
@@ -76,6 +83,17 @@ export function SpheresContactExtraGroup({ action, group: g, index, sites, use }
           onCommit={(v) => save(() => updateExtraGroupAction(g.id, { withWhat: (v ?? "").split(",") }))}
           className="min-w-0 flex-1"
         />
+      </div>
+
+      <div className="flex flex-wrap items-center gap-1 text-xs" title="Offered only when the act it derives is at one of these steps (Lips… on show D4–D6)">
+        <span className="w-10 shrink-0 text-muted-foreground">steps</span>
+        <select className="h-7 rounded-md border border-muted-foreground/30 bg-muted/30 px-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-ring" value={stepStrand}
+          aria-label={`${g.name}: limited to steps of`}
+          onChange={(e) => { setStepStrand(e.target.value); if (g.stepIds.length) setSteps([]); }}>
+          <option value="">every step</option>
+          {strands.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+        </select>
+        {scopeStrand && <SpheresStepScope steps={scopeStrand.steps} value={g.stepIds} label={g.name} onChange={setSteps} />}
       </div>
 
       <table className="w-full text-xs">

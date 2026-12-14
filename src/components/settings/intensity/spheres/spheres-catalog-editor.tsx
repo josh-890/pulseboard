@@ -201,7 +201,7 @@ export function SpheresCatalogEditor({ catalog, usage, max, shared }: SpheresCat
         ) : part === "object-scale" ? (
           <Part title="Object scale"><SpheresObjectScalePanel key={JSON.stringify(catalog.objectScale)} scale={catalog.objectScale} /></Part>
         ) : part === "contacts" ? (
-          <Part title="Places & actions"><SpheresContactsPanel contacts={catalog.contacts} /></Part>
+          <Part title="Places & actions"><SpheresContactsPanel contacts={catalog.contacts} strands={catalog.strands} /></Part>
         ) : part === "fillings" ? (
           <Part title="Fillings"><SpheresFillingsPanel fillings={catalog.fillings} /></Part>
         ) : part === "boundaries" ? (

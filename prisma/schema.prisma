@@ -2458,6 +2458,8 @@ model IntensitySite {
   depthReach  String[]              @default([])
   /// The fluids that flow out of it ("cum", "urine" …) (S1)
   fluids      String[]              @default([])
+  /// Its value as the photo's focus (S2c, 2026-12-14): added to every act whose sentences touch it; null = "?" (open, counts 0)
+  focusPoints Float?
   description String?
   sortOrder   Int                   @default(0)
   /// What happens to it (receiving), with its points
@@ -2480,6 +2482,31 @@ model IntensitySiteMeans {
 
   @@id([siteId, actionId])
   @@index([actionId])
+}
+
+/// A mood (S2c, 2026-12-14): how she is in it — playful, experimenting, seductive … A frame per woman, set on the
+/// Szene and overridable per photo; the user keeps the list. Replaces the Mood / Experimenting / Seductive modifiers.
+model IntensityMood {
+  id          String               @id @default(cuid())
+  name        String               @unique
+  description String?
+  sortOrder   Int                  @default(0)
+  points      IntensityMoodPoints[]
+  createdAt   DateTime             @default(now())
+}
+
+/// What a mood adds in one strand (S2c): points on her act there; null = "?" (open, counts 0); only at some steps
+model IntensityMoodPoints {
+  moodId   String
+  mood     IntensityMood   @relation(fields: [moodId], references: [id], onDelete: Cascade)
+  strandId String
+  strand   IntensityStrand @relation(fields: [strandId], references: [id], onDelete: Cascade)
+  points   Float?
+  /// The steps it applies on; empty = all
+  stepIds  String[]        @default([])
+
+  @@id([moodId, strandId])
+  @@index([strandId])
 }
 
 /// A family of actions (S1, 2026-12-14): kept by the user in the catalogue; its rule says what the code derives
@@ -2541,6 +2568,8 @@ model IntensityActionExtraGroup {
   siteIds   String[]                     @default([])
   /// Offered only with these instruments / objects by name (Condom ← Penis); empty = always
   withWhat  String[]                     @default([])
+  /// Offered only at these steps of the derived act (Lips… on show D4–D6) (S2c, 2026-12-14); empty = all
+  stepIds   String[]                     @default([])
   sortOrder Int                          @default(0)
   options   IntensityActionExtraOption[]
 
@@ -2622,6 +2651,8 @@ model IntensityStrand {
   createdAt       DateTime              @default(now())
 
   @@unique([sphere, name])
+  /// What the moods add here (S2c)
+  moodPoints      IntensityMoodPoints[]
 }
 
 /// A boundary of one sphere, on the common scale

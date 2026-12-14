@@ -84,6 +84,8 @@ export type SitePatch = Partial<{
   name: string; owner: SiteOwner; opening: Opening | null; area: string; description: string | null;
   /** The scene-description port (S1, 2026-12-14) */
   closeness: Closeness; depthReach: string[]; fluids: string[];
+  /** Its value as the photo's focus (S2c); null = "?" */
+  focusPoints: number | null;
 }>;
 
 export async function createSite(input: { name: string; owner: SiteOwner }): Promise<{ id: string }> {
@@ -114,6 +116,7 @@ export async function updateSite(id: string, patch: SitePatch): Promise<EditResu
         ...(patch.closeness && { closeness: patch.closeness }),
         ...(patch.depthReach && { depthReach: list(patch.depthReach) }),
         ...(patch.fluids && { fluids: list(patch.fluids) }),
+        ...(patch.focusPoints !== undefined && { focusPoints: patch.focusPoints }),
       },
     });
     if (name && name !== cur.name) await rewritePresets(tx, (c) => (c[2] === cur.name ? [c[0], c[1], name, c[3], c[4], c[5]] : c));
@@ -261,8 +264,43 @@ export async function moveFamily(id: string, dir: -1 | 1): Promise<void> {
   await reorder(ids, id, dir, (x, n) => prisma.intensityActionFamily.update({ where: { id: x }, data: { sortOrder: n } }));
 }
 
+// ── Moods (S2c, 2026-12-14) ────────────────────────────────────────────────────
+// A frame per woman, kept by the user; points per strand. Nothing derives from them until the switch, so no value moves.
+export type MoodPatch = Partial<{ name: string; description: string | null }>;
+
+export async function createMood(name: string): Promise<{ id: string }> {
+  const last = await prisma.intensityMood.aggregate({ _max: { sortOrder: true } });
+  return prisma.intensityMood.create({ data: { name: required(name, "A name"), sortOrder: (last._max.sortOrder ?? -1) + 1 }, select: { id: true } });
+}
+
+export async function updateMood(id: string, patch: MoodPatch): Promise<void> {
+  await prisma.intensityMood.update({
+    where: { id },
+    data: { ...(patch.name !== undefined && { name: required(patch.name, "A name") }), ...(patch.description !== undefined && { description: clean(patch.description) }) },
+  });
+}
+
+export async function deleteMood(id: string): Promise<void> {
+  await prisma.intensityMood.delete({ where: { id } });
+}
+
+export async function moveMood(id: string, dir: -1 | 1): Promise<void> {
+  const ids = (await prisma.intensityMood.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true } })).map((x) => x.id);
+  await reorder(ids, id, dir, (x, n) => prisma.intensityMood.update({ where: { id: x }, data: { sortOrder: n } }));
+}
+
+/** What a mood adds in a strand: points (null = "?"), only at some of its steps (empty = all) */
+export async function setMoodPoints(moodId: string, strandId: string, values: { points: number | null; stepIds: string[] }): Promise<void> {
+  const data = { points: values.points, stepIds: [...new Set(values.stepIds)] };
+  await prisma.intensityMoodPoints.upsert({ where: { moodId_strandId: { moodId, strandId } }, create: { moodId, strandId, ...data }, update: data });
+}
+
+export async function removeMoodPoints(moodId: string, strandId: string): Promise<void> {
+  await prisma.intensityMoodPoints.deleteMany({ where: { moodId, strandId } });
+}
+
 // ── Extras ─────────────────────────────────────────────────────────────────────
-export type ExtraGroupPatch = Partial<{ name: string; hint: string | null; siteIds: string[]; withWhat: string[] }>;
+export type ExtraGroupPatch = Partial<{ name: string; hint: string | null; siteIds: string[]; withWhat: string[]; stepIds: string[] }>;
 export type ExtraOptionPatch = Partial<{ name: string; hint: string | null; points: number; pointsGiver: number | null }>;
 
 const optionKey = (group: string, option: string) => `${group}:${option}`;
@@ -287,6 +325,7 @@ export async function updateExtraGroup(id: string, patch: ExtraGroupPatch): Prom
         ...(patch.hint !== undefined && { hint: patch.hint?.trim() || null }),
         ...(patch.siteIds && { siteIds: [...new Set(patch.siteIds)] }),
         ...(patch.withWhat && { withWhat: [...new Set(patch.withWhat.map((x) => x.trim()).filter(Boolean))] }),
+        ...(patch.stepIds && { stepIds: [...new Set(patch.stepIds)] }),
       },
     });
     if (name && name !== cur.name) {

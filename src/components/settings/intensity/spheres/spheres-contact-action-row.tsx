@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { ArrowDown, ArrowUp, ChevronRight, Plus, Trash2, X } from "lucide-react";
-import type { ContactAction, ContactCatalogData } from "@/lib/services/intensity-spheres-catalog-service";
+import type { ContactAction, ContactCatalogData, SpheresStrand } from "@/lib/services/intensity-spheres-catalog-service";
 import {
   createExtraGroupAction,
   deleteContactActionAction,
@@ -22,6 +22,8 @@ import { useSpheresEdit } from "./use-spheres-edit";
 
 export type SpheresContactActionRowProps = {
   contacts: ContactCatalogData;
+  /** The strands an extra can be limited to the steps of (S2c) */
+  strands: SpheresStrand[];
   action: ContactAction;
   index: number;
   open: boolean;
@@ -36,7 +38,7 @@ const OWNER = { WOMAN: "her", MAN: "his", BOTH: "anyone's" } as const;
 
 // An action of the contact model (slice 4, 2026-12-09): closed, one line says where it can happen and what it brings;
 // open, the sites it takes with points for her and for the giver, then its extras.
-export function SpheresContactActionRow({ contacts, action: a, index, open, onToggle }: SpheresContactActionRowProps) {
+export function SpheresContactActionRow({ contacts, strands, action: a, index, open, onToggle }: SpheresContactActionRowProps) {
   const { save, run } = useSpheresEdit();
   const [addingGroup, setAddingGroup] = useState("");
   const pairs = contacts.siteActions.filter((x) => x.actionId === a.id);
@@ -221,7 +223,7 @@ export function SpheresContactActionRow({ contacts, action: a, index, open, onTo
             <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Extras <span className="font-normal normal-case tracking-normal">— one option per extra on a sentence</span></h3>
             {a.extraGroups.length === 0 && <p className="text-xs italic text-muted-foreground">No extras.</p>}
             {a.extraGroups.map((g, i) => (
-              <SpheresContactExtraGroup key={g.id} action={a} group={g} index={i} sites={rows.map((r) => r.site)} use={contacts.use.options} />
+              <SpheresContactExtraGroup key={g.id} action={a} group={g} index={i} sites={rows.map((r) => r.site)} use={contacts.use.options} strands={strands} />
             ))}
             <form className="flex items-center gap-1" onSubmit={(e) => { e.preventDefault(); if (addingGroup.trim()) save(() => createExtraGroupAction(a.id, addingGroup)).then(() => setAddingGroup("")).catch(() => {}); }}>
               <Plus size={12} className="text-muted-foreground" aria-hidden="true" />
