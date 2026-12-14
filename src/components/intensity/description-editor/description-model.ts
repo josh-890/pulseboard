@@ -1,0 +1,114 @@
+import type { DescriptionDraft, EditorData, EditorPort, PersonDraft, Ref, SentenceDraft } from "@/lib/services/description-editor-service";
+
+// The description editor's pure rules (scene-description S4a, 2026-12-14): who and what a step of the chain offers,
+// labels, the search that completes a whole sentence. Each step offers only what the previous allows.
+
+export const emptyDraft = (): DescriptionDraft => ({ persons: [], sentences: [], focus: null, exposure: null, details: null, exposureChecked: true, publicId: null, sitsOff: [] });
+
+export const isW = (r: Ref | null): r is { w: string } => !!r && "w" in r;
+export const isM = (r: Ref | null): r is { m: number } => !!r && "m" in r;
+export const sameRef = (a: Ref | null, b: Ref | null) => (isW(a) && isW(b) && a.w === b.w) || (isM(a) && isM(b) && a.m === b.m) || (!!a && !!b && "someone" in a && "someone" in b);
+
+/** `Name (ICG-ID)`, `M1 the blond one`, `someone`, `—` */
+export function personLabel(data: EditorData, r: Ref | null, short = false): string {
+  if (!r) return "—";
+  if ("someone" in r) return "someone";
+  const p = data.people.find((x) => sameRef(x.ref, r));
+  if (!p) return "?";
+  return short && p.kind === "woman" ? p.label.replace(/\s*\(.*\)$/, "") : p.label;
+}
+
+/** The ports of whom: a woman's (WOMAN / BOTH), a man's (MAN / BOTH), anyone's for someone unseen */
+export function portsOf(data: EditorData, r: Ref | null): EditorPort[] {
+  if (!r || "someone" in r) return data.ports;
+  return data.ports.filter((p) => p.owner === "BOTH" || p.owner === (isW(r) ? "WOMAN" : "MAN"));
+}
+
+/** The means ports of whom: what they can do something with */
+export const meansPortsOf = (data: EditorData, r: Ref | null) => portsOf(data, r).filter((p) => p.means.length > 0);
+
+/** What can be done: by the means port's capabilities; without a means (she shows, he watches, an object sits) every action */
+export function actionsFor(data: EditorData, fromSiteId: string | null) {
+  const port = data.ports.find((p) => p.id === fromSiteId);
+  if (!port) return data.actions.filter((a) => a.rule != null);
+  const can = new Set(port.means.map((m) => m.actionId));
+  return data.actions.filter((a) => can.has(a.id));
+}
+
+/** Where it can happen: the ports of whom that take the action */
+export const targetsFor = (data: EditorData, to: Ref, actionId: string) => portsOf(data, to).filter((p) => p.takes.includes(actionId));
+
+export const portName = (data: EditorData, id: string | null) => data.ports.find((p) => p.id === id)?.name ?? "—";
+export const actionName = (data: EditorData, id: string) => data.actions.find((a) => a.id === id)?.name ?? "?";
+
+/** The row's title until the names list (S4b): verb · port */
+export const sentenceTitle = (data: EditorData, s: SentenceDraft) => `${actionName(data, s.actionId)} · ${portName(data, s.toSiteId)}`;
+
+/** The grades the verb's rule offers (show D1–D9, insert O1–O3, manipulate A1–A4) */
+export function gradesFor(data: EditorData, actionId: string) {
+  const rule = data.actions.find((a) => a.id === actionId)?.rule;
+  return data.grades.find((g) => g.rule === rule)?.steps ?? [];
+}
+
+/** The extras offered on a sentence: the action's groups at this port and grade */
+export function extrasFor(data: EditorData, s: SentenceDraft) {
+  const a = data.actions.find((x) => x.id === s.actionId);
+  return (a?.extras ?? []).filter((g) => (!g.siteIds.length || g.siteIds.includes(s.toSiteId)) && (!g.stepIds.length || (!!s.gradeStepId && g.stepIds.includes(s.gradeStepId))));
+}
+
+export const FLUID_RESULTS = ["lands", "swallowed", "passed on", "spat"];
+
+export function personDraft(d: DescriptionDraft, r: { w: string } | { m: number }): PersonDraft {
+  return d.persons.find((p) => sameRef(p.ref, r)) ?? { ref: r, aroused: false, visibleSigns: false, moodId: null, abuseStepId: null };
+}
+
+/** The draft with one person's interpretations replaced (an all-default person drops out) */
+export function withPerson(d: DescriptionDraft, p: PersonDraft): DescriptionDraft {
+  const rest = d.persons.filter((x) => !sameRef(x.ref, p.ref));
+  const empty = !p.aroused && !p.visibleSigns && !p.moodId && !p.abuseStepId;
+  return { ...d, persons: empty ? rest : [...rest, p] };
+}
+
+// ── the search: words → a whole sentence ─────────────────────────────────────
+
+const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9 ]/g, " ").trim();
+const hits = (word: string, name: string) => norm(name).split(/\s+/).some((x) => x.startsWith(word)) || norm(name).startsWith(word);
+
+/**
+ * Reads words like "m1 penis anna mouth" or "anna fingers anus": the people in order (first = who, second = to whom;
+ * one person = herself), a means port, a verb, a target port and a size. Returns a whole sentence when every part is
+ * found and allowed, else what is missing.
+ */
+export function parseSentence(data: EditorData, text: string): { sentence: SentenceDraft | null; missing: string[]; label: string } {
+  const words = norm(text).split(/\s+/).filter((w) => w.length >= 2);
+  const people: Ref[] = [];
+  let actionId: string | null = null, size: string | null = null;
+  const portWords: string[] = [];
+  for (const w of words) {
+    const man = /^m(\d)$/.exec(w);
+    if (man) { people.push({ m: Number(man[1]) }); continue; }
+    const person = data.people.find((p) => p.kind === "woman" && hits(w, p.label));
+    if (person) { people.push(person.ref); continue; }
+    const action = data.actions.find((a) => a.rule && norm(a.name).startsWith(w));
+    if (action && !actionId) { actionId = action.id; continue; }
+    if (/finger|fist|hand/.test(w) && !size) { size = w.startsWith("fist") ? "fist" : w.startsWith("hand") ? null : "2 fingers"; portWords.push("hand"); continue; }
+    portWords.push(w);
+  }
+  const from = people[0] ?? null;
+  const to = people[1] ?? people[0] ?? null;
+  const ports = portWords.map((w) => data.ports.find((p) => hits(w, p.name))).filter(Boolean) as EditorPort[];
+  // the means port: one that can act; the target: one of the receiver's that takes the action
+  let fromPort = ports.find((p) => p.means.length && portsOf(data, from).includes(p) && (!actionId || p.means.some((m) => m.actionId === actionId))) ?? null;
+  if (!actionId && fromPort) actionId = fromPort.means[0]?.actionId ?? null;
+  const target = to && actionId ? ports.find((p) => p !== fromPort && p.takes.includes(actionId!) && portsOf(data, to).includes(p)) ?? null : null;
+  if (!fromPort && actionId && target && ports.length === 1) fromPort = null; // she shows, he watches: no means
+  const missing = [!from && "who", !actionId && "what", !to && "to whom", !target && "where"].filter(Boolean) as string[];
+  const sentence: SentenceDraft | null = missing.length ? null : {
+    from, fromSiteId: fromPort?.id ?? null, objectId: null, size: fromPort && size && fromPort.means.find((m) => m.actionId === actionId)?.sizes.includes(size) ? size : null, fluid: null,
+    to: to!, toSiteId: target!.id, actionId: actionId!, leads: null, depth: null, manners: [], result: null, gradeStepId: null, extraOptionIds: [],
+  };
+  const label = sentence
+    ? `${personLabel(data, sentence.from, true)}${sentence.fromSiteId ? ` · ${portName(data, sentence.fromSiteId)}` : ""} → ${actionName(data, sentence.actionId)} → ${personLabel(data, sentence.to, true)} · ${portName(data, sentence.toSiteId)}`
+    : `missing: ${missing.join(", ")}`;
+  return { sentence, missing, label };
+}
