@@ -2423,6 +2423,26 @@ enum IntensitySiteOwner {
   BOTH
 }
 
+/// How close a port is (scene-description model S1, 2026-12-14): the Nähe rule reads it — a tender touch or kiss at a
+/// NONE port is Berühren / Küssen, at an INTIMATE port Petting, at a GENITAL port play (On the body) or Oral
+enum IntensityCloseness {
+  NONE
+  INTIMATE
+  GENITAL
+}
+
+/// The derivation rule an action family follows (S1, 2026-12-14) — the code knows the rules, the families are data;
+/// NONE: recorded, nothing derived yet
+enum IntensityRuleKind {
+  SHOW
+  CONTACT
+  INSERT
+  MANIPULATE
+  FLUID
+  AUDIENCE
+  NONE
+}
+
 /// A place on a body a contact happens at: an opening, the intimate area, the body
 model IntensitySite {
   id          String                @id @default(cuid())
@@ -2430,13 +2450,47 @@ model IntensitySite {
   owner       IntensitySiteOwner    @default(WOMAN)
   /// An opening reads the object load (BI) of what fills it, by this table
   opening     PhotoActOpening?
-  /// "Openings" · "Intimate" · "Body"
-  area        String                @default("Body")
+  /// The body area the port is grouped under (S1, 2026-12-14): "Head" · "Upper body" · "Pelvis" · "Limbs"
+  area        String                @default("Upper body")
+  /// How close it is — the Nähe rule reads it (S1)
+  closeness   IntensityCloseness    @default(NONE)
+  /// How deep something reaches into it, shallow first ("barely inside", "throat" …); empty: not an opening (S1)
+  depthReach  String[]              @default([])
+  /// The fluids that flow out of it ("cum", "urine" …) (S1)
+  fluids      String[]              @default([])
   description String?
   sortOrder   Int                   @default(0)
+  /// What happens to it (receiving), with its points
   actions     IntensitySiteAction[]
+  /// What it does as a means (S1)
+  means       IntensitySiteMeans[]
   contacts    PhotoActContact[]
   createdAt   DateTime              @default(now())
+}
+
+/// A port as a MEANS (S1, 2026-12-14): the action it performs (the hand touches, inserts …), with the sizes the means
+/// comes in (1–4 fingers, fist …); no points — the value comes from the receiving end and the derived step
+model IntensitySiteMeans {
+  siteId    String
+  site      IntensitySite   @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  actionId  String
+  action    IntensityAction @relation(fields: [actionId], references: [id], onDelete: Cascade)
+  sizes     String[]        @default([])
+  createdAt DateTime        @default(now())
+
+  @@id([siteId, actionId])
+  @@index([actionId])
+}
+
+/// A family of actions (S1, 2026-12-14): kept by the user in the catalogue; its rule says what the code derives
+model IntensityActionFamily {
+  id          String            @id @default(cuid())
+  name        String            @unique
+  description String?
+  rule        IntensityRuleKind @default(NONE)
+  sortOrder   Int               @default(0)
+  actions     IntensityAction[]
+  createdAt   DateTime          @default(now())
 }
 
 /// What happens at a site: show, spread, touch, lick, insert, clamp …
@@ -2448,8 +2502,15 @@ model IntensityAction {
   fills       Boolean                     @default(false)
   /// What it is done with, when that is not a catalogue object (clamps, tongue …); empty = objects
   instruments String[]                    @default([])
+  /// Its family (S1, 2026-12-14); none: not placed yet
+  familyId    String?
+  family      IntensityActionFamily?      @relation(fields: [familyId], references: [id], onDelete: SetNull)
+  /// Ways it is done, a refinement without its own value ("stroke", "rub" for touch) (S1)
+  manners     String[]                    @default([])
   sortOrder   Int                         @default(0)
   sites       IntensitySiteAction[]
+  /// The ports that perform it as a means (S1)
+  means       IntensitySiteMeans[]
   extraGroups IntensityActionExtraGroup[]
   contacts    PhotoActContact[]
   createdAt   DateTime                    @default(now())

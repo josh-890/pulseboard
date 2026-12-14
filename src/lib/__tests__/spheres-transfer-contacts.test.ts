@@ -47,4 +47,17 @@ describe("contacts in the spheres file", () => {
       "change Connection bonus bonus",
     ]);
   });
+
+  it("carries the ports, families and means of the scene-description model (S1) — and older files without them", () => {
+    const c = contacts();
+    c.sites[0] = { ...c.sites[0]!, closeness: "GENITAL", depthReach: ["barely inside", "deep"], fluids: ["expelled"] };
+    c.families = [{ name: "Insert", description: null, rule: "INSERT" }];
+    c.actions[0] = { ...c.actions[0]!, family: "Insert", manners: [], means: [{ site: "Pussy", sizes: [] }] };
+    expect(parseSpheresFile(JSON.parse(JSON.stringify(file(c)))).contacts).toEqual(c);
+    const old = parseSpheresFile(JSON.parse(JSON.stringify(file(contacts())))).contacts!;
+    expect(old.families).toBeUndefined();
+    expect(old.actions[0]!.family).toBeUndefined();
+    const bad = contacts(); bad.families = []; bad.actions[0] = { ...bad.actions[0]!, family: "Nope" };
+    expect(() => parseSpheresFile(file(bad))).toThrow(/Nope/);
+  });
 });

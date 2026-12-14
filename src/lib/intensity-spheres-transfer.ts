@@ -58,9 +58,17 @@ export type FileStrand = {
 };
 /** The contact model's catalogue (2026-12-09), by names */
 export type FileContacts = {
-  sites: { name: string; owner: "WOMAN" | "MAN" | "BOTH"; opening: Opening | null; area: string; description: string | null }[];
+  sites: {
+    name: string; owner: "WOMAN" | "MAN" | "BOTH"; opening: Opening | null; area: string; description: string | null;
+    /** The scene-description port (S1, 2026-12-14) — absent in older files: left as it is */
+    closeness?: "NONE" | "INTIMATE" | "GENITAL"; depthReach?: string[]; fluids?: string[];
+  }[];
+  /** Action families (S1) — absent in older files: left as they are */
+  families?: { name: string; description: string | null; rule: "SHOW" | "CONTACT" | "INSERT" | "MANIPULATE" | "FLUID" | "AUDIENCE" | "NONE" }[];
   actions: {
     name: string; description: string | null; fills: boolean; instruments: string[];
+    /** S1 — absent in older files: left as they are */
+    family?: string | null; manners?: string[]; means?: { site: string; sizes: string[] }[];
     sites: { site: string; points: number; pointsGiver: number | null }[];
     extras: { name: string; hint?: string | null; sites: string[]; withWhat: string[]; options: { name: string; hint?: string | null; points: number; pointsGiver: number | null }[] }[];
   }[];
@@ -286,11 +294,22 @@ function readContacts(raw: unknown): FileContacts {
     const w = `Site ${typeof x.name === "string" ? x.name : i + 1}`;
     const opening = optStr(x, "opening");
     if (opening && !(OPENINGS as readonly string[]).includes(opening)) fail(w, `opening must be one of ${OPENINGS.join(", ")}`);
-    return { name: str(x, "name", w), owner: oneOf(x, "owner", ["WOMAN", "MAN", "BOTH"] as const, w), opening: (opening as Opening | null) ?? null, area: str(x, "area", w), description: optStr(x, "description") };
+    return {
+      name: str(x, "name", w), owner: oneOf(x, "owner", ["WOMAN", "MAN", "BOTH"] as const, w), opening: (opening as Opening | null) ?? null, area: str(x, "area", w), description: optStr(x, "description"),
+      ...(x.closeness !== undefined && { closeness: oneOf(x, "closeness", ["NONE", "INTIMATE", "GENITAL"] as const, w) }),
+      ...(x.depthReach !== undefined && { depthReach: arr(x, "depthReach", w).filter((v): v is string => typeof v === "string") }),
+      ...(x.fluids !== undefined && { fluids: arr(x, "fluids", w).filter((v): v is string => typeof v === "string") }),
+    };
   });
   unique(sites.map((s) => s.name), "Contacts", "the site");
   const known = new Set(sites.map((s) => s.name));
   const texts = (o: Record<string, unknown>, k: string, w: string) => arr(o, k, w).filter((v): v is string => typeof v === "string");
+  const families = raw.families === undefined ? undefined : arr(raw, "families", "Contacts").map((x, i): NonNullable<FileContacts["families"]>[number] => {
+    if (!isObj(x)) return fail(`Family ${i + 1}`, "not an entry");
+    const w = `Family ${typeof x.name === "string" ? x.name : i + 1}`;
+    return { name: str(x, "name", w), description: optStr(x, "description"), rule: oneOf(x, "rule", ["SHOW", "CONTACT", "INSERT", "MANIPULATE", "FLUID", "AUDIENCE", "NONE"] as const, w) };
+  });
+  if (families) unique(families.map((f) => f.name), "Contacts", "the family");
   const actions = arr(raw, "actions", "Contacts").map((x, i): FileContacts["actions"][number] => {
     if (!isObj(x)) return fail(`Action ${i + 1}`, "not an entry");
     const w = `Action ${typeof x.name === "string" ? x.name : i + 1}`;
@@ -312,10 +331,22 @@ function readContacts(raw: unknown): FileContacts {
       return { name: str(y, "name", wg), ...(y.hint !== undefined && { hint: optStr(y, "hint") }), sites: gs, withWhat: texts(y, "withWhat", wg), options };
     });
     unique(extras.map((e) => e.name), w, "the extra");
-    return { name: str(x, "name", w), description: optStr(x, "description"), fills: bool(x, "fills"), instruments: texts(x, "instruments", w), sites: at, extras };
+    const family = x.family === undefined ? undefined : optStr(x, "family");
+    if (family && families && !families.some((f) => f.name === family)) fail(w, `the family “${family}” is not in the file`);
+    const means = x.means === undefined ? undefined : arr(x, "means", w).map((y, k) => {
+      if (!isObj(y)) return fail(`${w} means ${k + 1}`, "not an entry");
+      const site = str(y, "site", w);
+      if (!known.has(site)) fail(w, `the port “${site}” is not in the file`);
+      return { site, sizes: texts(y, "sizes", w) };
+    });
+    return {
+      name: str(x, "name", w), description: optStr(x, "description"), fills: bool(x, "fills"), instruments: texts(x, "instruments", w),
+      ...(family !== undefined && { family }), ...(x.manners !== undefined && { manners: texts(x, "manners", w) }), ...(means && { means }),
+      sites: at, extras,
+    };
   });
   unique(actions.map((a) => a.name), "Contacts", "the action");
-  return { sites, actions, bonus: parseConnectionBonus(JSON.stringify(raw.bonus ?? null)) };
+  return { sites, ...(families && { families }), actions, bonus: parseConnectionBonus(JSON.stringify(raw.bonus ?? null)) };
 }
 
 // ── The plan ──────────────────────────────────────────────────────────────────
@@ -365,6 +396,7 @@ export function planSpheresImport(current: SpheresFile, incoming: SpheresFile): 
   if (incoming.contacts) {
     const cc = current.contacts;
     for (const s of incoming.contacts.sites) compare("Sites", s.name, cc?.sites.find((x) => x.name === s.name), s);
+    for (const f of incoming.contacts.families ?? []) compare("Families", f.name, cc?.families?.find((x) => x.name === f.name), f);
     for (const a of incoming.contacts.actions) {
       const ca = cc?.actions.find((x) => x.name === a.name);
       compare("Actions", a.name, ca, a, ["sites", "extras"]);

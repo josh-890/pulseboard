@@ -8,7 +8,9 @@ import {
   deleteContactActionAction,
   moveContactActionAction,
   removeSiteActionAction,
+  removeSiteMeansAction,
   setSiteActionAction,
+  setSiteMeansAction,
   updateContactActionAction,
 } from "@/lib/actions/intensity-spheres-editor-actions";
 import { cn } from "@/lib/utils";
@@ -40,6 +42,10 @@ export function SpheresContactActionRow({ contacts, action: a, index, open, onTo
   const pairs = contacts.siteActions.filter((x) => x.actionId === a.id);
   const rows = contacts.sites.filter((s) => pairs.some((p) => p.siteId === s.id)).map((s) => ({ site: s, pair: pairs.find((p) => p.siteId === s.id)! }));
   const free = contacts.sites.filter((s) => !pairs.some((p) => p.siteId === s.id));
+  // the ports that perform it as a means (S1, 2026-12-14)
+  const meansRows = contacts.sites.flatMap((s) => { const m = contacts.means.find((x) => x.actionId === a.id && x.siteId === s.id); return m ? [{ site: s, sizes: m.sizes }] : []; });
+  const meansFree = contacts.sites.filter((s) => !meansRows.some((r) => r.site.id === s.id));
+  const family = contacts.families.find((f) => f.id === a.familyId);
   const used = contacts.use.actions[a.id] ?? 0;
   const pts = pairs.map((p) => p.points);
   const range = pts.length ? (Math.min(...pts) === Math.max(...pts) ? signed(pts[0]!) : `${signed(Math.min(...pts))} … ${signed(Math.max(...pts))}`) : "";
@@ -55,6 +61,8 @@ export function SpheresContactActionRow({ contacts, action: a, index, open, onTo
           <span className="min-w-0 flex-1 space-y-1">
             <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <span className="font-semibold">{a.name}</span>
+              {family && <span className={cn(CHIP, "border-primary/40 text-foreground/80")} title={`Family — rule: ${family.rule.toLowerCase()}`}>{family.name}</span>}
+              {a.manners.length > 0 && <span className={CHIP} title="Ways it is done">{a.manners.join(" · ")}</span>}
               {a.fills && <span className={CHIP} title="Its object's load counts; it counts for same opening and openings at once">fills</span>}
               {!a.fills && a.instruments.length > 0 && <span className={CHIP}>with {a.instruments.join(", ")}</span>}
               {a.extraGroups.length > 0 && <span className={CHIP}>{a.extraGroups.map((g) => g.name).join(" · ")}</span>}
@@ -63,6 +71,7 @@ export function SpheresContactActionRow({ contacts, action: a, index, open, onTo
             {!open && (
               <span className="block text-xs text-muted-foreground">
                 {rows.length === 0 ? <span className="italic">at no site yet</span> : <>at {rows.map((r) => r.site.name).join(", ")}</>}
+                {meansRows.length > 0 && <> · by {meansRows.map((r) => r.site.name).join(", ")}</>}
               </span>
             )}
           </span>
@@ -96,6 +105,20 @@ export function SpheresContactActionRow({ contacts, action: a, index, open, onTo
               <input type="checkbox" checked={a.fills} disabled={used > 0} aria-label={`${a.name} fills an opening`}
                 onChange={(e) => run(() => updateContactActionAction(a.id, { fills: e.target.checked }), () => updateContactActionAction(a.id, { fills: a.fills }))} />
               <span>Fills an opening — done with a catalogue object; its load counts</span>
+            </label>
+            <label className="space-y-0.5 text-xs">
+              <span className="text-muted-foreground">Family</span>
+              <select className={cn(SELECT, "w-full")} value={a.familyId ?? ""} aria-label={`Family of ${a.name}`}
+                onChange={(e) => run(() => updateContactActionAction(a.id, { familyId: e.target.value || null }), () => updateContactActionAction(a.id, { familyId: a.familyId }))}>
+                <option value="">— not placed</option>
+                {contacts.families.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+              </select>
+              {family && <span className="block text-[11px] text-muted-foreground">rule: {family.rule.toLowerCase()}</span>}
+            </label>
+            <label className="space-y-0.5 text-xs">
+              <span className="text-muted-foreground">Ways (manners, comma-separated — no value of their own)</span>
+              <SpheresTextInput value={a.manners.join(", ") || null} optional placeholder="stroke, rub …" label={`Ways of ${a.name}`}
+                onCommit={(v) => save(() => updateContactActionAction(a.id, { manners: (v ?? "").split(",") }))} />
             </label>
             {!a.fills && (
               <label className="space-y-0.5 text-xs">
@@ -153,6 +176,42 @@ export function SpheresContactActionRow({ contacts, action: a, index, open, onTo
                   onChange={(e) => e.target.value && run(() => setSiteActionAction(a.id, e.target.value, { points: 0, pointsGiver: null }), () => removeSiteActionAction(a.id, e.target.value))}>
                   <option value="">Site…</option>
                   {free.map((s) => <option key={s.id} value={s.id}>{s.name}{s.owner !== "WOMAN" ? ` (${OWNER[s.owner]})` : ""}</option>)}
+                </select>
+              </label>
+            )}
+          </div>
+
+          <div className="space-y-1">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">By <span className="font-normal normal-case tracking-normal">— the ports that do it as a means, with the sizes it comes in (no points)</span></h3>
+            {meansRows.length === 0 && <p className="text-xs italic text-muted-foreground">No port does it yet.</p>}
+            {meansRows.length > 0 && (
+              <table className="w-full text-xs">
+                <tbody>
+                  {meansRows.map(({ site: s, sizes }) => (
+                    <tr key={s.id} data-testid={`by-${s.name}`}>
+                      <td className="w-40 py-0.5 pr-1">{s.name} {s.owner !== "WOMAN" && <span className="text-muted-foreground">· {OWNER[s.owner]}</span>}</td>
+                      <td className="py-0.5 pr-1">
+                        <SpheresTextInput value={sizes.join(", ") || null} optional placeholder="sizes: 1 finger, fist …" label={`${a.name} by ${s.name}: sizes`}
+                          onCommit={(v) => save(() => setSiteMeansAction(a.id, s.id, (v ?? "").split(",")))} />
+                      </td>
+                      <td className="w-9 py-0.5 text-right">
+                        <button type="button" className={ICON_BTN} aria-label={`${s.name} no longer does ${a.name}`}
+                          onClick={() => run(() => removeSiteMeansAction(a.id, s.id), () => setSiteMeansAction(a.id, s.id, sizes))}>
+                          <X size={13} />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+            {meansFree.length > 0 && (
+              <label className="inline-flex items-center gap-1">
+                <Plus size={12} className="text-muted-foreground" aria-hidden="true" />
+                <select className={SELECT} value="" aria-label={`Add a port that does ${a.name}`}
+                  onChange={(e) => e.target.value && run(() => setSiteMeansAction(a.id, e.target.value, []), () => removeSiteMeansAction(a.id, e.target.value))}>
+                  <option value="">Port…</option>
+                  {meansFree.map((s) => <option key={s.id} value={s.id}>{s.name}{s.owner !== "WOMAN" ? ` (${OWNER[s.owner]})` : ""}</option>)}
                 </select>
               </label>
             )}

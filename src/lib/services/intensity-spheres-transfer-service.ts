@@ -85,9 +85,17 @@ export async function exportSpheres(): Promise<SpheresFile> {
     contacts: (() => {
       const siteName = new Map(cat.contacts.sites.map((x) => [x.id, x.name]));
       return {
-        sites: cat.contacts.sites.map((x) => ({ name: x.name, owner: x.owner, opening: x.opening, area: x.area, description: x.description })),
+        sites: cat.contacts.sites.map((x) => ({
+          name: x.name, owner: x.owner, opening: x.opening, area: x.area, description: x.description, closeness: x.closeness, depthReach: x.depthReach, fluids: x.fluids,
+        })),
+        families: cat.contacts.families.map((f) => ({ name: f.name, description: f.description, rule: f.rule })),
         actions: cat.contacts.actions.map((a) => ({
           name: a.name, description: a.description, fills: a.fills, instruments: a.instruments,
+          family: cat.contacts.families.find((f) => f.id === a.familyId)?.name ?? null, manners: a.manners,
+          means: cat.contacts.sites.flatMap((x) => {
+            const m = cat.contacts.means.find((y) => y.actionId === a.id && y.siteId === x.id);
+            return m ? [{ site: x.name, sizes: m.sizes }] : [];
+          }),
           sites: cat.contacts.sites.flatMap((x) => {
             const p = cat.contacts.siteActions.find((y) => y.actionId === a.id && y.siteId === x.id);
             return p ? [{ site: x.name, points: p.points, pointsGiver: p.pointsGiver }] : [];
@@ -208,12 +216,27 @@ export async function applySpheresImport(raw: unknown, fingerprint: string): Pro
     if (incoming.contacts) {
       const sid = new Map<string, string>();
       for (const [i, s] of incoming.contacts.sites.entries()) {
-        const data = { owner: s.owner, opening: s.opening, area: s.area, description: s.description, sortOrder: i };
+        const data = {
+          owner: s.owner, opening: s.opening, area: s.area, description: s.description, sortOrder: i,
+          ...(s.closeness && { closeness: s.closeness }), ...(s.depthReach && { depthReach: s.depthReach }), ...(s.fluids && { fluids: s.fluids }),
+        };
         sid.set(s.name, (await tx.intensitySite.upsert({ where: { name: s.name }, create: { name: s.name, ...data }, update: data, select: { id: true } })).id);
       }
+      const fid = new Map((await tx.intensityActionFamily.findMany({ select: { id: true, name: true } })).map((f) => [f.name, f.id]));
+      for (const [i, f] of (incoming.contacts.families ?? []).entries()) {
+        const data = { description: f.description, rule: f.rule, sortOrder: i };
+        fid.set(f.name, (await tx.intensityActionFamily.upsert({ where: { name: f.name }, create: { name: f.name, ...data }, update: data, select: { id: true } })).id);
+      }
       for (const [i, a] of incoming.contacts.actions.entries()) {
-        const data = { description: a.description, fills: a.fills, instruments: a.instruments, sortOrder: i };
+        const data = {
+          description: a.description, fills: a.fills, instruments: a.instruments, sortOrder: i,
+          ...(a.family !== undefined && { familyId: a.family ? (fid.get(a.family) ?? null) : null }), ...(a.manners && { manners: a.manners }),
+        };
         const actionId = (await tx.intensityAction.upsert({ where: { name: a.name }, create: { name: a.name, ...data }, update: data, select: { id: true } })).id;
+        for (const m of a.means ?? []) {
+          const siteId = sid.get(m.site)!;
+          await tx.intensitySiteMeans.upsert({ where: { siteId_actionId: { siteId, actionId } }, create: { siteId, actionId, sizes: m.sizes }, update: { sizes: m.sizes } });
+        }
         for (const s of a.sites) {
           const siteId = sid.get(s.site)!;
           await tx.intensitySiteAction.upsert({ where: { siteId_actionId: { siteId, actionId } }, create: { siteId, actionId, points: s.points, pointsGiver: s.pointsGiver }, update: { points: s.points, pointsGiver: s.pointsGiver } });

@@ -19,16 +19,30 @@ const OWNERS = [
   { id: "BOTH", label: "Anyone's", hint: "Sites of either" },
 ] as const;
 const OPENINGS: { id: Opening | ""; label: string }[] = [{ id: "", label: "—" }, { id: "PUSSY", label: "Pussy" }, { id: "ANUS", label: "Anus" }, { id: "MOUTH", label: "Mouth" }];
+/** The body areas the ports are grouped under in the node boxes (S1, 2026-12-14) — free text, these are offered */
+const AREAS = ["Head", "Upper body", "Pelvis", "Limbs"];
+const CLOSENESS = [
+  { id: "NONE", label: "not intimate", hint: "A tender touch is Berühren, a kiss Küssen" },
+  { id: "INTIMATE", label: "intimate", hint: "A tender touch or kiss is Petting" },
+  { id: "GENITAL", label: "genital", hint: "A hand plays (On the body), a mouth is Oral" },
+] as const;
+const csv = (xs: string[]) => xs.join(", ") || null;
 
-// The sites of the contact model (slice 4, 2026-12-09), by whose they are. An opening reads the load of what fills
-// it by that opening's table; the area groups them in the card.
+// The sites of the contact model (slice 4, 2026-12-09), by whose they are — the ports of the scene-description model
+// (S1, 2026-12-14). An opening reads the load of what fills it by that opening's table; the area is the body area
+// the port is grouped under; the closeness drives the Nähe rule; depth reach and fluids are what the port allows.
 export function SpheresContactSitesTab({ contacts }: SpheresContactSitesTabProps) {
   const { save, run } = useSpheresEdit();
   const [adding, setAdding] = useState<{ name: string; owner: ContactSite["owner"] } | null>(null);
   const actionsAt = (id: string) => contacts.siteActions.filter((p) => p.siteId === id).map((p) => contacts.actions.find((a) => a.id === p.actionId)?.name).filter(Boolean);
+  const meansOf = (id: string) => contacts.means.filter((m) => m.siteId === id).map((m) => {
+    const n = contacts.actions.find((a) => a.id === m.actionId)?.name;
+    return n && m.sizes.length ? `${n} [${m.sizes.join(", ")}]` : n;
+  }).filter(Boolean);
 
   return (
     <div className="space-y-4">
+      <datalist id="port-areas">{AREAS.map((a) => <option key={a} value={a} />)}</datalist>
       {OWNERS.map((o) => {
         const list = contacts.sites.filter((s) => s.owner === o.id);
         if (!list.length) return null;
@@ -57,7 +71,14 @@ export function SpheresContactSitesTab({ contacts }: SpheresContactSitesTabProps
                       </label>
                       <label className="inline-flex items-center gap-1 text-xs text-muted-foreground">
                         area
-                        <SpheresTextInput value={s.area} label={`Area of ${s.name}`} onCommit={(v) => save(() => updateSiteAction(s.id, { area: v ?? "" }))} className="w-24" />
+                        <SpheresTextInput value={s.area} label={`Area of ${s.name}`} list="port-areas" onCommit={(v) => save(() => updateSiteAction(s.id, { area: v ?? "" }))} className="w-24" />
+                      </label>
+                      <label className="inline-flex items-center gap-1 text-xs text-muted-foreground" title={CLOSENESS.find((c) => c.id === s.closeness)?.hint}>
+                        closeness
+                        <select className={SELECT} value={s.closeness} aria-label={`Closeness of ${s.name}`}
+                          onChange={(e) => run(() => updateSiteAction(s.id, { closeness: e.target.value as ContactSite["closeness"] }), () => updateSiteAction(s.id, { closeness: s.closeness }))}>
+                          {CLOSENESS.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
+                        </select>
                       </label>
                       {used > 0 && <span className="text-[11px] tabular-nums text-muted-foreground">{used} sentences</span>}
                       <span className="ml-auto flex items-center">
@@ -71,7 +92,20 @@ export function SpheresContactSitesTab({ contacts }: SpheresContactSitesTabProps
                       </span>
                     </div>
                     <SpheresTextInput value={s.description} optional placeholder="Description" label={`Description of ${s.name}`} onCommit={(v) => save(() => updateSiteAction(s.id, { description: v }))} className="w-full text-xs" />
+                    <div className="grid gap-1 sm:grid-cols-2">
+                      <label className="flex items-center gap-1 text-xs text-muted-foreground" title="How deep something reaches into it, shallow first; empty: not an opening">
+                        <span className="shrink-0">depth</span>
+                        <SpheresTextInput value={csv(s.depthReach)} optional placeholder="barely inside, deep …" label={`Depth reach of ${s.name}`}
+                          onCommit={(v) => save(() => updateSiteAction(s.id, { depthReach: (v ?? "").split(",") }))} className="w-full" />
+                      </label>
+                      <label className="flex items-center gap-1 text-xs text-muted-foreground" title="The fluids that flow out of it">
+                        <span className="shrink-0">fluids</span>
+                        <SpheresTextInput value={csv(s.fluids)} optional placeholder="cum, urine …" label={`Fluids of ${s.name}`}
+                          onCommit={(v) => save(() => updateSiteAction(s.id, { fluids: (v ?? "").split(",") }))} className="w-full" />
+                      </label>
+                    </div>
                     <p className="text-[11px] text-muted-foreground">{acts.length ? `takes ${acts.join(", ")}` : "takes no action yet — add it under Actions"}</p>
+                    {meansOf(s.id).length > 0 && <p className="text-[11px] text-muted-foreground">does {meansOf(s.id).join(", ")}</p>}
                   </li>
                 );
               })}

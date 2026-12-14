@@ -55,7 +55,8 @@ import type { ObjectScale } from "@/lib/intensity-objects";
 import {
   createAction, createExtraGroup, createExtraOption, createSite, deleteAction, deleteExtraGroup, deleteExtraOption, deleteSite, moveAction, moveExtraGroup,
   moveExtraOption, moveSite, removeSiteAction, setSiteAction, updateAction, updateConnectionBonus, updateExtraGroup, updateExtraOption, updateSite,
-  type ActionPatch, type ExtraGroupPatch, type ExtraOptionPatch, type SitePatch,
+  createFamily, deleteFamily, moveFamily, removeSiteMeans, setSiteMeans, updateFamily,
+  type ActionPatch, type ExtraGroupPatch, type ExtraOptionPatch, type FamilyPatch, type SitePatch,
 } from "@/lib/services/intensity-contacts-editor-service";
 import type { ConnectionBonus } from "@/lib/contact-value";
 
@@ -272,6 +273,25 @@ export async function setSiteActionAction(actionId: string, siteId: string, valu
 }
 export async function removeSiteActionAction(actionId: string, siteId: string) {
   return run(() => removeSiteAction(actionId, siteId));
+}
+export async function setSiteMeansAction(actionId: string, siteId: string, sizes: string[]) {
+  return run(() => setSiteMeans(actionId, siteId, sizes));
+}
+export async function removeSiteMeansAction(actionId: string, siteId: string) {
+  return run(() => removeSiteMeans(actionId, siteId));
+}
+// ── Action families (scene-description S1, 2026-12-14) ────────────────────────
+export async function createFamilyAction(name: string) {
+  return run(async () => ({ id: (await createFamily(name)).id }));
+}
+export async function updateFamilyAction(id: string, patch: FamilyPatch) {
+  return run(() => updateFamily(id, patch));
+}
+export async function deleteFamilyAction(id: string) {
+  return run(() => deleteFamily(id));
+}
+export async function moveFamilyAction(id: string, dir: -1 | 1) {
+  return run(() => moveFamily(id, dir));
 }
 export async function createExtraGroupAction(actionId: string, name: string) {
   return run(async () => ({ id: (await createExtraGroup(actionId, name)).id }));

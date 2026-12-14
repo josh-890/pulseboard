@@ -13,6 +13,10 @@ import { withImpact, type EditResult } from "@/lib/services/intensity-spheres-ed
 
 type Tx = Prisma.TransactionClient;
 type SiteOwner = "WOMAN" | "MAN" | "BOTH";
+type Closeness = "NONE" | "INTIMATE" | "GENITAL";
+export type RuleKind = "SHOW" | "CONTACT" | "INSERT" | "MANIPULATE" | "FLUID" | "AUDIENCE" | "NONE";
+/** A comma list from the editor: trimmed, empty dropped, each once, in its order */
+const list = (xs: string[]) => [...new Set(xs.map((x) => x.trim()).filter(Boolean))];
 
 const required = (s: string | undefined, what: string) => {
   const t = s?.trim();
@@ -76,12 +80,16 @@ async function reorder(ids: string[], id: string, dir: -1 | 1, write: (id: strin
 }
 
 // ── Sites ──────────────────────────────────────────────────────────────────────
-export type SitePatch = Partial<{ name: string; owner: SiteOwner; opening: Opening | null; area: string; description: string | null }>;
+export type SitePatch = Partial<{
+  name: string; owner: SiteOwner; opening: Opening | null; area: string; description: string | null;
+  /** The scene-description port (S1, 2026-12-14) */
+  closeness: Closeness; depthReach: string[]; fluids: string[];
+}>;
 
 export async function createSite(input: { name: string; owner: SiteOwner }): Promise<{ id: string }> {
   const last = await prisma.intensitySite.aggregate({ _max: { sortOrder: true } });
   return prisma.intensitySite.create({
-    data: { name: required(input.name, "A name"), owner: input.owner, area: "Body", sortOrder: (last._max.sortOrder ?? -1) + 1 },
+    data: { name: required(input.name, "A name"), owner: input.owner, sortOrder: (last._max.sortOrder ?? -1) + 1 },
     select: { id: true },
   });
 }
@@ -103,6 +111,9 @@ export async function updateSite(id: string, patch: SitePatch): Promise<EditResu
         ...(patch.opening !== undefined && { opening: patch.opening }),
         ...(patch.area !== undefined && { area: required(patch.area, "An area") }),
         ...(patch.description !== undefined && { description: clean(patch.description) }),
+        ...(patch.closeness && { closeness: patch.closeness }),
+        ...(patch.depthReach && { depthReach: list(patch.depthReach) }),
+        ...(patch.fluids && { fluids: list(patch.fluids) }),
       },
     });
     if (name && name !== cur.name) await rewritePresets(tx, (c) => (c[2] === cur.name ? [c[0], c[1], name, c[3], c[4], c[5]] : c));
@@ -132,7 +143,7 @@ export async function moveSite(id: string, dir: -1 | 1): Promise<void> {
 }
 
 // ── Actions ────────────────────────────────────────────────────────────────────
-export type ActionPatch = Partial<{ name: string; description: string | null; fills: boolean; instruments: string[] }>;
+export type ActionPatch = Partial<{ name: string; description: string | null; fills: boolean; instruments: string[]; familyId: string | null; manners: string[] }>;
 
 export async function createAction(name: string): Promise<{ id: string }> {
   const last = await prisma.intensityAction.aggregate({ _max: { sortOrder: true } });
@@ -165,6 +176,8 @@ export async function updateAction(id: string, patch: ActionPatch): Promise<Edit
         ...(patch.description !== undefined && { description: clean(patch.description) }),
         ...(patch.fills !== undefined && { fills: patch.fills }),
         ...(instruments && { instruments }),
+        ...(patch.familyId !== undefined && { familyId: patch.familyId }),
+        ...(patch.manners && { manners: list(patch.manners) }),
       },
     });
     if (name && name !== cur.name) await rewritePresets(tx, (c) => (c[3] === cur.name ? [c[0], c[1], c[2], name, c[4], c[5]] : c));
@@ -204,6 +217,48 @@ export async function removeSiteAction(actionId: string, siteId: string): Promis
       await tx.intensityActionExtraGroup.update({ where: { id: g.id }, data: { siteIds: g.siteIds.filter((x) => x !== siteId) } });
     }
   });
+}
+
+// ── What a port does as a means (S1, 2026-12-14) ──────────────────────────────
+// No points: the value comes from the receiving end and the derived step, so these never move a value.
+export async function setSiteMeans(actionId: string, siteId: string, sizes: string[]): Promise<void> {
+  const data = { sizes: list(sizes) };
+  await prisma.intensitySiteMeans.upsert({ where: { siteId_actionId: { siteId, actionId } }, create: { siteId, actionId, ...data }, update: data });
+}
+
+export async function removeSiteMeans(actionId: string, siteId: string): Promise<void> {
+  await prisma.intensitySiteMeans.deleteMany({ where: { siteId, actionId } });
+}
+
+// ── Action families (S1, 2026-12-14) ───────────────────────────────────────────
+// Kept by the user; the rule tells the code what to derive. Nothing derives from them yet, so no value moves.
+export type FamilyPatch = Partial<{ name: string; description: string | null; rule: RuleKind }>;
+
+export async function createFamily(name: string): Promise<{ id: string }> {
+  const last = await prisma.intensityActionFamily.aggregate({ _max: { sortOrder: true } });
+  return prisma.intensityActionFamily.create({ data: { name: required(name, "A name"), sortOrder: (last._max.sortOrder ?? -1) + 1 }, select: { id: true } });
+}
+
+export async function updateFamily(id: string, patch: FamilyPatch): Promise<void> {
+  await prisma.intensityActionFamily.update({
+    where: { id },
+    data: {
+      ...(patch.name !== undefined && { name: required(patch.name, "A name") }),
+      ...(patch.description !== undefined && { description: clean(patch.description) }),
+      ...(patch.rule && { rule: patch.rule }),
+    },
+  });
+}
+
+export async function deleteFamily(id: string): Promise<void> {
+  const f = await prisma.intensityActionFamily.findUniqueOrThrow({ where: { id }, include: { _count: { select: { actions: true } } } });
+  if (f._count.actions) throw new Error(`“${f.name}” still has ${f._count.actions} action${f._count.actions === 1 ? "" : "s"} — move them first`);
+  await prisma.intensityActionFamily.delete({ where: { id } });
+}
+
+export async function moveFamily(id: string, dir: -1 | 1): Promise<void> {
+  const ids = (await prisma.intensityActionFamily.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true } })).map((x) => x.id);
+  await reorder(ids, id, dir, (x, n) => prisma.intensityActionFamily.update({ where: { id: x }, data: { sortOrder: n } }));
 }
 
 // ── Extras ─────────────────────────────────────────────────────────────────────

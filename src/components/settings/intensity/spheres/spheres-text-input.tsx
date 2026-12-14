@@ -12,10 +12,12 @@ export type SpheresTextInputProps = {
   multiline?: boolean;
   onCommit: (value: string | null) => Promise<unknown>;
   className?: string;
+  /** A datalist id whose options are offered (single line only) */
+  list?: string;
 };
 
 // A text of the catalogue, saved on Enter (Ctrl+Enter when multiline) or blur; Escape puts the old text back.
-export function SpheresTextInput({ value, label, placeholder, optional, multiline, onCommit, className }: SpheresTextInputProps) {
+export function SpheresTextInput({ value, label, placeholder, optional, multiline, onCommit, className, list }: SpheresTextInputProps) {
   const [text, setText] = useState(value ?? "");
   const [busy, setBusy] = useState(false);
   const cancelled = useRef(false);
@@ -68,6 +70,6 @@ export function SpheresTextInput({ value, label, placeholder, optional, multilin
   return multiline ? (
     <textarea rows={2} {...props} onChange={(e) => setText(e.target.value)} className={cn(props.className, "resize-y text-xs text-muted-foreground")} />
   ) : (
-    <input type="text" {...props} onChange={(e) => setText(e.target.value)} />
+    <input type="text" list={list} {...props} onChange={(e) => setText(e.target.value)} />
   );
 }

@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
-import { getContactUsage, type ContactUsage } from "@/lib/services/intensity-contacts-editor-service";
+import { getContactUsage, type ContactUsage, type RuleKind } from "@/lib/services/intensity-contacts-editor-service";
 import { parsePresetPayload, type Opening, type PresetPayload, type Sphere } from "@/lib/intensity-spheres";
 import { parseConditions, type ModifierCondition } from "@/lib/modifier-conditions";
 import { CONNECTION_BONUS_KEY, parseConnectionBonus, type ConnectionBonus } from "@/lib/contact-value";
@@ -112,15 +112,24 @@ export type SpheresPreset = {
   limits: { minMen: number | null; minWomen: number | null; exactWomen: number | null; minOthers: number | null; maxOthers: number | null };
 };
 /** The contact model's catalogue (2026-12-09): sites, actions, which action a site takes, the actions' extras */
-export type ContactSite = { id: string; name: string; owner: "WOMAN" | "MAN" | "BOTH"; opening: Opening | null; area: string; description: string | null };
+export type ContactSite = {
+  id: string; name: string; owner: "WOMAN" | "MAN" | "BOTH"; opening: Opening | null; area: string; description: string | null;
+  /** The scene-description port (S1, 2026-12-14) */
+  closeness: "NONE" | "INTIMATE" | "GENITAL"; depthReach: string[]; fluids: string[];
+};
+/** An action family (S1, 2026-12-14) and the rule the code derives by */
+export type ContactFamily = { id: string; name: string; description: string | null; rule: RuleKind };
 export type ContactAction = {
-  id: string; name: string; description: string | null; fills: boolean; instruments: string[];
+  id: string; name: string; description: string | null; fills: boolean; instruments: string[]; familyId: string | null; manners: string[];
   extraGroups: { id: string; name: string; hint: string | null; siteIds: string[]; withWhat: string[]; options: { id: string; name: string; hint: string | null; points: number; pointsGiver: number | null }[] }[];
 };
 export type ContactCatalogData = {
   sites: ContactSite[];
   actions: ContactAction[];
   siteActions: { siteId: string; actionId: string; points: number; pointsGiver: number | null }[];
+  /** What a port does as a means, with its sizes (S1) */
+  means: { siteId: string; actionId: string; sizes: string[] }[];
+  families: ContactFamily[];
   bonus: ConnectionBonus;
   /** How many sentences on acts use each site, action, pair and extra option (the editor's delete guard) */
   use: ContactUsage;
@@ -144,7 +153,7 @@ function asMatrix(raw: unknown): number[][] | null {
 
 /** db: a transaction to read a catalogue changed inside it (dry runs, the simulation) */
 export async function getSpheresCatalog(db: Prisma.TransactionClient | typeof prisma = prisma): Promise<SpheresCatalog> {
-  const [strands, fillings, presets, boundaries, objects, objectGroups, scaleRow, pictures, sites, actions, siteActions, bonusRow] = await Promise.all([
+  const [strands, fillings, presets, boundaries, objects, objectGroups, scaleRow, pictures, sites, actions, siteActions, bonusRow, means, families] = await Promise.all([
     db.intensityStrand.findMany({
       orderBy: { sortOrder: "asc" },
       include: {
@@ -159,13 +168,15 @@ export async function getSpheresCatalog(db: Prisma.TransactionClient | typeof pr
     db.intensityObjectGroup.findMany({ orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true, sortOrder: true, parentId: true } }),
     db.setting.findUnique({ where: { key: OBJECT_SCALE_KEY } }),
     getObjectTitleExamples(),
-    db.intensitySite.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, name: true, owner: true, opening: true, area: true, description: true } }),
+    db.intensitySite.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, name: true, owner: true, opening: true, area: true, description: true, closeness: true, depthReach: true, fluids: true } }),
     db.intensityAction.findMany({
       orderBy: { sortOrder: "asc" },
       include: { extraGroups: { orderBy: { sortOrder: "asc" }, include: { options: { orderBy: { sortOrder: "asc" }, select: { id: true, name: true, hint: true, points: true, pointsGiver: true } } } } },
     }),
     db.intensitySiteAction.findMany({ select: { siteId: true, actionId: true, points: true, pointsGiver: true } }),
     db.setting.findUnique({ where: { key: CONNECTION_BONUS_KEY } }),
+    db.intensitySiteMeans.findMany({ select: { siteId: true, actionId: true, sizes: true } }),
+    db.intensityActionFamily.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, name: true, description: true, rule: true } }),
   ]);
   return {
     strands: strands.map((s) => ({
@@ -242,10 +253,12 @@ export async function getSpheresCatalog(db: Prisma.TransactionClient | typeof pr
     contacts: {
       sites,
       actions: actions.map((a) => ({
-        id: a.id, name: a.name, description: a.description, fills: a.fills, instruments: a.instruments,
+        id: a.id, name: a.name, description: a.description, fills: a.fills, instruments: a.instruments, familyId: a.familyId, manners: a.manners,
         extraGroups: a.extraGroups.map((g) => ({ id: g.id, name: g.name, hint: g.hint, siteIds: g.siteIds, withWhat: g.withWhat, options: g.options })),
       })),
       siteActions,
+      means,
+      families,
       bonus: parseConnectionBonus(bonusRow?.value),
       use: await getContactUsage(),
     },
