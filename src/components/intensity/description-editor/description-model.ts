@@ -15,7 +15,9 @@ export function personLabel(data: EditorData, r: Ref | null, short = false): str
   if ("someone" in r) return "someone";
   const p = data.people.find((x) => sameRef(x.ref, r));
   if (!p) return "?";
-  return short && p.kind === "woman" ? p.label.replace(/\s*\(.*\)$/, "") : p.label;
+  // short: a woman's first name, a man's M-number — the full label is the pill's tooltip
+  if (short) return p.kind === "woman" ? p.label.replace(/\s*\(.*\)$/, "").split(" ")[0]! : p.label.split(" ")[0]!;
+  return p.label;
 }
 
 /** The ports of whom: a woman's (WOMAN / BOTH), a man's (MAN / BOTH), anyone's for someone unseen */

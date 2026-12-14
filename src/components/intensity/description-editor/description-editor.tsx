@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { DescriptionPill } from "./description-pill";
 import { DescriptionSentenceRow } from "./description-sentence-row";
 import { DescriptionNewSentence } from "./description-new-sentence";
+import { DescriptionAroused } from "./description-aroused";
 import { emptyDraft, personDraft, personLabel, portsOf, withPerson } from "./description-model";
 
 export type DescriptionEditorProps = {
@@ -124,17 +125,8 @@ export function DescriptionEditor({ mediaItemId, onSaved }: DescriptionEditorPro
               return (
                 <li key={ref.w} className="flex flex-wrap items-center gap-1" data-testid={`description-person-${ref.w}`}>
                   <span className="mr-1 truncate text-[12px] font-medium text-white">{p.label}</span>
-                  <button type="button" aria-pressed={pd.aroused} onClick={() => setDraft(withPerson(draft, { ...pd, aroused: !pd.aroused, visibleSigns: pd.aroused ? false : pd.visibleSigns }))}
-                    className={cn("rounded-full border px-2 py-0.5 text-[12px] transition-colors duration-150", pd.aroused ? "border-rose-400/70 bg-rose-400/20 text-white" : "border-dashed border-white/20 text-white/55 hover:text-white")}>
-                    aroused
-                  </button>
-                  {pd.aroused && (
-                    <button type="button" aria-pressed={pd.visibleSigns} onClick={() => setDraft(withPerson(draft, { ...pd, visibleSigns: !pd.visibleSigns }))}
-                      className={cn("rounded-full border px-2 py-0.5 text-[12px]", pd.visibleSigns ? "border-rose-300/50 bg-rose-300/10 text-white/90" : "border-dashed border-white/20 text-white/50 hover:text-white")}
-                      title="Wet, flushed, nipples erect, swollen — a note, no points">
-                      visible signs
-                    </button>
-                  )}
+                  <DescriptionAroused aroused={pd.aroused} visibleSigns={pd.visibleSigns} who={p.label}
+                    onChange={(aroused, visibleSigns) => setDraft(withPerson(draft, { ...pd, aroused, visibleSigns: aroused && visibleSigns }))} />
                   <DescriptionPill label={`Mood of ${p.label}`} options={data.moods.map((m) => ({ id: m.id, label: m.name }))} value={pd.moodId} clearable
                     onChange={(moodId) => setDraft(withPerson(draft, { ...pd, moodId }))} tone={pd.moodId ? "detail" : "muted"}>
                     {pd.moodId ? data.moods.find((m) => m.id === pd.moodId)?.name : inheritedMood ? `${inheritedMood} (Szene)` : "+ mood"}

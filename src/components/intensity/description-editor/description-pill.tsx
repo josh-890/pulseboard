@@ -16,6 +16,8 @@ export type DescriptionPillProps = {
   /** Offer "—" to clear */
   clearable?: boolean;
   label: string;
+  /** A longer text on hover (the full name) */
+  title?: string;
   tone?: "person" | "port" | "verb" | "detail" | "muted";
   className?: string;
 };
@@ -29,7 +31,7 @@ const TONE = {
 } as const;
 
 // A pill of the description editor (S4a): click to change — a short list, filtered by what the sentence allows.
-export function DescriptionPill({ children, options, value, onChange, clearable, label, tone = "detail", className }: DescriptionPillProps) {
+export function DescriptionPill({ children, options, value, onChange, clearable, label, title, tone = "detail", className }: DescriptionPillProps) {
   const [open, setOpen] = useState(false);
   const cls = cn(
     "inline-flex max-w-full items-center gap-1 truncate rounded-full border px-2 py-0.5 text-[12px] leading-5 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 [@media(pointer:coarse)]:min-h-8",
@@ -37,12 +39,12 @@ export function DescriptionPill({ children, options, value, onChange, clearable,
     options && "hover:brightness-125",
     className,
   );
-  if (!options || !onChange) return <span className={cls} aria-label={label}>{children}</span>;
+  if (!options || !onChange) return <span className={cls} aria-label={label} title={title}>{children}</span>;
   const groups = [...new Set(options.map((o) => o.group ?? ""))];
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button type="button" className={cls} aria-label={label} aria-haspopup="listbox">{children}</button>
+        <button type="button" className={cls} aria-label={label} title={title} aria-haspopup="listbox">{children}</button>
       </PopoverTrigger>
       <PopoverContent align="start" className="dark max-h-72 w-60 overflow-y-auto border-white/15 bg-zinc-900 p-1 text-white">
         <ul role="listbox" aria-label={label} className="space-y-0.5">
