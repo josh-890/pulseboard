@@ -12,16 +12,20 @@
 export type PersonRef = { w: string } | { m: number } | { someone: true };
 export type Role = "SELF" | "RECEIVES" | "GIVES" | "BOTH";
 export type Lead = "SOURCE" | "TARGET" | "BOTH";
-export type RuleKind = "SHOW" | "CONTACT" | "INSERT" | "MANIPULATE" | "FLUID" | "AUDIENCE" | "NONE";
+export type RuleKind = "SHOW" | "CONTACT" | "INSERT" | "MANIPULATE" | "FLUID" | "AUDIENCE" | "CONTROL" | "NONE";
 
 /** What the derivation reads of the catalogue */
 export type DeriveCatalogue = {
   ports: Record<string, { name: string; closeness: "NONE" | "INTIMATE" | "GENITAL"; opening: "PUSSY" | "ANUS" | "MOUTH" | null }>;
   /** an action and the rule of its family (null: no family — recorded, nothing derived) */
-  actions: Record<string, { name: string; rule: RuleKind | null }>;
+  actions: Record<string, { name: string; rule: RuleKind | null; brings?: string | null }>;
+  /** "portId|actionId" where the port × verb has points — a Control verb loads the body there (S5) */
+  loads?: ReadonlySet<string>;
+  /** person marks: the abuse frame each brings (S5) */
+  marks?: Record<string, { brings: string | null }>;
   objects: Record<string, { name: string }>;
   /** the steps by id: their strand and code, and whether the step has a receive value */
-  steps: Record<string, { strand: string; code: string; sortOrder: number; canReceive: boolean }>;
+  steps: Record<string, { strand: string; code: string; sortOrder: number; canReceive: boolean; value?: number | null }>;
   /** per strand name: whether a step code has a receive value ("in front of someone" turns a self-act into receiving only there) */
   canReceive: (strand: string, code: string | null) => boolean;
   /** played role pairs: which side leads */
@@ -219,7 +223,7 @@ function fluidStep(cat: DeriveCatalogue, s: Sentence): { strand: string; step: s
 }
 
 /** The strand a sentence derives into, or why none */
-export function strandOf(cat: DeriveCatalogue, s: Sentence): { strand: string } | { gap: string } | { audience: true } {
+export function strandOf(cat: DeriveCatalogue, s: Sentence): { strand: string } | { gap: string } | { audience: true } | { frame: true } {
   const a = cat.actions[s.actionId];
   if (!a) return { gap: "an action the catalogue does not have" };
   switch (a.rule) {
@@ -241,6 +245,9 @@ export function strandOf(cat: DeriveCatalogue, s: Sentence): { strand: string } 
       return { strand: fluidStep(cat, s).strand };
     case "AUDIENCE":
       return { audience: true };
+    case "CONTROL":
+      // restrained, held (S5): where it loads the body (the port × verb has points) On the body, else only its frame
+      return cat.loads?.has(`${s.toSiteId}|${s.actionId}`) ? { strand: STRAND.onTheBody } : { frame: true };
     case "NONE":
       return { gap: `${a.name}: its family derives nothing yet` };
     default:
@@ -286,8 +293,10 @@ export function deriveActs(d: ResolvedDescription, cat: DeriveCatalogue): Derive
   const byStrand = new Map<string, Sentence[]>();
   const gaps: string[] = [];
   const watchers = new Map<string, number[]>();
+  const frameOnly: Sentence[] = [];
   for (const s of d.sentences) {
     const r = strandOf(cat, s);
+    if ("frame" in r) { frameOnly.push(s); continue; }
     if ("audience" in r) {
       if (isW(s.to)) watchers.set(s.to.w, [...(watchers.get(s.to.w) ?? []), ...(isM(s.from) ? [s.from.m] : [])]);
       continue;
@@ -296,6 +305,11 @@ export function deriveActs(d: ResolvedDescription, cat: DeriveCatalogue): Derive
     byStrand.set(r.strand, [...(byStrand.get(r.strand) ?? []), s]);
   }
   const personOf = (w: string) => d.persons.find((p) => isW(p.ref) && p.ref.w === w);
+  const abuseOf = abuseFrames(d, cat);
+  // only a frame (tied, nothing else of hers derives): a carrier act — Showing herself at D1 — holds it (S5)
+  const carried = new Set([...byStrand.values()].flat().flatMap((s) => [s.from, s.to]).filter(isW).map((r) => r.w));
+  const bare = frameOnly.filter((s) => isW(s.to) && !carried.has(s.to.w));
+  if (bare.length) byStrand.set(STRAND.show, [...(byStrand.get(STRAND.show) ?? []), ...bare]);
 
   const out: DerivedAct[] = [];
   for (const [strand, sentences] of byStrand) {
@@ -305,7 +319,17 @@ export function deriveActs(d: ResolvedDescription, cat: DeriveCatalogue): Derive
     let stepCode = DEFAULT_STEP[strand] ?? null;
     if (strand === STRAND.show) {
       const g = highestGrade(cat, strand, sentences);
+      const carrier = sentences.every((s) => cat.actions[s.actionId]?.rule === "CONTROL");
       if (g) stepCode = g;
+      else if (carrier) {
+        stepCode = "D1";
+        notes.push("only a frame → carried by Showing herself D1");
+        // it carries her frame only — the one who ties gets no act from it; she receives only where D1 has a receive value
+        for (const [w, role] of Object.entries(roles)) {
+          if (!sentences.some((s) => isW(s.to) && s.to.w === w)) delete roles[w];
+          else if (role !== "SELF" && !cat.canReceive(strand, stepCode)) roles[w] = "SELF";
+        }
+      }
       else notes.push("show without a grade → D4");
     } else if (strand === STRAND.naehe) {
       stepCode = sentences.map((s) => naeheStep(cat, s)).sort((a, b) => NAEHE_RANK[a] - NAEHE_RANK[b]).at(-1)!;
@@ -328,7 +352,8 @@ export function deriveActs(d: ResolvedDescription, cat: DeriveCatalogue): Derive
       const p = personOf(w);
       if (p?.moodId) moods[w] = p.moodId;
       if (p?.markIds?.length) marks[w] = p.markIds;
-      if (p?.abuseStepId) abuse[w] = p.abuseStepId;
+      const a = abuseOf(w);
+      if (a) abuse[w] = a;
     }
     out.push({
       strand, stepCode, roles, men: [...men].sort((a, b) => a - b), sentences,
@@ -342,6 +367,27 @@ export function deriveActs(d: ResolvedDescription, cat: DeriveCatalogue): Derive
   }
   if (gaps.length) out.push({ strand: "—", stepCode: null, roles: {}, men: [], sentences: [], arousal: [], moods: {}, abuse: {}, focus: null, exposure: null, details: null, publicId: null, notes: [...new Set(gaps)] });
   return out;
+}
+
+/** An abuse step's rank: its frame value (C0 6 < B1 8 < B2 8.5 < P1 9 < C2 9.5) — the steps live in three strands */
+export const abuseRank = (cat: Pick<DeriveCatalogue, "steps">, id: string) => cat.steps[id]?.value ?? cat.steps[id]?.sortOrder ?? -1;
+
+/**
+ * Her abuse frame (S5, 2026-12-15): the highest of the one set on her and the ones brought — by a verb done to her (tie →
+ * C0, slap → B1 …) and by her person marks (resists → C2). Each power gradient pays once. Equal values: the one set wins.
+ */
+export function abuseFrames(d: ResolvedDescription, cat: DeriveCatalogue): (w: string) => string | null {
+  const brought = new Map<string, string[]>();
+  const add = (w: string, id: string | null | undefined) => { if (id) brought.set(w, [...(brought.get(w) ?? []), id]); };
+  for (const s of d.sentences) if (isW(s.to)) add(s.to.w, cat.actions[s.actionId]?.brings);
+  for (const p of d.persons) if (isW(p.ref)) for (const m of p.markIds ?? []) add(p.ref.w, cat.marks?.[m]?.brings);
+  const rank = (id: string) => abuseRank(cat, id);
+  return (w) => {
+    const set = d.persons.find((p) => isW(p.ref) && p.ref.w === w)?.abuseStepId ?? null;
+    let best = set;
+    for (const id of brought.get(w) ?? []) if (!best || rank(id) > rank(best)) best = id;
+    return best;
+  };
 }
 
 /** Which Szene a photo is in: its assignment, else Szene 1 */

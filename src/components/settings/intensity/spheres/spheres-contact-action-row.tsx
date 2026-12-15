@@ -15,6 +15,7 @@ import {
 } from "@/lib/actions/intensity-spheres-editor-actions";
 import { cn } from "@/lib/utils";
 import { DEFAULT_DETAILS, SENTENCE_DETAILS, SENTENCE_DETAIL_LABELS } from "@/lib/sentence-details";
+import { SpheresBringsFrameSelect } from "./spheres-brings-frame-select";
 import { SpheresTextInput } from "./spheres-text-input";
 import { SpheresValueInput } from "./spheres-value-input";
 import { SpheresContactExtraGroup } from "./spheres-contact-extra-group";
@@ -117,6 +118,12 @@ export function SpheresContactActionRow({ contacts, strands, action: a, index, o
                 {contacts.families.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
               </select>
               {family && <span className="block text-[11px] text-muted-foreground">rule: {family.rule.toLowerCase()}</span>}
+            </label>
+            <label className="space-y-0.5 text-xs">
+              <span className="text-muted-foreground">Brings at least the frame (on the one it is done to)</span>
+              <SpheresBringsFrameSelect strands={strands} value={a.bringsAbuseStepId} label={`Frame ${a.name} brings`} className="w-full"
+                onChange={(v) => run(() => updateContactActionAction(a.id, { bringsAbuseStepId: v }), () => updateContactActionAction(a.id, { bringsAbuseStepId: a.bringsAbuseStepId }))} />
+              <span className="block text-[11px] text-muted-foreground">her frame = the highest of the one set and the ones brought</span>
             </label>
             <label className="space-y-0.5 text-xs">
               <span className="text-muted-foreground">Ways (manners, comma-separated — no value of their own)</span>

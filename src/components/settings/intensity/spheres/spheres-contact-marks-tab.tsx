@@ -6,6 +6,7 @@ import type { ContactCatalogData, SpheresStrand } from "@/lib/services/intensity
 import {
   addMarkRowAction, createMarkAction, deleteMarkAction, moveMarkAction, removeMarkRowAction, updateMarkAction, updateMarkRowAction,
 } from "@/lib/actions/intensity-spheres-editor-actions";
+import { SpheresBringsFrameSelect } from "./spheres-brings-frame-select";
 import { SpheresTextInput } from "./spheres-text-input";
 import { SpheresValueInput } from "./spheres-value-input";
 import { useSpheresEdit } from "./use-spheres-edit";
@@ -30,7 +31,8 @@ export function SpheresContactMarksTab({ contacts, strands }: SpheresContactMark
       <p className="text-xs text-muted-foreground">
         A mark is something about her beside her mood — several at once: <em>ass to mouth</em>, <em>orgasm</em>. It is set per woman on the Szene (each of its
         photos inherits it, a photo can switch it off) or on a single photo. Each row counts on her acts in a strand, or on her acts at a port of hers; empty =
-        0. Then the opening rule acts on her strongest act.
+        0. Then the opening rule acts on her strongest act. A mark can bring an abuse frame (resists → C2): her frame is the
+        highest of the one set and the ones brought.
       </p>
       <ul className="space-y-1.5">
         {contacts.marks.map((m, i) => (
@@ -38,6 +40,8 @@ export function SpheresContactMarksTab({ contacts, strands }: SpheresContactMark
             <div className="flex flex-wrap items-center gap-1.5">
               <SpheresTextInput value={m.name} label={`Name ${m.name}`} onCommit={(v) => save(() => updateMarkAction(m.id, { name: v ?? "" }))} className="w-40 font-semibold" />
               <SpheresTextInput value={m.description} optional placeholder="What it means" label={`Description of ${m.name}`} onCommit={(v) => save(() => updateMarkAction(m.id, { description: v }))} className="min-w-0 flex-1 text-xs" />
+              <SpheresBringsFrameSelect strands={strands} value={m.bringsAbuseStepId} label={`Frame ${m.name} brings`}
+                onChange={(v) => save(() => updateMarkAction(m.id, { bringsAbuseStepId: v }))} />
               <button type="button" className={ICON_BTN} disabled={i === 0} aria-label={`Move ${m.name} up`} onClick={() => run(() => moveMarkAction(m.id, -1))}><ArrowUp size={14} /></button>
               <button type="button" className={ICON_BTN} disabled={i === contacts.marks.length - 1} aria-label={`Move ${m.name} down`} onClick={() => run(() => moveMarkAction(m.id, 1))}><ArrowDown size={14} /></button>
               <button type="button" className={ICON_BTN} aria-label={`Delete ${m.name}`} onClick={() => { if (confirm(`Delete the mark “${m.name}”? Photos and Szenen lose it.`)) run(() => deleteMarkAction(m.id)); }}><Trash2 size={14} /></button>

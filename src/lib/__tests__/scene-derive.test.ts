@@ -154,3 +154,62 @@ describe("the cascade session → Szene → photo", () => {
     expect(sceneOf("p2", { p2: "scene2" }, "scene1")).toBe("scene2");
   });
 });
+
+// S5 Control (2026-12-15): a verb or a mark brings a minimum abuse frame; Control loads the body only where port × verb
+// has points; a woman with only a frame gets a carrier act (Showing herself D1); Impact / Mark derive as Manipulate.
+describe("brought frames and Control", () => {
+  const ABUSE = [["C0", 0, 6], ["B1", 0, 8], ["P1", 0, 9], ["B2", 1, 8.5], ["C1", 1, 8], ["C2", 2, 9.5]] as const;
+  const c: DeriveCatalogue = {
+    ...cat,
+    actions: {
+      ...cat.actions,
+      tie: { name: "tie", rule: "CONTROL", brings: "C0" }, leash: { name: "leash", rule: "CONTROL", brings: "P1" },
+      slap: { name: "slap", rule: "MANIPULATE", brings: "B1" }, "drips wax": { name: "drips wax", rule: "MANIPULATE", brings: "B2" },
+    },
+    steps: { ...cat.steps, ...Object.fromEntries(ABUSE.map(([code, sortOrder, value]) => [code, { strand: "Abuse", code, sortOrder, canReceive: true, value }])) },
+    loads: new Set(["Breasts|tie"]),
+    marks: { resists: { brings: "C2" }, orgasm: { brings: null } },
+  };
+  const person = (w: string, o: Partial<{ abuseStepId: string; markIds: string[] }> = {}) => ({ ref: { w }, aroused: false, visibleSigns: false, moodId: null, abuseStepId: null, ...o });
+  const someone = { someone: true } as const;
+
+  it("Rope bondage: show + tie at the trunk → one Show act, C0 brought by the verb", () => {
+    const acts = deriveActs(desc([s(W1, null, "show", W1, "Pussy", { gradeStepId: "D4" }), s(someone, "Hand", "tie", W1, "Trunk")]), c);
+    expect(acts).toHaveLength(1);
+    expect(acts[0]).toMatchObject({ strand: "Showing herself", stepCode: "D4", abuse: { w1: "C0" } });
+  });
+  it("tie at the breasts loads the body → On the body, with C0", () => {
+    expect(deriveActs(desc([s(someone, "Hand", "tie", W1, "Breasts")]), c)[0]).toMatchObject({ strand: "On the body", roles: { w1: "RECEIVES" }, abuse: { w1: "C0" } });
+  });
+  it("only tied → a carrier act Showing herself D1 holds the frame; the one who ties gets nothing from it", () => {
+    const acts = deriveActs(desc([s(W2, "Hand", "tie", W1, "Trunk")]), c);
+    expect(acts).toHaveLength(1);
+    expect(acts[0]).toMatchObject({ strand: "Showing herself", stepCode: "D1", abuse: { w1: "C0" } });
+    expect(Object.keys(acts[0]!.roles)).toEqual(["w1"]);
+  });
+  it("the frame is the highest of set and brought: slap brings B1, B2 set stays", () => {
+    const d = desc([s(M1, "Hand", "slap", W1, "Breasts")], { persons: [person("w1", { abuseStepId: "B2" })] });
+    expect(deriveActs(d, c)[0]).toMatchObject({ strand: "On the body", abuse: { w1: "B2" } });
+  });
+  it("a brought frame higher than the set one wins: drips wax B2 over C0 set", () => {
+    const d = desc([s(someone, "Hand", "drips wax", W1, "Trunk")], { persons: [person("w1", { abuseStepId: "C0" })] });
+    expect(deriveActs(d, c)[0]).toMatchObject({ abuse: { w1: "B2" } });
+  });
+  it("ranked by the frame's value across strands: P1 set (9) stays over slap's B1 (8)", () => {
+    const d = desc([s(M1, "Hand", "slap", W1, "Breasts")], { persons: [person("w1", { abuseStepId: "P1" })] });
+    expect(deriveActs(d, c)[0]).toMatchObject({ abuse: { w1: "P1" } });
+  });
+  it("equal values: the set one wins (C1 set, slap brings B1 — both 8)", () => {
+    const d = desc([s(M1, "Hand", "slap", W1, "Breasts")], { persons: [person("w1", { abuseStepId: "C1" })] });
+    expect(deriveActs(d, c)[0]).toMatchObject({ abuse: { w1: "C1" } });
+  });
+  it("a mark brings its frame onto her acts (resists → C2); a mark without one brings none", () => {
+    const d = desc([s(M1, "Penis", "insert", W1, "Pussy")], { persons: [person("w1", { markIds: ["resists", "orgasm"] })] });
+    expect(deriveActs(d, c)[0]).toMatchObject({ strand: "Penetration", abuse: { w1: "C2" } });
+  });
+  it("tied while she does something else: no carrier, the frame sits on her act", () => {
+    const acts = deriveActs(desc([s(M1, "Penis", "insert", W1, "Pussy"), s(someone, "Hand", "tie", W1, "Wrists")]), c);
+    expect(acts.map((a) => a.strand)).toEqual(["Penetration"]);
+    expect(acts[0]).toMatchObject({ abuse: { w1: "C0" } });
+  });
+});

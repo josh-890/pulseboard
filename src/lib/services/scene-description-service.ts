@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
 import {
+  abuseRank,
   deriveActs,
   resolveDescription,
   type DeriveCatalogue,
@@ -34,23 +35,27 @@ export type SceneCatalogue = DeriveCatalogue & {
 };
 
 export async function loadSceneCatalogue(db: Db = prisma): Promise<SceneCatalogue> {
-  const [sites, actions, objects, strands, roles] = await Promise.all([
+  const [sites, actions, objects, strands, roles, loads, marks] = await Promise.all([
     db.intensitySite.findMany({ select: { id: true, name: true, closeness: true, opening: true } }),
-    db.intensityAction.findMany({ select: { id: true, name: true, family: { select: { rule: true } } } }),
+    db.intensityAction.findMany({ select: { id: true, name: true, bringsAbuseStepId: true, family: { select: { rule: true } } } }),
     db.intensityObject.findMany({ select: { id: true, name: true, kind: true } }),
     db.intensityStrand.findMany({ select: { id: true, name: true, steps: { select: { id: true, code: true, sortOrder: true, valueReceives: true } } } }),
     db.intensityPlayedRole.findMany({ select: { id: true, leads: true } }),
+    db.intensitySiteAction.findMany({ where: { points: { not: 0 } }, select: { siteId: true, actionId: true } }),
+    db.intensityMark.findMany({ select: { id: true, bringsAbuseStepId: true } }),
   ]);
   const steps: DeriveCatalogue["steps"] = {};
   const stepId = new Map<string, string>(), stepSort = new Map<string, number>();
   for (const s of strands) for (const t of s.steps) {
-    steps[t.id] = { strand: s.name, code: t.code, sortOrder: t.sortOrder, canReceive: t.valueReceives != null };
+    steps[t.id] = { strand: s.name, code: t.code, sortOrder: t.sortOrder, canReceive: t.valueReceives != null, value: t.valueReceives };
     stepId.set(`${s.name}|${t.code}`, t.id);
     stepSort.set(t.id, t.sortOrder);
   }
   return {
     ports: Object.fromEntries(sites.map((s) => [s.id, { name: s.name, closeness: s.closeness, opening: s.opening === "PUSSY" || s.opening === "ANUS" || s.opening === "MOUTH" ? s.opening : null }])),
-    actions: Object.fromEntries(actions.map((a) => [a.id, { name: a.name, rule: (a.family?.rule ?? null) as RuleKind | null }])),
+    actions: Object.fromEntries(actions.map((a) => [a.id, { name: a.name, rule: (a.family?.rule ?? null) as RuleKind | null, brings: a.bringsAbuseStepId }])),
+    loads: new Set(loads.map((l) => `${l.siteId}|${l.actionId}`)),
+    marks: Object.fromEntries(marks.map((m) => [m.id, { brings: m.bringsAbuseStepId }])),
     objects: Object.fromEntries(objects.map((o) => [o.id, { name: o.name }])),
     steps,
     canReceive: (strand, code) => {
@@ -173,7 +178,8 @@ export async function writeDescriptionCacheInTx(tx: Prisma.TransactionClient, de
     if (!strandId) { notes.push(`no strand “${a.strand}” in the catalogue`); continue; }
     const stepId = a.stepCode ? cat.stepId.get(`${a.strand}|${a.stepCode}`) : null;
     if (a.stepCode && !stepId) { notes.push(`no step ${a.stepCode} in “${a.strand}”`); continue; }
-    const abuse = Object.values(a.abuse).sort((x, y) => (cat.stepSort.get(y) ?? 0) - (cat.stepSort.get(x) ?? 0))[0] ?? null;
+    // the act's frame: the highest of its women's, by the frame's value (S5 — the steps live in three strands)
+    const abuse = Object.values(a.abuse).sort((x, y) => abuseRank(cat, y) - abuseRank(cat, x))[0] ?? null;
     const women = Object.entries(a.roles);
     const aroused = new Set(a.arousal);
     const fills = a.sentences.flatMap((s) => {

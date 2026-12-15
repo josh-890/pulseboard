@@ -68,7 +68,7 @@ export type FileContacts = {
     depthPoints?: number[]; depthAnchor?: string | null;
   }[];
   /** Action families (S1) — absent in older files: left as they are */
-  families?: { name: string; description: string | null; rule: "SHOW" | "CONTACT" | "INSERT" | "MANIPULATE" | "FLUID" | "AUDIENCE" | "NONE";
+  families?: { name: string; description: string | null; rule: "SHOW" | "CONTACT" | "INSERT" | "MANIPULATE" | "FLUID" | "AUDIENCE" | "CONTROL" | "NONE";
     /** the "+" details (2026-12-15) — absent in older files: left as they are */
     details?: string[] }[];
   /** Moods (S2c) with what they add per strand (by name), at steps by code — absent in older files: left as they are */
@@ -340,7 +340,7 @@ function readContacts(raw: unknown): FileContacts {
   const families = raw.families === undefined ? undefined : arr(raw, "families", "Contacts").map((x, i): NonNullable<FileContacts["families"]>[number] => {
     if (!isObj(x)) return fail(`Family ${i + 1}`, "not an entry");
     const w = `Family ${typeof x.name === "string" ? x.name : i + 1}`;
-    return { name: str(x, "name", w), description: optStr(x, "description"), rule: oneOf(x, "rule", ["SHOW", "CONTACT", "INSERT", "MANIPULATE", "FLUID", "AUDIENCE", "NONE"] as const, w),
+    return { name: str(x, "name", w), description: optStr(x, "description"), rule: oneOf(x, "rule", ["SHOW", "CONTACT", "INSERT", "MANIPULATE", "FLUID", "AUDIENCE", "CONTROL", "NONE"] as const, w),
       ...(x.details !== undefined && { details: texts(x, "details", w) }) };
   });
   if (families) unique(families.map((f) => f.name), "Contacts", "the family");

@@ -17,7 +17,7 @@ import { recomputeSphereValues } from "@/lib/services/photo-act-value-service";
 type Tx = Prisma.TransactionClient;
 type SiteOwner = "WOMAN" | "MAN" | "BOTH";
 type Closeness = "NONE" | "INTIMATE" | "GENITAL";
-export type RuleKind = "SHOW" | "CONTACT" | "INSERT" | "MANIPULATE" | "FLUID" | "AUDIENCE" | "NONE";
+export type RuleKind = "SHOW" | "CONTACT" | "INSERT" | "MANIPULATE" | "FLUID" | "AUDIENCE" | "CONTROL" | "NONE";
 /** A comma list from the editor: trimmed, empty dropped, each once, in its order */
 const list = (xs: string[]) => [...new Set(xs.map((x) => x.trim()).filter(Boolean))];
 
@@ -160,6 +160,8 @@ export type ActionPatch = Partial<{
   /** told from the other side (S4b): stored as this verb at these target ports, with this depth */
   inverseOfId: string | null; inverseAtSiteIds: string[]; inverseDepth: string | null;
   detailsOn: string[]; detailsOff: string[];
+  /** the abuse frame it brings at least on the one it is done to (S5) */
+  bringsAbuseStepId: string | null;
 }>;
 
 export async function createAction(name: string): Promise<{ id: string }> {
@@ -200,11 +202,12 @@ export async function updateAction(id: string, patch: ActionPatch): Promise<Edit
         ...(patch.inverseDepth !== undefined && { inverseDepth: clean(patch.inverseDepth) }),
         ...(patch.detailsOn && { detailsOn: patch.detailsOn.filter(isDetail) }),
         ...(patch.detailsOff && { detailsOff: patch.detailsOff.filter(isDetail) }),
+        ...(patch.bringsAbuseStepId !== undefined && { bringsAbuseStepId: patch.bringsAbuseStepId }),
       },
     });
     if (name && name !== cur.name) await rewritePresets(tx, (c) => (c[3] === cur.name ? [c[0], c[1], c[2], name, c[4], c[5]] : c));
     // the scene description derives by the action's family (S2b)
-    if (patch.familyId !== undefined && patch.familyId !== cur.familyId) await markDescriptionsStale(tx);
+    if ((patch.familyId !== undefined && patch.familyId !== cur.familyId) || (patch.bringsAbuseStepId !== undefined && patch.bringsAbuseStepId !== cur.bringsAbuseStepId)) await markDescriptionsStale(tx);
   });
 }
 
@@ -224,6 +227,12 @@ export async function moveAction(id: string, dir: -1 | 1): Promise<void> {
 // ── Which action a site takes ──────────────────────────────────────────────────
 export async function setSiteAction(actionId: string, siteId: string, values: { points: number; pointsGiver: number | null }): Promise<EditResult> {
   return withImpact(async (tx) => {
+    // a Control verb loads the body where it has points (S5): from none to some, or back, derives differently
+    const [cur, action] = await Promise.all([
+      tx.intensitySiteAction.findUnique({ where: { siteId_actionId: { siteId, actionId } }, select: { points: true } }),
+      tx.intensityAction.findUniqueOrThrow({ where: { id: actionId }, select: { family: { select: { rule: true } } } }),
+    ]);
+    if (action.family?.rule === "CONTROL" && ((cur?.points ?? 0) === 0) !== (values.points === 0)) await markDescriptionsStale(tx);
     await tx.intensitySiteAction.upsert({
       where: { siteId_actionId: { siteId, actionId } },
       create: { siteId, actionId, points: values.points, pointsGiver: values.pointsGiver },
@@ -533,7 +542,7 @@ export async function movePose(id: string, dir: -1 | 1): Promise<void> {
 // ── Person marks (2026-12-15) ─────────────────────────────────────────────────
 // Markers on a woman beside her mood (ass to mouth, orgasm …): each row counts on her acts in a strand, or on her acts at
 // a port of hers, by role. Recomputes the values.
-export type MarkPatch = Partial<{ name: string; description: string | null }>;
+export type MarkPatch = Partial<{ name: string; description: string | null; bringsAbuseStepId: string | null }>;
 export type MarkRowPatch = Partial<{ strandId: string | null; siteId: string | null; pointsSelf: number | null; pointsReceives: number | null; pointsGives: number | null }>;
 
 export async function createMark(name: string): Promise<{ id: string }> {
@@ -542,10 +551,17 @@ export async function createMark(name: string): Promise<{ id: string }> {
 }
 
 export async function updateMark(id: string, patch: MarkPatch): Promise<void> {
+  const cur = await prisma.intensityMark.findUniqueOrThrow({ where: { id }, select: { bringsAbuseStepId: true } });
   await prisma.intensityMark.update({
     where: { id },
-    data: { ...(patch.name !== undefined && { name: required(patch.name, "A name") }), ...(patch.description !== undefined && { description: clean(patch.description) }) },
+    data: {
+      ...(patch.name !== undefined && { name: required(patch.name, "A name") }),
+      ...(patch.description !== undefined && { description: clean(patch.description) }),
+      ...(patch.bringsAbuseStepId !== undefined && { bringsAbuseStepId: patch.bringsAbuseStepId }),
+    },
   });
+  // the frame a mark brings is in the derived acts (S5)
+  if (patch.bringsAbuseStepId !== undefined && patch.bringsAbuseStepId !== cur.bringsAbuseStepId) await markDescriptionsStale();
 }
 
 export async function deleteMark(id: string): Promise<void> {

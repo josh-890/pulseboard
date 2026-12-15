@@ -17,6 +17,7 @@ export const DEFAULT_DETAILS: Record<string, SentenceDetail[]> = {
   MANIPULATE: ["with", "size", "object", "leads", "ways", "grade"],
   FLUID: ["with", "ways", "fluid", "result"],
   AUDIENCE: ["ways"],
+  CONTROL: ["with", "object", "ways"],
   NONE: ["with", "ways"],
 };
 

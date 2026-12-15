@@ -23,6 +23,7 @@ export const RULES: { id: ContactFamily["rule"]; label: string; hint: string }[]
   { id: "MANIPULATE", label: "manipulate", hint: "On the body — playing, pulling, deforming" },
   { id: "FLUID", label: "fluid", hint: "Finish / Body function — where it lands is the step" },
   { id: "AUDIENCE", label: "audience", hint: "Someone watching: her acts at herself count as in front of someone" },
+  { id: "CONTROL", label: "control", hint: "Restrained, held: On the body where the port × verb has points, else only the frame the verb brings" },
   { id: "NONE", label: "none yet", hint: "Recorded and shown, nothing derived yet" },
 ];
 

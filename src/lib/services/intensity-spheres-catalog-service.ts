@@ -134,7 +134,7 @@ export type ContactPoseTag = { id: string; name: string; groupId: string; groupN
 export type ContactPlayedRole = { id: string; sideA: string; sideB: string; leads: "A" | "B" | null; description: string | null; used: number };
 /** A mood (S2c, 2026-12-14): a frame per woman, with what it adds per strand */
 /** A person mark (2026-12-15): rows on a strand or a port, points by role (null = 0) */
-export type ContactMark = { id: string; name: string; description: string | null; rows: { id: string; strandId: string | null; siteId: string | null; pointsSelf: number | null; pointsReceives: number | null; pointsGives: number | null }[] };
+export type ContactMark = { id: string; name: string; description: string | null; bringsAbuseStepId: string | null; rows: { id: string; strandId: string | null; siteId: string | null; pointsSelf: number | null; pointsReceives: number | null; pointsGives: number | null }[] };
 export type ContactMood = { id: string; name: string; description: string | null; points: { strandId: string; points: number | null; stepIds: string[] }[] };
 /** An action family (S1, 2026-12-14) and the rule the code derives by */
 export type ContactFamily = { id: string; name: string; description: string | null; rule: RuleKind; details: string[] };
@@ -144,6 +144,8 @@ export type ContactAction = {
   inverseOfId: string | null; inverseAtSiteIds: string[]; inverseDepth: string | null;
   /** the "+" details switched on / off against its family's (2026-12-15) */
   detailsOn: string[]; detailsOff: string[];
+  /** the abuse frame it brings at least on the one it is done to (S5) */
+  bringsAbuseStepId: string | null;
   extraGroups: { id: string; name: string; hint: string | null; siteIds: string[]; withWhat: string[]; stepIds: string[]; options: { id: string; name: string; hint: string | null; points: number; pointsGiver: number | null }[] }[];
 };
 export type ContactCatalogData = {
@@ -224,7 +226,7 @@ export async function getSpheresCatalog(db: Prisma.TransactionClient | typeof pr
     }),
     db.intensityMark.findMany({
       orderBy: { sortOrder: "asc" },
-      select: { id: true, name: true, description: true, points: { orderBy: { sortOrder: "asc" }, select: { id: true, strandId: true, siteId: true, pointsSelf: true, pointsReceives: true, pointsGives: true } } },
+      select: { id: true, name: true, description: true, bringsAbuseStepId: true, points: { orderBy: { sortOrder: "asc" }, select: { id: true, strandId: true, siteId: true, pointsSelf: true, pointsReceives: true, pointsGives: true } } },
     }),
   ]);
   return {
@@ -303,7 +305,7 @@ export async function getSpheresCatalog(db: Prisma.TransactionClient | typeof pr
       sites,
       actions: actions.map((a) => ({
         id: a.id, name: a.name, description: a.description, fills: a.fills, instruments: a.instruments, familyId: a.familyId, manners: a.manners,
-        inverseOfId: a.inverseOfId, inverseAtSiteIds: a.inverseAtSiteIds, inverseDepth: a.inverseDepth, detailsOn: a.detailsOn, detailsOff: a.detailsOff,
+        inverseOfId: a.inverseOfId, inverseAtSiteIds: a.inverseAtSiteIds, inverseDepth: a.inverseDepth, detailsOn: a.detailsOn, detailsOff: a.detailsOff, bringsAbuseStepId: a.bringsAbuseStepId,
         extraGroups: a.extraGroups.map((g) => ({ id: g.id, name: g.name, hint: g.hint, siteIds: g.siteIds, withWhat: g.withWhat, stepIds: g.stepIds, options: g.options })),
       })),
       siteActions,

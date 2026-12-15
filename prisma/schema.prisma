@@ -2463,6 +2463,8 @@ enum IntensityRuleKind {
   MANIPULATE
   FLUID
   AUDIENCE
+  /// Restrained, held (S5, 2026-12-15): On the body where the port × verb has points, else only the frame it brings
+  CONTROL
   NONE
 }
 
@@ -2591,6 +2593,10 @@ model IntensityAction {
   detailsOn        String[]                    @default([])
   detailsOff       String[]                    @default([])
   sentenceNames    IntensitySentenceName[]
+  /// The abuse frame it brings at least on the one it is done to (S5, 2026-12-15: tie → C0, slap → B1 …); her frame =
+  /// the highest of the one set and the ones brought
+  bringsAbuseStepId String?
+  bringsAbuseStep   IntensityStep?  @relation("ActionBringsAbuse", fields: [bringsAbuseStepId], references: [id], onDelete: SetNull)
 }
 
 /// The concept model: which action a site takes, and its points (for the one at whose site it happens; the giver)
@@ -2752,6 +2758,8 @@ model IntensityStep {
   presets       IntensityPreset[]
   photoActs     PhotoAct[]               @relation("PhotoActStep")
   abuseFrames   PhotoAct[]               @relation("PhotoActAbuse")
+  broughtByActions IntensityAction[]     @relation("ActionBringsAbuse")
+  broughtByMarks   IntensityMark[]       @relation("MarkBringsAbuse")
   places        PhotoActParticipant[]
   createdAt     DateTime                 @default(now())
 
@@ -4807,6 +4815,9 @@ model IntensityMark {
   sortOrder   Int                  @default(0)
   points      IntensityMarkPoints[]
   scenes      SceneMark[]
+  /// The abuse frame it brings at least on her (S5, 2026-12-15: resists → C2, crawls → P1)
+  bringsAbuseStepId String?
+  bringsAbuseStep   IntensityStep? @relation("MarkBringsAbuse", fields: [bringsAbuseStepId], references: [id], onDelete: SetNull)
   createdAt   DateTime             @default(now())
 }
 
