@@ -1,4 +1,4 @@
-import type { DescriptionDraft, EditorData, EditorName, EditorPort, EditorPose, PersonDraft, Ref, SentenceDraft } from "@/lib/services/description-editor-service";
+import type { DescriptionDraft, EditorData, EditorName, EditorPort, EditorPose, EditorTemplate, PersonDraft, Ref, SentenceDraft } from "@/lib/services/description-editor-service";
 
 // The description editor's pure rules (scene-description S4a, 2026-12-14): who and what a step of the chain offers,
 // labels, the search that completes a whole sentence. Each step offers only what the previous allows.
@@ -237,3 +237,31 @@ export function parseSentence(data: EditorData, text: string): { sentence: Sente
     : `missing: ${missing.join(", ")}`;
   return { sentence, missing, label };
 }
+
+/** A template into the photo's draft (2026-12-15): its placeholders bound in order — W1, W2 … to the photo's women,
+ *  M1 … to its men; its sentences added (canonical), its interpretations over hers where it sets them, its Exposure /
+ *  Details where the draft has none, its style tags set on save. Too few people: says who is missing. */
+export function applyTemplate(data: EditorData, d: DescriptionDraft, t: EditorTemplate): { draft: DescriptionDraft } | { missing: string } {
+  const women = data.people.filter((p) => p.kind === "woman").map((p) => p.ref as { w: string });
+  const men = data.people.filter((p) => p.kind === "man").map((p) => p.ref as { m: number });
+  if (t.women.length > women.length) return { missing: `${t.name} needs ${t.women.length} women — the photo has ${women.length}` };
+  if (t.men > men.length) return { missing: `${t.name} needs ${t.men} men — the photo has ${men.length}` };
+  const wOf = new Map(t.women.map((w, i) => [w, women[i]!.w]));
+  const bind = <R extends Ref | null>(r: R): R => (!r ? r : "w" in r ? ({ w: wOf.get(r.w) ?? r.w } as R) : "m" in r ? ({ m: men[r.m - 1]?.m ?? r.m } as R) : r);
+  const sentences = t.draft.sentences.map((s) => canonical(data, { ...s, from: bind(s.from), to: bind(s.to) }));
+  let next: DescriptionDraft = { ...d, sentences: [...d.sentences, ...sentences] };
+  for (const p of t.draft.persons ?? []) {
+    const ref = bind(p.ref);
+    const mine = personDraft(next, ref);
+    next = withPerson(next, {
+      ...mine, aroused: mine.aroused || p.aroused, visibleSigns: mine.visibleSigns || p.visibleSigns, moodId: p.moodId ?? mine.moodId, abuseStepId: p.abuseStepId ?? mine.abuseStepId,
+      markIds: [...new Set([...(mine.markIds ?? []), ...(p.markIds ?? [])])],
+    });
+  }
+  if (next.exposure == null && t.draft.exposure != null) next = { ...next, exposure: t.draft.exposure };
+  if (next.details == null && t.draft.details != null) next = { ...next, details: t.draft.details };
+  if (!next.focus && t.draft.focus) next = { ...next, focus: { ...t.draft.focus, w: wOf.get(t.draft.focus.w) ?? t.draft.focus.w } };
+  if (t.tagIds.length) next = { ...next, addTagIds: [...new Set([...(next.addTagIds ?? []), ...t.tagIds])] };
+  return { draft: next };
+}
+

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Search } from "lucide-react";
 import type { EditorData, SentenceDraft } from "@/lib/services/description-editor-service";
 import { cn } from "@/lib/utils";
+import type { EditorTemplate } from "@/lib/services/description-editor-service";
 import { actionName, parseSentence, portName, sentenceFromName } from "./description-model";
 
 export type DescriptionSearchProps = {
@@ -16,9 +17,11 @@ export type DescriptionSearchProps = {
   onEnterEmpty?: () => void;
   /** Alt+M: mark / unmark the photo (S4c) */
   onMark?: () => void;
+  /** A template chosen (2026-12-15) */
+  onTemplate?: (t: EditorTemplate) => void;
 };
 
-type Hit = { key: string; group: "Sentences" | "Words"; title: string; hint: string; s: SentenceDraft };
+type Hit = { key: string; group: "Sentences" | "Templates" | "Words"; title: string; hint: string; s?: SentenceDraft; t?: EditorTemplate };
 
 /** "n blo" — names only; "t …" — templates only (they join with S5) */
 function scopeOf(text: string): { scope: "n" | "t" | null; q: string } {
@@ -30,7 +33,7 @@ function scopeOf(text: string): { scope: "n" | "t" | null; q: string } {
 // opens, typing lists the hits grouped by kind (VS Code / Raycast: no prefix in names, an optional filter prefix);
 // ↑↓ choose, ⏎ adds and empties the field, Esc empties it — or, empty, hands the keyboard back to the viewer; ←→ in
 // the empty field turn the photo.
-export function DescriptionSearch({ data, onAdd, onPrev, onNext, onEnterEmpty, onMark }: DescriptionSearchProps) {
+export function DescriptionSearch({ data, onAdd, onPrev, onNext, onEnterEmpty, onMark, onTemplate }: DescriptionSearchProps) {
   const [text, setText] = useState("");
   const [sel, setSel] = useState(0);
   const input = useRef<HTMLInputElement>(null);
@@ -52,6 +55,17 @@ export function DescriptionSearch({ data, onAdd, onPrev, onNext, onEnterEmpty, o
         if (out.length >= 8) break;
       }
     }
+    if (scope !== "n" && q.length >= 2) {
+      let n = 0;
+      for (const t of data.templates) {
+        const words = [t.name, ...t.aliases].flatMap((x) => [x.toLowerCase(), ...x.toLowerCase().split(/\s+/)]);
+        if (!words.some((w) => w.startsWith(q))) continue;
+        const k = t.draft.sentences.length;
+        out.push({ key: `t:${t.id}`, group: "Templates", title: t.name, t,
+          hint: [`⧉ ${k} sentence${k === 1 ? "" : "s"}`, t.women.length > 1 || t.men ? [t.women.join("+"), t.men ? `M1${t.men > 1 ? `–M${t.men}` : ""}` : ""].filter(Boolean).join(" ") : "", t.tagNames.length ? `+ ${t.tagNames.join(", ")}` : ""].filter(Boolean).join(" · ") });
+        if (++n >= 6) break;
+      }
+    }
     if (!scope) {
       const parsed = parseSentence(data, text);
       if (parsed.sentence) out.push({ key: "words", group: "Words", title: parsed.label, hint: "from your words", s: parsed.sentence });
@@ -66,7 +80,7 @@ export function DescriptionSearch({ data, onAdd, onPrev, onNext, onEnterEmpty, o
   }, [data, text, hits]);
   const at = Math.min(sel, Math.max(0, hits.length - 1));
 
-  const add = (h: Hit) => { onAdd(h.s); setText(""); setSel(0); input.current?.focus(); };
+  const add = (h: Hit) => { if (h.t) onTemplate?.(h.t); else if (h.s) onAdd(h.s); setText(""); setSel(0); input.current?.focus(); };
   const groups = [...new Set(hits.map((h) => h.group))];
 
   return (
@@ -115,7 +129,6 @@ export function DescriptionSearch({ data, onAdd, onPrev, onNext, onEnterEmpty, o
         </ul>
       )}
       {!hits.length && parsedHint && <p className="mt-1 px-1 text-[11px] text-white/50">{parsedHint}</p>}
-      {!hits.length && /^t\s/i.test(text) && <p className="mt-1 px-1 text-[11px] italic text-white/50">Templates come with the presets (S5).</p>}
     </div>
   );
 }

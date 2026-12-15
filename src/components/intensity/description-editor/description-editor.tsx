@@ -15,7 +15,7 @@ import { DescriptionNewSentence } from "./description-new-sentence";
 import { DescriptionSearch } from "./description-search";
 import { DescriptionAroused } from "./description-aroused";
 import { DescriptionMarks } from "./description-marks";
-import { canonical, emptyDraft, personDraft, personTone, personLabel, poseOf, portsOf, viewOf, withPerson } from "./description-model";
+import { applyTemplate, canonical, emptyDraft, personDraft, personTone, personLabel, poseOf, portsOf, viewOf, withPerson } from "./description-model";
 
 export type DescriptionEditorProps = {
   mediaItemId: string;
@@ -175,6 +175,7 @@ export function DescriptionEditor({ mediaItemId, onSaved, onPrev, onNext, navGua
     }}>
       <div className="shrink-0 px-2 pt-2">
         <DescriptionSearch data={data} onPrev={guardedPrev} onNext={guardedNext} onEnterEmpty={() => void saveAndNext()} onMark={marks?.toggle}
+          onTemplate={(t) => { const r = applyTemplate(data, draft, t); if ("missing" in r) toast.error(r.missing); else { setDraft(r.draft); toast.success(`${t.name} inserted`); } }}
           onAdd={(s) => setDraft({ ...draft, sentences: [...draft.sentences, canonical(data, s)] })} />
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto pb-2">
@@ -263,6 +264,18 @@ export function DescriptionEditor({ mediaItemId, onSaved, onPrev, onNext, navGua
         </Zone>
 
         <Zone title="Photo" hint="focus · exposure · details · public">
+          {draft.addTagIds && draft.addTagIds.length > 0 && (
+            <p className="flex flex-wrap items-center gap-1 text-[11px] text-white/60" data-testid="description-add-tags">
+              <span className="w-14 text-white/45">tags</span>
+              {data.templates.flatMap((t) => t.tagIds.map((id, i) => [id, t.tagNames[i]] as const)).filter(([id], i, all) => draft.addTagIds!.includes(id) && all.findIndex(([x]) => x === id) === i).map(([id, name]) => (
+                <span key={id} className="inline-flex items-center gap-1 rounded-full border border-emerald-300/40 bg-emerald-400/10 px-2 py-0.5 text-emerald-100">
+                  + {name}
+                  <button type="button" aria-label={`Do not set ${name}`} onClick={() => setDraft({ ...draft, addTagIds: draft.addTagIds!.filter((x) => x !== id) })} className="text-white/50 hover:text-white">×</button>
+                </span>
+              ))}
+              <span className="text-white/40">set on save</span>
+            </p>
+          )}
           {(() => {
             // what an unset pair counts as: the default of the strands this photo derives (Clear × M unless a strand says otherwise)
             const derived = new Set((view?.acts ?? []).map((a) => a.strand));

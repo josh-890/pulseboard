@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { addTagsToEntity } from "@/lib/services/entity-tag-service";
 import { detailsOf, type SentenceDetail } from "@/lib/sentence-details";
 import { POSE_TAG_GROUPS } from "@/lib/services/intensity-spheres-catalog-service";
 import type { Prisma } from "@/generated/prisma/client";
@@ -44,6 +45,8 @@ export type DescriptionDraft = {
   exposureChecked: boolean;
   publicId: string | null;
   sitsOff: string[];
+  /** photo tags to set on save (a template's style, 2026-12-15) — not stored on the description */
+  addTagIds?: string[];
 };
 
 export type EditorPerson = { ref: { w: string } | { m: number }; label: string; kind: "woman" | "man" };
@@ -70,6 +73,8 @@ export type EditorName = {
   id: string; name: string; aliases: string[]; actionId: string; fromSiteIds: string[]; sizes: string[]; object: "none" | "held" | "worn" | null;
   toSiteIds: string[]; leads: "SOURCE" | "TARGET" | "BOTH" | null; otherPerson: boolean | null; depth: string | null; gradeStepIds: string[];
 };
+/** A description template (2026-12-15): its placeholder draft, how many women / men it asks for, the style tags it sets */
+export type EditorTemplate = { id: string; name: string; aliases: string[]; description: string | null; draft: DescriptionDraft; women: string[]; men: number; tagIds: string[]; tagNames: string[] };
 /** A pose name (2026-12-15): the tags it asks for */
 export type EditorPose = { id: string; name: string; aliases: string[]; tags: { id: string; group: string }[] };
 /** A posture tag on this photo: its group, and the women it is marked on (null = the photo, everyone) */
@@ -77,6 +82,8 @@ export type EditorPhotoTag = { id: string; name: string; group: string; women: s
 export type EditorData = {
   sessionId: string;
   names: EditorName[];
+  /** the description templates (2026-12-15) — "same as a name" ones are found as the name */
+  templates: EditorTemplate[];
   poses: EditorPose[];
   /** The photo's tags in the posture groups (Posture, Posture detail, Orientation, Leg position, Facing) */
   photoTags: EditorPhotoTag[];
@@ -183,6 +190,17 @@ export async function getEditorData(mediaItemId: string): Promise<EditorData> {
       object: n.object === "none" || n.object === "held" || n.object === "worn" ? n.object : null, toSiteIds: n.toSiteIds, leads: n.leads, otherPerson: n.otherPerson, depth: n.depth,
       gradeStepIds: n.gradeStepIds,
     })),
+    templates: await (async () => {
+      const rows = await prisma.descriptionTemplate.findMany({ where: { sameAsNameId: null }, orderBy: { sortOrder: "asc" } });
+      const tagIds = [...new Set(rows.flatMap((r) => r.tagIds))];
+      const tagName = new Map((tagIds.length ? await prisma.tagDefinition.findMany({ where: { id: { in: tagIds } }, select: { id: true, name: true } }) : []).map((t) => [t.id, t.name]));
+      return rows.flatMap((r) => {
+        const draft = r.draft as unknown as DescriptionDraft;
+        if (!draft?.sentences?.length && !r.tagIds.length) return [];
+        const { women, men } = peopleOfDraft(draft);
+        return [{ id: r.id, name: r.name, aliases: r.aliases, description: r.description, draft, women, men, tagIds: r.tagIds, tagNames: r.tagIds.map((t) => tagName.get(t) ?? "?") }];
+      });
+    })(),
     poses: poses.map((p) => ({ id: p.id, name: p.name, aliases: p.aliases, tags: p.tagIds.flatMap((id) => { const g = groupOfTag.get(id); return g ? [{ id, group: g }] : []; }) })),
     photoTags: tagRows.map(({ tagDefinition: t }) => ({
       id: t.id, name: t.name, group: t.group.name,
@@ -288,6 +306,8 @@ export async function previewDescription(mediaItemId: string, draft: Description
 /** Saves a draft as the photo's description: its acts replace the photo's, the session's values are recomputed */
 export async function saveDescription(mediaItemId: string, draft: DescriptionDraft): Promise<DerivedView> {
   const media = await prisma.mediaItem.findUniqueOrThrow({ where: { id: mediaItemId }, select: { sessionId: true } });
+  // a template's style tags go onto the photo (2026-12-15)
+  if (draft.addTagIds?.length) await addTagsToEntity("MEDIA_ITEM", mediaItemId, draft.addTagIds);
   const sessionId = media.sessionId!;
   const cat = await loadSceneCatalogue();
   const { id, notes } = await prisma.$transaction(async (tx) => {
@@ -410,3 +430,13 @@ export async function applyTransfer(source: string, draft: DescriptionDraft, tar
 function emptyDraftOf(): DescriptionDraft {
   return { persons: [], sentences: [], focus: null, exposure: null, details: null, exposureChecked: false, publicId: null, sitsOff: [] };
 }
+
+/** The placeholder women (W1 …) and the highest man position of a template draft */
+function peopleOfDraft(d: DescriptionDraft): { women: string[]; men: number } {
+  const women = new Set<string>(), men = new Set<number>();
+  const see = (r: Ref | null) => { if (!r) return; if ("w" in r) women.add(r.w); if ("m" in r) men.add(r.m); };
+  for (const p of d.persons ?? []) see(p.ref);
+  for (const s of d.sentences ?? []) { see(s.from); see(s.to); }
+  return { women: [...women].sort(), men: Math.max(0, ...men) };
+}
+

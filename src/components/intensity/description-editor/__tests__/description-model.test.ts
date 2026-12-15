@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { EditorData } from "@/lib/services/description-editor-service";
-import { actionsFor, canonical, meansPortsOf, nameOf, parseSentence, portsOf, poseOf, targetsFor, viewOf, withPerson, emptyDraft } from "../description-model";
+import { actionsFor, applyTemplate, canonical, meansPortsOf, nameOf, parseSentence, portsOf, poseOf, targetsFor, viewOf, withPerson, emptyDraft } from "../description-model";
 
 // The description editor's rules (S4a, 2026-12-14): each step of the chain offers only what the previous allows; the
 // search completes a whole sentence from words.
@@ -37,7 +37,7 @@ const data = {
     { id: "bent-over", name: "bent-over", group: "Posture detail", women: ["anna"] },
     { id: "from-behind", name: "from-behind", group: "Facing", women: null },
   ],
-  objects: [], grades: [], moods: [], abuseSteps: [], publicGrades: [], draft: null,
+  objects: [], grades: [], moods: [], abuseSteps: [], publicGrades: [], draft: null, templates: [], marks: [],
   inherited: { sceneNumber: 1, publicName: null, moods: {}, sits: [] },
 } as unknown as EditorData;
 
@@ -91,4 +91,15 @@ describe("the description editor's rules", () => {
     expect(poseOf(squat, "anna")?.name).toBe("Frog squat");
     expect(poseOf({ ...squat, photoTags: squat.photoTags.slice(0, 1) } as EditorData, "anna")).toBeNull();
   });
+  it("inserts a template: placeholders bound in order, too few people refused", () => {
+    const sx = { from: { m: 1 }, fromSiteId: "Penis", objectId: null, size: null, fluid: null, to: { w: "W1" }, toSiteId: "Mouth", actionId: "suck", leads: null, depth: null, manners: [], result: null, gradeStepId: null, extraOptionIds: [] };
+    const draft = { ...emptyDraft(), sentences: [sx], persons: [{ ref: { w: "W1" }, aroused: true, visibleSigns: false, moodId: null, abuseStepId: null }] };
+    const t = { id: "t", name: "Test", aliases: [], description: null, draft, women: ["W1"], men: 1, tagIds: ["lingerie"], tagNames: ["lingerie"] };
+    const r = applyTemplate(data, emptyDraft(), t as never);
+    expect("draft" in r && r.draft.sentences[0]).toMatchObject({ from: { m: 1 }, to: { w: "anna" } });
+    expect("draft" in r && r.draft.persons[0]).toMatchObject({ ref: { w: "anna" }, aroused: true });
+    expect("draft" in r && r.draft.addTagIds).toEqual(["lingerie"]);
+    expect(applyTemplate(data, emptyDraft(), { ...t, men: 2 } as never)).toEqual({ missing: "Test needs 2 men — the photo has 1" });
+  });
 });
+
