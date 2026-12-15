@@ -6,7 +6,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import type { RuleKind } from "@/lib/scene-derive";
 import { getIntensityMax } from "@/lib/services/intensity-catalog-service";
 import { getSphereValues, recomputeSphereValues } from "@/lib/services/photo-act-value-service";
-import { loadSceneCatalogue, writeDescriptionCacheInTx } from "@/lib/services/scene-description-service";
+import { descriptionsTouchedBy, loadSceneCatalogue, writeDescriptionCacheInTx, writeDescriptionCaches } from "@/lib/services/scene-description-service";
 
 // The description editor's server side (scene-description S4a, 2026-12-14): what the panel needs to describe a photo,
 // a preview of what a draft derives (written and valued in a transaction that is rolled back) and the save (the
@@ -30,6 +30,8 @@ export type SentenceDraft = {
   result: string | null;
   gradeStepId: string | null;
   extraOptionIds: string[];
+  /** a Szene's sentence that sits — on each photo of the Szene (the Szene mode, 2026-12-15) */
+  sits?: boolean;
 };
 export type PersonDraft = {
   ref: { w: string } | { m: number }; aroused: boolean; visibleSigns: boolean; moodId: string | null; abuseStepId: string | null;
@@ -135,7 +137,7 @@ function draftOf(description: StoredDescription): DescriptionDraft {
     sentences: [...description.sentences].sort((a, b) => a.sortOrder - b.sortOrder).map((s) => ({
       from: s.fromSomeone ? { someone: true as const } : refOf(s.fromContributionId, s.fromManPosition), fromSiteId: s.fromSiteId, objectId: s.objectId, size: s.size, fluid: s.fluid,
       to: refOf(s.toContributionId, s.toManPosition) ?? { someone: true as const }, toSiteId: s.toSiteId, actionId: s.actionId, leads: s.leads, depth: s.depth, manners: s.manners,
-      result: s.result, gradeStepId: s.gradeStepId, extraOptionIds: s.extraOptionIds,
+      result: s.result, gradeStepId: s.gradeStepId, extraOptionIds: s.extraOptionIds, ...(s.sits && { sits: true }),
     })),
     focus: description.focusContributionId && description.focusSiteId ? { w: description.focusContributionId, siteId: description.focusSiteId } : null,
     exposure: description.exposure, details: description.details, exposureChecked: description.exposureChecked, publicId: description.publicId, sitsOff: description.sitsOff,
@@ -146,12 +148,13 @@ export async function getEditorData(mediaItemId: string): Promise<EditorData> {
   return buildEditorData(mediaItemId);
 }
 
-/** The editor's data — of a photo, or (null) the catalogue alone for the template mode (2026-12-15) */
-async function buildEditorData(mediaItemId: string | null): Promise<EditorData> {
+/** The editor's data — of a photo, or (null) the catalogue alone for the template mode (2026-12-15); `forSession`: the
+ *  session's people without a photo (the Szene mode) */
+async function buildEditorData(mediaItemId: string | null, forSession?: string): Promise<EditorData> {
   const media = mediaItemId ? await prisma.mediaItem.findUniqueOrThrow({ where: { id: mediaItemId }, select: { sessionId: true } }) : null;
   if (media && !media.sessionId) throw new Error("The photo belongs to no session");
-  const sessionId = media?.sessionId ?? "";
-  const photo = !!mediaItemId;
+  const sessionId = media?.sessionId ?? forSession ?? "";
+  const photo = !!sessionId;
   const [contributions, men, sites, actions, objects, strands, moods, publicGroup, description, assignment, sceneOne, session, max] = await Promise.all([
     !photo ? [] : prisma.sessionContribution.findMany({
       where: { sessionId, person: { sexAtBirth: { not: "male" } } },
@@ -252,12 +255,13 @@ async function buildEditorData(mediaItemId: string | null): Promise<EditorData> 
 }
 
 /** Writes a draft as the photo's description (persons and sentences replaced); returns its id */
-export async function writeDraftInTx(tx: Tx, sessionId: string, mediaItemId: string, d: DescriptionDraft): Promise<string> {
+export async function writeDraftInTx(tx: Tx, sessionId: string, target: string | { sceneId: string }, d: DescriptionDraft): Promise<string> {
+  const where = typeof target === "string" ? { mediaItemId: target } : { sceneId: target.sceneId };
   const data = {
     focusContributionId: d.focus?.w ?? null, focusSiteId: d.focus?.siteId ?? null, exposure: d.exposure, details: d.details,
     exposureChecked: d.exposureChecked, publicId: d.publicId, sitsOff: d.sitsOff,
   };
-  const row = await tx.photoDescription.upsert({ where: { mediaItemId }, create: { sessionId, mediaItemId, ...data }, update: data, select: { id: true } });
+  const row = await tx.photoDescription.upsert({ where, create: { sessionId, ...where, ...data }, update: data, select: { id: true } });
   await tx.descriptionPerson.deleteMany({ where: { descriptionId: row.id } });
   await tx.descriptionSentence.deleteMany({ where: { descriptionId: row.id } });
   await tx.descriptionPerson.createMany({
@@ -269,7 +273,7 @@ export async function writeDraftInTx(tx: Tx, sessionId: string, mediaItemId: str
       fromContributionId: s.from && "w" in s.from ? s.from.w : null, fromManPosition: s.from && "m" in s.from ? s.from.m : null, fromSomeone: !!s.from && "someone" in s.from,
       fromSiteId: s.fromSiteId, objectId: s.objectId, size: s.size, fluid: s.fluid,
       toContributionId: "w" in s.to ? s.to.w : null, toManPosition: "m" in s.to ? s.to.m : null, toSiteId: s.toSiteId, actionId: s.actionId,
-      leads: s.leads, depth: s.depth, manners: s.manners, result: s.result, gradeStepId: s.gradeStepId, extraOptionIds: s.extraOptionIds,
+      leads: s.leads, depth: s.depth, manners: s.manners, result: s.result, gradeStepId: s.gradeStepId, extraOptionIds: s.extraOptionIds, sits: !!s.sits,
     })),
   });
   return row.id;
@@ -470,5 +474,48 @@ export async function getTemplateEditorData(templateId: string): Promise<EditorD
     ...base, people: placeholderPeople(wn, men), draft: draft.sentences ? draft : null,
     template: { id: t.id, name: t.name, aliases: t.aliases, description: t.description, targets: (t.targets as unknown as TemplateTarget[]) ?? [] },
   };
+}
+
+// ── the Szene mode (S4d, 2026-12-15): a Szene's own description — sentences without a photo, some of them "sits" ──
+
+/** The editor's data for a Szene's description: the session's people, the Szene's draft */
+export async function getSceneEditorData(sessionId: string, sceneId: string): Promise<EditorData> {
+  const [base, d, scene] = await Promise.all([
+    buildEditorData(null, sessionId),
+    prisma.photoDescription.findUnique({ where: { sceneId }, include: { persons: true, sentences: { orderBy: { sortOrder: "asc" } } } }),
+    prisma.sessionScene.findUniqueOrThrow({ where: { id: sceneId }, select: { number: true, sessionId: true } }),
+  ]);
+  if (scene.sessionId !== sessionId) throw new Error("The Szene belongs to another session");
+  return { ...base, draft: d ? draftOf(d) : null, inherited: { ...base.inherited, sceneNumber: scene.number, sits: [] } };
+}
+
+/** What a Szene's draft derives — written and rolled back */
+export async function previewSceneDescription(sessionId: string, sceneId: string, draft: DescriptionDraft): Promise<DerivedView> {
+  const cat = await loadSceneCatalogue();
+  try {
+    await prisma.$transaction(async (tx) => {
+      const id = await writeDraftInTx(tx, sessionId, { sceneId }, draft);
+      const { notes } = await writeDescriptionCacheInTx(tx, id, cat);
+      throw new Rollback(await viewOf(tx, sessionId, id, notes));
+    }, { timeout: 30_000 });
+  } catch (e) {
+    if (e instanceof Rollback) return e.view;
+    throw e;
+  }
+  return { acts: [], notes: [] };
+}
+
+/** Saves a Szene's description; its photos re-derive (what sits changed) */
+export async function saveSceneDescription(sessionId: string, sceneId: string, draft: DescriptionDraft): Promise<DerivedView> {
+  const cat = await loadSceneCatalogue();
+  const { id, notes } = await prisma.$transaction(async (tx) => {
+    const id = await writeDraftInTx(tx, sessionId, { sceneId }, draft);
+    const r = await writeDescriptionCacheInTx(tx, id, cat);
+    return { id, notes: r.notes };
+  }, { timeout: 30_000 });
+  const touched = (await descriptionsTouchedBy({ sceneId })).filter((x) => x !== id);
+  if (touched.length) await writeDescriptionCaches(touched);
+  await recomputeSphereValues([sessionId]);
+  return viewOf(prisma, sessionId, id, notes);
 }
 

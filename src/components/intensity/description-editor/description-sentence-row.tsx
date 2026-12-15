@@ -16,6 +16,8 @@ export type DescriptionSentenceRowProps = {
   sentence: SentenceDraft;
   onChange: (s: SentenceDraft) => void;
   onRemove: () => void;
+  /** The Szene mode: the sentence may "sit" — on every photo of the Szene */
+  sitsToggle?: boolean;
 };
 
 const LEADS: Record<string, string> = { SOURCE: "from leads", TARGET: "to leads", BOTH: "both lead" };
@@ -44,7 +46,7 @@ function End({ side, tone, head, sub, socket, body }: { side: "from" | "to"; ton
 // receiving end (whom + port), the verb on the arrow between with who leads; each detail sits where it belongs (means
 // under the left end, receiving under the right, how on the arrow, grade / result / scored extras below), only set
 // values show, one "+" per place offers the rest. The same picture as the node view (S6).
-export function DescriptionSentenceRow({ data, sentence: s, onChange, onRemove }: DescriptionSentenceRowProps) {
+export function DescriptionSentenceRow({ data, sentence: s, onChange, onRemove, sitsToggle }: DescriptionSentenceRowProps) {
   const set = (patch: Partial<SentenceDraft>) => onChange({ ...s, ...patch });
   const people = data.people.map((p) => ({ id: JSON.stringify(p.ref), label: p.label, group: p.kind === "woman" ? "Women" : "Men" }));
   const parse = (id: string | null) => (id ? (JSON.parse(id) as SentenceDraft["to"]) : null);
@@ -118,6 +120,14 @@ export function DescriptionSentenceRow({ data, sentence: s, onChange, onRemove }
             return pose ? <span className="font-normal text-white/60"> · {pose.name}</span> : null;
           })()}
         </span>
+        {sitsToggle && (
+          <button type="button" aria-pressed={!!s.sits} onClick={() => set({ sits: !s.sits })}
+            title={s.sits ? "Sits — on every photo of the Szene (a photo can switch it off)" : "Only the Szene's own act — click to let it sit on every photo"}
+            className={cn("ml-auto rounded-full border px-2 py-0.5 text-[11px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60",
+              s.sits ? "border-amber-300/70 bg-amber-300/20 text-amber-50" : "border-white/20 text-white/60 hover:text-white")}>
+            {s.sits ? "☑ sits" : "☐ sits"}
+          </button>
+        )}
         <button type="button" onClick={onRemove} aria-label={`Remove ${sentenceTitle(data, s)}`}
           className="ml-auto rounded p-0.5 text-white/40 transition-colors duration-150 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60">
           <X size={13} aria-hidden="true" />

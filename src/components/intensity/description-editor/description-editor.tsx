@@ -6,8 +6,8 @@ import { Check, Loader2, RotateCcw } from "lucide-react";
 import { DETAILS_HINTS, DETAILS_SIZES, EXPOSURE_GRADES } from "@/lib/intensity-presentation";
 import type { DerivedView, DescriptionDraft, DescriptionSuggestion, EditorData, EditorPerson, TemplateTarget } from "@/lib/services/description-editor-service";
 import {
-  createTemplateFromPhotoAction, getDescriptionEditorAction, getTemplateEditorAction, previewDescriptionAction, previewTemplateAction, saveDescriptionAction,
-  saveTemplateAction, suggestDescriptionAction,
+  createTemplateFromPhotoAction, getDescriptionEditorAction, getSceneEditorAction, getTemplateEditorAction, previewDescriptionAction, previewSceneDescriptionAction,
+  previewTemplateAction, saveDescriptionAction, saveSceneDescriptionAction, saveTemplateAction, suggestDescriptionAction,
 } from "@/lib/actions/description-editor-actions";
 import { DescriptionTransfer } from "./description-transfer";
 import { intensityColor } from "@/lib/intensity";
@@ -24,6 +24,8 @@ export type DescriptionEditorProps = {
   /** The photo described — or, with `templateId`, empty: the template mode (2026-12-15) */
   mediaItemId: string;
   templateId?: string;
+  /** The Szene mode (S4d, 2026-12-15): a Szene's own description — sentences without a photo, some "sits" */
+  scene?: { sessionId: string; sceneId: string };
   /** After a save: the page behind is read again when the panel closes */
   onSaved?: () => void;
   /** ←/→ in the empty search line */
@@ -75,8 +77,9 @@ const placeholders = (women: number, men: number): EditorPerson[] => [
   ...Array.from({ length: men }, (_, i): EditorPerson => ({ ref: { m: i + 1 }, label: `M${i + 1}`, kind: "man" })),
 ];
 
-export function DescriptionEditor({ mediaItemId, templateId, onSaved, onPrev, onNext, navGuard, marks }: DescriptionEditorProps) {
+export function DescriptionEditor({ mediaItemId, templateId, scene, onSaved, onPrev, onNext, navGuard, marks }: DescriptionEditorProps) {
   const isTemplate = !!templateId;
+  const isScene = !!scene;
   const [targets, setTargets] = useState<TemplateTarget[]>([]);
   const [savedTargets, setSavedTargets] = useState("[]");
   const [data, setData] = useState<EditorData | null>(null);
@@ -106,8 +109,8 @@ export function DescriptionEditor({ mediaItemId, templateId, onSaved, onPrev, on
     setBusy("load");
     setView(null);
     Promise.all([
-      templateId ? getTemplateEditorAction(templateId) : getDescriptionEditorAction(mediaItemId),
-      templateId ? Promise.resolve({ success: true as const, data: null }) : suggestDescriptionAction(mediaItemId, earlier),
+      templateId ? getTemplateEditorAction(templateId) : scene ? getSceneEditorAction(scene.sessionId, scene.sceneId) : getDescriptionEditorAction(mediaItemId),
+      templateId || scene ? Promise.resolve({ success: true as const, data: null }) : suggestDescriptionAction(mediaItemId, earlier),
     ]).then(([r, sg]) => {
       if (!alive) return;
       if (!r.success) { setError(r.error); setBusy(null); return; }
@@ -128,7 +131,7 @@ export function DescriptionEditor({ mediaItemId, templateId, onSaved, onPrev, on
     });
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the earlier photos' key stands for the list
-  }, [mediaItemId, templateId, earlierKey]);
+  }, [mediaItemId, templateId, scene?.sceneId, earlierKey]);
 
   // the derived acts, live: a preview written and rolled back on the server, debounced
   const key = JSON.stringify(draft);
@@ -137,7 +140,7 @@ export function DescriptionEditor({ mediaItemId, templateId, onSaved, onPrev, on
     const n = ++seq.current;
     const t = setTimeout(() => {
       setBusy((b) => b ?? "preview");
-      (templateId ? previewTemplateAction(draft) : previewDescriptionAction(mediaItemId, draft)).then((r) => {
+      (templateId ? previewTemplateAction(draft) : scene ? previewSceneDescriptionAction(scene.sessionId, scene.sceneId, draft) : previewDescriptionAction(mediaItemId, draft)).then((r) => {
         if (n !== seq.current) return;
         if (r.success) setView(r.data); else setError(r.error);
         setBusy((b) => (b === "preview" ? null : b));
@@ -145,7 +148,7 @@ export function DescriptionEditor({ mediaItemId, templateId, onSaved, onPrev, on
     }, 350);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the draft's key stands for the draft
-  }, [key, data, mediaItemId, templateId]);
+  }, [key, data, mediaItemId, templateId, scene?.sceneId]);
 
   const dirty = key !== saved || (isTemplate && JSON.stringify(targets) !== savedTargets);
   const changed = key !== baseline;
@@ -161,7 +164,7 @@ export function DescriptionEditor({ mediaItemId, templateId, onSaved, onPrev, on
       toast.success("Template saved");
       return true;
     }
-    const r = await saveDescriptionAction(mediaItemId, draft);
+    const r = scene ? await saveSceneDescriptionAction(scene.sessionId, scene.sceneId, draft) : await saveDescriptionAction(mediaItemId, draft);
     setBusy(null);
     if (!r.success) { toast.error(r.error); return false; }
     setView(r.data);
@@ -171,7 +174,7 @@ export function DescriptionEditor({ mediaItemId, templateId, onSaved, onPrev, on
     onSaved?.();
     toast.success("Description saved — its acts replace the photo's");
     return true;
-  }, [mediaItemId, templateId, draft, targets, onSaved]);
+  }, [mediaItemId, templateId, scene, draft, targets, onSaved]);
 
   // leaving the photo (arrows, filmstrip, closing the panel) asks while the draft differs from what it opened with
   const leaveRef = useRef<(go: () => void) => void>((go) => go());
@@ -209,7 +212,7 @@ export function DescriptionEditor({ mediaItemId, templateId, onSaved, onPrev, on
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto pb-2">
         <div className="mx-2 mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md bg-white/[0.04] px-2.5 py-1.5 text-[11px] text-white/55">
-          {isTemplate
+          {isScene ? <span className="text-amber-100">Szene {data.inherited.sceneNumber} · its own description — no photo; ☑ sits = on every photo of the Szene{changed ? " · changed" : ""}</span> : isTemplate
             ? <span className="text-amber-100">Template · <b className="font-semibold">{data.template?.name}</b> · placeholders W1 … / M1 …{changed ? " · changed" : ""}</span>
             : <span>Szene {data.inherited.sceneNumber}{described ? " · described" : " · not described yet"}{changed ? " · changed" : ""}</span>}
           {fromSuggestion && suggestion && (
@@ -287,7 +290,7 @@ export function DescriptionEditor({ mediaItemId, templateId, onSaved, onPrev, on
         <Zone title="Sentences" hint="who · with · does ──▶ whom · where">
           <ul className="space-y-1.5">
             {draft.sentences.map((s, i) => (
-              <DescriptionSentenceRow key={i} data={data} sentence={s}
+              <DescriptionSentenceRow key={i} data={data} sentence={s} sitsToggle={isScene}
                 onChange={(next) => setDraft({ ...draft, sentences: draft.sentences.map((x, k) => (k === i ? canonical(data, next) : x)) })}
                 onRemove={() => setDraft({ ...draft, sentences: draft.sentences.filter((_, k) => k !== i) })} />
             ))}
@@ -306,6 +309,7 @@ export function DescriptionEditor({ mediaItemId, templateId, onSaved, onPrev, on
           <DescriptionNewSentence data={data} onAdd={(s) => setDraft({ ...draft, sentences: [...draft.sentences, canonical(data, s)] })} />
         </Zone>
 
+        {!isScene && (<>
         <Zone title="Photo" hint="focus · exposure · details · public">
           {draft.addTagIds && draft.addTagIds.length > 0 && (
             <p className="flex flex-wrap items-center gap-1 text-[11px] text-white/60" data-testid="description-add-tags">
@@ -381,6 +385,7 @@ export function DescriptionEditor({ mediaItemId, templateId, onSaved, onPrev, on
             );
           })()}
         </Zone>
+        </>)}
       </div>
 
       <footer className="border-t-2 border-sky-400/30 bg-black/70 px-3 py-2 backdrop-blur" aria-label="Derived acts">
@@ -454,7 +459,7 @@ export function DescriptionEditor({ mediaItemId, templateId, onSaved, onPrev, on
             className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-[12px] text-white/60 hover:bg-white/10 hover:text-white disabled:opacity-30" title="Back to what is saved">
             <RotateCcw size={12} aria-hidden="true" /> Revert
           </button>
-          {!isTemplate && (
+          {!isTemplate && !isScene && (
             <button type="button" title="Keep this description as a template — its people become W1 … / M1 …, its values the targets"
               onClick={async () => {
                 const name = prompt("Name of the template");

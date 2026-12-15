@@ -2,7 +2,8 @@
 
 import { withTenantFromHeaders } from "@/lib/tenant-context";
 import {
-  applyTransfer, getEditorData, getTemplateEditorData, previewDescription, previewTransfer, saveDescription, suggestDescription,
+  applyTransfer, getEditorData, getSceneEditorData, getTemplateEditorData, previewDescription, previewSceneDescription, previewTransfer,
+  saveDescription, saveSceneDescription, suggestDescription,
   type DescriptionDraft, type TemplateTarget, type TransferParts,
 } from "@/lib/services/description-editor-service";
 import {
@@ -80,4 +81,17 @@ export async function setTargetsToNowAction(ids: string[]) {
 
 export async function getTemplateReferencesAction() {
   return attempt("references", () => getTemplateReferences());
+}
+
+// ── the Szene mode (S4d, 2026-12-15) ──
+export async function getSceneEditorAction(sessionId: string, sceneId: string) {
+  return attempt("load Szene", () => getSceneEditorData(sessionId, sceneId));
+}
+
+export async function previewSceneDescriptionAction(sessionId: string, sceneId: string, draft: DescriptionDraft) {
+  return attempt("preview Szene", () => previewSceneDescription(sessionId, sceneId, draft));
+}
+
+export async function saveSceneDescriptionAction(sessionId: string, sceneId: string, draft: DescriptionDraft) {
+  return attempt("save Szene", () => saveSceneDescription(sessionId, sceneId, draft));
 }

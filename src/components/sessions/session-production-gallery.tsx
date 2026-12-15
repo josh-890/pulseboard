@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import type { GalleryItem } from "@/lib/types";
 import type { GalleryCastMember } from "@/lib/types/gallery";
 import { JustifiedGrid } from "@/components/gallery/justified-grid";
+import { SessionSceneStrip } from "@/components/sessions/session-scene-strip";
 import { GalleryLightbox } from "@/components/gallery/gallery-lightbox";
 import type { CollectionContext, ProductionContext } from "@/components/gallery/gallery-lightbox";
 import { BatchUploadZone } from "@/components/media/batch-upload-zone";
@@ -54,6 +55,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useStoredValue } from "@/lib/hooks/use-stored-value";
+
+const SCENES_ON = process.env.NODE_ENV === "development";
 
 type SessionProductionGalleryProps = {
   items: GalleryItem[];
@@ -177,10 +180,13 @@ export function SessionProductionGallery({ items: initialItems, sessionId, cover
     },
   });
   const ratedFilter = aids.filter;
+  // the Szene chosen in the strip (S4d): the gallery shows its photos only
+  const [sceneFilter, setSceneFilter] = useState<Set<string> | null>(null);
   const ratedItems = useMemo(() => {
-    const kept = filterRated(baseItems, photoIntensity, ratedFilter);
+    const inScene = sceneFilter ? baseItems.filter((it) => sceneFilter.has(it.id)) : baseItems;
+    const kept = filterRated(inScene, photoIntensity, ratedFilter);
     return sortMode === "level" ? sortByLevel(kept, photoIntensity) : kept;
-  }, [baseItems, photoIntensity, ratedFilter, sortMode]);
+  }, [baseItems, photoIntensity, ratedFilter, sortMode, sceneFilter]);
   // Color / B&W (ADR-0041) narrows the base list the same way
   const { tone, setTone, keep: keepTone, available: toneAvailable, items: displayItems } = useToneFilter(ratedItems);
 
@@ -435,6 +441,11 @@ export function SessionProductionGallery({ items: initialItems, sessionId, cover
           shown={displayItems.length}
           total={localItems.length}
         />
+      )}
+      {/* The Szenen (scene-description S4d) — dev only until the switch day (S4e), as the description editor */}
+      {SCENES_ON && sessionId && localItems.length > 0 && (
+        <SessionSceneStrip sessionId={sessionId} selectedIds={selectedIds} onFilter={(ids) => setSceneFilter(ids ? new Set(ids) : null)}
+          onAssigned={() => { clearSelection(); router.refresh(); }} max={photoIntensity?.catalog.max} />
       )}
       {/* Toolbar */}
       {localItems.length > 0 && (
