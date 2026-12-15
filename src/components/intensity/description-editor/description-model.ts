@@ -98,6 +98,12 @@ export function depthLabel(port: EditorPort, grade: string): string {
   return `${grade}${anchor}${pts ? ` (+${pts})` : ""}`;
 }
 
+/** The depth chip, short: "maxed out +1" (the anchor is its tooltip) */
+export function depthChip(port: EditorPort, grade: string): string {
+  const pts = port.depthPoints[port.depthReach.indexOf(grade)] ?? 0;
+  return `${grade}${pts ? ` +${pts}` : ""}`;
+}
+
 export const FLUID_RESULTS = ["lands", "swallowed", "passed on", "spat"];
 
 export function personDraft(d: DescriptionDraft, r: { w: string } | { m: number }): PersonDraft {

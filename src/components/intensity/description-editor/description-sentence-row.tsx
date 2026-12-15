@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { DescriptionAddMenu, type DescriptionAddItem } from "./description-add-menu";
 import { DescriptionPill } from "./description-pill";
 import {
-  FLUID_RESULTS, depthLabel, actionsFor, extrasFor, gradesFor, meansPortsOf, personLabel, personSub, personTone, portName, portsOf, sentenceTitle, targetsFor,
+  FLUID_RESULTS, depthChip, depthLabel, actionsFor, extrasFor, gradesFor, meansPortsOf, personLabel, personSub, personTone, portName, portsOf, sentenceTitle, targetsFor,
 } from "./description-model";
 
 export type DescriptionSentenceRowProps = {
@@ -24,9 +24,10 @@ const LEADS: Record<string, string> = { SOURCE: "from leads", TARGET: "to leads"
 function End({ side, tone, head, sub, socket, body }: { side: "from" | "to"; tone: { head: string }; head: ReactNode; sub: string | null; socket: ReactNode; body: ReactNode }) {
   return (
     <div className="min-w-0 overflow-hidden rounded-md border border-white/15 bg-black/20">
-      <div className={cn("h-[34px] border-b px-1.5 py-0.5", tone.head)}>
-        <div className="truncate leading-4">{head}</div>
-        <div className="truncate text-[10px] leading-3 text-white/60">{sub ?? " "}</div>
+      {/* one line, never wrapping: the name, then the description muted, cut off when too long (the user, 2026-12-15) */}
+      <div className={cn("flex h-6 min-w-0 items-center gap-1 overflow-hidden whitespace-nowrap border-b px-1.5", tone.head)} title={sub ?? undefined}>
+        <span className="shrink-0">{head}</span>
+        {sub && <span className="min-w-0 truncate text-[10px] text-white/60">{sub}</span>}
       </div>
       <div className={cn("flex h-8 items-center border-b border-white/10 bg-violet-400/[0.08] px-1", side === "from" ? "justify-end" : "justify-start")}>
         {socket}
@@ -134,7 +135,7 @@ export function DescriptionSentenceRow({ data, sentence: s, onChange, onRemove }
           </>}
         />
 
-        <div className="flex min-w-[76px] flex-col items-stretch pt-[39px]" aria-label="The action">
+        <div className="flex min-w-[76px] flex-col items-stretch pt-[29px]" aria-label="The action">
           <div className="flex items-center">
             <span aria-hidden="true" className={cn("h-px flex-1", s.leads === "SOURCE" || s.leads === "BOTH" ? "bg-white" : "bg-white/40")} />
             {(s.leads === "SOURCE" || s.leads === "BOTH") && <span aria-hidden="true" className="-ml-1 h-1.5 w-1.5 rounded-full bg-white" />}
@@ -174,7 +175,7 @@ export function DescriptionSentenceRow({ data, sentence: s, onChange, onRemove }
             </DescriptionPill>
           }
           body={<>
-            {s.depth && toPort && <DescriptionPill label="Depth" options={toPort.depthReach.map((x) => ({ id: x, label: depthLabel(toPort, x) }))} value={s.depth} clearable onChange={(depth) => set({ depth })}>{depthLabel(toPort, s.depth)}</DescriptionPill>}
+            {s.depth && toPort && <DescriptionPill label="Depth" options={toPort.depthReach.map((x) => ({ id: x, label: depthLabel(toPort, x) }))} value={s.depth} clearable onChange={(depth) => set({ depth })} title={depthLabel(toPort, s.depth)}>{depthChip(toPort, s.depth)}</DescriptionPill>}
             {portExtras.map(extraChip)}
             <DescriptionAddMenu items={receiveAdd} label="Add to the receiving end: depth, port extras" />
           </>}
