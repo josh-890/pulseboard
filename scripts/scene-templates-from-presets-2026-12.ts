@@ -8,8 +8,11 @@
  *   D  needs a sentence — fluid / finish (a sentence proposed here, the user confirms) or nothing to go on
  *
  * Per preset: its sentences as read, today's value (the old card's, as the Spheres map shows it) → the value the real
- * derivation gives the template in a sandbox (rolled back). Dry run by default; nothing is written. --apply comes in
- * step 2, after the report is gone through with the user.
+ * derivation gives the template in a sandbox (rolled back). Dry run by default; nothing is written.
+ *
+ * --apply (step 2.3, 2026-12-15 — the report was gone through with the user): writes every preset as a template (upsert
+ * by its preset) with the target = today's value, its origin, the style tags, "same as name"; group A's aliases join
+ * the name. Needs the starting stock first (names, solo / poses, marks — Body and the marks). The presets stay.
  *
  *     npx tsx scripts/scene-templates-from-presets-2026-12.ts <tenant|default> [report.md]
  */
@@ -20,6 +23,7 @@ import { writeFileSync } from "node:fs";
 const args = process.argv.slice(2);
 const TENANT = args.filter((a) => !a.startsWith("--"))[0] ?? "";
 const REPORT = args.filter((a) => !a.startsWith("--"))[1] ?? null;
+const APPLY = args.includes("--apply");
 if (!TENANT) {
   console.error("usage: npx tsx scripts/scene-templates-from-presets-2026-12.ts <tenant|default> [report.md]");
   process.exit(1);
@@ -42,11 +46,16 @@ async function main() {
   type Ref = import("../src/lib/services/description-editor-service").Ref;
 
   const run = async () => {
+    if (APPLY) {
+      // the drafts take the real port Body and the marks — they must exist before (the sandbox's would be rolled back)
+      const ok = (await prisma.intensitySite.count({ where: { name: "Body" } })) && (await prisma.intensityMark.count({ where: { name: { in: ["ass to mouth", "orgasm"] } } })) === 2;
+      if (!ok) throw new Error("Run scripts/scene-catalogue-marks-2026-12.ts --apply first (the port Body, the marks)");
+    }
     const cat = await getSpheresCatalog();
     const cap = await getIntensityMax();
     const presets = await prisma.intensityPreset.findMany({
       orderBy: [{ strand: { sortOrder: "asc" } }, { sortOrder: "asc" }],
-      select: { id: true, name: true, aliases: true, strandId: true, stepId: true, payload: true, strand: { select: { name: true } }, step: { select: { id: true, code: true } }, _count: { select: { photoActs: true } } },
+      select: { id: true, name: true, aliases: true, description: true, strandId: true, stepId: true, payload: true, strand: { select: { name: true } }, step: { select: { id: true, code: true } }, _count: { select: { photoActs: true } } },
     });
     const sites = new Map((await prisma.intensitySite.findMany({ select: { id: true, name: true } })).map((x) => [x.name, x.id]));
     const siteName = new Map([...sites].map(([n, id]) => [id, n]));
@@ -348,6 +357,32 @@ async function main() {
     }
     const text = out.join("\n");
     if (REPORT) { writeFileSync(REPORT, text); console.log(`report → ${REPORT}`); }
+
+    if (APPLY) {
+      const nameIds = new Map((await prisma.intensitySentenceName.findMany({ select: { id: true, name: true, aliases: true } })).map((n) => [n.name, n]));
+      let written = 0, aliases = 0;
+      await prisma.$transaction(async (tx) => {
+        for (const [i, r] of rows.entries()) {
+          const p = presets.find((x) => x.id === r.id)!;
+          const v = values.get(r.id) ?? [];
+          const home = [...v.filter((x) => x.person === "W1")].sort((a, b) => b.value - a.value)[0];
+          const targets = r.today !== "—" ? [{ person: "W1", strand: home?.strand ?? r.strand, value: Number(r.today) }] : [];
+          const same = r.sameAs ? nameIds.get(r.sameAs) ?? null : null;
+          const data = {
+            name: r.name, aliases: r.aliases, description: p.description, strandId: p.strandId, draft: r.draft as never, targets: targets as never,
+            sameAsNameId: same?.id ?? null, tagIds: r.tagIds, sortOrder: i,
+          };
+          await tx.descriptionTemplate.upsert({ where: { presetId: r.id }, create: { ...data, presetId: r.id }, update: data });
+          written++;
+          // group A: the preset's name and aliases join the name's aliases
+          if (same) {
+            const add = [r.name, ...r.aliases].filter((x) => x.toLowerCase() !== same.name.toLowerCase() && !same.aliases.some((a) => a.toLowerCase() === x.toLowerCase()));
+            if (add.length) { await tx.intensitySentenceName.update({ where: { id: same.id }, data: { aliases: [...same.aliases, ...add] } }); same.aliases.push(...add); aliases += add.length; }
+          }
+        }
+      }, { timeout: 300_000, maxWait: 30_000 });
+      console.log(`APPLIED: ${written} templates written (target = today's value), ${aliases} aliases added to names`);
+    }
     console.log(text.split("\n").slice(0, 4).join("\n"));
   };
 
