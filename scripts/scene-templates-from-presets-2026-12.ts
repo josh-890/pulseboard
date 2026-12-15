@@ -127,9 +127,11 @@ async function main() {
         const w = (withWhat ?? "").toLowerCase();
         if (w && BODY_PORT[w]) [fromSite, size] = BODY_PORT[w]!;
         else if (withWhat) {
-          const o = objects.find((x) => x.name.toLowerCase() === w);
+          const o = objects.find((x) => x.name.toLowerCase() === w) ?? (w === "speculum" ? objects.find((x) => x.name === "Speculum (open)") : undefined);
+          const instrument = actions.find((a) => a.name === action)?.instruments.map((x) => x.toLowerCase()).includes(w);
           if (o?.kind === "BODY" && BODY_PORT[o.name.toLowerCase()]) [fromSite, size] = BODY_PORT[o.name.toLowerCase()]!;
           else if (o) { objectId = o.id; if (/strap-on/i.test(o.name)) manners.push("worn"); else fromSite = "Hand"; }
+          else if (instrument) notes.push(`instrument “${withWhat}” — said by the verb, no object in the catalogue`);
           else notes.push(`means “${withWhat}” not found — left out`);
         }
         if (fromSite === "Mouth" && actor.startsWith("M")) fromSite = "His mouth";
@@ -157,8 +159,29 @@ async function main() {
         }
         d.sentences.push(s);
       }
+      // showing herself: the grade sits on a show sentence — spreading alone gets one at the same port (D7 = show D7 at
+      // Pussy + the spreading as its own row, as decided for the names)
+      if (strand === "Showing herself" && p.step && !d.sentences.some((s) => actionName.get(s.actionId) === "show")) {
+        for (const port of [...new Set(d.sentences.filter((s) => actionName.get(s.actionId) === "spread").map((s) => s.toSiteId))]) {
+          const w = d.sentences.find((s) => s.toSiteId === port)!.to;
+          d.sentences.unshift({ from: w, fromSiteId: null, objectId: null, size: null, fluid: null, to: w, toSiteId: port, actionId: actionId.get("show")!, leads: null, depth: null, manners: [], result: null, gradeStepId: p.step.id, extraOptionIds: [] });
+          notes.push(`+ show ${p.step.code} at ${siteName.get(port)} (the grade; the spreading stays its own row)`);
+        }
+      }
       // what the old card said that a sentence cannot: kept as notes for the report
-      for (const [m, o] of pl.options ?? []) notes.push(`option ${m}: ${o}`);
+      const moods = await prisma.intensityMood.findMany({ select: { id: true, name: true } });
+      for (const [m, o] of pl.options ?? []) {
+        // as the S3 migration: Anal focus → the photo's focus; Mood / Seductive / Experimenting → her mood
+        if (m === "Anal focus" && sites.has("Anus")) { d.focus = { w: "W1", siteId: sites.get("Anus")! }; notes.push(`option ${m} → focus W1 · Anus`); continue; }
+        const mood = moods.find((x) => x.name.toLowerCase() === (m === "Mood" ? o : m).toLowerCase());
+        if (mood) {
+          const w = d.persons.find((x) => "w" in x.ref && x.ref.w === "W1");
+          if (w) w.moodId = mood.id; else d.persons.push({ ref: { w: "W1" }, aroused: false, visibleSigns: false, moodId: mood.id, abuseStepId: null });
+          notes.push(`option ${m}${m === "Mood" ? `: ${o}` : ""} → mood ${mood.name}`);
+          continue;
+        }
+        notes.push(`option ${m}: ${o} — no place in the description (left out)`);
+      }
       for (const [o, f] of pl.fills ?? []) notes.push(`fill ${o}: ${f}`);
       if (pl.exposure != null) d.exposure = pl.exposure;
       if (pl.details != null) d.details = pl.details;
