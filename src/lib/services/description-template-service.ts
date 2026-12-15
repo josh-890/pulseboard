@@ -160,3 +160,71 @@ export async function createTemplateFromPhoto(mediaItemId: string, draft: Descri
 export async function getTemplateName(id: string): Promise<{ id: string; name: string } | null> {
   return prisma.descriptionTemplate.findUnique({ where: { id }, select: { id: true, name: true } });
 }
+
+// ── References (2026-12-15, step 4): the templates as the calibration's reference values ──────────────────────────
+// The sandbox values of every template are kept in a Setting (computing ~180 takes a while): "Recompute" refreshes
+// them; the page says when they were computed.
+
+export const TEMPLATE_VALUES_KEY = "description-template-values";
+type StoredValues = { at: string; values: Record<string, TemplateTarget[]> };
+
+export type TemplateReference = {
+  id: string; name: string; strandId: string | null; sentences: number; used: number;
+  /** her highest value per placeholder woman now (from the last recompute) */
+  now: TemplateTarget[];
+  targets: TemplateTarget[];
+};
+
+async function storedValues(): Promise<StoredValues | null> {
+  const row = await prisma.setting.findUnique({ where: { key: TEMPLATE_VALUES_KEY } });
+  try { return row ? (JSON.parse(row.value) as StoredValues) : null; } catch { return null; }
+}
+
+/** Every template with its values now (stored) and its targets */
+export async function getTemplateReferences(): Promise<{ at: string | null; rows: TemplateReference[] }> {
+  const [templates, stored] = await Promise.all([
+    prisma.descriptionTemplate.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, name: true, strandId: true, draft: true, targets: true, presetId: true } }),
+    storedValues(),
+  ]);
+  const presetIds = templates.flatMap((t) => (t.presetId ? [t.presetId] : []));
+  const used = new Map((presetIds.length ? await prisma.intensityPreset.findMany({ where: { id: { in: presetIds } }, select: { id: true, _count: { select: { photoActs: true } } } }) : []).map((p) => [p.id, p._count.photoActs]));
+  return {
+    at: stored?.at ?? null,
+    rows: templates.map((t) => ({
+      id: t.id, name: t.name, strandId: t.strandId, sentences: ((t.draft as unknown as DescriptionDraft)?.sentences ?? []).length,
+      used: t.presetId ? (used.get(t.presetId) ?? 0) : 0,
+      now: stored?.values[t.id] ?? [], targets: (t.targets as unknown as TemplateTarget[]) ?? [],
+    })),
+  };
+}
+
+/** Values every template in the sandbox and keeps the result */
+export async function recomputeTemplateValues(): Promise<{ at: string; count: number }> {
+  const templates = await prisma.descriptionTemplate.findMany({ select: { id: true, draft: true } });
+  const items = templates.flatMap((t) => { const d = t.draft as unknown as DescriptionDraft; return d?.sentences?.length ? [{ key: t.id, draft: d }] : []; });
+  const values = await valueTemplates(items);
+  const out: StoredValues = { at: new Date().toISOString(), values: Object.fromEntries(items.map((i) => [i.key, peaks(values.get(i.key) ?? [])])) };
+  await prisma.setting.upsert({ where: { key: TEMPLATE_VALUES_KEY }, create: { key: TEMPLATE_VALUES_KEY, value: JSON.stringify(out) }, update: { value: JSON.stringify(out) } });
+  return { at: out.at, count: items.length };
+}
+
+/** A template's target for a placeholder woman (null = none) */
+export async function setTemplateTarget(id: string, person: string, value: number | null, strand: string): Promise<void> {
+  const t = await prisma.descriptionTemplate.findUniqueOrThrow({ where: { id }, select: { targets: true } });
+  const rest = ((t.targets as unknown as TemplateTarget[]) ?? []).filter((x) => x.person !== person);
+  await prisma.descriptionTemplate.update({ where: { id }, data: { targets: (value == null ? rest : [...rest, { person, strand, value }]) as never } });
+}
+
+/** Targets = the values now, for these templates */
+export async function setTargetsToNow(ids: string[]): Promise<number> {
+  const stored = await storedValues();
+  if (!stored) return 0;
+  let n = 0;
+  for (const id of ids) {
+    const now = stored.values[id];
+    if (!now?.length) continue;
+    await prisma.descriptionTemplate.update({ where: { id }, data: { targets: now as never } });
+    n++;
+  }
+  return n;
+}

@@ -15,6 +15,7 @@ import { SpheresContactPlayedRolesTab } from "./spheres-contact-played-roles-tab
 import { SpheresContactNamesTab } from "./spheres-contact-names-tab";
 import { SpheresContactPosesTab } from "./spheres-contact-poses-tab";
 import { SpheresContactMarksTab } from "./spheres-contact-marks-tab";
+import { SpheresTemplateReferencesTab } from "./spheres-template-references-tab";
 import { SpheresStaleDescriptions } from "./spheres-stale-descriptions";
 import { useSpheresEdit } from "./use-spheres-edit";
 
@@ -25,6 +26,7 @@ const TABS = [
   { id: "families", label: "Families" },
   { id: "names", label: "Names" },
   { id: "poses", label: "Poses" },
+  { id: "references", label: "References" },
   { id: "sites", label: "Ports" },
   { id: "moods", label: "Moods" },
   { id: "marks", label: "Marks" },
@@ -78,6 +80,7 @@ export function SpheresContactsPanel({ contacts, strands }: SpheresContactsPanel
       {tab === "families" && <SpheresContactFamiliesTab contacts={contacts} />}
       {tab === "names" && <SpheresContactNamesTab contacts={contacts} strands={strands} />}
       {tab === "poses" && <SpheresContactPosesTab contacts={contacts} />}
+      {tab === "references" && <SpheresTemplateReferencesTab strands={strands} />}
       {tab === "sites" && <SpheresContactSitesTab contacts={contacts} />}
       {tab === "moods" && <SpheresContactMoodsTab contacts={contacts} strands={strands} />}
       {tab === "marks" && <SpheresContactMarksTab contacts={contacts} strands={strands} />}

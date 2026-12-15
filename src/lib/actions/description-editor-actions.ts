@@ -5,7 +5,9 @@ import {
   applyTransfer, getEditorData, getTemplateEditorData, previewDescription, previewTransfer, saveDescription, suggestDescription,
   type DescriptionDraft, type TemplateTarget, type TransferParts,
 } from "@/lib/services/description-editor-service";
-import { createTemplateFromPhoto, previewTemplate, saveTemplate } from "@/lib/services/description-template-service";
+import {
+  createTemplateFromPhoto, getTemplateReferences, previewTemplate, recomputeTemplateValues, saveTemplate, setTargetsToNow, setTemplateTarget,
+} from "@/lib/services/description-template-service";
 
 // The description editor (scene-description S4a, 2026-12-14). No types are exported from here ("use server").
 
@@ -61,4 +63,21 @@ export async function saveTemplateAction(id: string, patch: { draft: Description
 
 export async function createTemplateFromPhotoAction(mediaItemId: string, draft: DescriptionDraft, name: string) {
   return attempt("save as template", () => createTemplateFromPhoto(mediaItemId, draft, name));
+}
+
+// ── References (2026-12-15) ──
+export async function recomputeTemplateValuesAction() {
+  return attempt("recompute template values", () => recomputeTemplateValues());
+}
+
+export async function setTemplateTargetAction(id: string, person: string, value: number | null, strand: string) {
+  return attempt("set target", () => setTemplateTarget(id, person, value, strand));
+}
+
+export async function setTargetsToNowAction(ids: string[]) {
+  return attempt("targets = now", () => setTargetsToNow(ids));
+}
+
+export async function getTemplateReferencesAction() {
+  return attempt("references", () => getTemplateReferences());
 }

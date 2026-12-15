@@ -15,7 +15,11 @@ export type SpheresMapProps = {
   catalog: SpheresCatalog;
   /** The top of the tenant's scale */
   max: number;
+  /** The description templates as references (2026-12-15): her value now (stored), the target, how often used */
+  templates?: SpheresMapTemplate[];
 };
+/** A template on the map: in the lane of the strand its value comes from */
+export type SpheresMapTemplate = { id: string; name: string; strand: string; value: number; target: number | null; used: number };
 
 const ROLES: { id: MapRole; label: string; hint: string }[] = [
   { id: "SELF", label: "Self", hint: "She alone, by herself" },
@@ -34,11 +38,24 @@ const DOT_ROW = 18;
 // The spheres map (Atlas, grilled 2026-12-08): every strand a lane on the common scale, its steps as points with
 // a thin line as far as its modifiers reach, the sphere's boundaries as dashed lines, the presets as named marks
 // under their lane and Abuse as a band over the top of the scale. A click opens how the value is built.
-export function SpheresMap({ catalog, max }: SpheresMapProps) {
+export function SpheresMap({ catalog, max, templates = [] }: SpheresMapProps) {
   const cap = intensityCap(max);
   const [role, setRole] = useStoredValue<MapRole>("atlas.spheres.role", "SELF");
   const [man, setMan] = useStoredValue<"on" | "off">("atlas.spheres.man", "off");
   const [presetsShown, setPresetsShown] = useStoredValue<"on" | "off">("atlas.spheres.presets", "on");
+  // the templates (2026-12-15): off / all / used / drift
+  const [templatesShown, setTemplatesShown] = useStoredValue<"off" | "all" | "used" | "drift">("atlas.spheres.templates", "all");
+  const templatesByStrand = useMemo(() => {
+    const out = new Map<string, SpheresMapTemplate[]>();
+    for (const t of templates) {
+      const drift = t.target != null && Math.abs(t.value - t.target) >= 0.1;
+      if (templatesShown === "off" || (templatesShown === "used" && !t.used) || (templatesShown === "drift" && !drift)) continue;
+      const strand = catalog.strands.find((s) => s.name === t.strand);
+      if (!strand) continue;
+      out.set(strand.id, [...(out.get(strand.id) ?? []), t]);
+    }
+    return out;
+  }, [templates, templatesShown, catalog.strands]);
   const [selected, setSelected] = useState<SpheresMapSelection | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
   const withMan = man === "on";
@@ -82,14 +99,17 @@ export function SpheresMap({ catalog, max }: SpheresMapProps) {
   const selectedStep = selected?.kind === "step" ? [...steps.values()].flat().find((s) => s.step.id === selected.id) ?? null : null;
   const selectedPreset = selected?.kind === "preset" ? [...presets.values()].flat().find((p) => p.id === selected.id) ?? null : null;
 
-  const lane = (key: string, label: string, sub: string | null, items: MapStep[], lanePresets: MapPreset[]) => {
+  const lane = (key: string, label: string, sub: string | null, items: MapStep[], lanePresets: MapPreset[], laneTemplates: SpheresMapTemplate[] = []) => {
     const codeRows = stackRows(items, (s) => pct(s.at), (s) => labelWidth(s.step.code));
     const nCode = Math.max(1, ...codeRows.map((r) => r.row + 1));
     const shownPresets = presetsShown === "on" ? lanePresets : [];
     const presetRows = stackRows(shownPresets, (p) => pct(p.value), (p) => labelWidth(p.name), 6);
     const nPreset = shownPresets.length ? Math.max(...presetRows.map((r) => r.row + 1)) : 0;
+    const templateRows = stackRows(laneTemplates, (t) => pct(t.value), (t) => labelWidth(t.name) + 2, 6);
+    const nTemplate = laneTemplates.length ? Math.max(...templateRows.map((r) => r.row + 1)) : 0;
     const dotTop = nCode * ROW;
-    const height = dotTop + DOT_ROW + (nPreset ? 8 + nPreset * ROW : 6);
+    const templateTop = dotTop + DOT_ROW + (nPreset ? 8 + nPreset * ROW : 6);
+    const height = templateTop + (nTemplate ? 4 + nTemplate * ROW : 0);
     // the lane's whole reach, faint: its lowest step to the farthest any step reaches
     const live = items.filter((s) => s.reach.base != null);
     const laneFrom = live.length ? Math.min(...live.map((s) => s.at)) : null;
@@ -189,6 +209,34 @@ export function SpheresMap({ catalog, max }: SpheresMapProps) {
               </button>
             );
           })}
+          {templateRows.map(({ item: t, row }) => {
+            // a template (2026-12-15): its value now, the target as a ring, the drift as an amber line between
+            const top = templateTop + row * ROW;
+            const drift = t.target != null && Math.abs(t.value - t.target) >= 0.1;
+            return (
+              <div key={t.id}>
+                {drift && (
+                  <span aria-hidden="true" className="absolute h-px bg-amber-400"
+                    style={{ left: `${Math.min(pct(t.value), pct(t.target!))}%`, width: `${Math.abs(pct(t.value) - pct(t.target!))}%`, top: top + ROW / 2 }} />
+                )}
+                {drift && (
+                  <span aria-hidden="true" className="absolute h-2 w-2 -translate-x-1/2 rounded-full border border-amber-400"
+                    style={{ left: `${pct(t.target)}%`, top: top + ROW / 2 - 4 }} />
+                )}
+                <a
+                  href={`/settings/catalogs/intensity/templates/${t.id}`}
+                  title={`Template ${t.name} · now ${formatIntensity(t.value)}${t.target != null ? ` · target ${formatIntensity(t.target)}` : ""}${t.used ? ` · used ${t.used}×` : ""}`}
+                  data-testid="spheres-map-template"
+                  className={cn("absolute flex -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded px-0.5 text-[11px] leading-[14px] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    drift ? "text-amber-300" : "text-foreground/80")}
+                  style={{ left: `${pct(t.value)}%`, top }}
+                >
+                  <span aria-hidden="true" className="block h-2 w-2 rotate-45 border border-background" style={{ backgroundColor: intensityColor(t.value, max) }} />
+                  {t.name}
+                </a>
+              </div>
+            );
+          })}
         </div>
       </div>
     );
@@ -230,7 +278,7 @@ export function SpheresMap({ catalog, max }: SpheresMapProps) {
           </div>
           {sp === "ABUSE"
             ? lane("abuse", "Abuse frame", abuseStrands.map((s) => s.name).join(" · "), abuseSteps, abuseStrands.flatMap((s) => presets.get(s.id) ?? []))
-            : strands.map((s) => lane(s.id, s.name, s.kind === "OPENINGS" ? "by what fills her" : s.kind === "PLACES" ? "by where it lands" : null, steps.get(s.id) ?? [], presets.get(s.id) ?? []))}
+            : strands.map((s) => lane(s.id, s.name, s.kind === "OPENINGS" ? "by what fills her" : s.kind === "PLACES" ? "by where it lands" : null, steps.get(s.id) ?? [], presets.get(s.id) ?? [], templatesByStrand.get(s.id) ?? []))}
         </div>
       </section>
     );
@@ -282,10 +330,20 @@ export function SpheresMap({ catalog, max }: SpheresMapProps) {
           >
             Presets
           </button>
+          {templates.length > 0 && (
+            <div role="group" aria-label="Templates" className="flex overflow-hidden rounded-lg border border-white/15 text-xs">
+              <span className="px-2 py-1 text-muted-foreground">Templates</span>
+              {(["off", "all", "used", "drift"] as const).map((f) => (
+                <button key={f} type="button" aria-pressed={templatesShown === f} onClick={() => setTemplatesShown(f)}
+                  className={cn("px-2 py-1 transition-colors duration-150", templatesShown === f ? "bg-primary/15 font-semibold text-foreground" : "text-muted-foreground hover:bg-white/10")}>{f}</button>
+              ))}
+            </div>
+          )}
           <p className="ml-auto hidden text-[11px] text-muted-foreground sm:block">
             <span className="mr-1 inline-block h-2 w-2 rounded-full bg-muted-foreground align-middle" aria-hidden="true" /> step
             <span className="mx-1 ml-3 inline-block h-0.5 w-4 bg-muted-foreground align-middle" aria-hidden="true" /> modifiers&rsquo; reach (point at a step)
             <span className="mx-1 ml-3 inline-block h-1.5 w-1.5 rotate-45 bg-muted-foreground align-middle" aria-hidden="true" /> preset
+            {templates.length > 0 && <><span className="mx-1 ml-3 inline-block h-2 w-2 rotate-45 bg-foreground/70 align-middle" aria-hidden="true" /> template <span className="mx-1 inline-block h-2 w-2 rounded-full border border-muted-foreground align-middle" aria-hidden="true" /> target</>}
             <span className="mx-1 ml-3 inline-block h-3 border-l border-dashed border-muted-foreground align-middle" aria-hidden="true" /> boundary
           </p>
         </div>

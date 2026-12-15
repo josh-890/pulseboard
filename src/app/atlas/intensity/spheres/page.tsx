@@ -4,6 +4,7 @@ import { ChevronLeft, Map as MapIcon, Settings2 } from "lucide-react";
 import { getSpheresCatalog } from "@/lib/services/intensity-spheres-catalog-service";
 import { getIntensityMax } from "@/lib/services/intensity-catalog-service";
 import { SpheresMap } from "@/components/atlas/spheres-map";
+import { getTemplateReferences } from "@/lib/services/description-template-service";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +12,14 @@ export const dynamic = "force-dynamic";
 // as points, how far the modifiers carry them, the boundaries and the presets.
 export default async function SpheresMapPage() {
   return withTenantFromHeaders(async () => {
-    const [catalog, max] = await Promise.all([getSpheresCatalog(), getIntensityMax()]);
+    const [catalog, max, refs] = await Promise.all([getSpheresCatalog(), getIntensityMax(), getTemplateReferences()]);
+    // the templates as references (2026-12-15): W1's value now (from the last recompute) and her target
+    const templates = refs.rows.flatMap((r) => {
+      const now = r.now.find((x) => x.person === "W1") ?? r.now[0];
+      if (!now) return [];
+      const target = r.targets.find((x) => x.person === now.person)?.value ?? null;
+      return [{ id: r.id, name: r.name, strand: now.strand, value: now.value, target, used: r.used }];
+    });
     return (
       <div className="space-y-6">
         <div>
@@ -42,7 +50,7 @@ export default async function SpheresMapPage() {
           </div>
         </div>
 
-        <SpheresMap catalog={catalog} max={max} />
+        <SpheresMap catalog={catalog} max={max} templates={templates} />
       </div>
     );
   });
