@@ -4,8 +4,11 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { toast } from "sonner";
 import { Check, Loader2, RotateCcw } from "lucide-react";
 import { DETAILS_HINTS, DETAILS_SIZES, EXPOSURE_GRADES } from "@/lib/intensity-presentation";
-import type { DerivedView, DescriptionDraft, DescriptionSuggestion, EditorData } from "@/lib/services/description-editor-service";
-import { getDescriptionEditorAction, previewDescriptionAction, saveDescriptionAction, suggestDescriptionAction } from "@/lib/actions/description-editor-actions";
+import type { DerivedView, DescriptionDraft, DescriptionSuggestion, EditorData, EditorPerson, TemplateTarget } from "@/lib/services/description-editor-service";
+import {
+  createTemplateFromPhotoAction, getDescriptionEditorAction, getTemplateEditorAction, previewDescriptionAction, previewTemplateAction, saveDescriptionAction,
+  saveTemplateAction, suggestDescriptionAction,
+} from "@/lib/actions/description-editor-actions";
 import { DescriptionTransfer } from "./description-transfer";
 import { intensityColor } from "@/lib/intensity";
 import { cn } from "@/lib/utils";
@@ -18,7 +21,9 @@ import { DescriptionMarks } from "./description-marks";
 import { applyTemplate, canonical, emptyDraft, personDraft, personTone, personLabel, poseOf, portsOf, viewOf, withPerson } from "./description-model";
 
 export type DescriptionEditorProps = {
+  /** The photo described — or, with `templateId`, empty: the template mode (2026-12-15) */
   mediaItemId: string;
+  templateId?: string;
   /** After a save: the page behind is read again when the panel closes */
   onSaved?: () => void;
   /** ←/→ in the empty search line */
@@ -64,7 +69,16 @@ function Zone({ title, hint, children, className }: { title: string; hint?: stri
 // The description editor (scene-description S4a, 2026-12-14 — plan ~/.claude/plans/be-my-senior-software-parallel-stallman.md):
 // a photo is described by people (aroused, mood, abuse), sentences (arrow rows) and photo properties; the acts and
 // their values are derived live below and pinned. Save writes the description; its acts replace the photo's.
-export function DescriptionEditor({ mediaItemId, onSaved, onPrev, onNext, navGuard, marks }: DescriptionEditorProps) {
+/** Placeholder people of the template mode */
+const placeholders = (women: number, men: number): EditorPerson[] => [
+  ...Array.from({ length: Math.max(1, women) }, (_, i): EditorPerson => ({ ref: { w: `W${i + 1}` }, label: `W${i + 1}`, kind: "woman" })),
+  ...Array.from({ length: men }, (_, i): EditorPerson => ({ ref: { m: i + 1 }, label: `M${i + 1}`, kind: "man" })),
+];
+
+export function DescriptionEditor({ mediaItemId, templateId, onSaved, onPrev, onNext, navGuard, marks }: DescriptionEditorProps) {
+  const isTemplate = !!templateId;
+  const [targets, setTargets] = useState<TemplateTarget[]>([]);
+  const [savedTargets, setSavedTargets] = useState("[]");
   const [data, setData] = useState<EditorData | null>(null);
   const [draft, setDraft] = useState<DescriptionDraft>(emptyDraft);
   const [saved, setSaved] = useState<string>(JSON.stringify(emptyDraft()));
@@ -91,9 +105,14 @@ export function DescriptionEditor({ mediaItemId, onSaved, onPrev, onNext, navGua
     let alive = true;
     setBusy("load");
     setView(null);
-    Promise.all([getDescriptionEditorAction(mediaItemId), suggestDescriptionAction(mediaItemId, earlier)]).then(([r, sg]) => {
+    Promise.all([
+      templateId ? getTemplateEditorAction(templateId) : getDescriptionEditorAction(mediaItemId),
+      templateId ? Promise.resolve({ success: true as const, data: null }) : suggestDescriptionAction(mediaItemId, earlier),
+    ]).then(([r, sg]) => {
       if (!alive) return;
       if (!r.success) { setError(r.error); setBusy(null); return; }
+      setTargets(r.data.template?.targets ?? []);
+      setSavedTargets(JSON.stringify(r.data.template?.targets ?? []));
       const own = r.data.draft;
       const sug = sg.success ? sg.data : null;
       const d = own ?? sug?.draft ?? emptyDraft();
@@ -109,7 +128,7 @@ export function DescriptionEditor({ mediaItemId, onSaved, onPrev, onNext, navGua
     });
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the earlier photos' key stands for the list
-  }, [mediaItemId, earlierKey]);
+  }, [mediaItemId, templateId, earlierKey]);
 
   // the derived acts, live: a preview written and rolled back on the server, debounced
   const key = JSON.stringify(draft);
@@ -118,7 +137,7 @@ export function DescriptionEditor({ mediaItemId, onSaved, onPrev, onNext, navGua
     const n = ++seq.current;
     const t = setTimeout(() => {
       setBusy((b) => b ?? "preview");
-      previewDescriptionAction(mediaItemId, draft).then((r) => {
+      (templateId ? previewTemplateAction(draft) : previewDescriptionAction(mediaItemId, draft)).then((r) => {
         if (n !== seq.current) return;
         if (r.success) setView(r.data); else setError(r.error);
         setBusy((b) => (b === "preview" ? null : b));
@@ -126,12 +145,22 @@ export function DescriptionEditor({ mediaItemId, onSaved, onPrev, onNext, navGua
     }, 350);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the draft's key stands for the draft
-  }, [key, data, mediaItemId]);
+  }, [key, data, mediaItemId, templateId]);
 
-  const dirty = key !== saved;
+  const dirty = key !== saved || (isTemplate && JSON.stringify(targets) !== savedTargets);
   const changed = key !== baseline;
   const save = useCallback(async (): Promise<boolean> => {
     setBusy("save");
+    if (templateId) {
+      const r = await saveTemplateAction(templateId, { draft, targets });
+      setBusy(null);
+      if (!r.success) { toast.error(r.error); return false; }
+      setSaved(JSON.stringify(draft));
+      setBaseline(JSON.stringify(draft));
+      setSavedTargets(JSON.stringify(targets));
+      toast.success("Template saved");
+      return true;
+    }
     const r = await saveDescriptionAction(mediaItemId, draft);
     setBusy(null);
     if (!r.success) { toast.error(r.error); return false; }
@@ -142,7 +171,7 @@ export function DescriptionEditor({ mediaItemId, onSaved, onPrev, onNext, navGua
     onSaved?.();
     toast.success("Description saved — its acts replace the photo's");
     return true;
-  }, [mediaItemId, draft, onSaved]);
+  }, [mediaItemId, templateId, draft, targets, onSaved]);
 
   // leaving the photo (arrows, filmstrip, closing the panel) asks while the draft differs from what it opened with
   const leaveRef = useRef<(go: () => void) => void>((go) => go());
@@ -180,7 +209,9 @@ export function DescriptionEditor({ mediaItemId, onSaved, onPrev, onNext, navGua
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto pb-2">
         <div className="mx-2 mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md bg-white/[0.04] px-2.5 py-1.5 text-[11px] text-white/55">
-          <span>Szene {data.inherited.sceneNumber}{described ? " · described" : " · not described yet"}{changed ? " · changed" : ""}</span>
+          {isTemplate
+            ? <span className="text-amber-100">Template · <b className="font-semibold">{data.template?.name}</b> · placeholders W1 … / M1 …{changed ? " · changed" : ""}</span>
+            : <span>Szene {data.inherited.sceneNumber}{described ? " · described" : " · not described yet"}{changed ? " · changed" : ""}</span>}
           {fromSuggestion && suggestion && (
             <span className="text-sky-200" data-testid="description-suggested">
               suggested from <b className="font-semibold">{suggestion.fileName}</b> · ⏎ saves + next
@@ -203,6 +234,18 @@ export function DescriptionEditor({ mediaItemId, onSaved, onPrev, onNext, navGua
 
         <Zone title="People" hint="aroused · mood · abuse · marks · pose">
           {women.length === 0 && <p className="text-[12px] italic text-white/50">No woman in this session.</p>}
+          {isTemplate && (
+            <div className="flex flex-wrap items-center gap-1 text-[11px] text-white/55" data-testid="template-people">
+              placeholders: {data.people.map((p) => p.label).join(" · ")}
+              {(["woman", "man"] as const).map((k) => (
+                <button key={k} type="button" className="rounded border border-white/20 px-1.5 text-white/70 hover:bg-white/10 hover:text-white"
+                  onClick={() => {
+                    const w = data.people.filter((p) => p.kind === "woman").length, m = data.people.filter((p) => p.kind === "man").length;
+                    setData({ ...data, people: placeholders(w + (k === "woman" ? 1 : 0), m + (k === "man" ? 1 : 0)) });
+                  }}>+ {k}</button>
+              ))}
+            </div>
+          )}
           <ul className="space-y-1.5">
             {women.map((p) => {
               const ref = p.ref as { w: string };
@@ -321,7 +364,7 @@ export function DescriptionEditor({ mediaItemId, onSaved, onPrev, onNext, navGua
                 </div>
                 {row("exposure", EXPOSURE_GRADES, draft.exposure, defExposure, (exposure) => setDraft({ ...draft, exposure }), undefined, "exposure")}
                 {row("details", DETAILS_SIZES, draft.details, defDetails, (details) => setDraft({ ...draft, details }), DETAILS_HINTS, "details")}
-                <div className="flex flex-wrap items-center gap-1">
+                {!isTemplate && <div className="flex flex-wrap items-center gap-1">
                   <span className="w-14 text-[11px] text-white/45">public</span>
                   <DescriptionPill label="Public" options={data.publicGrades.map((g) => ({ id: g.id, label: `${g.name} (${g.points})` }))} value={draft.publicId} clearable
                     onChange={(publicId) => setDraft({ ...draft, publicId })}
@@ -333,7 +376,7 @@ export function DescriptionEditor({ mediaItemId, onSaved, onPrev, onNext, navGua
                         ? <ChoiceLabel state="default" note={data.inherited.publicFrom ?? "default"}>{data.inherited.publicName}</ChoiceLabel>
                         : "not said"}
                   </DescriptionPill>
-                </div>
+                </div>}
               </>
             );
           })()}
@@ -374,6 +417,34 @@ export function DescriptionEditor({ mediaItemId, onSaved, onPrev, onNext, navGua
           ))}
         </ul>
         {view && view.notes.length > 0 && <p className="mt-1 text-[11px] text-amber-200/80">{view.notes.join(" · ")}</p>}
+        {isTemplate && view && (() => {
+          // the template's reference: her value on the "photo" now (her highest act) against the target (2026-12-15)
+          const now = new Map<string, { strand: string; value: number }>();
+          for (const a of view.acts) for (const w of a.women) if ((now.get(w.w)?.value ?? -1) < w.value) now.set(w.w, { strand: a.strand, value: w.value });
+          const people = [...new Set([...now.keys(), ...targets.map((t) => t.person)])].sort();
+          const setTarget = (person: string, value: number | null) =>
+            setTargets(value == null ? targets.filter((t) => t.person !== person) : [...targets.filter((t) => t.person !== person), { person, strand: now.get(person)?.strand ?? "", value }]);
+          return (
+            <div className="mt-2 space-y-1 border-t border-white/10 pt-1.5" data-testid="template-targets">
+              <p className="text-[10px] uppercase tracking-[0.12em] text-amber-200/80">Reference · now · target</p>
+              {people.map((p) => {
+                const n = now.get(p), t = targets.find((x) => x.person === p);
+                const drift = n && t ? Math.round((n.value - t.value) * 10) / 10 : null;
+                return (
+                  <div key={p} className="flex items-center gap-2 text-[12px]">
+                    <span className="w-8 text-white/70">{p}</span>
+                    <span className="text-white/50">{n ? `${n.strand} ${fmt(n.value)}` : "—"}</span>
+                    <input type="number" step="0.1" aria-label={`Target of ${p}`} defaultValue={t?.value ?? ""} key={`${p}-${t?.value ?? ""}`}
+                      onBlur={(e) => setTarget(p, e.target.value === "" ? null : Number(e.target.value))}
+                      className="ml-auto h-6 w-14 rounded border border-white/20 bg-black/30 px-1 text-right text-[12px]" />
+                    {drift != null && Math.abs(drift) >= 0.1 && <span className="text-[11px] text-amber-300">{drift > 0 ? "▲" : "▼"} {fmt(Math.abs(drift))}</span>}
+                    {n && <button type="button" className="text-[11px] text-white/50 hover:text-white" onClick={() => setTarget(p, n.value)}>= now</button>}
+                  </div>
+                );
+              })}
+            </div>
+          );
+        })()}
         <div className="mt-2 flex items-center gap-1.5">
           <button type="button" onClick={() => void save()} disabled={!dirty || busy === "save"}
             className="inline-flex h-8 items-center gap-1.5 rounded-md bg-sky-500 px-3 text-[12px] font-semibold text-white transition-colors duration-150 hover:bg-sky-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 disabled:opacity-40">
@@ -383,13 +454,25 @@ export function DescriptionEditor({ mediaItemId, onSaved, onPrev, onNext, navGua
             className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-[12px] text-white/60 hover:bg-white/10 hover:text-white disabled:opacity-30" title="Back to what is saved">
             <RotateCcw size={12} aria-hidden="true" /> Revert
           </button>
+          {!isTemplate && (
+            <button type="button" title="Keep this description as a template — its people become W1 … / M1 …, its values the targets"
+              onClick={async () => {
+                const name = prompt("Name of the template");
+                if (!name?.trim()) return;
+                const r = await createTemplateFromPhotoAction(mediaItemId, draft, name);
+                if (r.success) toast.success(`Template “${name}” saved`, { action: { label: "Open", onClick: () => window.open(`/settings/catalogs/intensity/templates/${r.data.id}`, "_blank") } });
+                else toast.error(r.error);
+              }}
+              disabled={!draft.sentences.length}
+              className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-[12px] text-white/60 hover:bg-white/10 hover:text-white disabled:opacity-30">Save as template…</button>
+          )}
           {marks && marks.ids.filter((x) => x !== mediaItemId).length > 0 && (
             <button type="button" onClick={() => setTransferring(true)} title="Transfer this description to the marked photos (m / Alt+M marks)"
               className="inline-flex h-8 items-center gap-1 rounded-md border border-sky-400/50 px-2 text-[12px] text-sky-100 hover:bg-sky-400/15" data-testid="transfer-marked">
               → marked ({marks.ids.filter((x) => x !== mediaItemId).length})
             </button>
           )}
-          <span className="ml-auto text-[11px] text-white/40">⏎ save + next · Ctrl+S</span>
+          <span className="ml-auto text-[11px] text-white/40">{isTemplate ? "Ctrl+S" : "⏎ save + next · Ctrl+S"}</span>
         </div>
       </footer>
       {transferring && marks && (

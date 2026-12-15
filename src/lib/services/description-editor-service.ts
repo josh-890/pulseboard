@@ -73,6 +73,8 @@ export type EditorName = {
   id: string; name: string; aliases: string[]; actionId: string; fromSiteIds: string[]; sizes: string[]; object: "none" | "held" | "worn" | null;
   toSiteIds: string[]; leads: "SOURCE" | "TARGET" | "BOTH" | null; otherPerson: boolean | null; depth: string | null; gradeStepIds: string[];
 };
+/** A template's expected value: for a placeholder woman, in a strand */
+export type TemplateTarget = { person: string; strand: string; value: number };
 /** A description template (2026-12-15): its placeholder draft, how many women / men it asks for, the style tags it sets */
 export type EditorTemplate = { id: string; name: string; aliases: string[]; description: string | null; draft: DescriptionDraft; women: string[]; men: number; tagIds: string[]; tagNames: string[] };
 /** A pose name (2026-12-15): the tags it asks for */
@@ -84,6 +86,8 @@ export type EditorData = {
   names: EditorName[];
   /** the description templates (2026-12-15) — "same as a name" ones are found as the name */
   templates: EditorTemplate[];
+  /** The template mode (2026-12-15): the template described — people are its placeholders W1 … / M1 … */
+  template?: { id: string; name: string; aliases: string[]; description: string | null; targets: TemplateTarget[] };
   poses: EditorPose[];
   /** The photo's tags in the posture groups (Posture, Posture detail, Orientation, Leg position, Facing) */
   photoTags: EditorPhotoTag[];
@@ -139,16 +143,22 @@ function draftOf(description: StoredDescription): DescriptionDraft {
 }
 
 export async function getEditorData(mediaItemId: string): Promise<EditorData> {
-  const media = await prisma.mediaItem.findUniqueOrThrow({ where: { id: mediaItemId }, select: { sessionId: true } });
-  if (!media.sessionId) throw new Error("The photo belongs to no session");
-  const sessionId = media.sessionId;
+  return buildEditorData(mediaItemId);
+}
+
+/** The editor's data — of a photo, or (null) the catalogue alone for the template mode (2026-12-15) */
+async function buildEditorData(mediaItemId: string | null): Promise<EditorData> {
+  const media = mediaItemId ? await prisma.mediaItem.findUniqueOrThrow({ where: { id: mediaItemId }, select: { sessionId: true } }) : null;
+  if (media && !media.sessionId) throw new Error("The photo belongs to no session");
+  const sessionId = media?.sessionId ?? "";
+  const photo = !!mediaItemId;
   const [contributions, men, sites, actions, objects, strands, moods, publicGroup, description, assignment, sceneOne, session, max] = await Promise.all([
-    prisma.sessionContribution.findMany({
+    !photo ? [] : prisma.sessionContribution.findMany({
       where: { sessionId, person: { sexAtBirth: { not: "male" } } },
       select: { id: true, personId: true, person: { select: { icgId: true, aliases: { where: { isCommon: true }, select: { name: true }, take: 1 } } } },
       orderBy: { createdAt: "asc" },
     }),
-    prisma.sessionMan.findMany({ where: { sessionId }, orderBy: { position: "asc" }, select: { position: true, note: true } }),
+    !photo ? [] : prisma.sessionMan.findMany({ where: { sessionId }, orderBy: { position: "asc" }, select: { position: true, note: true } }),
     prisma.intensitySite.findMany({ orderBy: { sortOrder: "asc" }, include: { actions: { select: { actionId: true } }, means: { select: { actionId: true, sizes: true } } } }),
     prisma.intensityAction.findMany({
       orderBy: { sortOrder: "asc" },
@@ -158,16 +168,16 @@ export async function getEditorData(mediaItemId: string): Promise<EditorData> {
     prisma.intensityStrand.findMany({ orderBy: { sortOrder: "asc" }, select: { name: true, sphere: true, matrix: true, defaultExposure: true, defaultDetails: true, steps: { orderBy: { sortOrder: "asc" }, select: { id: true, code: true, name: true } } } }),
     prisma.intensityMood.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, name: true } }),
     prisma.intensityExtraGroup.findUnique({ where: { name: "Public" }, select: { extras: { orderBy: { sortOrder: "asc" }, select: { id: true, name: true, points: true } } } }),
-    prisma.photoDescription.findUnique({ where: { mediaItemId }, include: { persons: true, sentences: { orderBy: { sortOrder: "asc" } } } }),
-    prisma.sceneAssignment.findUnique({ where: { mediaItemId }, select: { scene: { select: { id: true } } } }),
-    prisma.sessionScene.findUnique({ where: { sessionId_number: { sessionId, number: 1 } }, select: { id: true } }),
-    prisma.session.findUniqueOrThrow({ where: { id: sessionId }, select: { scenePublic: { select: { name: true } } } }),
+    !mediaItemId ? null : prisma.photoDescription.findUnique({ where: { mediaItemId }, include: { persons: true, sentences: { orderBy: { sortOrder: "asc" } } } }),
+    !mediaItemId ? null : prisma.sceneAssignment.findUnique({ where: { mediaItemId }, select: { scene: { select: { id: true } } } }),
+    !photo ? null : prisma.sessionScene.findUnique({ where: { sessionId_number: { sessionId, number: 1 } }, select: { id: true } }),
+    !photo ? { scenePublic: null } : prisma.session.findUniqueOrThrow({ where: { id: sessionId }, select: { scenePublic: { select: { name: true } } } }),
     getIntensityMax(),
   ]);
   const [names, poses, tagRows, poseTagGroups] = await Promise.all([
     prisma.intensitySentenceName.findMany({ orderBy: { sortOrder: "asc" } }),
     prisma.intensityPose.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, name: true, aliases: true, tagIds: true } }),
-    prisma.mediaItemTag.findMany({
+    !mediaItemId ? [] : prisma.mediaItemTag.findMany({
       where: { mediaItemId, tagDefinition: { group: { name: { in: [...POSE_TAG_GROUPS] } } } },
       select: { tagDefinition: { select: { id: true, name: true, group: { select: { name: true } }, personAttributions: { where: { mediaItemId }, select: { personId: true } } } } },
     }),
@@ -207,7 +217,7 @@ export async function getEditorData(mediaItemId: string): Promise<EditorData> {
       women: t.personAttributions.length ? t.personAttributions.flatMap((a) => { const c = contributionOf.get(a.personId); return c ? [c] : []; }) : null,
     })),
     max,
-    mediaItemId,
+    mediaItemId: mediaItemId ?? "",
     people: [
       ...contributions.map((c): EditorPerson => ({ ref: { w: c.id }, label: labelOf(c), kind: "woman" })),
       ...men.map((m): EditorPerson => ({ ref: { m: m.position }, label: `M${m.position}${m.note ? ` ${m.note}` : ""}`, kind: "man" })),
@@ -438,5 +448,27 @@ function peopleOfDraft(d: DescriptionDraft): { women: string[]; men: number } {
   for (const p of d.persons ?? []) see(p.ref);
   for (const s of d.sentences ?? []) { see(s.from); see(s.to); }
   return { women: [...women].sort(), men: Math.max(0, ...men) };
+}
+
+// ── the template mode (2026-12-15) ───────────────────────────────────────────────────────────────────────────────
+
+/** Placeholder people: W1 … and M1 …, at least as many as the draft uses */
+export function placeholderPeople(women: number, men: number): EditorPerson[] {
+  return [
+    ...Array.from({ length: Math.max(1, women) }, (_, i): EditorPerson => ({ ref: { w: `W${i + 1}` }, label: `W${i + 1}`, kind: "woman" })),
+    ...Array.from({ length: men }, (_, i): EditorPerson => ({ ref: { m: i + 1 }, label: `M${i + 1}`, kind: "man" })),
+  ];
+}
+
+/** The editor's data for a template: the catalogue, its placeholders, its draft and targets */
+export async function getTemplateEditorData(templateId: string): Promise<EditorData> {
+  const [base, t] = await Promise.all([buildEditorData(null), prisma.descriptionTemplate.findUniqueOrThrow({ where: { id: templateId } })]);
+  const draft = t.draft as unknown as DescriptionDraft;
+  const { women, men } = peopleOfDraft(draft);
+  const wn = Math.max(0, ...women.map((w) => Number(w.slice(1)) || 0));
+  return {
+    ...base, people: placeholderPeople(wn, men), draft: draft.sentences ? draft : null,
+    template: { id: t.id, name: t.name, aliases: t.aliases, description: t.description, targets: (t.targets as unknown as TemplateTarget[]) ?? [] },
+  };
 }
 

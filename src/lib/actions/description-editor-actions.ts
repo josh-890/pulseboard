@@ -2,8 +2,10 @@
 
 import { withTenantFromHeaders } from "@/lib/tenant-context";
 import {
-  applyTransfer, getEditorData, previewDescription, previewTransfer, saveDescription, suggestDescription, type DescriptionDraft, type TransferParts,
+  applyTransfer, getEditorData, getTemplateEditorData, previewDescription, previewTransfer, saveDescription, suggestDescription,
+  type DescriptionDraft, type TemplateTarget, type TransferParts,
 } from "@/lib/services/description-editor-service";
+import { createTemplateFromPhoto, previewTemplate, saveTemplate } from "@/lib/services/description-template-service";
 
 // The description editor (scene-description S4a, 2026-12-14). No types are exported from here ("use server").
 
@@ -42,4 +44,21 @@ export async function previewTransferAction(source: string, draft: DescriptionDr
 
 export async function applyTransferAction(source: string, draft: DescriptionDraft, targets: string[], parts: TransferParts) {
   return attempt("transfer", () => applyTransfer(source, draft, targets, parts));
+}
+
+// ── the template mode (2026-12-15) ──
+export async function getTemplateEditorAction(templateId: string) {
+  return attempt("load template", () => getTemplateEditorData(templateId));
+}
+
+export async function previewTemplateAction(draft: DescriptionDraft) {
+  return attempt("preview template", () => previewTemplate(draft));
+}
+
+export async function saveTemplateAction(id: string, patch: { draft: DescriptionDraft; targets?: TemplateTarget[]; name?: string; aliases?: string[]; description?: string | null }) {
+  return attempt("save template", () => saveTemplate(id, patch));
+}
+
+export async function createTemplateFromPhotoAction(mediaItemId: string, draft: DescriptionDraft, name: string) {
+  return attempt("save as template", () => createTemplateFromPhoto(mediaItemId, draft, name));
 }

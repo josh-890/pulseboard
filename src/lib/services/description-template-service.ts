@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
-import { writeDraftInTx, type DescriptionDraft, type Ref } from "@/lib/services/description-editor-service";
+import { writeDraftInTx, type DerivedView, type DescriptionDraft, type Ref, type TemplateTarget } from "@/lib/services/description-editor-service";
 import { getSphereValues } from "@/lib/services/photo-act-value-service";
 import { loadSceneCatalogue, writeDescriptionCacheInTx } from "@/lib/services/scene-description-service";
 
@@ -93,4 +93,70 @@ export async function valueTemplates(items: { key: string; draft: TemplateDraft 
     throw e;
   }
   return new Map();
+}
+
+// ── the template mode's server side (2026-12-15) ──────────────────────────────────────────────────────────────────
+
+/** What a template draft derives — its values in the sandbox, as the editor's Derived list */
+export async function previewTemplate(draft: TemplateDraft): Promise<DerivedView> {
+  const values = (await valueTemplates([{ key: "t", draft }])).get("t") ?? [];
+  const acts = new Map<string, DerivedView["acts"][number]>();
+  for (const v of values) {
+    const k = `${v.strand}|${v.step ?? ""}`;
+    const a = acts.get(k) ?? { strand: v.strand, step: v.step, women: [], men: [] };
+    a.women.push({ w: v.person, role: v.role, value: v.value, parts: v.parts });
+    acts.set(k, a);
+  }
+  return { acts: [...acts.values()], notes: [] };
+}
+
+/** The highest value per placeholder woman, with its strand — a template's reference values */
+function peaks(values: TemplateValue[]): TemplateTarget[] {
+  const out = new Map<string, TemplateTarget>();
+  for (const v of values) if (v.person.startsWith("W") && (out.get(v.person)?.value ?? -1) < v.value) out.set(v.person, { person: v.person, strand: v.strand, value: v.value });
+  return [...out.values()];
+}
+
+/** Saves a template's draft (and its targets, when given) */
+export async function saveTemplate(id: string, patch: { draft: TemplateDraft; targets?: TemplateTarget[]; name?: string; aliases?: string[]; description?: string | null }): Promise<void> {
+  const { addTagIds: _a, ...draft } = patch.draft;
+  await prisma.descriptionTemplate.update({
+    where: { id },
+    data: {
+      draft: draft as never,
+      ...(patch.targets && { targets: patch.targets as never }),
+      ...(patch.name !== undefined && { name: patch.name.trim() || "Template" }),
+      ...(patch.aliases && { aliases: patch.aliases.map((x) => x.trim()).filter(Boolean) }),
+      ...(patch.description !== undefined && { description: patch.description?.trim() || null }),
+    },
+  });
+}
+
+/** "Save as template" on a photo: its people become W1 … / M1 … in the photo's order; the targets = the values now */
+export async function createTemplateFromPhoto(mediaItemId: string, draft: DescriptionDraft, name: string): Promise<{ id: string }> {
+  const media = await prisma.mediaItem.findUniqueOrThrow({ where: { id: mediaItemId }, select: { sessionId: true } });
+  const [women, men] = await Promise.all([
+    prisma.sessionContribution.findMany({ where: { sessionId: media.sessionId!, person: { sexAtBirth: { not: "male" } } }, orderBy: { createdAt: "asc" }, select: { id: true } }),
+    prisma.sessionMan.findMany({ where: { sessionId: media.sessionId! }, orderBy: { position: "asc" }, select: { position: true } }),
+  ]);
+  // only the people the draft uses, renumbered in the photo's order
+  const used = new Set<string>();
+  const see = (r: Ref | null) => { if (r && "w" in r) used.add(`w:${r.w}`); if (r && "m" in r) used.add(`m:${r.m}`); };
+  for (const p of draft.persons) see(p.ref);
+  for (const s of draft.sentences) { see(s.from); see(s.to); }
+  const wMap = new Map(women.filter((w) => used.has(`w:${w.id}`)).map((w, i) => [w.id, `W${i + 1}`]));
+  const mMap = new Map(men.filter((m) => used.has(`m:${m.position}`)).map((m, i) => [m.position, i + 1]));
+  const { addTagIds: _a, ...rest } = draft;
+  const placeholder = mapDraftRefs(rest, (r) => ("w" in r ? { w: wMap.get(r.w) ?? r.w } : "m" in r ? { m: mMap.get(r.m) ?? r.m } : r));
+  const targets = peaks((await valueTemplates([{ key: "t", draft: placeholder }])).get("t") ?? []);
+  const last = await prisma.descriptionTemplate.aggregate({ _max: { sortOrder: true } });
+  return prisma.descriptionTemplate.create({
+    data: { name: name.trim() || "Template", draft: placeholder as never, targets: targets as never, sortOrder: (last._max.sortOrder ?? -1) + 1 },
+    select: { id: true },
+  });
+}
+
+/** A template's name (the page's heading) */
+export async function getTemplateName(id: string): Promise<{ id: string; name: string } | null> {
+  return prisma.descriptionTemplate.findUnique({ where: { id }, select: { id: true, name: true } });
 }
