@@ -228,6 +228,12 @@ describe("fluids passed on, in a group, marks", () => {
     const acts = deriveActs(desc([s(M1, "Penis", "ejaculates", W1, "Mouth", { fluid: "cum" }), s(W1, "Mouth", "spits", W2, "Mouth", { fluid: "cum" })]), c);
     expect(acts[0]).toMatchObject({ strand: "Finish", roles: { w1: "RECEIVES", w2: "RECEIVES" }, options: ["Passed on|Passed on"] });
   });
+  it("an anal creampie carries Region · Anus", () => {
+    expect(deriveActs(desc([s(M1, "Penis", "ejaculates", W1, "Anus", { fluid: "cum" })]), c)[0]!.options).toEqual(["Region|Anus"]);
+  });
+  it("cum play — she lets it run onto her own breasts — is not passed on", () => {
+    expect(deriveActs(desc([s(M1, "Penis", "ejaculates", W1, "Mouth", { fluid: "cum" }), s(W1, "Mouth", "spits", W1, "Breasts", { fluid: "cum" })]), c)[0]!.options).toEqual([]);
+  });
   it("a plain facial is not passed on", () => {
     expect(deriveActs(desc([s(M1, "Penis", "ejaculates", W1, "Face", { fluid: "cum" })]), c)[0]!.options).toEqual([]);
   });

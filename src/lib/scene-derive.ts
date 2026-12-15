@@ -370,7 +370,9 @@ export function deriveActs(d: ResolvedDescription, cat: DeriveCatalogue): Derive
     // Finish · Passed on; on Penetration a woman with at least two people on the photo who share no sentence with her
     // (another couple beside her — an orgy) → In a group
     const options: string[] = [];
-    if (strand === STRAND.finish && sentences.some((s) => cat.actions[s.actionId]?.rule === "FLUID" && (s.result === "passed on" || (s.fluid === "cum" && isW(s.from) && !isPenis(cat, s))))) options.push("Passed on|Passed on");
+    if (strand === STRAND.finish && sentences.some((s) => cat.actions[s.actionId]?.rule === "FLUID" && (s.result === "passed on" || (s.fluid === "cum" && isW(s.from) && !isPenis(cat, s) && !sameRef(s.from, s.to))))) options.push("Passed on|Passed on");
+    // cum inside her anus (an anal creampie) → Finish · Region · Anus (the modifier's steps say where it counts)
+    if (strand === STRAND.finish && sentences.some((s) => cat.actions[s.actionId]?.rule === "FLUID" && port(cat, s.toSiteId)?.opening === "ANUS")) options.push("Region|Anus");
     const personOptions: Record<string, string[]> = {};
     if (strand === STRAND.penetration) {
       const everyone = new Set(d.sentences.flatMap((s) => [s.from, s.to]).filter((r): r is { w: string } | { m: number } => isW(r) || isM(r)).map(refKey));
