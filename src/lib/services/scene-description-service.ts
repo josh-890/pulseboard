@@ -33,6 +33,8 @@ export type SceneCatalogue = DeriveCatalogue & {
   /** a BODY object by lower-case name — the means' load at an opening (2 fingers, fist, penis …) */
   bodyObject: Map<string, string>;
   stepSort: Map<string, number>;
+  /** "strand|modifier|option" → modifier option id (the options a description implies) */
+  optionId: Map<string, string>;
 };
 
 export async function loadSceneCatalogue(db: Db = prisma): Promise<SceneCatalogue> {
@@ -45,6 +47,7 @@ export async function loadSceneCatalogue(db: Db = prisma): Promise<SceneCatalogu
     db.intensitySiteAction.findMany({ where: { points: { not: 0 } }, select: { siteId: true, actionId: true } }),
     db.intensityMark.findMany({ select: { id: true, bringsAbuseStepId: true } }),
   ]);
+  const modifiers = await db.intensityModifier.findMany({ select: { name: true, strand: { select: { name: true } }, options: { select: { id: true, name: true } } } });
   const steps: DeriveCatalogue["steps"] = {};
   const stepId = new Map<string, string>(), stepSort = new Map<string, number>();
   for (const s0 of strands) for (const t of s0.steps) {
@@ -58,6 +61,8 @@ export async function loadSceneCatalogue(db: Db = prisma): Promise<SceneCatalogu
     actions: Object.fromEntries(actions.map((a) => [a.id, { name: a.name, rule: (a.family?.rule ?? null) as RuleKind | null, brings: a.bringsAbuseStepId }])),
     loads: new Set(loads.map((l) => `${l.siteId}|${l.actionId}`)),
     marks: Object.fromEntries(marks.map((m) => [m.id, { brings: m.bringsAbuseStepId }])),
+    // a sentence's result "marks" (welts, discolouring) brings B2 Marks
+    resultFrames: Object.fromEntries(strands.flatMap((st) => st.steps.filter((t) => t.code === "B2").map((t) => ["marks", t.id] as const))),
     objects: Object.fromEntries(objects.map((o) => [o.id, { name: o.name }])),
     steps,
     canReceive: (strand, code) => {
@@ -69,6 +74,7 @@ export async function loadSceneCatalogue(db: Db = prisma): Promise<SceneCatalogu
     stepId,
     bodyObject: new Map(objects.filter((o) => o.kind === "BODY").map((o) => [o.name.toLowerCase(), o.id])),
     stepSort,
+    optionId: new Map(modifiers.flatMap((m) => m.options.map((o) => [`${strandNameOf(m.strand.name)}|${m.name}|${o.name}`, o.id] as const))),
   };
 }
 
@@ -174,6 +180,9 @@ export async function writeDescriptionCacheInTx(tx: Prisma.TransactionClient, de
     if (scene.number === 1) await tx.photoAct.deleteMany({ where: { sessionId: row.sessionId, mediaItemId: null, descriptionId: null } });
   }
   let written = 0;
+  // the modifier options a description implies (Passed on, In a group) — skipped where the catalogue lacks them
+  const optionIdsOf = (strand: string, names: string[] | undefined) =>
+    (names ?? []).flatMap((n) => { const id = cat.optionId.get(`${strand}|${n}`); if (!id) notes.push(`no option “${n}” on ${strand}`); return id ? [id] : []; });
   for (const a of acts) {
     if (a.strand === "—") { notes.push(...a.notes); continue; }
     const strandId = cat.strandId.get(a.strand);
@@ -198,7 +207,11 @@ export async function writeDescriptionCacheInTx(tx: Prisma.TransactionClient, de
         exposure: a.exposure, details: a.details, exposureChecked: row.exposureChecked,
         abuseStepId: abuse, templateId: row.templateId, isAnchor: row.anchors.includes(`${a.strand} · ${a.stepCode ?? ""}`.trim()),
         focusContributionId: a.focus?.w ?? null, focusSiteId: a.focus?.siteId ?? null, publicId: a.publicId,
-        participants: { create: women.map(([w, role]) => ({ contributionId: w, role, aroused: aroused.has(w), moodId: a.moods[w] ?? null, markIds: a.marks?.[w] ?? [] })) },
+        participants: { create: women.map(([w, role]) => ({
+          contributionId: w, role, aroused: aroused.has(w), moodId: a.moods[w] ?? null, markIds: a.marks?.[w] ?? [],
+          options: { create: optionIdsOf(a.strand, a.personOptions?.[w]).map((optionId) => ({ optionId })) },
+        })) },
+        options: { create: optionIdsOf(a.strand, a.options).map((optionId) => ({ optionId })) },
         men: { create: a.men.map((position) => ({ position })) },
         fills: { create: fills },
         contacts: {

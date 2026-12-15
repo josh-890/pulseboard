@@ -23,6 +23,8 @@ export type DeriveCatalogue = {
   loads?: ReadonlySet<string>;
   /** person marks: the abuse frame each brings (S5) */
   marks?: Record<string, { brings: string | null }>;
+  /** a sentence's result that brings an abuse frame (2026-12-15: "marks" → B2) */
+  resultFrames?: Record<string, string>;
   objects: Record<string, { name: string }>;
   /** the steps by id: their strand and code, and whether the step has a receive value */
   steps: Record<string, { strand: string; code: string; sortOrder: number; canReceive: boolean; value?: number | null }>;
@@ -111,6 +113,10 @@ export type DerivedAct = {
   abuse: Record<string, string>;
   /** per woman her person marks (2026-12-15) */
   marks?: Record<string, string[]>;
+  /** modifier options the description implies, as "Modifier|Option" (2026-12-15: Finish · Passed on) */
+  options?: string[];
+  /** per woman, the options that are hers (2026-12-15: Penetration · In a group) */
+  personOptions?: Record<string, string[]>;
   /** the focus port, when this act's sentences touch it */
   focus: { w: string; siteId: string } | null;
   exposure: number | null;
@@ -269,6 +275,8 @@ export function rolesOf(cat: DeriveCatalogue, sentences: Sentence[]): Record<str
   const f = (w: string) => (flags[w] ??= { self: false, gives: false, receives: false });
   for (const s of sentences) {
     if (isW(s.from) && isW(s.to) && s.from.w === s.to.w) { f(s.from.w).self = true; continue; }
+    // a fluid flows one way: the one it lands on receives; passing it on (cum swap, felching) is no giving and no kiss
+    if (cat.actions[s.actionId]?.rule === "FLUID") { if (isW(s.to)) f(s.to.w).receives = true; continue; }
     if (alike(cat, s)) {
       for (const r of [s.from, s.to]) if (isW(r)) { f(r.w).gives = true; f(r.w).receives = true; }
       continue;
@@ -358,8 +366,21 @@ export function deriveActs(d: ResolvedDescription, cat: DeriveCatalogue): Derive
       const a = abuseOf(w);
       if (a) abuse[w] = a;
     }
+    // implied modifier options (2026-12-15): cum passed on from a woman (cum swap, felching) or a result "passed on" →
+    // Finish · Passed on; on Penetration a woman with at least two people on the photo who share no sentence with her
+    // (another couple beside her — an orgy) → In a group
+    const options: string[] = [];
+    if (strand === STRAND.finish && sentences.some((s) => cat.actions[s.actionId]?.rule === "FLUID" && (s.result === "passed on" || (s.fluid === "cum" && isW(s.from) && !isPenis(cat, s))))) options.push("Passed on|Passed on");
+    const personOptions: Record<string, string[]> = {};
+    if (strand === STRAND.penetration) {
+      const everyone = new Set(d.sentences.flatMap((s) => [s.from, s.to]).filter((r): r is { w: string } | { m: number } => isW(r) || isM(r)).map(refKey));
+      for (const w of Object.keys(roles)) {
+        const near = new Set(d.sentences.filter((s) => sameRef(s.from, { w }) || sameRef(s.to, { w })).flatMap((s) => [s.from, s.to]).filter((r): r is { w: string } | { m: number } => isW(r) || isM(r)).map(refKey));
+        if ([...everyone].filter((k) => !near.has(k) && k !== `w:${w}`).length >= 2) personOptions[w] = ["In a group|In a group"];
+      }
+    }
     out.push({
-      strand, stepCode, roles, men: [...men].sort((a, b) => a - b), sentences,
+      strand, stepCode, roles, men: [...men].sort((a, b) => a - b), sentences, options, personOptions,
       arousal: AROUSAL_STRANDS.has(strand) ? women.filter((w) => personOf(w)?.aroused) : [],
       moods, abuse, marks,
       // the focus counts on her acts that touch the port, and on her Show act always — the picture centres on it (2026-12-14)
@@ -382,7 +403,7 @@ export const abuseRank = (cat: Pick<DeriveCatalogue, "steps">, id: string) => ca
 export function abuseFrames(d: ResolvedDescription, cat: DeriveCatalogue): (w: string) => string | null {
   const brought = new Map<string, string[]>();
   const add = (w: string, id: string | null | undefined) => { if (id) brought.set(w, [...(brought.get(w) ?? []), id]); };
-  for (const s of d.sentences) if (isW(s.to)) add(s.to.w, cat.actions[s.actionId]?.brings);
+  for (const s of d.sentences) if (isW(s.to)) { add(s.to.w, cat.actions[s.actionId]?.brings); if (s.result) add(s.to.w, cat.resultFrames?.[s.result]); }
   for (const p of d.persons) if (isW(p.ref)) for (const m of p.markIds ?? []) add(p.ref.w, cat.marks?.[m]?.brings);
   const rank = (id: string) => abuseRank(cat, id);
   return (w) => {

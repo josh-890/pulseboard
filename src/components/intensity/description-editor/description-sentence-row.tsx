@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { DescriptionAddMenu, type DescriptionAddItem } from "./description-add-menu";
 import { DescriptionPill } from "./description-pill";
 import {
-  FLUID_RESULTS, depthChip, depthLabel, actionsFor, extrasFor, gradesFor, meansPortsOf, personLabel, personSub, personTone, portName, portsOf, poseOf, sentenceTitle, targetsFor,
+  resultsFor, depthChip, depthLabel, actionsFor, extrasFor, gradesFor, meansPortsOf, personLabel, personSub, personTone, portName, portsOf, poseOf, sentenceTitle, targetsFor,
 } from "./description-model";
 
 export type DescriptionSentenceRowProps = {
@@ -94,7 +94,7 @@ export function DescriptionSentenceRow({ data, sentence: s, onChange, onRemove, 
   const restAdd: DescriptionAddItem[] = [
     ...(on("grade") && !s.gradeStepId ? grades.map((g) => ({ group: "grade", label: `${g.code} ${g.name}`, onPick: () => set({ gradeStepId: g.id, extraOptionIds: [] }) })) : []),
     ...(on("fluid") && !s.fluid ? fluids.map((x) => ({ group: "fluid", label: x, onPick: () => set({ fluid: x }) })) : []),
-    ...(on("result") && !s.result ? FLUID_RESULTS.map((x) => ({ group: "result", label: x, onPick: () => set({ result: x }) })) : []),
+    ...(on("result") && !s.result ? resultsFor(action?.rule).map((x) => ({ group: "result", label: x, onPick: () => set({ result: x }) })) : []),
     ...extraItems(actExtras),
   ];
   const below = [
@@ -104,7 +104,7 @@ export function DescriptionSentenceRow({ data, sentence: s, onChange, onRemove, 
       </DescriptionPill>
     ),
     s.fluid && <DescriptionPill key="fluid" label="Fluid" options={fluids.map((x) => ({ id: x, label: x }))} value={s.fluid} clearable onChange={(fluid) => set({ fluid })} className={off("fluid")} title={offTitle("fluid")}>{s.fluid}</DescriptionPill>,
-    s.result && <DescriptionPill key="result" label="Result" options={FLUID_RESULTS.map((x) => ({ id: x, label: x }))} value={s.result} clearable onChange={(result) => set({ result })} className={off("result")} title={offTitle("result")}>{s.result}</DescriptionPill>,
+    s.result && <DescriptionPill key="result" label="Result" options={resultsFor(action?.rule).map((x) => ({ id: x, label: x }))} value={s.result} clearable onChange={(result) => set({ result })} className={off("result")} title={offTitle("result")}>{s.result}</DescriptionPill>,
     ...actExtras.map(extraChip),
   ].filter(Boolean);
 

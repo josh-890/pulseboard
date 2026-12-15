@@ -14,10 +14,10 @@ export const DEFAULT_DETAILS: Record<string, SentenceDetail[]> = {
   SHOW: ["ways", "grade"],
   CONTACT: ["with", "size", "leads", "ways"],
   INSERT: ["with", "size", "object", "leads", "ways", "depth", "grade"],
-  MANIPULATE: ["with", "size", "object", "leads", "ways", "grade"],
+  MANIPULATE: ["with", "size", "object", "leads", "ways", "grade", "result"],
   FLUID: ["with", "ways", "fluid", "result"],
   AUDIENCE: ["ways"],
-  CONTROL: ["with", "object", "ways"],
+  CONTROL: ["with", "object", "ways", "result"],
   NONE: ["with", "ways"],
 };
 

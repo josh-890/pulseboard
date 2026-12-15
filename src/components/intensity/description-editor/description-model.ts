@@ -182,6 +182,8 @@ export function depthChip(port: EditorPort, grade: string): string {
 }
 
 export const FLUID_RESULTS = ["lands", "swallowed", "passed on", "spat"];
+/** What a sentence can leave: a fluid's fate, or on the body visible marks (welts, discolouring — brings B2, 2026-12-15) */
+export const resultsFor = (rule: string | null | undefined): string[] => (rule === "FLUID" ? FLUID_RESULTS : ["marks"]);
 
 export function personDraft(d: DescriptionDraft, r: { w: string } | { m: number }): PersonDraft {
   return d.persons.find((p) => sameRef(p.ref, r)) ?? { ref: r, aroused: false, visibleSigns: false, moodId: null, abuseStepId: null };

@@ -213,3 +213,32 @@ describe("brought frames and Control", () => {
     expect(acts[0]).toMatchObject({ abuse: { w1: "C0" } });
   });
 });
+
+// Reference review (2026-12-15): a fluid flows one way; passing cum on counts "Passed on"; another couple beside her is
+// "In a group"; a result "marks" brings B2.
+describe("fluids passed on, in a group, marks", () => {
+  const c: DeriveCatalogue = {
+    ...cat,
+    actions: { ...cat.actions, spits: { name: "spits", rule: "FLUID" }, bind: { name: "bind", rule: "MANIPULATE", brings: "B1" } },
+    steps: { ...cat.steps, B1: { strand: "Physical", code: "B1", sortOrder: 0, canReceive: true, value: 8 }, B2: { strand: "Physical", code: "B2", sortOrder: 1, canReceive: true, value: 8.5 } },
+    resultFrames: { marks: "B2" },
+  };
+  const M2 = { m: 2 };
+  it("cum swap: both women receive (no mutual kiss), Passed on on the Finish act", () => {
+    const acts = deriveActs(desc([s(M1, "Penis", "ejaculates", W1, "Mouth", { fluid: "cum" }), s(W1, "Mouth", "spits", W2, "Mouth", { fluid: "cum" })]), c);
+    expect(acts[0]).toMatchObject({ strand: "Finish", roles: { w1: "RECEIVES", w2: "RECEIVES" }, options: ["Passed on|Passed on"] });
+  });
+  it("a plain facial is not passed on", () => {
+    expect(deriveActs(desc([s(M1, "Penis", "ejaculates", W1, "Face", { fluid: "cum" })]), c)[0]!.options).toEqual([]);
+  });
+  it("an orgy: another couple beside her → In a group for each woman; a threesome is no group", () => {
+    const orgy = deriveActs(desc([s(M1, "Penis", "insert", W1, "Pussy"), s(M2, "Penis", "insert", W2, "Pussy")]), c)[0]!;
+    expect(orgy.personOptions).toEqual({ w1: ["In a group|In a group"], w2: ["In a group|In a group"] });
+    const spitroast = deriveActs(desc([s(M1, "Penis", "insert", W1, "Pussy"), s(M2, "Penis", "insert", W1, "Mouth", { leads: "TARGET" })]), c).find((a) => a.strand === "Penetration")!;
+    expect(spitroast.personOptions).toEqual({});
+  });
+  it("bind brings B1; with the result marks (discoloured) B2", () => {
+    expect(deriveActs(desc([s(M1, "Hand", "bind", W1, "Breasts")]), c)[0]).toMatchObject({ strand: "On the body", abuse: { w1: "B1" } });
+    expect(deriveActs(desc([s(M1, "Hand", "bind", W1, "Breasts", { result: "marks" })]), c)[0]).toMatchObject({ abuse: { w1: "B2" } });
+  });
+});
