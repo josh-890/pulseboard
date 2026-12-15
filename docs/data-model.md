@@ -393,3 +393,10 @@ Built next to the scenario/act model (which stays until the migration):
 written by `recomputeSphereValues` from the TS value; read by filters, set cards, rated and peaks when the Setting
 `intensity-model` is `spheres`.
 
+
+## Scene description (ADR-0044, 2026-12-14/15)
+
+- **Source:** `PhotoDescription` (session, photo? or Szene, focus, exposure, details, exposureChecked, public, `templateId` → `DescriptionTemplate`, anchors, sitsOff, stale) → `DescriptionPerson` (woman / man: aroused, visibleSigns, mood, abuse step, markIds, marksOff) and `DescriptionSentence` (from person / someone / nobody, means port, object, size, fluid, to person, port, action, leads, depth, manners, result, grade step, extra options, sits).
+- **Cache:** `PhotoAct.descriptionId` / `templateId` (the derived acts; `presetId` only on the old model's), `PhotoActParticipant` aroused / moodId / markIds, `PhotoAct` focus / publicId.
+- **Szenen:** `SessionScene` (number, name, publicId) → `SceneAbsent`, `ScenePlayed`, `SceneMood`, `SceneMark`, `SceneAssignment` (photo → Szene; none = Szene 1); `Session.scenePublicId`.
+- **Catalogue:** `IntensitySite` (ports: closeness, opening, depthReach, depthPoints, depthAnchor, fluids, focusPoints), `IntensitySiteAction` (takes, points), `IntensitySiteMeans` (does, sizes), `IntensityActionFamily` (rule incl. CONTROL, details), `IntensityAction` (family, manners, inverse, details on/off, `bringsAbuseStepId`), `IntensitySentenceName`, `IntensityPose`, `IntensityMood` → `IntensityMoodPoints`, `IntensityMark` (`bringsAbuseStepId`) → `IntensityMarkPoints`, `IntensityPlayedRole`, `DescriptionTemplate` (draft, targets, tagIds, presetId); references in Setting `description-template-values`; the model in Setting `intensity-model` = `description`.

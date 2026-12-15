@@ -533,6 +533,37 @@ A photo of the session linked to a *ticked* act of one person there (ADR-0036, s
 **In set** (2026-12-02, derived): an act of a session counts in one of its sets when its evidence includes a photo of that set — or when it has no evidence at all (it then counts in every set of the session, flagged *no photo*). Not stored; replaces the retired *not in set* switch (`SetActExclusion`).
 _Avoid_: excluded, left out
 
+### Scene description (added 2026-12-15, ADR-0044)
+
+**Description** (Bildbeschreibung; code model & DB table: `PhotoDescription`):
+What a photo shows, as the rating: its **sentences**, the interpretations on its **people**, and photo properties (focus, Exposure × Details, public). The acts, steps and values are **derived** from it and cached as `PhotoAct` rows with `descriptionId`. A Szene has one too (acts without a photo, "sits" sentences).
+_Avoid_: rating (the derived value), act (derived)
+
+**Sentence** (`DescriptionSentence`):
+*who · with what · does · to whom · where* — an arrow from the means **port** to the receiving port, anatomical (what enters or touches → what receives), with leads (●), depth, grade, fluid, result, ways, extras. A verb told from the other side (suck, ride) is stored in its canonical form.
+_Avoid_: contact (the older slice-4 word), action (server actions)
+
+**Port** (code: `IntensitySite`):
+A part of a body that receives or acts (~22 for a woman, 9 for a man): closeness (none · intimate · genital), opening, depth reach, fluids. Objects are never ports — they hang on the means end (held, worn, "sits").
+
+**Family** (`IntensityActionFamily`): a group of verbs following one rule of the code (show · contact · insert · manipulate · fluid · audience · control).
+
+**Szene** (`SessionScene`):
+A part of a session by hand — every photo is in Szene 1 unless moved. Carries frames (present / absent, public, played roles, moods, marks) for its photos.
+_Avoid_: scene (in English text use Szene for this; "scene description" names the model)
+
+**Person mark** (`IntensityMark`): something about her beside her mood, several at once (ass to mouth, orgasm, resists, crawls); set on the Szene (inherited) or the photo; may bring a minimum abuse frame.
+
+**Brought frame**: the abuse frame a verb done to her (tie → C0) or a mark of hers brings; her frame is the highest of set and brought, by its value.
+
+**Template** (`DescriptionTemplate`):
+A described scene with placeholders W1 … / M1 … (Spitroast, Rope bondage …), inserted from the search line; its value now against its **target** makes it a **reference** for calibration. Successor of the frozen presets.
+_Avoid_: preset (the old model's)
+
+**Name** (`IntensitySentenceName`): the title of a sentence by the most specific pattern (Blowjob, Presenting anus). **Pose** (`IntensityPose`): an industry pose read from the photo's posture tags; no points.
+
+**Caressing** (strand, was *Stimulation* / "Nähe"): touching · kissing · petting outside the genitals (St1–St3). Lust is no step — it is *aroused* on the person.
+
 ## Flagged ambiguities
 
 - **"Persona"** — In the wider domain a "persona" usually means a stage identity / working name. In Pulseboard it does **not**: stage names are **Aliases** (`PersonAlias`). The concept is an **Era** — a phase on the Person's development timeline. The legacy `Persona` Prisma model + DB table were renamed to `Era` in May 2026 — no Persona references remain in current code or docs. If you find one, it's either inside `prisma/migrations/` (historical) or it's drift worth fixing.
