@@ -703,6 +703,7 @@ export function SessionProductionGallery({ items: initialItems, sessionId, cover
           composeHref={composeHref}
           items={displayItems}
           initialIndex={openIndex}
+          initialMarkedIds={[...selectedIds]}
           onClose={closeLightbox}
           onSetCover={handleSetCover}
           coverMediaItemId={coverId}

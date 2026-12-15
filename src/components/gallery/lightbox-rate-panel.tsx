@@ -20,6 +20,8 @@ export type LightboxRatePanelProps = {
   focusSignal: number;
   /** Filled by the rating card: leaving the photo asks it first while it holds unsaved changes (2026-12-10) */
   navGuard?: { current: ((go: () => void) => void) | null };
+  /** Marked photos (S4c): the transfer's targets, the viewer's order (the suggestion looks back in it) */
+  marks?: { ids: string[]; order: string[]; toggle: () => void; clear: () => void };
   className?: string;
 };
 
@@ -27,7 +29,7 @@ export type LightboxRatePanelProps = {
 // labelling tool's side column: a docked panel, the photo re-fitted next to
 // it — never covered. It stays while the viewer pages; Esc (or A's pill)
 // closes it. Click the photo and the viewer's keys work again; A comes back.
-export function LightboxRatePanel({ intensity, item, onPrev, onNext, onClose, focusSignal, navGuard, className }: LightboxRatePanelProps) {
+export function LightboxRatePanel({ intensity, item, onPrev, onNext, onClose, focusSignal, navGuard, marks, className }: LightboxRatePanelProps) {
   const ref = useRef<HTMLElement>(null);
   const router = useRouter();
   // The new rating card (ADR-0036 round 6, S3) beside the current picker until the migration — remembered per browser
@@ -95,7 +97,7 @@ export function LightboxRatePanel({ intensity, item, onPrev, onNext, onClose, fo
           <X size={14} aria-hidden="true" />
         </button>
       </div>
-      {devEditor && describe ? <DescriptionEditor key={item.id} mediaItemId={item.id} onSaved={() => { stale.current = true; }} onPrev={onPrev} onNext={onNext} /> : newCard ? <RatingCard items={[item]} intensity={intensity} onNext={onNext} onPrev={onPrev} onSaved={() => { stale.current = true; }} navGuard={navGuard} quiet /> : <PhotoActPicker intensity={intensity} items={[item]} dark onPrev={onPrev} onNext={onNext} />}
+      {devEditor && describe ? <DescriptionEditor key={item.id} mediaItemId={item.id} onSaved={() => { stale.current = true; }} onPrev={onPrev} onNext={onNext} navGuard={navGuard} marks={marks} /> : newCard ? <RatingCard items={[item]} intensity={intensity} onNext={onNext} onPrev={onPrev} onSaved={() => { stale.current = true; }} navGuard={navGuard} quiet /> : <PhotoActPicker intensity={intensity} items={[item]} dark onPrev={onPrev} onNext={onNext} />}
     </aside>
   );
 }

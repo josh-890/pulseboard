@@ -131,6 +131,8 @@ type GalleryLightboxProps = {
   openRatePanel?: boolean;
   /** Drawn over the image area for the current item (the Atlas's avatar of whose image it is) */
   imageOverlay?: (item: GalleryItem) => ReactNode;
+  /** Photos marked when the viewer opens — the gallery's selection (scene-description S4c, 2026-12-15) */
+  initialMarkedIds?: string[];
 };
 
 export type ReferenceCopyTarget = {
@@ -181,8 +183,13 @@ function SimpleLightbox({
   onEdit,
   copyToReferenceTargets,
   onCopyToReference,
+  initialMarkedIds,
 }: GalleryLightboxProps) {
   const [currentIndex, setCurrentIndex] = useState(initialIndex);
+  // Marked photos (S4c, 2026-12-15): the targets of a description's transfer — m marks the current photo, Ctrl / Shift
+  // + click in the filmstrip marks one / a range; the gallery's selection comes in marked
+  const [marked, setMarked] = useState<Set<string>>(() => new Set(initialMarkedIds ?? []));
+  const toggleMark = useCallback((id: string) => setMarked((m) => { const n = new Set(m); if (n.has(id)) n.delete(id); else n.add(id); return n; }), []);
   const router = useRouter();
   const [copyPickerOpen, setCopyPickerOpen] = useState(false);
   const [copyInFlight, setCopyInFlight] = useState(false);
@@ -815,6 +822,14 @@ function SimpleLightbox({
             openRatePanel();
           }
           break;
+        case "m":
+        case "M":
+          // S4c: mark the current photo (a description's transfer target)
+          if (item && !e.metaKey && !e.ctrlKey && !e.altKey) {
+            e.preventDefault();
+            toggleMark(item.id);
+          }
+          break;
         case "x":
         case "X":
           // The compare tray: add / remove the current image
@@ -864,7 +879,7 @@ function SimpleLightbox({
     }
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [onClose, goNext, goPrev, guarded, handleToggleInfoPanel, hasFocalPointSupport, canCopyToReference, handleCopyTrigger, setMark, addToTarget, item, armedTag, applyTagToCurrent, tagSlots, toggleTagMark, deleteConfirmOpen, shortcutsOpen, toolbarMenu, traceOpen, toggleTray, photoIntensity, ratePanel, openRatePanel, onDelete, onSetCover, coverMediaItemId, showOrigin, origin, router, cast, toggleFocusHotkey]);
+  }, [onClose, goNext, goPrev, guarded, handleToggleInfoPanel, hasFocalPointSupport, canCopyToReference, handleCopyTrigger, setMark, addToTarget, item, armedTag, applyTagToCurrent, tagSlots, toggleTagMark, deleteConfirmOpen, shortcutsOpen, toolbarMenu, traceOpen, toggleTray, toggleMark, photoIntensity, ratePanel, openRatePanel, onDelete, onSetCover, coverMediaItemId, showOrigin, origin, router, cast, toggleFocusHotkey]);
 
   useEffect(() => {
     const original = document.body.style.overflow;
@@ -938,6 +953,12 @@ function SimpleLightbox({
           onClose: () => guarded(() => setRatePanel(false)),
           navGuard: rateGuard,
           focusSignal: rateFocus,
+          marks: {
+            ids: localItems.filter((x) => marked.has(x.id)).map((x) => x.id),
+            order: localItems.map((x) => x.id),
+            toggle: () => toggleMark(item.id),
+            clear: () => setMarked(new Set()),
+          },
         }
       : null;
 
@@ -1133,6 +1154,8 @@ function SimpleLightbox({
               items={localItems}
               activeIndex={currentIndex}
               onNavigate={handleNavigate}
+              marked={marked}
+              onMark={(ids, on) => setMarked((m) => { const n = new Set(m); for (const id of ids) { if (on) n.add(id); else n.delete(id); } return n; })}
             />
           )}
         </div>

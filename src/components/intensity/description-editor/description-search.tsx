@@ -12,6 +12,10 @@ export type DescriptionSearchProps = {
   /** ←/→ in the empty field: the previous / next photo */
   onPrev?: () => void;
   onNext?: () => void;
+  /** ⏎ in the empty field: save + the next photo (S4c) */
+  onEnterEmpty?: () => void;
+  /** Alt+M: mark / unmark the photo (S4c) */
+  onMark?: () => void;
 };
 
 type Hit = { key: string; group: "Sentences" | "Words"; title: string; hint: string; s: SentenceDraft };
@@ -26,7 +30,7 @@ function scopeOf(text: string): { scope: "n" | "t" | null; q: string } {
 // opens, typing lists the hits grouped by kind (VS Code / Raycast: no prefix in names, an optional filter prefix);
 // ↑↓ choose, ⏎ adds and empties the field, Esc empties it — or, empty, hands the keyboard back to the viewer; ←→ in
 // the empty field turn the photo.
-export function DescriptionSearch({ data, onAdd, onPrev, onNext }: DescriptionSearchProps) {
+export function DescriptionSearch({ data, onAdd, onPrev, onNext, onEnterEmpty, onMark }: DescriptionSearchProps) {
   const [text, setText] = useState("");
   const [sel, setSel] = useState(0);
   const input = useRef<HTMLInputElement>(null);
@@ -78,6 +82,8 @@ export function DescriptionSearch({ data, onAdd, onPrev, onNext }: DescriptionSe
             if (e.key === "ArrowDown" && hits.length) { e.preventDefault(); setSel((at + 1) % hits.length); }
             else if (e.key === "ArrowUp" && hits.length) { e.preventDefault(); setSel((at - 1 + hits.length) % hits.length); }
             else if (e.key === "Enter" && hits[at]) { e.preventDefault(); add(hits[at]); }
+            else if (e.key === "Enter" && !text.trim() && onEnterEmpty) { e.preventDefault(); onEnterEmpty(); }
+            else if (e.altKey && (e.key === "m" || e.key === "M" || e.code === "KeyM") && onMark) { e.preventDefault(); onMark(); }
             else if (e.key === "Escape") {
               e.preventDefault(); e.stopPropagation();
               if (text) { setText(""); setSel(0); } else input.current?.blur();

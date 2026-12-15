@@ -4,8 +4,9 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { toast } from "sonner";
 import { Check, Loader2, RotateCcw } from "lucide-react";
 import { DETAILS_HINTS, DETAILS_SIZES, EXPOSURE_GRADES } from "@/lib/intensity-presentation";
-import type { DerivedView, DescriptionDraft, EditorData } from "@/lib/services/description-editor-service";
-import { getDescriptionEditorAction, previewDescriptionAction, saveDescriptionAction } from "@/lib/actions/description-editor-actions";
+import type { DerivedView, DescriptionDraft, DescriptionSuggestion, EditorData } from "@/lib/services/description-editor-service";
+import { getDescriptionEditorAction, previewDescriptionAction, saveDescriptionAction, suggestDescriptionAction } from "@/lib/actions/description-editor-actions";
+import { DescriptionTransfer } from "./description-transfer";
 import { intensityColor } from "@/lib/intensity";
 import { cn } from "@/lib/utils";
 import { DescriptionPill } from "./description-pill";
@@ -22,6 +23,10 @@ export type DescriptionEditorProps = {
   /** ←/→ in the empty search line */
   onPrev?: () => void;
   onNext?: () => void;
+  /** Filled by the editor: leaving the photo asks it first while it holds unsaved changes (S4c) */
+  navGuard?: { current: ((go: () => void) => void) | null };
+  /** Marked photos (S4c): the transfer's targets and the viewer's order */
+  marks?: { ids: string[]; order: string[]; toggle: () => void; clear: () => void };
 };
 
 /** A choice of the Photo zone (the user, 2026-12-15): set = filled + ✓, the default it counts as = dashed, the rest neutral */
@@ -58,7 +63,7 @@ function Zone({ title, hint, children, className }: { title: string; hint?: stri
 // The description editor (scene-description S4a, 2026-12-14 — plan ~/.claude/plans/be-my-senior-software-parallel-stallman.md):
 // a photo is described by people (aroused, mood, abuse), sentences (arrow rows) and photo properties; the acts and
 // their values are derived live below and pinned. Save writes the description; its acts replace the photo's.
-export function DescriptionEditor({ mediaItemId, onSaved, onPrev, onNext }: DescriptionEditorProps) {
+export function DescriptionEditor({ mediaItemId, onSaved, onPrev, onNext, navGuard, marks }: DescriptionEditorProps) {
   const [data, setData] = useState<EditorData | null>(null);
   const [draft, setDraft] = useState<DescriptionDraft>(emptyDraft);
   const [saved, setSaved] = useState<string>(JSON.stringify(emptyDraft()));
@@ -67,24 +72,43 @@ export function DescriptionEditor({ mediaItemId, onSaved, onPrev, onNext }: Desc
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<"load" | "preview" | "save" | null>("load");
   const seq = useRef(0);
+  // S4c (2026-12-15): the suggestion — the nearest earlier described photo of the same Szene; `baseline` is what the
+  // photo opened with (its own description, or the suggestion): leaving asks only when the draft differs from it
+  const [suggestion, setSuggestion] = useState<DescriptionSuggestion | null>(null);
+  const [fromSuggestion, setFromSuggestion] = useState(false);
+  const [baseline, setBaseline] = useState<string>(JSON.stringify(emptyDraft()));
+  const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null);
+  const [transferring, setTransferring] = useState(false);
+  const earlier = useMemo(() => {
+    const order = marks?.order ?? [];
+    const i = order.indexOf(mediaItemId);
+    return i > 0 ? order.slice(0, i).reverse() : [];
+  }, [marks?.order, mediaItemId]);
+  const earlierKey = earlier.join(",");
 
   useEffect(() => {
     let alive = true;
     setBusy("load");
     setView(null);
-    getDescriptionEditorAction(mediaItemId).then((r) => {
+    Promise.all([getDescriptionEditorAction(mediaItemId), suggestDescriptionAction(mediaItemId, earlier)]).then(([r, sg]) => {
       if (!alive) return;
       if (!r.success) { setError(r.error); setBusy(null); return; }
-      const d = r.data.draft ?? emptyDraft();
+      const own = r.data.draft;
+      const sug = sg.success ? sg.data : null;
+      const d = own ?? sug?.draft ?? emptyDraft();
       setData(r.data);
+      setSuggestion(sug);
+      setFromSuggestion(!own && !!sug);
       setDraft(d);
-      setSaved(JSON.stringify(d));
-      setDescribed(!!r.data.draft);
+      setBaseline(JSON.stringify(d));
+      setSaved(JSON.stringify(own ?? emptyDraft()));
+      setDescribed(!!own);
       setError(null);
       setBusy(null);
     });
     return () => { alive = false; };
-  }, [mediaItemId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the earlier photos' key stands for the list
+  }, [mediaItemId, earlierKey]);
 
   // the derived acts, live: a preview written and rolled back on the server, debounced
   const key = JSON.stringify(draft);
@@ -104,17 +128,37 @@ export function DescriptionEditor({ mediaItemId, onSaved, onPrev, onNext }: Desc
   }, [key, data, mediaItemId]);
 
   const dirty = key !== saved;
-  const save = useCallback(async () => {
+  const changed = key !== baseline;
+  const save = useCallback(async (): Promise<boolean> => {
     setBusy("save");
     const r = await saveDescriptionAction(mediaItemId, draft);
     setBusy(null);
-    if (!r.success) { toast.error(r.error); return; }
+    if (!r.success) { toast.error(r.error); return false; }
     setView(r.data);
     setSaved(JSON.stringify(draft));
+    setBaseline(JSON.stringify(draft));
     setDescribed(true);
     onSaved?.();
     toast.success("Description saved — its acts replace the photo's");
+    return true;
   }, [mediaItemId, draft, onSaved]);
+
+  // leaving the photo (arrows, filmstrip, closing the panel) asks while the draft differs from what it opened with
+  const leaveRef = useRef<(go: () => void) => void>((go) => go());
+  leaveRef.current = (go) => (changed ? setPendingLeave(() => go) : go());
+  useEffect(() => {
+    if (!navGuard) return;
+    navGuard.current = (go) => leaveRef.current(go);
+    return () => { navGuard.current = null; };
+  }, [navGuard]);
+  const guardedPrev = onPrev && (() => leaveRef.current(onPrev));
+  const guardedNext = onNext && (() => leaveRef.current(onNext));
+  /** ⏎ in the empty search line: save what is shown (a suggestion too), then the next photo */
+  const saveAndNext = async () => {
+    if (dirty && !(await save())) return;
+    onNext?.();
+  };
+  const useSuggestion = () => { if (suggestion) { setDraft(suggestion.draft); setFromSuggestion(true); } };
 
   const women = useMemo(() => (data?.people ?? []).filter((p) => p.kind === "woman"), [data]);
   const labelOfW = (w: string) => personLabel(data!, { w }, true);
@@ -125,16 +169,35 @@ export function DescriptionEditor({ mediaItemId, onSaved, onPrev, onNext }: Desc
   const focusOptions = women.flatMap((p) => portsOf(data, p.ref).map((port) => ({ id: JSON.stringify({ w: (p.ref as { w: string }).w, siteId: port.id }), label: `${port.name}`, group: p.label })));
 
   return (
-    <div className="flex h-full flex-col" data-testid="description-editor" onKeyDown={(e) => {
+    <div className="relative flex h-full flex-col" data-testid="description-editor" onKeyDown={(e) => {
       if ((e.ctrlKey || e.metaKey) && e.key === "s") { e.preventDefault(); if (dirty) void save(); }
     }}>
       <div className="shrink-0 px-2 pt-2">
-        <DescriptionSearch data={data} onPrev={onPrev} onNext={onNext} onAdd={(s) => setDraft({ ...draft, sentences: [...draft.sentences, canonical(data, s)] })} />
+        <DescriptionSearch data={data} onPrev={guardedPrev} onNext={guardedNext} onEnterEmpty={() => void saveAndNext()} onMark={marks?.toggle}
+          onAdd={(s) => setDraft({ ...draft, sentences: [...draft.sentences, canonical(data, s)] })} />
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto pb-2">
-        <p className="mx-2 mt-2 rounded-md bg-white/[0.04] px-2.5 py-1.5 text-[11px] text-white/55">
-          Szene {data.inherited.sceneNumber}{described ? " · described" : " · not described yet"}{dirty ? " · changed" : ""}
-        </p>
+        <div className="mx-2 mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md bg-white/[0.04] px-2.5 py-1.5 text-[11px] text-white/55">
+          <span>Szene {data.inherited.sceneNumber}{described ? " · described" : " · not described yet"}{changed ? " · changed" : ""}</span>
+          {fromSuggestion && suggestion && (
+            <span className="text-sky-200" data-testid="description-suggested">
+              suggested from <b className="font-semibold">{suggestion.fileName}</b> · ⏎ saves + next
+              <button type="button" onClick={() => { setDraft(emptyDraft()); setFromSuggestion(false); }} className="ml-1.5 rounded px-1 text-white/50 hover:bg-white/10 hover:text-white">clear</button>
+            </span>
+          )}
+          {!fromSuggestion && suggestion && (
+            <button type="button" onClick={useSuggestion} title={`The description of ${suggestion.fileName} (nearest earlier described photo of this Szene)`}
+              className="ml-auto rounded border border-sky-400/40 px-1.5 text-sky-200 hover:bg-sky-400/15">Suggest from {suggestion.fileName}</button>
+          )}
+        </div>
+        {pendingLeave && (
+          <div role="alertdialog" aria-label="Unsaved description" className="mx-2 mt-2 flex flex-wrap items-center gap-1.5 rounded-md border border-amber-400/60 bg-amber-400/10 px-2 py-1.5 text-[12px]" data-testid="unsaved-guard">
+            <span className="min-w-0 flex-1 text-amber-100">Unsaved description</span>
+            <button type="button" autoFocus onClick={async () => { const go = pendingLeave; setPendingLeave(null); if (await save()) go(); }} className="rounded-md bg-amber-300 px-2 py-1 font-semibold text-black hover:bg-amber-200">Save</button>
+            <button type="button" onClick={() => { const go = pendingLeave; setPendingLeave(null); go(); }} className="rounded-md border border-white/25 px-2 py-1 hover:bg-white/10">Discard</button>
+            <button type="button" onClick={() => setPendingLeave(null)} className="rounded-md px-2 py-1 text-white/70 hover:bg-white/10">Stay</button>
+          </div>
+        )}
 
         <Zone title="People" hint="aroused · mood · abuse · pose">
           {women.length === 0 && <p className="text-[12px] italic text-white/50">No woman in this session.</p>}
@@ -277,7 +340,18 @@ export function DescriptionEditor({ mediaItemId, onSaved, onPrev, onNext }: Desc
                 {a.women.map((w) => (
                   <li key={w.w} className="flex items-center gap-2" title={w.parts.join("\n")}>
                     <span className="truncate text-white/70">{labelOfW(w.w)} · {ROLE[w.role] ?? w.role}</span>
-                    <span className="ml-auto rounded px-1 font-mono text-[11px] text-black" style={{ background: intensityColor(w.value, data.max) }}>{fmt(w.value)}</span>
+                    {(() => {
+                      // S4c: a value that differs from the suggestion's source photo — amber ▲/▼
+                      if (!fromSuggestion || !suggestion) return null;
+                      const src = suggestion.values.find((x) => x.strand === a.strand && x.w === w.w)?.value;
+                      if (src != null && Math.abs(src - w.value) < 0.05) return null;
+                      return (
+                        <span className="ml-auto text-[11px] text-amber-300" title={src == null ? `New — not on ${suggestion.fileName}` : `${suggestion.fileName}: ${fmt(src)}`}>
+                          {src == null ? "new" : w.value > src ? `▲ ${fmt(src)}` : `▼ ${fmt(src)}`}
+                        </span>
+                      );
+                    })()}
+                    <span className={cn("rounded px-1 font-mono text-[11px] text-black", !(fromSuggestion && suggestion) && "ml-auto")} style={{ background: intensityColor(w.value, data.max) }}>{fmt(w.value)}</span>
                   </li>
                 ))}
               </ul>
@@ -294,9 +368,19 @@ export function DescriptionEditor({ mediaItemId, onSaved, onPrev, onNext }: Desc
             className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-[12px] text-white/60 hover:bg-white/10 hover:text-white disabled:opacity-30" title="Back to what is saved">
             <RotateCcw size={12} aria-hidden="true" /> Revert
           </button>
-          <span className="ml-auto text-[11px] text-white/40">Ctrl+S</span>
+          {marks && marks.ids.filter((x) => x !== mediaItemId).length > 0 && (
+            <button type="button" onClick={() => setTransferring(true)} title="Transfer this description to the marked photos (m / Alt+M marks)"
+              className="inline-flex h-8 items-center gap-1 rounded-md border border-sky-400/50 px-2 text-[12px] text-sky-100 hover:bg-sky-400/15" data-testid="transfer-marked">
+              → marked ({marks.ids.filter((x) => x !== mediaItemId).length})
+            </button>
+          )}
+          <span className="ml-auto text-[11px] text-white/40">⏎ save + next · Ctrl+S</span>
         </div>
       </footer>
+      {transferring && marks && (
+        <DescriptionTransfer data={data} draft={draft} targets={marks.ids.filter((x) => x !== mediaItemId)} onClose={() => setTransferring(false)}
+          onDone={() => { setTransferring(false); marks.clear(); onSaved?.(); }} />
+      )}
     </div>
   );
 }

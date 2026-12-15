@@ -104,6 +104,23 @@ export type DerivedView = {
 
 const GRADE_STRANDS: [string, RuleKind][] = [["Showing herself", "SHOW"], ["Openings", "INSERT"], ["On the body", "MANIPULATE"]];
 
+type StoredDescription = Prisma.PhotoDescriptionGetPayload<{ include: { persons: true; sentences: true } }>;
+const refOf = (w: string | null, m: number | null): { w: string } | { m: number } | null => (w ? { w } : m != null ? { m } : null);
+
+/** A stored description as the editor's draft */
+function draftOf(description: StoredDescription): DescriptionDraft {
+  return {
+    persons: description.persons.flatMap((p) => { const r = refOf(p.contributionId, p.manPosition); return r ? [{ ref: r, aroused: p.aroused, visibleSigns: p.visibleSigns, moodId: p.moodId, abuseStepId: p.abuseStepId }] : []; }),
+    sentences: [...description.sentences].sort((a, b) => a.sortOrder - b.sortOrder).map((s) => ({
+      from: s.fromSomeone ? { someone: true as const } : refOf(s.fromContributionId, s.fromManPosition), fromSiteId: s.fromSiteId, objectId: s.objectId, size: s.size, fluid: s.fluid,
+      to: refOf(s.toContributionId, s.toManPosition) ?? { someone: true as const }, toSiteId: s.toSiteId, actionId: s.actionId, leads: s.leads, depth: s.depth, manners: s.manners,
+      result: s.result, gradeStepId: s.gradeStepId, extraOptionIds: s.extraOptionIds,
+    })),
+    focus: description.focusContributionId && description.focusSiteId ? { w: description.focusContributionId, siteId: description.focusSiteId } : null,
+    exposure: description.exposure, details: description.details, exposureChecked: description.exposureChecked, publicId: description.publicId, sitsOff: description.sitsOff,
+  };
+}
+
 export async function getEditorData(mediaItemId: string): Promise<EditorData> {
   const media = await prisma.mediaItem.findUniqueOrThrow({ where: { id: mediaItemId }, select: { sessionId: true } });
   if (!media.sessionId) throw new Error("The photo belongs to no session");
@@ -148,7 +165,6 @@ export async function getEditorData(mediaItemId: string): Promise<EditorData> {
         include: { public: { select: { name: true } }, moods: { include: { mood: { select: { name: true } } } }, description: { include: { sentences: { where: { sits: true }, include: { toSite: { select: { name: true } }, action: { select: { name: true } } } } } } },
       })
     : null;
-  const ref = (w: string | null, m: number | null): { w: string } | { m: number } | null => (w ? { w } : m != null ? { m } : null);
   const labelOf = (c: (typeof contributions)[number]) => `${c.person.aliases[0]?.name ?? "?"} (${c.person.icgId})`;
   return {
     sessionId,
@@ -184,18 +200,7 @@ export async function getEditorData(mediaItemId: string): Promise<EditorData> {
     presentationDefaults: strands.filter((s) => s.matrix != null).map((s) => ({ strand: s.name, exposure: s.defaultExposure, details: s.defaultDetails })),
     abuseSteps: strands.filter((s) => s.sphere === "ABUSE").flatMap((s) => s.steps.map((t) => ({ ...t, strand: s.name }))),
     publicGrades: publicGroup?.extras ?? [],
-    draft: description
-      ? {
-          persons: description.persons.flatMap((p) => { const r = ref(p.contributionId, p.manPosition); return r ? [{ ref: r, aroused: p.aroused, visibleSigns: p.visibleSigns, moodId: p.moodId, abuseStepId: p.abuseStepId }] : []; }),
-          sentences: description.sentences.map((s) => ({
-            from: s.fromSomeone ? { someone: true as const } : ref(s.fromContributionId, s.fromManPosition), fromSiteId: s.fromSiteId, objectId: s.objectId, size: s.size, fluid: s.fluid,
-            to: ref(s.toContributionId, s.toManPosition) ?? { someone: true as const }, toSiteId: s.toSiteId, actionId: s.actionId, leads: s.leads, depth: s.depth, manners: s.manners,
-            result: s.result, gradeStepId: s.gradeStepId, extraOptionIds: s.extraOptionIds,
-          })),
-          focus: description.focusContributionId && description.focusSiteId ? { w: description.focusContributionId, siteId: description.focusSiteId } : null,
-          exposure: description.exposure, details: description.details, exposureChecked: description.exposureChecked, publicId: description.publicId, sitsOff: description.sitsOff,
-        }
-      : null,
+    draft: description ? draftOf(description) : null,
     inherited: {
       sceneNumber: (scene && "number" in scene ? scene.number : 1) as number,
       publicName: scene?.public?.name ?? session.scenePublic?.name ?? null,
@@ -280,4 +285,116 @@ export async function saveDescription(mediaItemId: string, draft: DescriptionDra
   }, { timeout: 30_000 });
   await recomputeSphereValues([sessionId]);
   return viewOf(prisma, sessionId, id, notes);
+}
+
+// ── S4c (2026-12-15): the suggestion and the transfer ─────────────────────────────────────────────────────────────
+
+/** The Szene a photo is in (none assigned = Szene 1) */
+async function sceneIdOf(sessionId: string, mediaItemId: string): Promise<string | null> {
+  const a = await prisma.sceneAssignment.findUnique({ where: { mediaItemId }, select: { sceneId: true } });
+  if (a) return a.sceneId;
+  return (await prisma.sessionScene.findUnique({ where: { sessionId_number: { sessionId, number: 1 } }, select: { id: true } }))?.id ?? null;
+}
+
+/** The highest value per woman on a photo's acts now (a described photo: its derived acts) */
+async function peaksOf(sessionId: string, mediaItemId: string, db: Tx | typeof prisma = prisma): Promise<Record<string, number>> {
+  const acts = new Set((await db.photoAct.findMany({ where: { mediaItemId }, select: { id: true } })).map((a) => a.id));
+  const out: Record<string, number> = {};
+  for (const rows of (await getSphereValues([sessionId], db)).values())
+    for (const r of rows) for (const a of r.acts) if (acts.has(a.photoActId)) out[r.contributionId] = Math.max(out[r.contributionId] ?? 0, a.value);
+  return out;
+}
+
+const peaksOfView = (v: DerivedView): Record<string, number> => {
+  const out: Record<string, number> = {};
+  for (const a of v.acts) for (const w of a.women) out[w.w] = Math.max(out[w.w] ?? 0, w.value);
+  return out;
+};
+
+export type DescriptionSuggestion = {
+  fromMediaItemId: string;
+  fileName: string;
+  draft: DescriptionDraft;
+  /** The source photo's derived values: per act strand and woman (for the ▲/▼ marks) */
+  values: { strand: string; w: string; value: number }[];
+};
+
+/** The suggestion for a photo: the description of the nearest earlier described photo of the same Szene — `earlier`
+ *  are the photos before it in the gallery's order, nearest first */
+export async function suggestDescription(mediaItemId: string, earlier: string[]): Promise<DescriptionSuggestion | null> {
+  const media = await prisma.mediaItem.findUniqueOrThrow({ where: { id: mediaItemId }, select: { sessionId: true } });
+  if (!media.sessionId || !earlier.length) return null;
+  const sessionId = media.sessionId;
+  const scene = await sceneIdOf(sessionId, mediaItemId);
+  const rows = await prisma.photoDescription.findMany({
+    where: { mediaItemId: { in: earlier.slice(0, 500) }, mediaItem: { sessionId } },
+    include: { persons: true, sentences: true, mediaItem: { select: { filename: true } } },
+  });
+  const byId = new Map(rows.map((r) => [r.mediaItemId!, r]));
+  for (const id of earlier) {
+    const r = byId.get(id);
+    if (!r) continue;
+    if ((await sceneIdOf(sessionId, id)) !== scene) continue;
+    const view = await viewOf(prisma, sessionId, r.id, []);
+    return {
+      fromMediaItemId: id, fileName: r.mediaItem?.filename ?? id, draft: draftOf(r),
+      values: view.acts.flatMap((a) => a.women.map((w) => ({ strand: a.strand, w: w.w, value: w.value }))),
+    };
+  }
+  return null;
+}
+
+export type TransferParts = { sentences: boolean; people: boolean; photo: boolean };
+
+/** A target's draft with the chosen parts of the source in place of its own */
+function withParts(target: DescriptionDraft, source: DescriptionDraft, parts: TransferParts): DescriptionDraft {
+  return {
+    ...target,
+    ...(parts.sentences && { sentences: source.sentences }),
+    ...(parts.people && { persons: source.persons }),
+    ...(parts.photo && { focus: source.focus, exposure: source.exposure, details: source.details, exposureChecked: source.exposureChecked, publicId: source.publicId }),
+  };
+}
+
+export type TransferRow = { mediaItemId: string; fileName: string; described: boolean; before: Record<string, number>; after: Record<string, number> };
+
+async function transferTargets(source: string, targets: string[]) {
+  const src = await prisma.mediaItem.findUniqueOrThrow({ where: { id: source }, select: { sessionId: true } });
+  const rows = await prisma.mediaItem.findMany({
+    where: { id: { in: targets.filter((t) => t !== source) }, sessionId: src.sessionId },
+    select: { id: true, filename: true, sessionId: true, description: { include: { persons: true, sentences: true } } },
+  });
+  const order = new Map(targets.map((t, i) => [t, i]));
+  return { sessionId: src.sessionId!, rows: rows.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0)) };
+}
+
+/** What the transfer would do to each marked photo of the same session: values before → after (nothing written) */
+export async function previewTransfer(source: string, draft: DescriptionDraft, targets: string[], parts: TransferParts): Promise<TransferRow[]> {
+  const { sessionId, rows } = await transferTargets(source, targets);
+  const out: TransferRow[] = [];
+  for (const r of rows) {
+    const own = r.description ? draftOf(r.description) : emptyDraftOf();
+    const view = await previewDescription(r.id, withParts(own, draft, parts));
+    out.push({ mediaItemId: r.id, fileName: r.filename, described: !!r.description, before: await peaksOf(sessionId, r.id), after: peaksOfView(view) });
+  }
+  return out;
+}
+
+/** Writes the transfer: each chosen photo's description takes the chosen parts; one recompute at the end */
+export async function applyTransfer(source: string, draft: DescriptionDraft, targets: string[], parts: TransferParts): Promise<number> {
+  const { sessionId, rows } = await transferTargets(source, targets);
+  const cat = await loadSceneCatalogue();
+  await prisma.$transaction(async (tx) => {
+    for (const r of rows) {
+      const own = r.description ? draftOf(r.description) : emptyDraftOf();
+      const id = await writeDraftInTx(tx, sessionId, r.id, withParts(own, draft, parts));
+      await writeDescriptionCacheInTx(tx, id, cat);
+    }
+  }, { timeout: 120_000 });
+  await recomputeSphereValues([sessionId]);
+  return rows.length;
+}
+
+function emptyDraftOf(): DescriptionDraft {
+  return { persons: [], sentences: [], focus: null, exposure: null, details: null, exposureChecked: false, publicId: null, sitsOff: [] };
 }
