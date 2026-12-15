@@ -2550,6 +2550,8 @@ model IntensityActionFamily {
   name        String            @unique
   description String?
   rule        IntensityRuleKind @default(NONE)
+  /// what the sentence's "+" menus offer (with, size, object, leads, ways, depth, grade, fluid, result) — 2026-12-15
+  details     String[]          @default([])
   sortOrder   Int               @default(0)
   actions     IntensityAction[]
   createdAt   DateTime          @default(now())
@@ -2585,6 +2587,9 @@ model IntensityAction {
   inverseAtSiteIds String[]          @default([])
   /// The depth grade the canonical sentence gets (deepthroat → maxed out)
   inverseDepth     String?
+  /// details switched on / off against the family's (2026-12-15)
+  detailsOn        String[]                    @default([])
+  detailsOff       String[]                    @default([])
   sentenceNames    IntensitySentenceName[]
 }
 

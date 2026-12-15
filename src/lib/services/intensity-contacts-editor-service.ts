@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { DEFAULT_DETAILS, isDetail } from "@/lib/sentence-details";
 import { Prisma } from "@/generated/prisma/client";
 import { parsePresetPayload, type Opening, type PresetContact } from "@/lib/intensity-spheres";
 import { parseConditions, type ModifierCondition } from "@/lib/modifier-conditions";
@@ -157,6 +158,7 @@ export type ActionPatch = Partial<{
   name: string; description: string | null; fills: boolean; instruments: string[]; familyId: string | null; manners: string[];
   /** told from the other side (S4b): stored as this verb at these target ports, with this depth */
   inverseOfId: string | null; inverseAtSiteIds: string[]; inverseDepth: string | null;
+  detailsOn: string[]; detailsOff: string[];
 }>;
 
 export async function createAction(name: string): Promise<{ id: string }> {
@@ -195,6 +197,8 @@ export async function updateAction(id: string, patch: ActionPatch): Promise<Edit
         ...(patch.inverseOfId !== undefined && { inverseOfId: patch.inverseOfId === id ? null : patch.inverseOfId }),
         ...(patch.inverseAtSiteIds && { inverseAtSiteIds: [...new Set(patch.inverseAtSiteIds)] }),
         ...(patch.inverseDepth !== undefined && { inverseDepth: clean(patch.inverseDepth) }),
+        ...(patch.detailsOn && { detailsOn: patch.detailsOn.filter(isDetail) }),
+        ...(patch.detailsOff && { detailsOff: patch.detailsOff.filter(isDetail) }),
       },
     });
     if (name && name !== cur.name) await rewritePresets(tx, (c) => (c[3] === cur.name ? [c[0], c[1], c[2], name, c[4], c[5]] : c));
@@ -251,15 +255,18 @@ export async function removeSiteMeans(actionId: string, siteId: string): Promise
 
 // ── Action families (S1, 2026-12-14) ───────────────────────────────────────────
 // Kept by the user; the rule tells the code what to derive. Nothing derives from them yet, so no value moves.
-export type FamilyPatch = Partial<{ name: string; description: string | null; rule: RuleKind }>;
+export type FamilyPatch = Partial<{ name: string; description: string | null; rule: RuleKind; details: string[] }>;
 
 export async function createFamily(name: string): Promise<{ id: string }> {
   const last = await prisma.intensityActionFamily.aggregate({ _max: { sortOrder: true } });
-  return prisma.intensityActionFamily.create({ data: { name: required(name, "A name"), sortOrder: (last._max.sortOrder ?? -1) + 1 }, select: { id: true } });
+  return prisma.intensityActionFamily.create({ data: { name: required(name, "A name"), details: DEFAULT_DETAILS.NONE, sortOrder: (last._max.sortOrder ?? -1) + 1 }, select: { id: true } });
 }
 
 export async function updateFamily(id: string, patch: FamilyPatch): Promise<void> {
-  const cur = await prisma.intensityActionFamily.findUniqueOrThrow({ where: { id }, select: { rule: true } });
+  const cur = await prisma.intensityActionFamily.findUniqueOrThrow({ where: { id }, select: { rule: true, details: true } });
+  // a new rule brings its details along while the family still has the old rule's (2026-12-15)
+  const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
+  const details = patch.details ?? (patch.rule && patch.rule !== cur.rule && sameSet(cur.details, DEFAULT_DETAILS[cur.rule] ?? []) ? DEFAULT_DETAILS[patch.rule] : undefined);
   // the scene description derives by the family's rule (S2b)
   if (patch.rule && patch.rule !== cur.rule) await markDescriptionsStale();
   await prisma.intensityActionFamily.update({
@@ -268,6 +275,7 @@ export async function updateFamily(id: string, patch: FamilyPatch): Promise<void
       ...(patch.name !== undefined && { name: required(patch.name, "A name") }),
       ...(patch.description !== undefined && { description: clean(patch.description) }),
       ...(patch.rule && { rule: patch.rule }),
+      ...(details && { details: details.filter(isDetail) }),
     },
   });
 }

@@ -135,11 +135,13 @@ export type ContactPlayedRole = { id: string; sideA: string; sideB: string; lead
 /** A mood (S2c, 2026-12-14): a frame per woman, with what it adds per strand */
 export type ContactMood = { id: string; name: string; description: string | null; points: { strandId: string; points: number | null; stepIds: string[] }[] };
 /** An action family (S1, 2026-12-14) and the rule the code derives by */
-export type ContactFamily = { id: string; name: string; description: string | null; rule: RuleKind };
+export type ContactFamily = { id: string; name: string; description: string | null; rule: RuleKind; details: string[] };
 export type ContactAction = {
   id: string; name: string; description: string | null; fills: boolean; instruments: string[]; familyId: string | null; manners: string[];
   /** told from the other side (S4b) */
   inverseOfId: string | null; inverseAtSiteIds: string[]; inverseDepth: string | null;
+  /** the "+" details switched on / off against its family's (2026-12-15) */
+  detailsOn: string[]; detailsOff: string[];
   extraGroups: { id: string; name: string; hint: string | null; siteIds: string[]; withWhat: string[]; stepIds: string[]; options: { id: string; name: string; hint: string | null; points: number; pointsGiver: number | null }[] }[];
 };
 export type ContactCatalogData = {
@@ -206,7 +208,7 @@ export async function getSpheresCatalog(db: Prisma.TransactionClient | typeof pr
     db.intensitySiteAction.findMany({ select: { siteId: true, actionId: true, points: true, pointsGiver: true } }),
     db.setting.findUnique({ where: { key: CONNECTION_BONUS_KEY } }),
     db.intensitySiteMeans.findMany({ select: { siteId: true, actionId: true, sizes: true } }),
-    db.intensityActionFamily.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, name: true, description: true, rule: true } }),
+    db.intensityActionFamily.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, name: true, description: true, rule: true, details: true } }),
     db.intensityMood.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, name: true, description: true, points: { select: { strandId: true, points: true, stepIds: true } } } }),
     db.intensityPlayedRole.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, sideA: true, sideB: true, leads: true, description: true, _count: { select: { scenes: true } } } }),
     db.photoDescription.count({ where: { stale: true } }),
@@ -294,7 +296,7 @@ export async function getSpheresCatalog(db: Prisma.TransactionClient | typeof pr
       sites,
       actions: actions.map((a) => ({
         id: a.id, name: a.name, description: a.description, fills: a.fills, instruments: a.instruments, familyId: a.familyId, manners: a.manners,
-        inverseOfId: a.inverseOfId, inverseAtSiteIds: a.inverseAtSiteIds, inverseDepth: a.inverseDepth,
+        inverseOfId: a.inverseOfId, inverseAtSiteIds: a.inverseAtSiteIds, inverseDepth: a.inverseDepth, detailsOn: a.detailsOn, detailsOff: a.detailsOff,
         extraGroups: a.extraGroups.map((g) => ({ id: g.id, name: g.name, hint: g.hint, siteIds: g.siteIds, withWhat: g.withWhat, stepIds: g.stepIds, options: g.options })),
       })),
       siteActions,

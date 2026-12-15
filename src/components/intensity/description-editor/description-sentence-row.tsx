@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import type { SentenceDetail } from "@/lib/sentence-details";
 import { X } from "lucide-react";
 import type { EditorData, SentenceDraft } from "@/lib/services/description-editor-service";
 import { cn } from "@/lib/utils";
@@ -18,6 +19,8 @@ export type DescriptionSentenceRowProps = {
 };
 
 const LEADS: Record<string, string> = { SOURCE: "from leads", TARGET: "to leads", BOTH: "both lead" };
+/** A value set outside the verb's details: kept, marked amber */
+const OFF = "border-amber-400/70 bg-amber-400/15 text-amber-100";
 
 /** One end of the arrow (layout L4 — a node box): the person's header in their colour (description below, muted), the
  * port band with the socket at the inner edge, the body with the end's details (a thin "+" line when empty) */
@@ -46,6 +49,10 @@ export function DescriptionSentenceRow({ data, sentence: s, onChange, onRemove }
   const people = data.people.map((p) => ({ id: JSON.stringify(p.ref), label: p.label, group: p.kind === "woman" ? "Women" : "Men" }));
   const parse = (id: string | null) => (id ? (JSON.parse(id) as SentenceDraft["to"]) : null);
   const action = data.actions.find((a) => a.id === s.actionId);
+  // the details this verb offers (its family + its own switches, 2026-12-15); a value set outside them stays, amber
+  const on = (d: SentenceDetail) => !action || action.details.includes(d);
+  const off = (d: SentenceDetail) => (on(d) ? undefined : OFF);
+  const offTitle = (d: SentenceDetail) => (on(d) ? undefined : `${action?.name ?? "This verb"} does not offer ${d} — remove it, or switch it on in Settings › Places & actions`);
   const fromPort = data.ports.find((p) => p.id === s.fromSiteId);
   const toPort = data.ports.find((p) => p.id === s.toSiteId);
   const means = fromPort?.means.find((m) => m.actionId === s.actionId);
@@ -70,32 +77,32 @@ export function DescriptionSentenceRow({ data, sentence: s, onChange, onRemove }
 
   // what each place can still take
   const meansAdd: DescriptionAddItem[] = [
-    ...(!s.fromSiteId && s.from ? meansPortsOf(data, s.from).map((p) => ({ group: "with", label: p.name, onPick: () => set({ fromSiteId: p.id, size: null }) })) : []),
-    ...(means && !s.size ? means.sizes.map((x) => ({ group: "size", label: x, onPick: () => set({ size: x }) })) : []),
-    ...(!s.objectId && (action?.rule === "INSERT" || action?.rule === "MANIPULATE") ? objects.map((o) => ({ group: `object · ${o.kind.toLowerCase()}`, label: o.name, onPick: () => set({ objectId: o.id }) })) : []),
+    ...(on("with") && !s.fromSiteId && s.from ? meansPortsOf(data, s.from).map((p) => ({ group: "with", label: p.name, onPick: () => set({ fromSiteId: p.id, size: null }) })) : []),
+    ...(on("size") && means && !s.size ? means.sizes.map((x) => ({ group: "size", label: x, onPick: () => set({ size: x }) })) : []),
+    ...(on("object") && !s.objectId ? objects.map((o) => ({ group: `object · ${o.kind.toLowerCase()}`, label: o.name, onPick: () => set({ objectId: o.id }) })) : []),
   ];
   const howAdd: DescriptionAddItem[] = [
-    ...(!s.leads && s.from ? Object.entries(LEADS).map(([id, label]) => ({ group: "who leads", label, onPick: () => set({ leads: id as SentenceDraft["leads"] }) })) : []),
-    ...(action?.manners ?? []).filter((m) => !s.manners.includes(m)).map((m) => ({ group: "ways", label: m, onPick: () => set({ manners: [...s.manners, m] }) })),
+    ...(on("leads") && !s.leads && s.from ? Object.entries(LEADS).map(([id, label]) => ({ group: "who leads", label, onPick: () => set({ leads: id as SentenceDraft["leads"] }) })) : []),
+    ...(on("ways") ? (action?.manners ?? []) : []).filter((m) => !s.manners.includes(m)).map((m) => ({ group: "ways", label: m, onPick: () => set({ manners: [...s.manners, m] }) })),
   ];
   const receiveAdd: DescriptionAddItem[] = [
-    ...(toPort && !s.depth ? toPort.depthReach.map((x) => ({ group: "depth", label: depthLabel(toPort, x), onPick: () => set({ depth: x }) })) : []),
+    ...(on("depth") && toPort && !s.depth ? toPort.depthReach.map((x) => ({ group: "depth", label: depthLabel(toPort, x), onPick: () => set({ depth: x }) })) : []),
     ...extraItems(portExtras),
   ];
   const restAdd: DescriptionAddItem[] = [
-    ...(!s.gradeStepId ? grades.map((g) => ({ group: "grade", label: `${g.code} ${g.name}`, onPick: () => set({ gradeStepId: g.id, extraOptionIds: [] }) })) : []),
-    ...(action?.rule === "FLUID" && !s.fluid ? fluids.map((x) => ({ group: "fluid", label: x, onPick: () => set({ fluid: x }) })) : []),
-    ...(action?.rule === "FLUID" && !s.result ? FLUID_RESULTS.map((x) => ({ group: "result", label: x, onPick: () => set({ result: x }) })) : []),
+    ...(on("grade") && !s.gradeStepId ? grades.map((g) => ({ group: "grade", label: `${g.code} ${g.name}`, onPick: () => set({ gradeStepId: g.id, extraOptionIds: [] }) })) : []),
+    ...(on("fluid") && !s.fluid ? fluids.map((x) => ({ group: "fluid", label: x, onPick: () => set({ fluid: x }) })) : []),
+    ...(on("result") && !s.result ? FLUID_RESULTS.map((x) => ({ group: "result", label: x, onPick: () => set({ result: x }) })) : []),
     ...extraItems(actExtras),
   ];
   const below = [
     s.gradeStepId && (
-      <DescriptionPill key="grade" label="Grade" options={grades.map((g) => ({ id: g.id, label: `${g.code} ${g.name}` }))} value={s.gradeStepId} clearable onChange={(gradeStepId) => set({ gradeStepId, extraOptionIds: [] })}>
+      <DescriptionPill key="grade" label="Grade" options={grades.map((g) => ({ id: g.id, label: `${g.code} ${g.name}` }))} value={s.gradeStepId} clearable onChange={(gradeStepId) => set({ gradeStepId, extraOptionIds: [] })} className={off("grade")} title={offTitle("grade")}>
         {grades.find((g) => g.id === s.gradeStepId)?.code ?? "grade"}
       </DescriptionPill>
     ),
-    s.fluid && <DescriptionPill key="fluid" label="Fluid" options={fluids.map((x) => ({ id: x, label: x }))} value={s.fluid} clearable onChange={(fluid) => set({ fluid })}>{s.fluid}</DescriptionPill>,
-    s.result && <DescriptionPill key="result" label="Result" options={FLUID_RESULTS.map((x) => ({ id: x, label: x }))} value={s.result} clearable onChange={(result) => set({ result })}>{s.result}</DescriptionPill>,
+    s.fluid && <DescriptionPill key="fluid" label="Fluid" options={fluids.map((x) => ({ id: x, label: x }))} value={s.fluid} clearable onChange={(fluid) => set({ fluid })} className={off("fluid")} title={offTitle("fluid")}>{s.fluid}</DescriptionPill>,
+    s.result && <DescriptionPill key="result" label="Result" options={FLUID_RESULTS.map((x) => ({ id: x, label: x }))} value={s.result} clearable onChange={(result) => set({ result })} className={off("result")} title={offTitle("result")}>{s.result}</DescriptionPill>,
     ...actExtras.map(extraChip),
   ].filter(Boolean);
 
@@ -128,14 +135,14 @@ export function DescriptionSentenceRow({ data, sentence: s, onChange, onRemove }
           sub={personSub(data, s.from)}
           socket={fromPort ? (
             <DescriptionPill tone="port" label="With" options={meansPortsOf(data, s.from).map((p) => ({ id: p.id, label: p.name, group: p.area }))} value={s.fromSiteId} clearable
-              onChange={(id) => set({ fromSiteId: id, size: null })}>
+              onChange={(id) => set({ fromSiteId: id, size: null })} className={off("with")} title={offTitle("with")}>
               {fromPort.name}
             </DescriptionPill>
           ) : null}
           body={<>
-            {s.size && means && <DescriptionPill label="Size" options={means.sizes.map((x) => ({ id: x, label: x }))} value={s.size} clearable onChange={(size) => set({ size })}>{s.size}</DescriptionPill>}
+            {s.size && means && <DescriptionPill label="Size" options={means.sizes.map((x) => ({ id: x, label: x }))} value={s.size} clearable onChange={(size) => set({ size })} className={off("size")} title={offTitle("size")}>{s.size}</DescriptionPill>}
             {s.objectId && s.from && (
-              <DescriptionPill label="Object" options={objects.map((o) => ({ id: o.id, label: o.name, group: o.kind }))} value={s.objectId} clearable onChange={(objectId) => set({ objectId })}>
+              <DescriptionPill label="Object" options={objects.map((o) => ({ id: o.id, label: o.name, group: o.kind }))} value={s.objectId} clearable onChange={(objectId) => set({ objectId })} className={off("object")} title={offTitle("object")}>
                 {data.objects.find((o) => o.id === s.objectId)?.name}
               </DescriptionPill>
             )}
@@ -156,13 +163,13 @@ export function DescriptionSentenceRow({ data, sentence: s, onChange, onRemove }
           </div>
           <div className="mt-1 flex flex-wrap justify-center gap-0.5">
             {s.leads && (
-              <DescriptionPill label="Who leads" options={Object.entries(LEADS).map(([id, label]) => ({ id, label }))} value={s.leads} clearable onChange={(v) => set({ leads: v as SentenceDraft["leads"] })}>
+              <DescriptionPill label="Who leads" options={Object.entries(LEADS).map(([id, label]) => ({ id, label }))} value={s.leads} clearable onChange={(v) => set({ leads: v as SentenceDraft["leads"] })} className={off("leads")} title={offTitle("leads")}>
                 ● {s.leads === "SOURCE" ? personLabel(data, s.from, true) : s.leads === "TARGET" ? personLabel(data, s.to, true) : "both"}
               </DescriptionPill>
             )}
             {s.manners.map((m) => (
-              <button key={m} type="button" onClick={() => set({ manners: s.manners.filter((x) => x !== m) })} title="Click to remove"
-                className="rounded-full border border-white/20 bg-white/10 px-1.5 text-[11px] text-white/80 hover:border-white/50">{m}</button>
+              <button key={m} type="button" onClick={() => set({ manners: s.manners.filter((x) => x !== m) })} title={offTitle("ways") ?? "Click to remove"}
+                className={cn("rounded-full border border-white/20 bg-white/10 px-1.5 text-[11px] text-white/80 hover:border-white/50", off("ways"))}>{m}</button>
             ))}
             <DescriptionAddMenu items={howAdd} label="Add to the action: who leads, ways" />
           </div>
@@ -183,7 +190,7 @@ export function DescriptionSentenceRow({ data, sentence: s, onChange, onRemove }
             </DescriptionPill>
           }
           body={<>
-            {s.depth && toPort && <DescriptionPill label="Depth" options={toPort.depthReach.map((x) => ({ id: x, label: depthLabel(toPort, x) }))} value={s.depth} clearable onChange={(depth) => set({ depth })} title={depthLabel(toPort, s.depth)}>{depthChip(toPort, s.depth)}</DescriptionPill>}
+            {s.depth && toPort && <DescriptionPill label="Depth" options={toPort.depthReach.map((x) => ({ id: x, label: depthLabel(toPort, x) }))} value={s.depth} clearable onChange={(depth) => set({ depth })} title={offTitle("depth") ?? depthLabel(toPort, s.depth)} className={off("depth")}>{depthChip(toPort, s.depth)}</DescriptionPill>}
             {portExtras.map(extraChip)}
             <DescriptionAddMenu items={receiveAdd} label="Add to the receiving end: depth, port extras" />
           </>}

@@ -4,6 +4,8 @@ import { useState } from "react";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import type { ContactCatalogData, ContactFamily } from "@/lib/services/intensity-spheres-catalog-service";
 import { createFamilyAction, deleteFamilyAction, moveFamilyAction, updateFamilyAction } from "@/lib/actions/intensity-spheres-editor-actions";
+import { SENTENCE_DETAILS, SENTENCE_DETAIL_LABELS } from "@/lib/sentence-details";
+import { cn } from "@/lib/utils";
 import { SpheresTextInput } from "./spheres-text-input";
 import { useSpheresEdit } from "./use-spheres-edit";
 
@@ -62,6 +64,20 @@ export function SpheresContactFamiliesTab({ contacts }: SpheresContactFamiliesTa
                 </span>
               </div>
               <SpheresTextInput value={f.description} optional placeholder="Description" label={`Description of ${f.name}`} onCommit={(v) => save(() => updateFamilyAction(f.id, { description: v }))} className="w-full text-xs" />
+              <div className="flex flex-wrap items-center gap-1" data-testid={`details-${f.name}`}>
+                <span className="mr-1 text-[11px] text-muted-foreground" title="What the description editor's + menus offer on a sentence with one of its verbs">details</span>
+                {SENTENCE_DETAILS.map((d) => {
+                  const isOn = f.details.includes(d);
+                  return (
+                    <button key={d} type="button" aria-pressed={isOn}
+                      onClick={() => run(() => updateFamilyAction(f.id, { details: isOn ? f.details.filter((x) => x !== d) : [...f.details, d] }), () => updateFamilyAction(f.id, { details: f.details }))}
+                      className={cn("rounded-md border px-1.5 py-0.5 text-[11px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        isOn ? "border-primary/60 bg-primary/20 font-semibold text-foreground" : "border-muted-foreground/30 text-muted-foreground hover:bg-muted/50 hover:text-foreground")}>
+                      {SENTENCE_DETAIL_LABELS[d]}
+                    </button>
+                  );
+                })}
+              </div>
               <p className="text-[11px] text-muted-foreground">{vs.length ? vs.join(", ") : <span className="italic">no action yet — place one under Actions</span>}</p>
             </li>
           );

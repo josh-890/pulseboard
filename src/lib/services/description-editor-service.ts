@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { detailsOf, type SentenceDetail } from "@/lib/sentence-details";
 import { POSE_TAG_GROUPS } from "@/lib/services/intensity-spheres-catalog-service";
 import type { Prisma } from "@/generated/prisma/client";
 import type { RuleKind } from "@/lib/scene-derive";
@@ -56,6 +57,8 @@ export type EditorAction = {
   id: string; name: string; rule: RuleKind | null; family: string | null; manners: string[];
   /** told from the other side: at these target ports stored as `inverseOfId`, ends swapped, the actor leading (S4b) */
   inverseOfId: string | null; inverseAtSiteIds: string[]; inverseDepth: string | null;
+  /** what its sentence's "+" menus offer (family + its own switches, 2026-12-15) */
+  details: SentenceDetail[];
   extras: { id: string; name: string; hint: string | null; siteIds: string[]; stepIds: string[]; options: { id: string; name: string; points: number }[] }[];
 };
 /** A sentence name (S4b): optional conditions on a canonical sentence */
@@ -115,7 +118,7 @@ export async function getEditorData(mediaItemId: string): Promise<EditorData> {
     prisma.intensitySite.findMany({ orderBy: { sortOrder: "asc" }, include: { actions: { select: { actionId: true } }, means: { select: { actionId: true, sizes: true } } } }),
     prisma.intensityAction.findMany({
       orderBy: { sortOrder: "asc" },
-      include: { family: { select: { name: true, rule: true } }, extraGroups: { orderBy: { sortOrder: "asc" }, include: { options: { orderBy: { sortOrder: "asc" }, select: { id: true, name: true, points: true } } } } },
+      include: { family: { select: { name: true, rule: true, details: true } }, extraGroups: { orderBy: { sortOrder: "asc" }, include: { options: { orderBy: { sortOrder: "asc" }, select: { id: true, name: true, points: true } } } } },
     }),
     prisma.intensityObject.findMany({ orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true, kind: true } }),
     prisma.intensityStrand.findMany({ orderBy: { sortOrder: "asc" }, select: { name: true, sphere: true, matrix: true, defaultExposure: true, defaultDetails: true, steps: { orderBy: { sortOrder: "asc" }, select: { id: true, code: true, name: true } } } }),
@@ -172,6 +175,7 @@ export async function getEditorData(mediaItemId: string): Promise<EditorData> {
     actions: actions.map((a) => ({
       id: a.id, name: a.name, rule: (a.family?.rule ?? null) as RuleKind | null, family: a.family?.name ?? null, manners: a.manners,
       inverseOfId: a.inverseOfId, inverseAtSiteIds: a.inverseAtSiteIds, inverseDepth: a.inverseDepth,
+      details: detailsOf(a.family?.details ?? null, a.detailsOn, a.detailsOff),
       extras: a.extraGroups.map((g) => ({ id: g.id, name: g.name, hint: g.hint, siteIds: g.siteIds, stepIds: g.stepIds, options: g.options })),
     })),
     objects,

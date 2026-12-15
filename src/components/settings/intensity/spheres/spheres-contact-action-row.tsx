@@ -14,6 +14,7 @@ import {
   updateContactActionAction,
 } from "@/lib/actions/intensity-spheres-editor-actions";
 import { cn } from "@/lib/utils";
+import { DEFAULT_DETAILS, SENTENCE_DETAILS, SENTENCE_DETAIL_LABELS } from "@/lib/sentence-details";
 import { SpheresTextInput } from "./spheres-text-input";
 import { SpheresValueInput } from "./spheres-value-input";
 import { SpheresContactExtraGroup } from "./spheres-contact-extra-group";
@@ -181,6 +182,43 @@ export function SpheresContactActionRow({ contacts, strands, action: a, index, o
                 </select>
               </label>
             )}
+          </div>
+
+          <div className="space-y-1" data-testid={`details-${a.name}`}>
+            {(() => {
+              // the "+" details (2026-12-15): its family's, each switch on or off here — click cycles family → own → family
+              const fam = contacts.families.find((f) => f.id === a.familyId);
+              const base = fam?.details ?? DEFAULT_DETAILS.NONE;
+              const cycle = (d: string) => {
+                const own = a.detailsOn.includes(d) || a.detailsOff.includes(d);
+                const patch = own
+                  ? { detailsOn: a.detailsOn.filter((x) => x !== d), detailsOff: a.detailsOff.filter((x) => x !== d) }
+                  : base.includes(d) ? { detailsOff: [...a.detailsOff, d] } : { detailsOn: [...a.detailsOn, d] };
+                run(() => updateContactActionAction(a.id, patch), () => updateContactActionAction(a.id, { detailsOn: a.detailsOn, detailsOff: a.detailsOff }));
+              };
+              return (
+                <>
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                    Details <span className="font-normal normal-case tracking-normal">— what the + menus offer; as its family{fam ? ` (${fam.name})` : ""} unless switched here</span>
+                  </h3>
+                  <div className="flex flex-wrap items-center gap-1">
+                    {SENTENCE_DETAILS.map((d) => {
+                      const own = a.detailsOn.includes(d) || a.detailsOff.includes(d);
+                      const isOn = a.detailsOn.includes(d) || (base.includes(d) && !a.detailsOff.includes(d));
+                      return (
+                        <button key={d} type="button" aria-pressed={isOn} onClick={() => cycle(d)}
+                          title={own ? `Its own: ${isOn ? "on" : "off"} — click to follow the family again` : `As its family: ${isOn ? "on" : "off"} — click to switch it ${isOn ? "off" : "on"} for ${a.name}`}
+                          className={cn("rounded-md border px-1.5 py-0.5 text-[11px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                            isOn ? "border-primary/60 bg-primary/20 text-foreground" : "border-muted-foreground/30 text-muted-foreground hover:bg-muted/50",
+                            own ? "font-semibold ring-1 ring-amber-400/60" : "border-dashed")}>
+                          {SENTENCE_DETAIL_LABELS[d]}{own ? " •" : ""}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              );
+            })()}
           </div>
 
           <div className="space-y-1" data-testid={`inverse-${a.name}`}>

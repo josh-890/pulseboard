@@ -89,7 +89,7 @@ export async function exportSpheres(): Promise<SpheresFile> {
           name: x.name, owner: x.owner, opening: x.opening, area: x.area, description: x.description, closeness: x.closeness, depthReach: x.depthReach, fluids: x.fluids,
           focusPoints: x.focusPoints, depthPoints: x.depthPoints, depthAnchor: x.depthAnchor,
         })),
-        families: cat.contacts.families.map((f) => ({ name: f.name, description: f.description, rule: f.rule })),
+        families: cat.contacts.families.map((f) => ({ name: f.name, description: f.description, rule: f.rule, details: f.details })),
         sentenceNames: cat.contacts.sentenceNames.map((n) => ({
           name: n.name, aliases: n.aliases, action: cat.contacts.actions.find((x) => x.id === n.actionId)?.name ?? "?",
           with: n.fromSiteIds.flatMap((id) => { const x = siteName.get(id); return x ? [x] : []; }), sizes: n.sizes, object: n.object,
@@ -116,6 +116,7 @@ export async function exportSpheres(): Promise<SpheresFile> {
           family: cat.contacts.families.find((f) => f.id === a.familyId)?.name ?? null, manners: a.manners,
           inverseOf: cat.contacts.actions.find((x) => x.id === a.inverseOfId)?.name ?? null,
           inverseAt: a.inverseAtSiteIds.flatMap((id) => { const n = siteName.get(id); return n ? [n] : []; }), inverseDepth: a.inverseDepth,
+          detailsOn: a.detailsOn, detailsOff: a.detailsOff,
           means: cat.contacts.sites.flatMap((x) => {
             const m = cat.contacts.means.find((y) => y.actionId === a.id && y.siteId === x.id);
             return m ? [{ site: x.name, sizes: m.sizes }] : [];
@@ -254,7 +255,7 @@ export async function applySpheresImport(raw: unknown, fingerprint: string): Pro
       }
       const fid = new Map((await tx.intensityActionFamily.findMany({ select: { id: true, name: true } })).map((f) => [f.name, f.id]));
       for (const [i, f] of (incoming.contacts.families ?? []).entries()) {
-        const data = { description: f.description, rule: f.rule, sortOrder: i };
+        const data = { description: f.description, rule: f.rule, sortOrder: i, ...(f.details && { details: f.details }) };
         fid.set(f.name, (await tx.intensityActionFamily.upsert({ where: { name: f.name }, create: { name: f.name, ...data }, update: data, select: { id: true } })).id);
       }
       for (const [i, a] of incoming.contacts.actions.entries()) {
@@ -283,6 +284,7 @@ export async function applySpheresImport(raw: unknown, fingerprint: string): Pro
       // inverse verbs and names once every action and port exists (S4b)
       const aid = new Map((await tx.intensityAction.findMany({ select: { id: true, name: true } })).map((x) => [x.name, x.id]));
       for (const a of incoming.contacts.actions) {
+        if (a.detailsOn || a.detailsOff) await tx.intensityAction.update({ where: { name: a.name }, data: { ...(a.detailsOn && { detailsOn: a.detailsOn }), ...(a.detailsOff && { detailsOff: a.detailsOff }) } });
         if (a.inverseOf === undefined && a.inverseAt === undefined && a.inverseDepth === undefined) continue;
         await tx.intensityAction.update({
           where: { name: a.name },

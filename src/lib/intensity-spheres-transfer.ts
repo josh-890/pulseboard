@@ -68,7 +68,9 @@ export type FileContacts = {
     depthPoints?: number[]; depthAnchor?: string | null;
   }[];
   /** Action families (S1) — absent in older files: left as they are */
-  families?: { name: string; description: string | null; rule: "SHOW" | "CONTACT" | "INSERT" | "MANIPULATE" | "FLUID" | "AUDIENCE" | "NONE" }[];
+  families?: { name: string; description: string | null; rule: "SHOW" | "CONTACT" | "INSERT" | "MANIPULATE" | "FLUID" | "AUDIENCE" | "NONE";
+    /** the "+" details (2026-12-15) — absent in older files: left as they are */
+    details?: string[] }[];
   /** Moods (S2c) with what they add per strand (by name), at steps by code — absent in older files: left as they are */
   moods?: { name: string; description: string | null; points: { strand: string; points: number | null; steps: string[] }[] }[];
   /** Sentence names (S4b) by names — absent in older files: left as they are */
@@ -85,6 +87,8 @@ export type FileContacts = {
     family?: string | null; manners?: string[]; means?: { site: string; sizes: string[] }[];
     /** S4b — told from the other side: stored as this verb at these ports, with this depth */
     inverseOf?: string | null; inverseAt?: string[]; inverseDepth?: string | null;
+    /** 2026-12-15 — absent in older files: left as they are */
+    detailsOn?: string[]; detailsOff?: string[];
     sites: { site: string; points: number; pointsGiver: number | null }[];
     extras: { name: string; hint?: string | null; sites: string[]; withWhat: string[]; steps?: { strand: string; codes: string[] }; options: { name: string; hint?: string | null; points: number; pointsGiver: number | null }[] }[];
   }[];
@@ -336,7 +340,8 @@ function readContacts(raw: unknown): FileContacts {
   const families = raw.families === undefined ? undefined : arr(raw, "families", "Contacts").map((x, i): NonNullable<FileContacts["families"]>[number] => {
     if (!isObj(x)) return fail(`Family ${i + 1}`, "not an entry");
     const w = `Family ${typeof x.name === "string" ? x.name : i + 1}`;
-    return { name: str(x, "name", w), description: optStr(x, "description"), rule: oneOf(x, "rule", ["SHOW", "CONTACT", "INSERT", "MANIPULATE", "FLUID", "AUDIENCE", "NONE"] as const, w) };
+    return { name: str(x, "name", w), description: optStr(x, "description"), rule: oneOf(x, "rule", ["SHOW", "CONTACT", "INSERT", "MANIPULATE", "FLUID", "AUDIENCE", "NONE"] as const, w),
+      ...(x.details !== undefined && { details: texts(x, "details", w) }) };
   });
   if (families) unique(families.map((f) => f.name), "Contacts", "the family");
   const actions = arr(raw, "actions", "Contacts").map((x, i): FileContacts["actions"][number] => {
@@ -377,6 +382,7 @@ function readContacts(raw: unknown): FileContacts {
     for (const n of inverseAt ?? []) if (!known.has(n)) fail(w, `the port “${n}” is not in the file`);
     return {
       ...(x.inverseOf !== undefined && { inverseOf: optStr(x, "inverseOf") }), ...(inverseAt && { inverseAt }), ...(x.inverseDepth !== undefined && { inverseDepth: optStr(x, "inverseDepth") }),
+      ...(x.detailsOn !== undefined && { detailsOn: texts(x, "detailsOn", w) }), ...(x.detailsOff !== undefined && { detailsOff: texts(x, "detailsOff", w) }),
       name: str(x, "name", w), description: optStr(x, "description"), fills: bool(x, "fills"), instruments: texts(x, "instruments", w),
       ...(family !== undefined && { family }), ...(x.manners !== undefined && { manners: texts(x, "manners", w) }), ...(means && { means }),
       sites: at, extras,
