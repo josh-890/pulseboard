@@ -1,0 +1,102 @@
+import "dotenv/config";
+import { test, expect, type Page } from "@playwright/test";
+import { Client } from "pg";
+
+// The scene description (S4a–S4d, 2026-12-15): the description editor in the lightbox — the search line at the top
+// (a name → its sentence, Ctrl+S saves the description, its acts derived), the suggestion on the next photo and
+// ⏎ (save + next), the TEMPLATES group; the Szene strip (photos → a new Szene, its inspector, a mark on the Szene).
+// Own fixtures on the DEV DB (the catalogue's names and templates must be there: the starting stock).
+
+const db = new Client({ connectionString: process.env.DATABASE_URL });
+const RUN = Date.now().toString(36);
+const SESSION = `e2e-session-de-${RUN}`;
+const A = { id: `e2e-person-dea-${RUN}`, icg: `E2E-DEA-${RUN}`.toUpperCase(), name: `Dora ${RUN}`, c: `${SESSION}-ca` };
+const PHOTOS = [1, 2].map((n) => ({ id: `${SESSION}-m${n}`, caption: `De photo ${n} ${RUN}` }));
+
+test.describe.configure({ mode: "serial", timeout: 120_000 });
+
+test.beforeAll(async () => {
+  await db.connect();
+  await db.query(`INSERT INTO "Person" (id, "icgId", "sexAtBirth") VALUES ($1, $2, 'female')`, [A.id, A.icg]);
+  await db.query(`INSERT INTO "PersonAlias" (id, "personId", name, "isCommon") VALUES ($1, $2, $3, true)`, [`${A.id}-a`, A.id, A.name]);
+  await db.query(`INSERT INTO "Session" (id, name, "updatedAt") VALUES ($1, $2, now())`, [SESSION, `De session ${RUN}`]);
+  await db.query(`INSERT INTO "SessionContribution" (id, "sessionId", "personId", "roleDefinitionId") VALUES ($1, $2, $3, 'crd_model')`, [A.c, SESSION, A.id]);
+  await db.query(`INSERT INTO "SessionMan" (id, "sessionId", position) VALUES ($1, $2, 1)`, [`${SESSION}-m1man`, SESSION]);
+  for (const [i, m] of PHOTOS.entries()) {
+    await db.query(
+      `INSERT INTO "MediaItem" (id, "sessionId", "mediaType", filename, "mimeType", size, "originalWidth", "originalHeight", caption, "fileRef", "createdAt", "updatedAt")
+       VALUES ($1, $2, 'PHOTO', $3, 'image/jpeg', 1, 400, 600, $4, 'e2e/none.jpg', now() - ($5 || ' minutes')::interval, now())`,
+      [m.id, SESSION, `${m.id}.jpg`, m.caption, String(10 - i)],
+    );
+  }
+});
+
+test.afterAll(async () => {
+  await db.query(`DELETE FROM "PhotoAct" WHERE "sessionId" = $1`, [SESSION]);
+  await db.query(`DELETE FROM "PhotoDescription" WHERE "sessionId" = $1`, [SESSION]);
+  await db.query(`DELETE FROM "SessionScene" WHERE "sessionId" = $1`, [SESSION]);
+  await db.query(`DELETE FROM media_item_tag WHERE "mediaItemId" = ANY($1)`, [PHOTOS.map((p) => p.id)]);
+  await db.query(`DELETE FROM "MediaItem" WHERE "sessionId" = $1`, [SESSION]);
+  await db.query(`DELETE FROM "SessionContribution" WHERE "sessionId" = $1`, [SESSION]);
+  await db.query(`DELETE FROM "SessionMan" WHERE "sessionId" = $1`, [SESSION]);
+  await db.query(`DELETE FROM "Session" WHERE id = $1`, [SESSION]);
+  await db.query(`DELETE FROM "PersonAlias" WHERE "personId" = $1`, [A.id]);
+  await db.query(`DELETE FROM "Person" WHERE id = $1`, [A.id]);
+  await db.end();
+});
+
+const described = async () =>
+  (await db.query<{ m: string; n: number }>(
+    `SELECT d."mediaItemId" m, (SELECT count(*)::int FROM "PhotoAct" pa WHERE pa."descriptionId" = d.id) n FROM "PhotoDescription" d WHERE d."sessionId" = $1 AND d."mediaItemId" IS NOT NULL ORDER BY d."mediaItemId"`,
+    [SESSION],
+  )).rows.map((r) => `${r.m === PHOTOS[0]!.id ? "p1" : "p2"}:${r.n}`);
+
+async function openEditor(page: Page) {
+  await page.goto(`/sessions/${SESSION}`);
+  await page.evaluate(() => localStorage.setItem("rating-description", "1"));
+  await page.reload();
+  await page.getByRole("button", { name: "Open image" }).first().click();
+  await page.keyboard.press("a");
+  const search = page.getByRole("combobox", { name: "Describe — a name or words" });
+  await expect(search).toBeFocused({ timeout: 20_000 });
+  return search;
+}
+
+test("describes a photo by a name, saves it, and the next photo opens with the suggestion", async ({ page }) => {
+  const search = await openEditor(page);
+  await search.pressSequentially("blo");
+  await expect(page.getByTestId("description-search").getByRole("option", { name: /Blowjob/ })).toBeVisible();
+  await search.press("Enter");
+  await expect(page.getByTestId("description-sentence").first()).toContainText("Blowjob");
+  await page.keyboard.press("Control+s");
+  await expect.poll(async () => (await described()).length, { timeout: 20_000 }).toBe(1);
+
+  // ⏎ in the empty search: the next photo — undescribed, it opens with photo 1's description as the suggestion
+  await search.press("Enter");
+  await expect(page.getByTestId("description-suggested")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId("description-sentence").first()).toContainText("Blowjob");
+  // ⏎ saves the suggestion as shown
+  await page.getByRole("combobox", { name: "Describe — a name or words" }).press("Enter");
+  await expect.poll(described, { timeout: 20_000 }).toEqual(["p1:1", "p2:1"]);
+});
+
+test("finds templates under TEMPLATES with the t filter", async ({ page }) => {
+  const search = await openEditor(page);
+  await search.pressSequentially("t sp");
+  await expect(page.getByTestId("description-search")).toContainText("Templates");
+});
+
+test("moves a photo into a new Szene and marks her on it", async ({ page }) => {
+  await page.goto(`/sessions/${SESSION}`);
+  const strip = page.getByTestId("scene-strip");
+  await expect(strip).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("button", { name: "Select" }).nth(1).click();
+  page.once("dialog", (d) => void d.accept("Pool"));
+  await strip.getByRole("button", { name: /new Szene/ }).click();
+  await expect(page.getByTestId("scene-chip-2")).toContainText("Pool", { timeout: 20_000 });
+  await page.getByTestId("scene-chip-2").click();
+  const inspector = page.getByTestId("scene-inspector");
+  await expect(inspector).toBeVisible();
+  await inspector.getByRole("button", { name: "orgasm", exact: true }).click();
+  await expect.poll(async () => (await db.query(`SELECT count(*)::int n FROM "SceneMark" m JOIN "SessionScene" s ON s.id = m."sceneId" WHERE s."sessionId" = $1`, [SESSION])).rows[0].n, { timeout: 20_000 }).toBe(1);
+});
