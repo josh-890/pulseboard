@@ -212,7 +212,7 @@ export async function getEditorData(mediaItemId: string): Promise<EditorData> {
 }
 
 /** Writes a draft as the photo's description (persons and sentences replaced); returns its id */
-async function writeDraftInTx(tx: Tx, sessionId: string, mediaItemId: string, d: DescriptionDraft): Promise<string> {
+export async function writeDraftInTx(tx: Tx, sessionId: string, mediaItemId: string, d: DescriptionDraft): Promise<string> {
   const data = {
     focusContributionId: d.focus?.w ?? null, focusSiteId: d.focus?.siteId ?? null, exposure: d.exposure, details: d.details,
     exposureChecked: d.exposureChecked, publicId: d.publicId, sitsOff: d.sitsOff,

@@ -4767,3 +4767,25 @@ model IntensityPose {
   sortOrder   Int      @default(0)
   createdAt   DateTime @default(now())
 }
+
+// A description template (scene-description, 2026-12-15 — the presets' successor): a description with placeholders
+// W1, W2 … / M1 … in `draft` (the editor's DescriptionDraft, refs { w: "W1" } / { m: 1 }). A reference for the
+// calibration too: its value is derived live by the real engine; `targets` hold the expected values.
+model DescriptionTemplate {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  aliases     String[] @default([])
+  description String?
+  /// The strand it is listed under in References (the preset's)
+  strandId    String?
+  draft       Json     @default("{}")
+  /// [{ person: "W1", strand: "Openings", value: 6.5 }] — the expected values (null = none)
+  targets     Json     @default("[]")
+  /// A sentence name it is the same as (one sentence, nothing more): in the search only as the name
+  sameAsNameId String?
+  /// The preset it was moved from (the acts' templateId follow it)
+  presetId    String?  @unique
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+}
+
