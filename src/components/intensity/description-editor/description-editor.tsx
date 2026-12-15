@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { Loader2, RotateCcw } from "lucide-react";
+import { Check, Loader2, RotateCcw } from "lucide-react";
+import { DETAILS_HINTS, DETAILS_SIZES, EXPOSURE_GRADES } from "@/lib/intensity-presentation";
 import type { DerivedView, DescriptionDraft, EditorData } from "@/lib/services/description-editor-service";
 import { getDescriptionEditorAction, previewDescriptionAction, saveDescriptionAction } from "@/lib/actions/description-editor-actions";
 import { intensityColor } from "@/lib/intensity";
@@ -19,8 +20,21 @@ export type DescriptionEditorProps = {
   onSaved?: () => void;
 };
 
-const DETAILS = ["XXS", "XS", "S", "M", "L", "XL", "XXL"];
-const EXPOSURE = ["Clear", "Partly", "Mostly", "Fully"];
+/** A choice of the Photo zone (the user, 2026-12-15): set = filled + ✓, the default it counts as = dashed, the rest neutral */
+const CHOICE = {
+  set: "border-sky-400/70 bg-sky-400/25 font-semibold text-white",
+  default: "border-dashed border-sky-400/60 bg-sky-400/[0.08] text-white/85",
+  off: "border-white/15 text-white/70 hover:bg-white/10 hover:text-white",
+} as const;
+function ChoiceLabel({ state, children, note }: { state: keyof typeof CHOICE; children: ReactNode; note?: string }) {
+  return (
+    <span className="inline-flex items-center gap-1">
+      {state === "set" && <Check size={11} aria-hidden="true" />}
+      {children}
+      {state === "default" && <span className="text-[10px] font-normal text-white/50">· {note ?? "default"}</span>}
+    </span>
+  );
+}
 const fmt = (v: number) => { const r = Math.round(v * 10) / 10; return Number.isInteger(r) ? String(r) : r.toFixed(1); };
 const ROLE: Record<string, string> = { SELF: "herself", RECEIVES: "receives", GIVES: "gives", BOTH: "both" };
 
@@ -177,34 +191,67 @@ export function DescriptionEditor({ mediaItemId, onSaved }: DescriptionEditorPro
         </Zone>
 
         <Zone title="Photo" hint="focus · exposure · details · public">
-          <div className="flex flex-wrap items-center gap-1">
-            <span className="w-14 text-[11px] text-white/45">focus</span>
-            <DescriptionPill label="Focus" options={focusOptions} value={draft.focus ? JSON.stringify(draft.focus) : null} clearable
-              onChange={(id) => setDraft({ ...draft, focus: id ? (JSON.parse(id) as DescriptionDraft["focus"]) : null })} tone={draft.focus ? "port" : "muted"}>
-              {draft.focus ? `${labelOfW(draft.focus.w)} · ${data.ports.find((p) => p.id === draft.focus!.siteId)?.name}` : "the whole picture"}
-            </DescriptionPill>
-          </div>
-          <div className="flex flex-wrap items-center gap-1">
-            <span className="w-14 text-[11px] text-white/45">exposure</span>
-            {EXPOSURE.map((x, i) => (
-              <button key={x} type="button" aria-pressed={draft.exposure === i} onClick={() => setDraft({ ...draft, exposure: draft.exposure === i ? null : i })}
-                className={cn("rounded-md border px-1.5 py-0.5 text-[11px]", draft.exposure === i ? "border-sky-400/70 bg-sky-400/20" : "border-white/15 text-white/70 hover:text-white")}>{x}</button>
-            ))}
-          </div>
-          <div className="flex flex-wrap items-center gap-1">
-            <span className="w-14 text-[11px] text-white/45">details</span>
-            {DETAILS.map((x, i) => (
-              <button key={x} type="button" aria-pressed={draft.details === i} onClick={() => setDraft({ ...draft, details: draft.details === i ? null : i })}
-                className={cn("rounded-md border px-1.5 py-0.5 text-[11px]", draft.details === i ? "border-sky-400/70 bg-sky-400/20" : "border-white/15 text-white/70 hover:text-white")}>{x}</button>
-            ))}
-          </div>
-          <div className="flex flex-wrap items-center gap-1">
-            <span className="w-14 text-[11px] text-white/45">public</span>
-            <DescriptionPill label="Public" options={data.publicGrades.map((g) => ({ id: g.id, label: `${g.name} (${g.points})` }))} value={draft.publicId} clearable
-              onChange={(publicId) => setDraft({ ...draft, publicId })} tone={draft.publicId ? "detail" : "muted"}>
-              {draft.publicId ? data.publicGrades.find((g) => g.id === draft.publicId)?.name : data.inherited.publicName ? `${data.inherited.publicName} (Szene)` : "not said"}
-            </DescriptionPill>
-          </div>
+          {(() => {
+            // what an unset pair counts as: the default of the strands this photo derives (Clear × M unless a strand says otherwise)
+            const derived = new Set((view?.acts ?? []).map((a) => a.strand));
+            const pairs = data.presentationDefaults.filter((d) => !derived.size || derived.has(d.strand));
+            const most = (k: "exposure" | "details", fallback: number) => {
+              const n = new Map<number, number>();
+              for (const d of pairs) n.set(d[k], (n.get(d[k]) ?? 0) + 1);
+              return [...n].sort((a, b) => b[1] - a[1])[0]?.[0] ?? fallback;
+            };
+            const defExposure = most("exposure", 1), defDetails = most("details", 3);
+            const odd = (k: "exposure" | "details", def: number, names: readonly string[]) =>
+              pairs.filter((d) => d[k] !== def).map((d) => `${d.strand}: ${names[d[k]]}`).join(", ");
+            const row = (label: string, names: readonly string[], value: number | null, def: number, set: (v: number | null) => void, hints?: readonly string[], k?: "exposure" | "details") => {
+              const others = k ? odd(k, def, names) : "";
+              return (
+                <div className="flex flex-wrap items-center gap-1">
+                  <span className="w-14 text-[11px] text-white/45">{label}</span>
+                  {names.map((x, i) => {
+                    const state = value === i ? "set" : value == null && i === def ? "default" : "off";
+                    return (
+                      <button key={x} type="button" aria-pressed={value === i} onClick={() => set(value === i ? null : i)}
+                        title={[hints?.[i], state === "default" ? `Not set — counts as ${x}${others ? ` (other strands: ${others})` : ""}` : state === "set" ? "Set — click to go back to the default" : ""].filter(Boolean).join(" · ") || undefined}
+                        className={cn("rounded-md border px-1.5 py-0.5 text-[11px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60", CHOICE[state])}>
+                        <ChoiceLabel state={state}>{x}</ChoiceLabel>
+                      </button>
+                    );
+                  })}
+                </div>
+              );
+            };
+            const focusSet = !!draft.focus, publicSet = !!draft.publicId;
+            return (
+              <>
+                <div className="flex flex-wrap items-center gap-1">
+                  <span className="w-14 text-[11px] text-white/45">focus</span>
+                  <DescriptionPill label="Focus" options={focusOptions} value={draft.focus ? JSON.stringify(draft.focus) : null} clearable
+                    onChange={(id) => setDraft({ ...draft, focus: id ? (JSON.parse(id) as DescriptionDraft["focus"]) : null })}
+                    title={focusSet ? "Set" : "Not set — the whole picture"} className={focusSet ? CHOICE.set : CHOICE.default}>
+                    <ChoiceLabel state={focusSet ? "set" : "default"}>
+                      {draft.focus ? `${labelOfW(draft.focus.w)} · ${data.ports.find((p) => p.id === draft.focus!.siteId)?.name}` : "the whole picture"}
+                    </ChoiceLabel>
+                  </DescriptionPill>
+                </div>
+                {row("exposure", EXPOSURE_GRADES, draft.exposure, defExposure, (exposure) => setDraft({ ...draft, exposure }), undefined, "exposure")}
+                {row("details", DETAILS_SIZES, draft.details, defDetails, (details) => setDraft({ ...draft, details }), DETAILS_HINTS, "details")}
+                <div className="flex flex-wrap items-center gap-1">
+                  <span className="w-14 text-[11px] text-white/45">public</span>
+                  <DescriptionPill label="Public" options={data.publicGrades.map((g) => ({ id: g.id, label: `${g.name} (${g.points})` }))} value={draft.publicId} clearable
+                    onChange={(publicId) => setDraft({ ...draft, publicId })}
+                    title={publicSet ? "Set on this photo" : data.inherited.publicName ? `Not set — the ${data.inherited.publicFrom}'s` : "Not said anywhere"}
+                    className={publicSet ? CHOICE.set : data.inherited.publicName ? CHOICE.default : undefined} tone={publicSet || data.inherited.publicName ? "detail" : "muted"}>
+                    {publicSet
+                      ? <ChoiceLabel state="set">{data.publicGrades.find((g) => g.id === draft.publicId)?.name}</ChoiceLabel>
+                      : data.inherited.publicName
+                        ? <ChoiceLabel state="default" note={data.inherited.publicFrom ?? "default"}>{data.inherited.publicName}</ChoiceLabel>
+                        : "not said"}
+                  </DescriptionPill>
+                </div>
+              </>
+            );
+          })()}
         </Zone>
       </div>
 

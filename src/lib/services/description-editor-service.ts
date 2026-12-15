@@ -88,7 +88,9 @@ export type EditorData = {
   /** its own description, if any */
   draft: DescriptionDraft | null;
   /** what the Szene / session lay down: its number, the public frame, her moods, what sits */
-  inherited: { sceneNumber: number; publicName: string | null; moods: Record<string, string>; sits: { id: string; text: string }[] };
+  inherited: { sceneNumber: number; publicName: string | null; publicFrom: "Szene" | "Session" | null; moods: Record<string, string>; sits: { id: string; text: string }[] };
+  /** What an unset Exposure / Details counts as, per strand with a matrix (its default pair) */
+  presentationDefaults: { strand: string; exposure: number; details: number }[];
 };
 
 /** What a draft derives: per act its women with their values and the parts of each */
@@ -116,7 +118,7 @@ export async function getEditorData(mediaItemId: string): Promise<EditorData> {
       include: { family: { select: { name: true, rule: true } }, extraGroups: { orderBy: { sortOrder: "asc" }, include: { options: { orderBy: { sortOrder: "asc" }, select: { id: true, name: true, points: true } } } } },
     }),
     prisma.intensityObject.findMany({ orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true, kind: true } }),
-    prisma.intensityStrand.findMany({ orderBy: { sortOrder: "asc" }, select: { name: true, sphere: true, steps: { orderBy: { sortOrder: "asc" }, select: { id: true, code: true, name: true } } } }),
+    prisma.intensityStrand.findMany({ orderBy: { sortOrder: "asc" }, select: { name: true, sphere: true, matrix: true, defaultExposure: true, defaultDetails: true, steps: { orderBy: { sortOrder: "asc" }, select: { id: true, code: true, name: true } } } }),
     prisma.intensityMood.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, name: true } }),
     prisma.intensityExtraGroup.findUnique({ where: { name: "Public" }, select: { extras: { orderBy: { sortOrder: "asc" }, select: { id: true, name: true, points: true } } } }),
     prisma.photoDescription.findUnique({ where: { mediaItemId }, include: { persons: true, sentences: { orderBy: { sortOrder: "asc" } } } }),
@@ -175,6 +177,7 @@ export async function getEditorData(mediaItemId: string): Promise<EditorData> {
     objects,
     grades: GRADE_STRANDS.flatMap(([name, rule]) => { const s = strands.find((x) => x.name === name); return s ? [{ strand: name, rule, steps: s.steps }] : []; }),
     moods,
+    presentationDefaults: strands.filter((s) => s.matrix != null).map((s) => ({ strand: s.name, exposure: s.defaultExposure, details: s.defaultDetails })),
     abuseSteps: strands.filter((s) => s.sphere === "ABUSE").flatMap((s) => s.steps.map((t) => ({ ...t, strand: s.name }))),
     publicGrades: publicGroup?.extras ?? [],
     draft: description
@@ -192,6 +195,7 @@ export async function getEditorData(mediaItemId: string): Promise<EditorData> {
     inherited: {
       sceneNumber: (scene && "number" in scene ? scene.number : 1) as number,
       publicName: scene?.public?.name ?? session.scenePublic?.name ?? null,
+      publicFrom: scene?.public ? "Szene" : session.scenePublic ? "Session" : null,
       moods: Object.fromEntries((scene?.moods ?? []).map((m) => [m.contributionId, m.mood.name])),
       sits: (scene?.description?.sentences ?? []).map((s) => ({ id: s.id, text: `${s.action.name} · ${s.toSite.name}` })),
     },
