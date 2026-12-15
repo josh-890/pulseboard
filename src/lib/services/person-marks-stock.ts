@@ -3,8 +3,8 @@ import type { Prisma } from "@/generated/prisma/client";
 // The starting stock of person marks, the port Body and the way "clothed" (scene-description, 2026-12-15) — shared by
 // the stock script and the templates report (which runs it in its rolled-back sandbox). Idempotent; notes what it adds.
 
-/** The points of "ass to mouth" at her mouth (receives): so the template "Ass to mouth" reaches today's 8.0 */
-export const ATM_RECEIVES = 1.6;
+/** The points of "ass to mouth" at her mouth (receives): so the template "Ass to mouth" reaches today's 8.0 on xpulse (7.7 without the 0.3 more) */
+export const ATM_RECEIVES = 1.9;
 /** The old Climax · Orgasm option */
 export const ORGASM = 0.5;
 
