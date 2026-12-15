@@ -59,6 +59,7 @@ import {
   createMood, deleteMood, moveMood, removeMoodPoints, setMoodPoints, updateMood,
   createPlayedRole, deletePlayedRole, movePlayedRole, updatePlayedRole, type PlayedRolePatch,
   createSentenceName, deleteSentenceName, moveSentenceName, updateSentenceName, type NamePatch,
+  createPose, deletePose, movePose, updatePose, type PosePatch,
   type ActionPatch, type ExtraGroupPatch, type ExtraOptionPatch, type FamilyPatch, type MoodPatch, type SitePatch,
 } from "@/lib/services/intensity-contacts-editor-service";
 import type { ConnectionBonus } from "@/lib/contact-value";
@@ -342,6 +343,19 @@ export async function deleteSentenceNameAction(id: string) {
 }
 export async function moveSentenceNameAction(id: string, dir: -1 | 1) {
   return run(() => moveSentenceName(id, dir));
+}
+// ── Pose names (2026-12-15) ──────────────────────────────────────────────────────
+export async function createPoseAction(name: string) {
+  return run(async () => ({ id: (await createPose(name)).id }));
+}
+export async function updatePoseAction(id: string, patch: PosePatch) {
+  return run(() => updatePose(id, patch));
+}
+export async function deletePoseAction(id: string) {
+  return run(() => deletePose(id));
+}
+export async function movePoseAction(id: string, dir: -1 | 1) {
+  return run(() => movePose(id, dir));
 }
 // ── Played role pairs (scene-description S2a, 2026-12-14) ─────────────────────
 export async function createPlayedRoleAction(sideA: string, sideB: string) {

@@ -2,13 +2,13 @@
 
 import { useState } from "react";
 import { ArrowDown, ArrowUp, ChevronRight, Plus, Trash2 } from "lucide-react";
-import type { ContactCatalogData, ContactSentenceName } from "@/lib/services/intensity-spheres-catalog-service";
+import type { ContactCatalogData, ContactSentenceName, SpheresStrand } from "@/lib/services/intensity-spheres-catalog-service";
 import { createSentenceNameAction, deleteSentenceNameAction, moveSentenceNameAction, updateSentenceNameAction } from "@/lib/actions/intensity-spheres-editor-actions";
 import { cn } from "@/lib/utils";
 import { SpheresTextInput } from "./spheres-text-input";
 import { useSpheresEdit } from "./use-spheres-edit";
 
-export type SpheresContactNamesTabProps = { contacts: ContactCatalogData };
+export type SpheresContactNamesTabProps = { contacts: ContactCatalogData; strands: SpheresStrand[] };
 
 const ICON_BTN =
   "inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-muted/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-30";
@@ -17,11 +17,13 @@ const toggle = (on: boolean) =>
   cn("rounded-md border px-1.5 py-0.5 text-[11px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
     on ? "border-primary/60 bg-primary/20 font-semibold text-foreground" : "border-muted-foreground/30 text-muted-foreground hover:bg-muted/50 hover:text-foreground");
 const LEADS = { SOURCE: "the means end", TARGET: "the receiving end", BOTH: "both" } as const;
+/** The strand whose steps grade a verb of this rule (as the description editor) */
+const GRADE_STRAND: Record<string, string> = { SHOW: "Showing herself", INSERT: "Openings", MANIPULATE: "On the body" };
 
 // The sentence names (scene-description S4b, 2026-12-15): a name is a pattern of optional conditions on a canonical
 // sentence — empty means any. The most specific match names a row in the description editor (most conditions set),
 // ties by this list's order; the editor's search finds names and their aliases.
-export function SpheresContactNamesTab({ contacts }: SpheresContactNamesTabProps) {
+export function SpheresContactNamesTab({ contacts, strands }: SpheresContactNamesTabProps) {
   const { save, run } = useSpheresEdit();
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState("");
@@ -29,6 +31,11 @@ export function SpheresContactNamesTab({ contacts }: SpheresContactNamesTabProps
   const siteName = (id: string) => contacts.sites.find((s) => s.id === id)?.name ?? "?";
   const verbName = (id: string) => contacts.actions.find((a) => a.id === id)?.name ?? "?";
   const grades = [...new Set(contacts.sites.flatMap((s) => s.depthReach))];
+  const gradeSteps = (actionId: string) => {
+    const rule = contacts.families.find((f) => f.id === contacts.actions.find((a) => a.id === actionId)?.familyId)?.rule;
+    return (rule && strands.find((s) => s.name === GRADE_STRAND[rule])?.steps) || [];
+  };
+  const stepCode = (id: string) => strands.flatMap((s) => s.steps).find((x) => x.id === id)?.code ?? "?";
   const upd = (n: ContactSentenceName, patch: Parameters<typeof updateSentenceNameAction>[1], undo: Parameters<typeof updateSentenceNameAction>[1]) =>
     run(() => updateSentenceNameAction(n.id, patch), () => updateSentenceNameAction(n.id, undo));
   const summary = (n: ContactSentenceName) =>
@@ -41,6 +48,7 @@ export function SpheresContactNamesTab({ contacts }: SpheresContactNamesTabProps
       n.leads ? `● ${LEADS[n.leads]}` : "",
       n.otherPerson == null ? "" : n.otherPerson ? "another person" : "herself",
       n.depth ? n.depth : "",
+      n.gradeStepIds.length ? n.gradeStepIds.map(stepCode).join("/") : "",
     ].filter(Boolean).join(" · ");
 
   return (
@@ -79,7 +87,7 @@ export function SpheresContactNamesTab({ contacts }: SpheresContactNamesTabProps
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="w-16 text-muted-foreground">verb</span>
-                    <select className={SELECT} value={n.actionId} aria-label={`Verb of ${n.name}`} onChange={(e) => upd(n, { actionId: e.target.value, fromSiteIds: [], toSiteIds: [] }, { actionId: n.actionId, fromSiteIds: n.fromSiteIds, toSiteIds: n.toSiteIds })}>
+                    <select className={SELECT} value={n.actionId} aria-label={`Verb of ${n.name}`} onChange={(e) => upd(n, { actionId: e.target.value, fromSiteIds: [], toSiteIds: [], gradeStepIds: [] }, { actionId: n.actionId, fromSiteIds: n.fromSiteIds, toSiteIds: n.toSiteIds, gradeStepIds: n.gradeStepIds })}>
                       {contacts.actions.filter((a) => !a.inverseOfId).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
                     </select>
                     <span className="text-muted-foreground">object</span>
@@ -113,6 +121,16 @@ export function SpheresContactNamesTab({ contacts }: SpheresContactNamesTabProps
                     <button type="button" className={toggle(!n.toSiteIds.length)} onClick={() => n.toSiteIds.length && upd(n, { toSiteIds: [] }, { toSiteIds: n.toSiteIds })}>any</button>
                     {targets.map((s) => <button key={s.id} type="button" className={toggle(n.toSiteIds.includes(s.id))} onClick={() => upd(n, { toSiteIds: flip(n.toSiteIds, s.id) }, { toSiteIds: n.toSiteIds })}>{s.name}</button>)}
                   </div>
+                  {gradeSteps(n.actionId).length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1">
+                      <span className="w-16 text-muted-foreground">grade</span>
+                      <button type="button" className={toggle(!n.gradeStepIds.length)} onClick={() => n.gradeStepIds.length && upd(n, { gradeStepIds: [] }, { gradeStepIds: n.gradeStepIds })}>any</button>
+                      {gradeSteps(n.actionId).map((st) => (
+                        <button key={st.id} type="button" title={st.name} className={toggle(n.gradeStepIds.includes(st.id))}
+                          onClick={() => upd(n, { gradeStepIds: flip(n.gradeStepIds, st.id) }, { gradeStepIds: n.gradeStepIds })}>{st.code}</button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
             </li>

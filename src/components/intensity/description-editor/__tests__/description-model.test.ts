@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { EditorData } from "@/lib/services/description-editor-service";
-import { actionsFor, canonical, meansPortsOf, nameOf, parseSentence, portsOf, targetsFor, withPerson, emptyDraft } from "../description-model";
+import { actionsFor, canonical, meansPortsOf, nameOf, parseSentence, portsOf, poseOf, targetsFor, viewOf, withPerson, emptyDraft } from "../description-model";
 
 // The description editor's rules (S4a, 2026-12-14): each step of the chain offers only what the previous allows; the
 // search completes a whole sentence from words.
@@ -21,9 +21,21 @@ const data = {
     { id: "deepthroat", name: "deepthroat", rule: null, family: null, manners: [], extras: [], inverseOfId: "insert", inverseAtSiteIds: ["Penis"], inverseDepth: "maxed out" },
   ],
   names: [
-    { id: "n1", name: "Blowjob", aliases: [], actionId: "insert", fromSiteIds: ["Penis"], sizes: [], object: "none", toSiteIds: ["Mouth"], leads: "TARGET", otherPerson: null, depth: null },
-    { id: "n0", name: "Deepthroat", aliases: [], actionId: "insert", fromSiteIds: ["Penis"], sizes: [], object: "none", toSiteIds: ["Mouth"], leads: "TARGET", otherPerson: null, depth: "maxed out" },
-    { id: "n2", name: "Fingering", aliases: [], actionId: "insert", fromSiteIds: ["Hand"], sizes: ["1 finger", "2 fingers"], object: "none", toSiteIds: ["Anus"], leads: null, otherPerson: null, depth: null },
+    { id: "n1", name: "Blowjob", aliases: [], actionId: "insert", fromSiteIds: ["Penis"], sizes: [], object: "none", toSiteIds: ["Mouth"], leads: "TARGET", otherPerson: null, depth: null, gradeStepIds: [] },
+    { id: "n0", name: "Deepthroat", aliases: [], actionId: "insert", fromSiteIds: ["Penis"], sizes: [], object: "none", toSiteIds: ["Mouth"], leads: "TARGET", otherPerson: null, depth: "maxed out", gradeStepIds: [] },
+    { id: "n2", name: "Fingering", aliases: [], actionId: "insert", fromSiteIds: ["Hand"], sizes: ["1 finger", "2 fingers"], object: "none", toSiteIds: ["Anus"], leads: null, otherPerson: null, depth: null, gradeStepIds: [] },
+    { id: "n3", name: "Showing anus", aliases: [], actionId: "show", fromSiteIds: [], sizes: [], object: null, toSiteIds: ["Anus"], leads: null, otherPerson: false, depth: null, gradeStepIds: ["D4"] },
+    { id: "n4", name: "Presenting anus", aliases: [], actionId: "show", fromSiteIds: [], sizes: [], object: null, toSiteIds: ["Anus"], leads: null, otherPerson: false, depth: null, gradeStepIds: ["D5"] },
+  ],
+  poses: [
+    { id: "p1", name: "Kneeling", aliases: [], tags: [{ id: "kneeling", group: "Posture" }] },
+    { id: "p2", name: "Kneeling bent over", aliases: [], tags: [{ id: "kneeling", group: "Posture" }, { id: "bent-over", group: "Posture detail" }] },
+    { id: "p3", name: "Frog squat", aliases: [], tags: [{ id: "squatting", group: "Posture" }, { id: "frog-legs", group: "Leg position" }, { id: "spread-legs", group: "Leg position" }] },
+  ],
+  photoTags: [
+    { id: "kneeling", name: "kneeling", group: "Posture", women: null },
+    { id: "bent-over", name: "bent-over", group: "Posture detail", women: ["anna"] },
+    { id: "from-behind", name: "from-behind", group: "Facing", women: null },
   ],
   objects: [], grades: [], moods: [], abuseSteps: [], publicGrades: [], draft: null,
   inherited: { sceneNumber: 1, publicName: null, moods: {}, sits: [] },
@@ -63,5 +75,20 @@ describe("the description editor's rules", () => {
     expect(nameOf(data, { ...bj, depth: "maxed out" } as never)?.name).toBe("Deepthroat");
     expect(nameOf(data, { ...bj, leads: "SOURCE" } as never)).toBeNull();
     expect(nameOf(data, { ...bj, fromSiteId: "Hand", size: "fist", toSiteId: "Anus", leads: null } as never)).toBeNull();
+  });
+  it("names a showing by its grade, herself only", () => {
+    const show = { from: { w: "anna" }, fromSiteId: null, objectId: null, size: null, fluid: null, to: { w: "anna" }, toSiteId: "Anus", actionId: "show", leads: null, depth: null, manners: [], result: null, gradeStepId: "D5", extraOptionIds: [] };
+    expect(nameOf(data, show as never)?.name).toBe("Presenting anus");
+    expect(nameOf(data, { ...show, gradeStepId: "D4" } as never)?.name).toBe("Showing anus");
+    expect(nameOf(data, { ...show, gradeStepId: null } as never)).toBeNull();
+    expect(nameOf(data, { ...show, from: { m: 1 } } as never)).toBeNull();
+  });
+  it("reads her pose from the photo's tags: one of within a group, all groups, the most groups win", () => {
+    expect(poseOf(data, "anna")?.name).toBe("Kneeling bent over");
+    expect(poseOf(data, "other")?.name).toBe("Kneeling"); // bent-over is marked on Anna only
+    expect(viewOf(data, "anna")).toEqual(["from-behind"]);
+    const squat = { ...data, photoTags: [{ id: "squatting", name: "squatting", group: "Posture", women: null }, { id: "spread-legs", name: "spread-legs", group: "Leg position", women: null }] } as EditorData;
+    expect(poseOf(squat, "anna")?.name).toBe("Frog squat");
+    expect(poseOf({ ...squat, photoTags: squat.photoTags.slice(0, 1) } as EditorData, "anna")).toBeNull();
   });
 });

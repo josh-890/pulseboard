@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { DescriptionAddMenu, type DescriptionAddItem } from "./description-add-menu";
 import { DescriptionPill } from "./description-pill";
 import {
-  FLUID_RESULTS, depthChip, depthLabel, actionsFor, extrasFor, gradesFor, meansPortsOf, personLabel, personSub, personTone, portName, portsOf, sentenceTitle, targetsFor,
+  FLUID_RESULTS, depthChip, depthLabel, actionsFor, extrasFor, gradesFor, meansPortsOf, personLabel, personSub, personTone, portName, portsOf, poseOf, sentenceTitle, targetsFor,
 } from "./description-model";
 
 export type DescriptionSentenceRowProps = {
@@ -102,7 +102,15 @@ export function DescriptionSentenceRow({ data, sentence: s, onChange, onRemove }
   return (
     <li className="space-y-1.5 rounded-lg border border-white/10 bg-white/[0.05] p-2" data-testid="description-sentence">
       <div className="flex items-center gap-2">
-        <span className="truncate text-[12px] font-semibold text-white/90">{sentenceTitle(data, s)}</span>
+        <span className="truncate text-[12px] font-semibold text-white/90">
+          {sentenceTitle(data, s)}
+          {(() => {
+            // a woman showing herself: her pose joins the title ("Presenting anus · Doggy")
+            const w = s.from && "w" in s.from && s.to && "w" in s.to && s.from.w === s.to.w ? s.to.w : null;
+            const pose = w && data.actions.find((a) => a.id === s.actionId)?.rule === "SHOW" ? poseOf(data, w) : null;
+            return pose ? <span className="font-normal text-white/60"> · {pose.name}</span> : null;
+          })()}
+        </span>
         <button type="button" onClick={onRemove} aria-label={`Remove ${sentenceTitle(data, s)}`}
           className="ml-auto rounded p-0.5 text-white/40 transition-colors duration-150 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60">
           <X size={13} aria-hidden="true" />

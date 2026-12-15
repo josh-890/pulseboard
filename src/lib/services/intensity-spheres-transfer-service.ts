@@ -94,6 +94,14 @@ export async function exportSpheres(): Promise<SpheresFile> {
           name: n.name, aliases: n.aliases, action: cat.contacts.actions.find((x) => x.id === n.actionId)?.name ?? "?",
           with: n.fromSiteIds.flatMap((id) => { const x = siteName.get(id); return x ? [x] : []; }), sizes: n.sizes, object: n.object,
           at: n.toSiteIds.flatMap((id) => { const x = siteName.get(id); return x ? [x] : []; }), leads: n.leads, otherPerson: n.otherPerson, depth: n.depth, description: n.description,
+          ...(() => {
+            const st = cat.strands.find((x) => x.steps.some((y) => n.gradeStepIds.includes(y.id)));
+            return st ? { grades: { strand: st.name, codes: st.steps.filter((y) => n.gradeStepIds.includes(y.id)).map((y) => y.code) } } : {};
+          })(),
+        })),
+        poses: cat.contacts.poses.map((p) => ({
+          name: p.name, aliases: p.aliases, description: p.description,
+          tags: p.tagIds.flatMap((id) => { const t = cat.contacts.poseTags.find((x) => x.id === id); return t ? [`${t.groupName} · ${t.name}`] : []; }),
         })),
         playedRoles: cat.contacts.playedRoles.map((r) => ({ sideA: r.sideA, sideB: r.sideB, leads: r.leads, description: r.description })),
         moods: cat.contacts.moods.map((m) => ({
@@ -401,6 +409,17 @@ export async function applySpheresImport(raw: unknown, fingerprint: string): Pro
         for (const e of a.extras) {
           if (e.steps === undefined) continue;
           await tx.intensityActionExtraGroup.update({ where: { actionId_name: { actionId: action.id, name: e.name } }, data: { stepIds: stepIdsOf(e.steps.strand, e.steps.codes) } });
+        }
+      }
+      for (const n of incoming.contacts.sentenceNames ?? []) {
+        if (n.grades) await tx.intensitySentenceName.updateMany({ where: { name: n.name }, data: { gradeStepIds: stepIdsOf(n.grades.strand, n.grades.codes) } });
+      }
+      if (incoming.contacts.poses) {
+        const tagRows = await tx.tagDefinition.findMany({ select: { id: true, name: true, group: { select: { name: true } } } });
+        const tagId = new Map(tagRows.map((t) => [`${t.group.name} · ${t.name}`, t.id]));
+        for (const [i, p] of incoming.contacts.poses.entries()) {
+          const data = { aliases: p.aliases, description: p.description, sortOrder: i, tagIds: p.tags.flatMap((t) => { const x = tagId.get(t); return x ? [x] : []; }) };
+          await tx.intensityPose.upsert({ where: { name: p.name }, create: { name: p.name, ...data }, update: data });
         }
       }
       for (const [i, m] of (incoming.contacts.moods ?? []).entries()) {

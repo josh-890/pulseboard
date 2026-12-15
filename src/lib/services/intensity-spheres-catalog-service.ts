@@ -124,8 +124,12 @@ export type ContactSite = {
 /** A sentence name (S4b, 2026-12-15) */
 export type ContactSentenceName = {
   id: string; name: string; aliases: string[]; actionId: string; fromSiteIds: string[]; sizes: string[]; object: string | null; toSiteIds: string[];
-  leads: "SOURCE" | "TARGET" | "BOTH" | null; otherPerson: boolean | null; depth: string | null; description: string | null;
+  leads: "SOURCE" | "TARGET" | "BOTH" | null; otherPerson: boolean | null; depth: string | null; gradeStepIds: string[]; description: string | null;
 };
+/** A pose name (2026-12-15): the tags it asks for (one of within a tag group, all groups) */
+export type ContactPose = { id: string; name: string; aliases: string[]; tagIds: string[]; description: string | null };
+/** A tag a pose can ask for — the posture groups */
+export type ContactPoseTag = { id: string; name: string; groupId: string; groupName: string };
 /** A played role pair (S2a, 2026-12-14): two named sides, one may lead; value 0 */
 export type ContactPlayedRole = { id: string; sideA: string; sideB: string; leads: "A" | "B" | null; description: string | null; used: number };
 /** A mood (S2c, 2026-12-14): a frame per woman, with what it adds per strand */
@@ -148,6 +152,9 @@ export type ContactCatalogData = {
   moods: ContactMood[];
   playedRoles: ContactPlayedRole[];
   sentenceNames: ContactSentenceName[];
+  poses: ContactPose[];
+  /** The tags of the posture groups (Posture, Posture detail, Orientation, Leg position, Facing) */
+  poseTags: ContactPoseTag[];
   /** Descriptions a catalogue change derives differently (S2b) */
   staleDescriptions: number;
   bonus: ConnectionBonus;
@@ -171,9 +178,12 @@ function asMatrix(raw: unknown): number[][] | null {
   return raw.every((r) => Array.isArray(r) && r.length === 7 && r.every((v) => typeof v === "number")) ? (raw as number[][]) : null;
 }
 
+/** The tag groups a pose reads (2026-12-15) */
+export const POSE_TAG_GROUPS = ["Posture", "Posture detail", "Orientation", "Leg position", "Facing"] as const;
+
 /** db: a transaction to read a catalogue changed inside it (dry runs, the simulation) */
 export async function getSpheresCatalog(db: Prisma.TransactionClient | typeof prisma = prisma): Promise<SpheresCatalog> {
-  const [strands, fillings, presets, boundaries, objects, objectGroups, scaleRow, pictures, sites, actions, siteActions, bonusRow, means, families, moods, playedRoles, staleDescriptions, sentenceNames] = await Promise.all([
+  const [strands, fillings, presets, boundaries, objects, objectGroups, scaleRow, pictures, sites, actions, siteActions, bonusRow, means, families, moods, playedRoles, staleDescriptions, sentenceNames, poses, poseTagRows] = await Promise.all([
     db.intensityStrand.findMany({
       orderBy: { sortOrder: "asc" },
       include: {
@@ -200,7 +210,13 @@ export async function getSpheresCatalog(db: Prisma.TransactionClient | typeof pr
     db.intensityMood.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, name: true, description: true, points: { select: { strandId: true, points: true, stepIds: true } } } }),
     db.intensityPlayedRole.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, sideA: true, sideB: true, leads: true, description: true, _count: { select: { scenes: true } } } }),
     db.photoDescription.count({ where: { stale: true } }),
-    db.intensitySentenceName.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, name: true, aliases: true, actionId: true, fromSiteIds: true, sizes: true, object: true, toSiteIds: true, leads: true, otherPerson: true, depth: true, description: true } }),
+    db.intensitySentenceName.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, name: true, aliases: true, actionId: true, fromSiteIds: true, sizes: true, object: true, toSiteIds: true, leads: true, otherPerson: true, depth: true, gradeStepIds: true, description: true } }),
+    db.intensityPose.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, name: true, aliases: true, tagIds: true, description: true } }),
+    db.tagDefinition.findMany({
+      where: { group: { name: { in: [...POSE_TAG_GROUPS] } } },
+      orderBy: [{ group: { sortOrder: "asc" } }, { sortOrder: "asc" }],
+      select: { id: true, name: true, groupId: true, group: { select: { name: true } } },
+    }),
   ]);
   return {
     strands: strands.map((s) => ({
@@ -288,6 +304,8 @@ export async function getSpheresCatalog(db: Prisma.TransactionClient | typeof pr
       playedRoles: playedRoles.map(({ _count, leads, ...r }) => ({ ...r, leads: leads === "A" || leads === "B" ? leads : null, used: _count.scenes })),
       staleDescriptions,
       sentenceNames,
+      poses,
+      poseTags: poseTagRows.map((t) => ({ id: t.id, name: t.name, groupId: t.groupId, groupName: t.group.name })),
       bonus: parseConnectionBonus(bonusRow?.value),
       use: await getContactUsage(),
     },

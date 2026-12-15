@@ -4741,9 +4741,24 @@ model IntensitySentenceName {
   otherPerson Boolean?
   /// a depth grade
   depth       String?
+  /// the sentence's grade steps (any of; show D1–D9 …)
+  gradeStepIds String[]       @default([])
   description String?
   sortOrder   Int             @default(0)
   createdAt   DateTime        @default(now())
 
   @@index([actionId])
+}
+
+// A pose name (scene-description, 2026-12-15): an industry name for a posture, read from the photo's tags — the tags
+// it asks for are grouped by their tag group: one of within a group, all groups; the most groups met wins, ties by
+// order. A hint on the photo, no points.
+model IntensityPose {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  aliases     String[] @default([])
+  tagIds      String[] @default([])
+  description String?
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
 }

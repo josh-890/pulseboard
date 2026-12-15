@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { POSE_TAG_GROUPS } from "@/lib/services/intensity-spheres-catalog-service";
 import type { Prisma } from "@/generated/prisma/client";
 import type { RuleKind } from "@/lib/scene-derive";
 import { getIntensityMax } from "@/lib/services/intensity-catalog-service";
@@ -60,11 +61,18 @@ export type EditorAction = {
 /** A sentence name (S4b): optional conditions on a canonical sentence */
 export type EditorName = {
   id: string; name: string; aliases: string[]; actionId: string; fromSiteIds: string[]; sizes: string[]; object: "none" | "held" | "worn" | null;
-  toSiteIds: string[]; leads: "SOURCE" | "TARGET" | "BOTH" | null; otherPerson: boolean | null; depth: string | null;
+  toSiteIds: string[]; leads: "SOURCE" | "TARGET" | "BOTH" | null; otherPerson: boolean | null; depth: string | null; gradeStepIds: string[];
 };
+/** A pose name (2026-12-15): the tags it asks for */
+export type EditorPose = { id: string; name: string; aliases: string[]; tags: { id: string; group: string }[] };
+/** A posture tag on this photo: its group, and the women it is marked on (null = the photo, everyone) */
+export type EditorPhotoTag = { id: string; name: string; group: string; women: string[] | null };
 export type EditorData = {
   sessionId: string;
   names: EditorName[];
+  poses: EditorPose[];
+  /** The photo's tags in the posture groups (Posture, Posture detail, Orientation, Leg position, Facing) */
+  photoTags: EditorPhotoTag[];
   /** The scale's top (Settings: intensity max) — for the value colours */
   max: number;
   mediaItemId: string;
@@ -98,7 +106,7 @@ export async function getEditorData(mediaItemId: string): Promise<EditorData> {
   const [contributions, men, sites, actions, objects, strands, moods, publicGroup, description, assignment, sceneOne, session, max] = await Promise.all([
     prisma.sessionContribution.findMany({
       where: { sessionId, person: { sexAtBirth: { not: "male" } } },
-      select: { id: true, person: { select: { icgId: true, aliases: { where: { isCommon: true }, select: { name: true }, take: 1 } } } },
+      select: { id: true, personId: true, person: { select: { icgId: true, aliases: { where: { isCommon: true }, select: { name: true }, take: 1 } } } },
       orderBy: { createdAt: "asc" },
     }),
     prisma.sessionMan.findMany({ where: { sessionId }, orderBy: { position: "asc" }, select: { position: true, note: true } }),
@@ -117,7 +125,17 @@ export async function getEditorData(mediaItemId: string): Promise<EditorData> {
     prisma.session.findUniqueOrThrow({ where: { id: sessionId }, select: { scenePublic: { select: { name: true } } } }),
     getIntensityMax(),
   ]);
-  const names = await prisma.intensitySentenceName.findMany({ orderBy: { sortOrder: "asc" } });
+  const [names, poses, tagRows, poseTagGroups] = await Promise.all([
+    prisma.intensitySentenceName.findMany({ orderBy: { sortOrder: "asc" } }),
+    prisma.intensityPose.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, name: true, aliases: true, tagIds: true } }),
+    prisma.mediaItemTag.findMany({
+      where: { mediaItemId, tagDefinition: { group: { name: { in: [...POSE_TAG_GROUPS] } } } },
+      select: { tagDefinition: { select: { id: true, name: true, group: { select: { name: true } }, personAttributions: { where: { mediaItemId }, select: { personId: true } } } } },
+    }),
+    prisma.tagDefinition.findMany({ where: { group: { name: { in: [...POSE_TAG_GROUPS] } } }, select: { id: true, group: { select: { name: true } } } }),
+  ]);
+  const groupOfTag = new Map(poseTagGroups.map((t) => [t.id, t.group.name]));
+  const contributionOf = new Map(contributions.map((c) => [c.personId, c.id]));
   const sceneId = assignment?.scene.id ?? sceneOne?.id ?? null;
   const scene = sceneId
     ? await prisma.sessionScene.findUnique({
@@ -132,6 +150,12 @@ export async function getEditorData(mediaItemId: string): Promise<EditorData> {
     names: names.map((n) => ({
       id: n.id, name: n.name, aliases: n.aliases, actionId: n.actionId, fromSiteIds: n.fromSiteIds, sizes: n.sizes,
       object: n.object === "none" || n.object === "held" || n.object === "worn" ? n.object : null, toSiteIds: n.toSiteIds, leads: n.leads, otherPerson: n.otherPerson, depth: n.depth,
+      gradeStepIds: n.gradeStepIds,
+    })),
+    poses: poses.map((p) => ({ id: p.id, name: p.name, aliases: p.aliases, tags: p.tagIds.flatMap((id) => { const g = groupOfTag.get(id); return g ? [{ id, group: g }] : []; }) })),
+    photoTags: tagRows.map(({ tagDefinition: t }) => ({
+      id: t.id, name: t.name, group: t.group.name,
+      women: t.personAttributions.length ? t.personAttributions.flatMap((a) => { const c = contributionOf.get(a.personId); return c ? [c] : []; }) : null,
     })),
     max,
     mediaItemId,

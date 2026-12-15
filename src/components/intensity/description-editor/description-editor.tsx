@@ -11,7 +11,7 @@ import { DescriptionPill } from "./description-pill";
 import { DescriptionSentenceRow } from "./description-sentence-row";
 import { DescriptionNewSentence } from "./description-new-sentence";
 import { DescriptionAroused } from "./description-aroused";
-import { canonical, emptyDraft, personDraft, personTone, personLabel, portsOf, withPerson } from "./description-model";
+import { canonical, emptyDraft, personDraft, personTone, personLabel, poseOf, portsOf, viewOf, withPerson } from "./description-model";
 
 export type DescriptionEditorProps = {
   mediaItemId: string;
@@ -115,7 +115,7 @@ export function DescriptionEditor({ mediaItemId, onSaved }: DescriptionEditorPro
           Szene {data.inherited.sceneNumber}{described ? " · described" : " · not described yet"}{dirty ? " · changed" : ""}
         </p>
 
-        <Zone title="People" hint="aroused · mood · abuse">
+        <Zone title="People" hint="aroused · mood · abuse · pose">
           {women.length === 0 && <p className="text-[12px] italic text-white/50">No woman in this session.</p>}
           <ul className="space-y-1.5">
             {women.map((p) => {
@@ -137,6 +137,17 @@ export function DescriptionEditor({ mediaItemId, onSaved }: DescriptionEditorPro
                     onChange={(abuseStepId) => setDraft(withPerson(draft, { ...pd, abuseStepId }))} tone={pd.abuseStepId ? "detail" : "muted"}>
                     {pd.abuseStepId ? data.abuseSteps.find((s) => s.id === pd.abuseStepId)?.code : "+ abuse"}
                   </DescriptionPill>
+                  {(() => {
+                    // her pose and view come from the photo's tags (a hint, no points) — set them with the tags
+                    const pose = poseOf(data, ref.w), view = viewOf(data, ref.w);
+                    if (!pose && !view.length) return null;
+                    const tags = data.photoTags.filter((t) => !t.women || t.women.includes(ref.w)).map((t) => `${t.group}: ${t.name}`).join(" · ");
+                    return (
+                      <DescriptionPill label={`Pose of ${p.label}`} title={`From the photo's tags — ${tags}`} tone="muted" className="border-solid">
+                        {[pose?.name, ...view.map((v) => v.replace(/-/g, " "))].filter(Boolean).join(" · ")}
+                      </DescriptionPill>
+                    );
+                  })()}
                 </li>
               );
             })}

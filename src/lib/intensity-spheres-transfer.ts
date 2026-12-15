@@ -72,7 +72,11 @@ export type FileContacts = {
   /** Moods (S2c) with what they add per strand (by name), at steps by code — absent in older files: left as they are */
   moods?: { name: string; description: string | null; points: { strand: string; points: number | null; steps: string[] }[] }[];
   /** Sentence names (S4b) by names — absent in older files: left as they are */
-  sentenceNames?: { name: string; aliases: string[]; action: string; with: string[]; sizes: string[]; object: string | null; at: string[]; leads: "SOURCE" | "TARGET" | "BOTH" | null; otherPerson: boolean | null; depth: string | null; description: string | null }[];
+  sentenceNames?: { name: string; aliases: string[]; action: string; with: string[]; sizes: string[]; object: string | null; at: string[]; leads: "SOURCE" | "TARGET" | "BOTH" | null; otherPerson: boolean | null; depth: string | null; description: string | null;
+    /** its grades (2026-12-15) — absent in older files: none */
+    grades?: { strand: string; codes: string[] } }[];
+  /** Pose names (2026-12-15): tags as "Group · tag" — absent in older files: left as they are */
+  poses?: { name: string; aliases: string[]; tags: string[]; description: string | null }[];
   /** Played role pairs (S2a) — absent in older files: left as they are */
   playedRoles?: { sideA: string; sideB: string; leads: "A" | "B" | null; description: string | null }[];
   actions: {
@@ -391,9 +395,18 @@ function readContacts(raw: unknown): FileContacts {
     return {
       name: str(x, "name", w), aliases: texts(x, "aliases", w), action, with: ports("with"), sizes: texts(x, "sizes", w), object: optStr(x, "object"), at: ports("at"),
       leads: leads as "SOURCE" | "TARGET" | "BOTH" | null, otherPerson: typeof x.otherPerson === "boolean" ? x.otherPerson : null, depth: optStr(x, "depth"), description: optStr(x, "description"),
+      ...(isObj(x.grades) && { grades: { strand: str(x.grades, "strand", w), codes: texts(x.grades, "codes", w) } }),
     };
   });
   if (sentenceNames) unique(sentenceNames.map((n) => n.name), "Contacts", "the name");
+  const poses = raw.poses === undefined ? undefined : arr(raw, "poses", "Contacts").map((x, i): NonNullable<FileContacts["poses"]>[number] => {
+    if (!isObj(x)) return fail(`Pose ${i + 1}`, "not an entry");
+    const w = `Pose ${typeof x.name === "string" ? x.name : i + 1}`;
+    const tags = texts(x, "tags", w);
+    for (const t of tags) if (!t.includes(" · ")) fail(w, `the tag “${t}” must read “Group · tag”`);
+    return { name: str(x, "name", w), aliases: texts(x, "aliases", w), tags, description: optStr(x, "description") };
+  });
+  if (poses) unique(poses.map((n) => n.name), "Contacts", "the pose");
   const moods = raw.moods === undefined ? undefined : arr(raw, "moods", "Contacts").map((x, i): NonNullable<FileContacts["moods"]>[number] => {
     if (!isObj(x)) return fail(`Mood ${i + 1}`, "not an entry");
     const w = `Mood ${typeof x.name === "string" ? x.name : i + 1}`;
@@ -410,7 +423,7 @@ function readContacts(raw: unknown): FileContacts {
     return { sideA: str(x, "sideA", w), sideB: str(x, "sideB", w), leads: leads as "A" | "B" | null, description: optStr(x, "description") };
   });
   if (playedRoles) unique(playedRoles.map((r) => `${r.sideA} / ${r.sideB}`), "Contacts", "the played role");
-  return { sites, ...(families && { families }), ...(moods && { moods }), ...(playedRoles && { playedRoles }), ...(sentenceNames && { sentenceNames }), actions, bonus: parseConnectionBonus(JSON.stringify(raw.bonus ?? null)) };
+  return { sites, ...(families && { families }), ...(moods && { moods }), ...(playedRoles && { playedRoles }), ...(sentenceNames && { sentenceNames }), ...(poses && { poses }), actions, bonus: parseConnectionBonus(JSON.stringify(raw.bonus ?? null)) };
 }
 
 // ── The plan ──────────────────────────────────────────────────────────────────
@@ -462,6 +475,7 @@ export function planSpheresImport(current: SpheresFile, incoming: SpheresFile): 
     for (const s of incoming.contacts.sites) compare("Sites", s.name, cc?.sites.find((x) => x.name === s.name), s);
     for (const f of incoming.contacts.families ?? []) compare("Families", f.name, cc?.families?.find((x) => x.name === f.name), f);
     for (const n of incoming.contacts.sentenceNames ?? []) compare("Names", n.name, cc?.sentenceNames?.find((x) => x.name === n.name), n);
+    for (const n of incoming.contacts.poses ?? []) compare("Poses", n.name, cc?.poses?.find((x) => x.name === n.name), n);
     for (const r of incoming.contacts.playedRoles ?? []) {
       compare("Played roles", `${r.sideA} / ${r.sideB}`, cc?.playedRoles?.find((x) => x.sideA === r.sideA && x.sideB === r.sideB), r);
     }

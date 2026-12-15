@@ -50,7 +50,7 @@ const NAMES: [string, string[], string, string[], string[], string | null, strin
   ["Handjob", [], "touch", ["Hand"], [], null, ["Penis"], null, true, null],
   ["Footjob", [], "touch", ["Feet"], [], null, ["Penis"], null, null, null],
   ["Tribbing", ["Scissoring"], "touch", ["Pussy"], [], null, ["Pussy"], null, true, null],
-  ["Spreading", [], "spread", ["Hand"], [], null, ["Pussy"], null, null, null],
+  ["Spreading pussy", [], "spread", ["Hand"], [], null, ["Pussy"], null, null, null],
   ["Spanking", [], "slap", ["Hand"], [], null, ["Buttocks"], null, null, null],
   ["Facial", [], "ejaculates", ["Penis"], [], null, ["Face"], null, null, null],
   ["Creampie", [], "ejaculates", ["Penis"], [], null, ["Pussy", "Anus"], null, null, null],

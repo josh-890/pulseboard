@@ -1,4 +1,4 @@
-import type { DescriptionDraft, EditorData, EditorName, EditorPort, PersonDraft, Ref, SentenceDraft } from "@/lib/services/description-editor-service";
+import type { DescriptionDraft, EditorData, EditorName, EditorPort, EditorPose, PersonDraft, Ref, SentenceDraft } from "@/lib/services/description-editor-service";
 
 // The description editor's pure rules (scene-description S4a, 2026-12-14): who and what a step of the chain offers,
 // labels, the search that completes a whole sentence. Each step offers only what the previous allows.
@@ -104,6 +104,7 @@ export function nameScore(n: EditorName, s: SentenceDraft): number {
   if (!check(n.leads != null, s.leads === n.leads)) return -1;
   if (!check(n.otherPerson != null, other === n.otherPerson)) return -1;
   if (!check(n.depth != null, s.depth === n.depth)) return -1;
+  if (!check(n.gradeStepIds.length > 0, !!s.gradeStepId && n.gradeStepIds.includes(s.gradeStepId))) return -1;
   return score;
 }
 
@@ -131,9 +132,27 @@ export function sentenceFromName(data: EditorData, n: EditorName): SentenceDraft
   if (!to) return null;
   return {
     from, fromSiteId: fromPort?.id ?? null, objectId: null, size: n.sizes[0] ?? null, fluid: null, to, toSiteId: toPort.id, actionId: n.actionId,
-    leads: n.leads, depth: n.depth, manners: n.object === "worn" ? ["worn"] : [], result: null, gradeStepId: null, extraOptionIds: [],
+    leads: n.leads, depth: n.depth, manners: n.object === "worn" ? ["worn"] : [], result: null, gradeStepId: n.gradeStepIds[0] ?? null, extraOptionIds: [],
   };
 }
+
+/** Her pose (2026-12-15): the pose whose tags her photo carries — one of within a tag group, all its groups; the most
+ *  groups met wins, ties by list order. Tags marked on other women only do not count for her. */
+export function poseOf(data: EditorData, w: string): EditorPose | null {
+  const hers = data.photoTags.filter((t) => !t.women || t.women.includes(w));
+  const have = new Set(hers.map((t) => t.id));
+  let best: EditorPose | null = null, top = 0;
+  for (const p of data.poses) {
+    if (!p.tags.length) continue;
+    const groups = new Map<string, boolean>();
+    for (const t of p.tags) groups.set(t.group, (groups.get(t.group) ?? false) || have.has(t.id));
+    if ([...groups.values()].every(Boolean) && groups.size > top) { top = groups.size; best = p; }
+  }
+  return best;
+}
+
+/** Her side to the camera (2026-12-15): the Facing tags on the photo, for her */
+export const viewOf = (data: EditorData, w: string) => data.photoTags.filter((t) => t.group === "Facing" && (!t.women || t.women.includes(w))).map((t) => t.name);
 
 /** The grades the verb's rule offers (show D1–D9, insert O1–O3, manipulate A1–A4) */
 export function gradesFor(data: EditorData, actionId: string) {

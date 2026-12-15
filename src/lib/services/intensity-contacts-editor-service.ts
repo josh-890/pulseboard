@@ -322,7 +322,8 @@ export async function removeMoodPoints(moodId: string, strandId: string): Promis
 // Patterns of optional conditions on a canonical sentence; they name rows and feed the search — no value moves.
 export type NamePatch = Partial<{
   name: string; aliases: string[]; actionId: string; fromSiteIds: string[]; sizes: string[]; object: "none" | "held" | "worn" | null;
-  toSiteIds: string[]; leads: "SOURCE" | "TARGET" | "BOTH" | null; otherPerson: boolean | null; depth: string | null; description: string | null;
+  toSiteIds: string[]; leads: "SOURCE" | "TARGET" | "BOTH" | null; otherPerson: boolean | null; depth: string | null; gradeStepIds: string[];
+  description: string | null;
 }>;
 
 export async function createSentenceName(name: string, actionId: string): Promise<{ id: string }> {
@@ -344,6 +345,7 @@ export async function updateSentenceName(id: string, patch: NamePatch): Promise<
       ...(patch.leads !== undefined && { leads: patch.leads }),
       ...(patch.otherPerson !== undefined && { otherPerson: patch.otherPerson }),
       ...(patch.depth !== undefined && { depth: clean(patch.depth) }),
+      ...(patch.gradeStepIds && { gradeStepIds: [...new Set(patch.gradeStepIds)] }),
       ...(patch.description !== undefined && { description: clean(patch.description) }),
     },
   });
@@ -487,4 +489,34 @@ export async function updateConnectionBonus(b: ConnectionBonus): Promise<EditRes
   return withImpact(async (tx) => {
     await tx.setting.upsert({ where: { key: CONNECTION_BONUS_KEY }, create: { key: CONNECTION_BONUS_KEY, value }, update: { value } });
   });
+}
+
+// ── Pose names (2026-12-15) ───────────────────────────────────────────────────
+// An industry name for a posture, read from the photo's tags (one of within a tag group, all groups) — no points.
+export type PosePatch = Partial<{ name: string; aliases: string[]; tagIds: string[]; description: string | null }>;
+
+export async function createPose(name: string): Promise<{ id: string }> {
+  const last = await prisma.intensityPose.aggregate({ _max: { sortOrder: true } });
+  return prisma.intensityPose.create({ data: { name: required(name, "A pose"), sortOrder: (last._max.sortOrder ?? -1) + 1 }, select: { id: true } });
+}
+
+export async function updatePose(id: string, patch: PosePatch): Promise<void> {
+  await prisma.intensityPose.update({
+    where: { id },
+    data: {
+      ...(patch.name !== undefined && { name: required(patch.name, "A pose") }),
+      ...(patch.aliases && { aliases: list(patch.aliases) }),
+      ...(patch.tagIds && { tagIds: [...new Set(patch.tagIds)] }),
+      ...(patch.description !== undefined && { description: clean(patch.description) }),
+    },
+  });
+}
+
+export async function deletePose(id: string): Promise<void> {
+  await prisma.intensityPose.delete({ where: { id } });
+}
+
+export async function movePose(id: string, dir: -1 | 1): Promise<void> {
+  const ids = (await prisma.intensityPose.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true } })).map((x) => x.id);
+  await reorder(ids, id, dir, (x, n) => prisma.intensityPose.update({ where: { id: x }, data: { sortOrder: n } }));
 }
