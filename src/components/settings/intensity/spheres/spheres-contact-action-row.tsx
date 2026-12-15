@@ -183,6 +183,32 @@ export function SpheresContactActionRow({ contacts, strands, action: a, index, o
             )}
           </div>
 
+          <div className="space-y-1" data-testid={`inverse-${a.name}`}>
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Told from the other side <span className="font-normal normal-case tracking-normal">— entered so, stored as another verb with the two ends swapped; the side that acted leads</span></h3>
+            <div className="flex flex-wrap items-center gap-1.5 text-xs">
+              <span className="text-muted-foreground">stored as</span>
+              <select className="h-7 rounded-md border border-muted-foreground/30 bg-muted/30 px-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-ring" value={a.inverseOfId ?? ""} aria-label={`${a.name} is stored as`}
+                onChange={(e) => run(() => updateContactActionAction(a.id, { inverseOfId: e.target.value || null }), () => updateContactActionAction(a.id, { inverseOfId: a.inverseOfId }))}>
+                <option value="">— (it is canonical)</option>
+                {contacts.actions.filter((x) => x.id !== a.id && !x.inverseOfId).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+              </select>
+              {a.inverseOfId && (
+                <>
+                  <span className="text-muted-foreground">at</span>
+                  {rows.map((r) => (
+                    <button key={r.site.id} type="button" aria-pressed={a.inverseAtSiteIds.includes(r.site.id)}
+                      onClick={() => run(() => updateContactActionAction(a.id, { inverseAtSiteIds: a.inverseAtSiteIds.includes(r.site.id) ? a.inverseAtSiteIds.filter((x) => x !== r.site.id) : [...a.inverseAtSiteIds, r.site.id] }), () => updateContactActionAction(a.id, { inverseAtSiteIds: a.inverseAtSiteIds }))}
+                      className={cn("rounded-md border px-1.5 py-0.5", a.inverseAtSiteIds.includes(r.site.id) ? "border-primary/60 bg-primary/20 font-semibold" : "border-muted-foreground/30 text-muted-foreground hover:text-foreground")}>
+                      {r.site.name}
+                    </button>
+                  ))}
+                  <span className="text-muted-foreground">depth</span>
+                  <SpheresTextInput value={a.inverseDepth} optional placeholder="—" label={`Depth ${a.name} gives`} onCommit={(v) => save(() => updateContactActionAction(a.id, { inverseDepth: v }))} className="w-24" />
+                </>
+              )}
+            </div>
+          </div>
+
           <div className="space-y-1">
             <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">By <span className="font-normal normal-case tracking-normal">— the ports that do it as a means, with the sizes it comes in (no points)</span></h3>
             {meansRows.length === 0 && <p className="text-xs italic text-muted-foreground">No port does it yet.</p>}

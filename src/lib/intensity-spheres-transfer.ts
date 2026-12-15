@@ -71,12 +71,16 @@ export type FileContacts = {
   families?: { name: string; description: string | null; rule: "SHOW" | "CONTACT" | "INSERT" | "MANIPULATE" | "FLUID" | "AUDIENCE" | "NONE" }[];
   /** Moods (S2c) with what they add per strand (by name), at steps by code — absent in older files: left as they are */
   moods?: { name: string; description: string | null; points: { strand: string; points: number | null; steps: string[] }[] }[];
+  /** Sentence names (S4b) by names — absent in older files: left as they are */
+  sentenceNames?: { name: string; aliases: string[]; action: string; with: string[]; sizes: string[]; object: string | null; at: string[]; leads: "SOURCE" | "TARGET" | "BOTH" | null; otherPerson: boolean | null; depth: string | null; description: string | null }[];
   /** Played role pairs (S2a) — absent in older files: left as they are */
   playedRoles?: { sideA: string; sideB: string; leads: "A" | "B" | null; description: string | null }[];
   actions: {
     name: string; description: string | null; fills: boolean; instruments: string[];
     /** S1 — absent in older files: left as they are */
     family?: string | null; manners?: string[]; means?: { site: string; sizes: string[] }[];
+    /** S4b — told from the other side: stored as this verb at these ports, with this depth */
+    inverseOf?: string | null; inverseAt?: string[]; inverseDepth?: string | null;
     sites: { site: string; points: number; pointsGiver: number | null }[];
     extras: { name: string; hint?: string | null; sites: string[]; withWhat: string[]; steps?: { strand: string; codes: string[] }; options: { name: string; hint?: string | null; points: number; pointsGiver: number | null }[] }[];
   }[];
@@ -365,13 +369,31 @@ function readContacts(raw: unknown): FileContacts {
       if (!known.has(site)) fail(w, `the port “${site}” is not in the file`);
       return { site, sizes: texts(y, "sizes", w) };
     });
+    const inverseAt = x.inverseAt === undefined ? undefined : texts(x, "inverseAt", w);
+    for (const n of inverseAt ?? []) if (!known.has(n)) fail(w, `the port “${n}” is not in the file`);
     return {
+      ...(x.inverseOf !== undefined && { inverseOf: optStr(x, "inverseOf") }), ...(inverseAt && { inverseAt }), ...(x.inverseDepth !== undefined && { inverseDepth: optStr(x, "inverseDepth") }),
       name: str(x, "name", w), description: optStr(x, "description"), fills: bool(x, "fills"), instruments: texts(x, "instruments", w),
       ...(family !== undefined && { family }), ...(x.manners !== undefined && { manners: texts(x, "manners", w) }), ...(means && { means }),
       sites: at, extras,
     };
   });
   unique(actions.map((a) => a.name), "Contacts", "the action");
+  for (const a of actions) if (a.inverseOf && !actions.some((b) => b.name === a.inverseOf)) fail(`Action ${a.name}`, `its canonical verb “${a.inverseOf}” is not in the file`);
+  const sentenceNames = raw.sentenceNames === undefined ? undefined : arr(raw, "sentenceNames", "Contacts").map((x, i): NonNullable<FileContacts["sentenceNames"]>[number] => {
+    if (!isObj(x)) return fail(`Name ${i + 1}`, "not an entry");
+    const w = `Name ${typeof x.name === "string" ? x.name : i + 1}`;
+    const action = str(x, "action", w);
+    if (!actions.some((a) => a.name === action)) fail(w, `the verb “${action}” is not in the file`);
+    const ports = (k: string) => { const v = texts(x, k, w); for (const n of v) if (!known.has(n)) fail(w, `the port “${n}” is not in the file`); return v; };
+    const leads = optStr(x, "leads");
+    if (leads !== null && !["SOURCE", "TARGET", "BOTH"].includes(leads)) fail(w, "leads must be SOURCE, TARGET, BOTH or null");
+    return {
+      name: str(x, "name", w), aliases: texts(x, "aliases", w), action, with: ports("with"), sizes: texts(x, "sizes", w), object: optStr(x, "object"), at: ports("at"),
+      leads: leads as "SOURCE" | "TARGET" | "BOTH" | null, otherPerson: typeof x.otherPerson === "boolean" ? x.otherPerson : null, depth: optStr(x, "depth"), description: optStr(x, "description"),
+    };
+  });
+  if (sentenceNames) unique(sentenceNames.map((n) => n.name), "Contacts", "the name");
   const moods = raw.moods === undefined ? undefined : arr(raw, "moods", "Contacts").map((x, i): NonNullable<FileContacts["moods"]>[number] => {
     if (!isObj(x)) return fail(`Mood ${i + 1}`, "not an entry");
     const w = `Mood ${typeof x.name === "string" ? x.name : i + 1}`;
@@ -388,7 +410,7 @@ function readContacts(raw: unknown): FileContacts {
     return { sideA: str(x, "sideA", w), sideB: str(x, "sideB", w), leads: leads as "A" | "B" | null, description: optStr(x, "description") };
   });
   if (playedRoles) unique(playedRoles.map((r) => `${r.sideA} / ${r.sideB}`), "Contacts", "the played role");
-  return { sites, ...(families && { families }), ...(moods && { moods }), ...(playedRoles && { playedRoles }), actions, bonus: parseConnectionBonus(JSON.stringify(raw.bonus ?? null)) };
+  return { sites, ...(families && { families }), ...(moods && { moods }), ...(playedRoles && { playedRoles }), ...(sentenceNames && { sentenceNames }), actions, bonus: parseConnectionBonus(JSON.stringify(raw.bonus ?? null)) };
 }
 
 // ── The plan ──────────────────────────────────────────────────────────────────
@@ -439,6 +461,7 @@ export function planSpheresImport(current: SpheresFile, incoming: SpheresFile): 
     const cc = current.contacts;
     for (const s of incoming.contacts.sites) compare("Sites", s.name, cc?.sites.find((x) => x.name === s.name), s);
     for (const f of incoming.contacts.families ?? []) compare("Families", f.name, cc?.families?.find((x) => x.name === f.name), f);
+    for (const n of incoming.contacts.sentenceNames ?? []) compare("Names", n.name, cc?.sentenceNames?.find((x) => x.name === n.name), n);
     for (const r of incoming.contacts.playedRoles ?? []) {
       compare("Played roles", `${r.sideA} / ${r.sideB}`, cc?.playedRoles?.find((x) => x.sideA === r.sideA && x.sideB === r.sideB), r);
     }

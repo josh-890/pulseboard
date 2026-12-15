@@ -153,7 +153,11 @@ export async function moveSite(id: string, dir: -1 | 1): Promise<void> {
 }
 
 // ── Actions ────────────────────────────────────────────────────────────────────
-export type ActionPatch = Partial<{ name: string; description: string | null; fills: boolean; instruments: string[]; familyId: string | null; manners: string[] }>;
+export type ActionPatch = Partial<{
+  name: string; description: string | null; fills: boolean; instruments: string[]; familyId: string | null; manners: string[];
+  /** told from the other side (S4b): stored as this verb at these target ports, with this depth */
+  inverseOfId: string | null; inverseAtSiteIds: string[]; inverseDepth: string | null;
+}>;
 
 export async function createAction(name: string): Promise<{ id: string }> {
   const last = await prisma.intensityAction.aggregate({ _max: { sortOrder: true } });
@@ -188,6 +192,9 @@ export async function updateAction(id: string, patch: ActionPatch): Promise<Edit
         ...(instruments && { instruments }),
         ...(patch.familyId !== undefined && { familyId: patch.familyId }),
         ...(patch.manners && { manners: list(patch.manners) }),
+        ...(patch.inverseOfId !== undefined && { inverseOfId: patch.inverseOfId === id ? null : patch.inverseOfId }),
+        ...(patch.inverseAtSiteIds && { inverseAtSiteIds: [...new Set(patch.inverseAtSiteIds)] }),
+        ...(patch.inverseDepth !== undefined && { inverseDepth: clean(patch.inverseDepth) }),
       },
     });
     if (name && name !== cur.name) await rewritePresets(tx, (c) => (c[3] === cur.name ? [c[0], c[1], c[2], name, c[4], c[5]] : c));
@@ -309,6 +316,46 @@ export async function setMoodPoints(moodId: string, strandId: string, values: { 
 
 export async function removeMoodPoints(moodId: string, strandId: string): Promise<void> {
   await prisma.intensityMoodPoints.deleteMany({ where: { moodId, strandId } });
+}
+
+// ── Sentence names (S4b, 2026-12-15) ──────────────────────────────────────────
+// Patterns of optional conditions on a canonical sentence; they name rows and feed the search — no value moves.
+export type NamePatch = Partial<{
+  name: string; aliases: string[]; actionId: string; fromSiteIds: string[]; sizes: string[]; object: "none" | "held" | "worn" | null;
+  toSiteIds: string[]; leads: "SOURCE" | "TARGET" | "BOTH" | null; otherPerson: boolean | null; depth: string | null; description: string | null;
+}>;
+
+export async function createSentenceName(name: string, actionId: string): Promise<{ id: string }> {
+  const last = await prisma.intensitySentenceName.aggregate({ _max: { sortOrder: true } });
+  return prisma.intensitySentenceName.create({ data: { name: required(name, "A name"), actionId, sortOrder: (last._max.sortOrder ?? -1) + 1 }, select: { id: true } });
+}
+
+export async function updateSentenceName(id: string, patch: NamePatch): Promise<void> {
+  await prisma.intensitySentenceName.update({
+    where: { id },
+    data: {
+      ...(patch.name !== undefined && { name: required(patch.name, "A name") }),
+      ...(patch.aliases && { aliases: list(patch.aliases) }),
+      ...(patch.actionId && { actionId: patch.actionId }),
+      ...(patch.fromSiteIds && { fromSiteIds: [...new Set(patch.fromSiteIds)] }),
+      ...(patch.sizes && { sizes: list(patch.sizes) }),
+      ...(patch.object !== undefined && { object: patch.object }),
+      ...(patch.toSiteIds && { toSiteIds: [...new Set(patch.toSiteIds)] }),
+      ...(patch.leads !== undefined && { leads: patch.leads }),
+      ...(patch.otherPerson !== undefined && { otherPerson: patch.otherPerson }),
+      ...(patch.depth !== undefined && { depth: clean(patch.depth) }),
+      ...(patch.description !== undefined && { description: clean(patch.description) }),
+    },
+  });
+}
+
+export async function deleteSentenceName(id: string): Promise<void> {
+  await prisma.intensitySentenceName.delete({ where: { id } });
+}
+
+export async function moveSentenceName(id: string, dir: -1 | 1): Promise<void> {
+  const ids = (await prisma.intensitySentenceName.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true } })).map((x) => x.id);
+  await reorder(ids, id, dir, (x, n) => prisma.intensitySentenceName.update({ where: { id: x }, data: { sortOrder: n } }));
 }
 
 // ── Played role pairs (S2a, 2026-12-14) ───────────────────────────────────────

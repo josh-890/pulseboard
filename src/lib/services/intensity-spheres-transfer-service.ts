@@ -90,6 +90,11 @@ export async function exportSpheres(): Promise<SpheresFile> {
           focusPoints: x.focusPoints, depthPoints: x.depthPoints, depthAnchor: x.depthAnchor,
         })),
         families: cat.contacts.families.map((f) => ({ name: f.name, description: f.description, rule: f.rule })),
+        sentenceNames: cat.contacts.sentenceNames.map((n) => ({
+          name: n.name, aliases: n.aliases, action: cat.contacts.actions.find((x) => x.id === n.actionId)?.name ?? "?",
+          with: n.fromSiteIds.flatMap((id) => { const x = siteName.get(id); return x ? [x] : []; }), sizes: n.sizes, object: n.object,
+          at: n.toSiteIds.flatMap((id) => { const x = siteName.get(id); return x ? [x] : []; }), leads: n.leads, otherPerson: n.otherPerson, depth: n.depth, description: n.description,
+        })),
         playedRoles: cat.contacts.playedRoles.map((r) => ({ sideA: r.sideA, sideB: r.sideB, leads: r.leads, description: r.description })),
         moods: cat.contacts.moods.map((m) => ({
           name: m.name, description: m.description,
@@ -101,6 +106,8 @@ export async function exportSpheres(): Promise<SpheresFile> {
         actions: cat.contacts.actions.map((a) => ({
           name: a.name, description: a.description, fills: a.fills, instruments: a.instruments,
           family: cat.contacts.families.find((f) => f.id === a.familyId)?.name ?? null, manners: a.manners,
+          inverseOf: cat.contacts.actions.find((x) => x.id === a.inverseOfId)?.name ?? null,
+          inverseAt: a.inverseAtSiteIds.flatMap((id) => { const n = siteName.get(id); return n ? [n] : []; }), inverseDepth: a.inverseDepth,
           means: cat.contacts.sites.flatMap((x) => {
             const m = cat.contacts.means.find((y) => y.actionId === a.id && y.siteId === x.id);
             return m ? [{ site: x.name, sizes: m.sizes }] : [];
@@ -264,6 +271,28 @@ export async function applySpheresImport(raw: unknown, fingerprint: string): Pro
             await tx.intensityActionExtraOption.upsert({ where: { groupId_name: { groupId, name: o.name } }, create: { groupId, name: o.name, ...odata }, update: odata });
           }
         }
+      }
+      // inverse verbs and names once every action and port exists (S4b)
+      const aid = new Map((await tx.intensityAction.findMany({ select: { id: true, name: true } })).map((x) => [x.name, x.id]));
+      for (const a of incoming.contacts.actions) {
+        if (a.inverseOf === undefined && a.inverseAt === undefined && a.inverseDepth === undefined) continue;
+        await tx.intensityAction.update({
+          where: { name: a.name },
+          data: {
+            ...(a.inverseOf !== undefined && { inverseOfId: a.inverseOf ? (aid.get(a.inverseOf) ?? null) : null }),
+            ...(a.inverseAt && { inverseAtSiteIds: a.inverseAt.map((n) => sid.get(n)!).filter(Boolean) }),
+            ...(a.inverseDepth !== undefined && { inverseDepth: a.inverseDepth }),
+          },
+        });
+      }
+      for (const [i, n] of (incoming.contacts.sentenceNames ?? []).entries()) {
+        const actionId = aid.get(n.action);
+        if (!actionId) continue;
+        const data = {
+          aliases: n.aliases, actionId, fromSiteIds: n.with.map((x) => sid.get(x)!).filter(Boolean), sizes: n.sizes, object: n.object,
+          toSiteIds: n.at.map((x) => sid.get(x)!).filter(Boolean), leads: n.leads, otherPerson: n.otherPerson, depth: n.depth, description: n.description, sortOrder: i,
+        };
+        await tx.intensitySentenceName.upsert({ where: { name: n.name }, create: { name: n.name, ...data }, update: data });
       }
       for (const [i, r] of (incoming.contacts.playedRoles ?? []).entries()) {
         const data = { leads: r.leads, description: r.description, sortOrder: i };

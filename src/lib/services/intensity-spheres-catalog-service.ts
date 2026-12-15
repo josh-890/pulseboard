@@ -121,6 +121,11 @@ export type ContactSite = {
   /** Its value as the photo's focus (S2c); null = "?" */
   focusPoints: number | null;
 };
+/** A sentence name (S4b, 2026-12-15) */
+export type ContactSentenceName = {
+  id: string; name: string; aliases: string[]; actionId: string; fromSiteIds: string[]; sizes: string[]; object: string | null; toSiteIds: string[];
+  leads: "SOURCE" | "TARGET" | "BOTH" | null; otherPerson: boolean | null; depth: string | null; description: string | null;
+};
 /** A played role pair (S2a, 2026-12-14): two named sides, one may lead; value 0 */
 export type ContactPlayedRole = { id: string; sideA: string; sideB: string; leads: "A" | "B" | null; description: string | null; used: number };
 /** A mood (S2c, 2026-12-14): a frame per woman, with what it adds per strand */
@@ -129,6 +134,8 @@ export type ContactMood = { id: string; name: string; description: string | null
 export type ContactFamily = { id: string; name: string; description: string | null; rule: RuleKind };
 export type ContactAction = {
   id: string; name: string; description: string | null; fills: boolean; instruments: string[]; familyId: string | null; manners: string[];
+  /** told from the other side (S4b) */
+  inverseOfId: string | null; inverseAtSiteIds: string[]; inverseDepth: string | null;
   extraGroups: { id: string; name: string; hint: string | null; siteIds: string[]; withWhat: string[]; stepIds: string[]; options: { id: string; name: string; hint: string | null; points: number; pointsGiver: number | null }[] }[];
 };
 export type ContactCatalogData = {
@@ -140,6 +147,7 @@ export type ContactCatalogData = {
   families: ContactFamily[];
   moods: ContactMood[];
   playedRoles: ContactPlayedRole[];
+  sentenceNames: ContactSentenceName[];
   /** Descriptions a catalogue change derives differently (S2b) */
   staleDescriptions: number;
   bonus: ConnectionBonus;
@@ -165,7 +173,7 @@ function asMatrix(raw: unknown): number[][] | null {
 
 /** db: a transaction to read a catalogue changed inside it (dry runs, the simulation) */
 export async function getSpheresCatalog(db: Prisma.TransactionClient | typeof prisma = prisma): Promise<SpheresCatalog> {
-  const [strands, fillings, presets, boundaries, objects, objectGroups, scaleRow, pictures, sites, actions, siteActions, bonusRow, means, families, moods, playedRoles, staleDescriptions] = await Promise.all([
+  const [strands, fillings, presets, boundaries, objects, objectGroups, scaleRow, pictures, sites, actions, siteActions, bonusRow, means, families, moods, playedRoles, staleDescriptions, sentenceNames] = await Promise.all([
     db.intensityStrand.findMany({
       orderBy: { sortOrder: "asc" },
       include: {
@@ -192,6 +200,7 @@ export async function getSpheresCatalog(db: Prisma.TransactionClient | typeof pr
     db.intensityMood.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, name: true, description: true, points: { select: { strandId: true, points: true, stepIds: true } } } }),
     db.intensityPlayedRole.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, sideA: true, sideB: true, leads: true, description: true, _count: { select: { scenes: true } } } }),
     db.photoDescription.count({ where: { stale: true } }),
+    db.intensitySentenceName.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, name: true, aliases: true, actionId: true, fromSiteIds: true, sizes: true, object: true, toSiteIds: true, leads: true, otherPerson: true, depth: true, description: true } }),
   ]);
   return {
     strands: strands.map((s) => ({
@@ -269,6 +278,7 @@ export async function getSpheresCatalog(db: Prisma.TransactionClient | typeof pr
       sites,
       actions: actions.map((a) => ({
         id: a.id, name: a.name, description: a.description, fills: a.fills, instruments: a.instruments, familyId: a.familyId, manners: a.manners,
+        inverseOfId: a.inverseOfId, inverseAtSiteIds: a.inverseAtSiteIds, inverseDepth: a.inverseDepth,
         extraGroups: a.extraGroups.map((g) => ({ id: g.id, name: g.name, hint: g.hint, siteIds: g.siteIds, withWhat: g.withWhat, stepIds: g.stepIds, options: g.options })),
       })),
       siteActions,
@@ -277,6 +287,7 @@ export async function getSpheresCatalog(db: Prisma.TransactionClient | typeof pr
       moods,
       playedRoles: playedRoles.map(({ _count, leads, ...r }) => ({ ...r, leads: leads === "A" || leads === "B" ? leads : null, used: _count.scenes })),
       staleDescriptions,
+      sentenceNames,
       bonus: parseConnectionBonus(bonusRow?.value),
       use: await getContactUsage(),
     },

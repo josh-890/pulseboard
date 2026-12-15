@@ -11,7 +11,7 @@ import { DescriptionPill } from "./description-pill";
 import { DescriptionSentenceRow } from "./description-sentence-row";
 import { DescriptionNewSentence } from "./description-new-sentence";
 import { DescriptionAroused } from "./description-aroused";
-import { emptyDraft, personDraft, personTone, personLabel, portsOf, withPerson } from "./description-model";
+import { canonical, emptyDraft, personDraft, personTone, personLabel, portsOf, withPerson } from "./description-model";
 
 export type DescriptionEditorProps = {
   mediaItemId: string;
@@ -147,7 +147,7 @@ export function DescriptionEditor({ mediaItemId, onSaved }: DescriptionEditorPro
           <ul className="space-y-1.5">
             {draft.sentences.map((s, i) => (
               <DescriptionSentenceRow key={i} data={data} sentence={s}
-                onChange={(next) => setDraft({ ...draft, sentences: draft.sentences.map((x, k) => (k === i ? next : x)) })}
+                onChange={(next) => setDraft({ ...draft, sentences: draft.sentences.map((x, k) => (k === i ? canonical(data, next) : x)) })}
                 onRemove={() => setDraft({ ...draft, sentences: draft.sentences.filter((_, k) => k !== i) })} />
             ))}
           </ul>
@@ -162,7 +162,7 @@ export function DescriptionEditor({ mediaItemId, onSaved }: DescriptionEditorPro
               </p>
             );
           })}
-          <DescriptionNewSentence data={data} onAdd={(s) => setDraft({ ...draft, sentences: [...draft.sentences, s] })} />
+          <DescriptionNewSentence data={data} onAdd={(s) => setDraft({ ...draft, sentences: [...draft.sentences, canonical(data, s)] })} />
         </Zone>
 
         <Zone title="Photo" hint="focus · exposure · details · public">

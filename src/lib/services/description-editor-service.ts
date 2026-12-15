@@ -53,10 +53,18 @@ export type EditorPort = {
 };
 export type EditorAction = {
   id: string; name: string; rule: RuleKind | null; family: string | null; manners: string[];
+  /** told from the other side: at these target ports stored as `inverseOfId`, ends swapped, the actor leading (S4b) */
+  inverseOfId: string | null; inverseAtSiteIds: string[]; inverseDepth: string | null;
   extras: { id: string; name: string; hint: string | null; siteIds: string[]; stepIds: string[]; options: { id: string; name: string; points: number }[] }[];
+};
+/** A sentence name (S4b): optional conditions on a canonical sentence */
+export type EditorName = {
+  id: string; name: string; aliases: string[]; actionId: string; fromSiteIds: string[]; sizes: string[]; object: "none" | "held" | "worn" | null;
+  toSiteIds: string[]; leads: "SOURCE" | "TARGET" | "BOTH" | null; otherPerson: boolean | null; depth: string | null;
 };
 export type EditorData = {
   sessionId: string;
+  names: EditorName[];
   /** The scale's top (Settings: intensity max) — for the value colours */
   max: number;
   mediaItemId: string;
@@ -109,6 +117,7 @@ export async function getEditorData(mediaItemId: string): Promise<EditorData> {
     prisma.session.findUniqueOrThrow({ where: { id: sessionId }, select: { scenePublic: { select: { name: true } } } }),
     getIntensityMax(),
   ]);
+  const names = await prisma.intensitySentenceName.findMany({ orderBy: { sortOrder: "asc" } });
   const sceneId = assignment?.scene.id ?? sceneOne?.id ?? null;
   const scene = sceneId
     ? await prisma.sessionScene.findUnique({
@@ -120,6 +129,10 @@ export async function getEditorData(mediaItemId: string): Promise<EditorData> {
   const labelOf = (c: (typeof contributions)[number]) => `${c.person.aliases[0]?.name ?? "?"} (${c.person.icgId})`;
   return {
     sessionId,
+    names: names.map((n) => ({
+      id: n.id, name: n.name, aliases: n.aliases, actionId: n.actionId, fromSiteIds: n.fromSiteIds, sizes: n.sizes,
+      object: n.object === "none" || n.object === "held" || n.object === "worn" ? n.object : null, toSiteIds: n.toSiteIds, leads: n.leads, otherPerson: n.otherPerson, depth: n.depth,
+    })),
     max,
     mediaItemId,
     people: [
@@ -132,6 +145,7 @@ export async function getEditorData(mediaItemId: string): Promise<EditorData> {
     })),
     actions: actions.map((a) => ({
       id: a.id, name: a.name, rule: (a.family?.rule ?? null) as RuleKind | null, family: a.family?.name ?? null, manners: a.manners,
+      inverseOfId: a.inverseOfId, inverseAtSiteIds: a.inverseAtSiteIds, inverseDepth: a.inverseDepth,
       extras: a.extraGroups.map((g) => ({ id: g.id, name: g.name, hint: g.hint, siteIds: g.siteIds, stepIds: g.stepIds, options: g.options })),
     })),
     objects,

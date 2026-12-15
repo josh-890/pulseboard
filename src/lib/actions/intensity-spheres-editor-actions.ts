@@ -58,6 +58,7 @@ import {
   createFamily, deleteFamily, moveFamily, removeSiteMeans, setSiteMeans, updateFamily,
   createMood, deleteMood, moveMood, removeMoodPoints, setMoodPoints, updateMood,
   createPlayedRole, deletePlayedRole, movePlayedRole, updatePlayedRole, type PlayedRolePatch,
+  createSentenceName, deleteSentenceName, moveSentenceName, updateSentenceName, type NamePatch,
   type ActionPatch, type ExtraGroupPatch, type ExtraOptionPatch, type FamilyPatch, type MoodPatch, type SitePatch,
 } from "@/lib/services/intensity-contacts-editor-service";
 import type { ConnectionBonus } from "@/lib/contact-value";
@@ -328,6 +329,19 @@ export async function previewRederiveAction(): Promise<{ success: boolean; chang
 }
 export async function rederiveAction() {
   return run(async () => { await rederive(); });
+}
+// ── Sentence names (scene-description S4b, 2026-12-15) ─────────────────────────
+export async function createSentenceNameAction(name: string, actionId: string) {
+  return run(async () => ({ id: (await createSentenceName(name, actionId)).id }));
+}
+export async function updateSentenceNameAction(id: string, patch: NamePatch) {
+  return run(() => updateSentenceName(id, patch));
+}
+export async function deleteSentenceNameAction(id: string) {
+  return run(() => deleteSentenceName(id));
+}
+export async function moveSentenceNameAction(id: string, dir: -1 | 1) {
+  return run(() => moveSentenceName(id, dir));
 }
 // ── Played role pairs (scene-description S2a, 2026-12-14) ─────────────────────
 export async function createPlayedRoleAction(sideA: string, sideB: string) {

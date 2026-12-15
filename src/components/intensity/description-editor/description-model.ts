@@ -1,4 +1,4 @@
-import type { DescriptionDraft, EditorData, EditorPort, PersonDraft, Ref, SentenceDraft } from "@/lib/services/description-editor-service";
+import type { DescriptionDraft, EditorData, EditorName, EditorPort, PersonDraft, Ref, SentenceDraft } from "@/lib/services/description-editor-service";
 
 // The description editor's pure rules (scene-description S4a, 2026-12-14): who and what a step of the chain offers,
 // labels, the search that completes a whole sentence. Each step offers only what the previous allows.
@@ -74,8 +74,66 @@ export const targetsFor = (data: EditorData, to: Ref, actionId: string) => ports
 export const portName = (data: EditorData, id: string | null) => data.ports.find((p) => p.id === id)?.name ?? "—";
 export const actionName = (data: EditorData, id: string) => data.actions.find((a) => a.id === id)?.name ?? "?";
 
-/** The row's title until the names list (S4b): verb · port */
-export const sentenceTitle = (data: EditorData, s: SentenceDraft) => `${actionName(data, s.actionId)} · ${portName(data, s.toSiteId)}`;
+// ── inverse verbs and names (S4b, 2026-12-15) ─────────────────────────────────
+
+/**
+ * A sentence told from the other side ("Anna · Mouth ─suck→ M1 · Penis") in its canonical form: when the verb is an
+ * inverse at this target port, the ends swap, the verb becomes the canonical one and the side that acted leads.
+ */
+export function canonical(data: EditorData, s: SentenceDraft): SentenceDraft {
+  const a = data.actions.find((x) => x.id === s.actionId);
+  if (!a?.inverseOfId || !a.inverseAtSiteIds.includes(s.toSiteId) || !s.from || !s.fromSiteId) return s;
+  return {
+    ...s, from: s.to, fromSiteId: s.toSiteId, to: s.from, toSiteId: s.fromSiteId, actionId: a.inverseOfId,
+    leads: "TARGET", depth: a.inverseDepth ?? s.depth, gradeStepId: null, extraOptionIds: [],
+  };
+}
+
+const objectKind = (s: SentenceDraft): "none" | "held" | "worn" => (!s.objectId ? "none" : s.manners.includes("worn") ? "worn" : "held");
+
+/** How well a name matches: the number of its conditions (more = more specific), or -1 when one fails */
+export function nameScore(n: EditorName, s: SentenceDraft): number {
+  if (n.actionId !== s.actionId) return -1;
+  let score = 1;
+  const check = (set: boolean, ok: boolean) => { if (!set) return true; if (!ok) return false; score++; return true; };
+  const other = !sameRef(s.from, s.to);
+  if (!check(n.fromSiteIds.length > 0, !!s.fromSiteId && n.fromSiteIds.includes(s.fromSiteId))) return -1;
+  if (!check(n.sizes.length > 0, !!s.size && n.sizes.includes(s.size))) return -1;
+  if (!check(n.object != null, objectKind(s) === n.object)) return -1;
+  if (!check(n.toSiteIds.length > 0, n.toSiteIds.includes(s.toSiteId))) return -1;
+  if (!check(n.leads != null, s.leads === n.leads)) return -1;
+  if (!check(n.otherPerson != null, other === n.otherPerson)) return -1;
+  if (!check(n.depth != null, s.depth === n.depth)) return -1;
+  return score;
+}
+
+/** The most specific name of a sentence; ties by list order */
+export function nameOf(data: EditorData, s: SentenceDraft): EditorName | null {
+  let best: EditorName | null = null, top = 0;
+  for (const n of data.names) { const sc = nameScore(n, s); if (sc > top) { top = sc; best = n; } }
+  return best;
+}
+
+/** The row's title: its name, else verb · port */
+export const sentenceTitle = (data: EditorData, s: SentenceDraft) => nameOf(data, s)?.name ?? `${actionName(data, s.actionId)} · ${portName(data, s.toSiteId)}`;
+
+/** A sentence from a name, with the photo's people: the means end's owner picks who acts (a man for his ports) */
+export function sentenceFromName(data: EditorData, n: EditorName): SentenceDraft | null {
+  const women = data.people.filter((p) => p.kind === "woman").map((p) => p.ref);
+  const men = data.people.filter((p) => p.kind === "man").map((p) => p.ref);
+  const port = (ids: string[]) => data.ports.find((p) => ids.includes(p.id)) ?? null;
+  const fromPort = port(n.fromSiteIds), toPort = port(n.toSiteIds) ?? data.ports.find((p) => p.takes.includes(n.actionId)) ?? null;
+  if (!toPort) return null;
+  const pick = (owner: string | undefined, not?: Ref | null): Ref | null =>
+    owner === "MAN" ? (men[0] ?? null) : (women.find((w) => !not || !sameRef(w, not) || n.otherPerson === false) ?? women[0] ?? (owner === "BOTH" ? (men[0] ?? null) : null));
+  const to = pick(toPort.owner);
+  const from = n.otherPerson === false ? to : pick(fromPort?.owner ?? (n.object === "worn" ? "WOMAN" : undefined), to) ?? to;
+  if (!to) return null;
+  return {
+    from, fromSiteId: fromPort?.id ?? null, objectId: null, size: n.sizes[0] ?? null, fluid: null, to, toSiteId: toPort.id, actionId: n.actionId,
+    leads: n.leads, depth: n.depth, manners: n.object === "worn" ? ["worn"] : [], result: null, gradeStepId: null, extraOptionIds: [],
+  };
+}
 
 /** The grades the verb's rule offers (show D1–D9, insert O1–O3, manipulate A1–A4) */
 export function gradesFor(data: EditorData, actionId: string) {

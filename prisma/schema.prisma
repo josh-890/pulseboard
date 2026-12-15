@@ -2577,6 +2577,15 @@ model IntensityAction {
   contacts    PhotoActContact[]
   createdAt   DateTime                    @default(now())
   sentences     DescriptionSentence[]
+  /// An input verb told from the other side (S4b, 2026-12-15): at these target ports it is stored as `inverseOf` with the
+  /// two ends swapped and the side that acted leading (suck at Penis ≡ Penis ─insert→ her Mouth, ● her); null = canonical
+  inverseOfId      String?
+  inverseOf        IntensityAction?  @relation("ActionInverse", fields: [inverseOfId], references: [id], onDelete: SetNull)
+  inverses         IntensityAction[] @relation("ActionInverse")
+  inverseAtSiteIds String[]          @default([])
+  /// The depth grade the canonical sentence gets (deepthroat → maxed out)
+  inverseDepth     String?
+  sentenceNames    IntensitySentenceName[]
 }
 
 /// The concept model: which action a site takes, and its points (for the one at whose site it happens; the giver)
@@ -4708,5 +4717,33 @@ model DescriptionSentence {
   sits               Boolean              @default(false)
 
   @@index([descriptionId])
+  @@index([actionId])
+}
+
+/// A sentence name (S4b, 2026-12-15): a pattern of optional conditions on a canonical sentence — empty = any; the most
+/// specific match names the row (most conditions set), ties by list order. Kept by the user; also found by the search.
+model IntensitySentenceName {
+  id          String          @id @default(cuid())
+  name        String          @unique
+  aliases     String[]        @default([])
+  actionId    String
+  action      IntensityAction @relation(fields: [actionId], references: [id], onDelete: Restrict)
+  /// the means ports (any of)
+  fromSiteIds String[]        @default([])
+  /// the means sizes (any of)
+  sizes       String[]        @default([])
+  /// "none" · "held" · "worn"; null = any
+  object      String?
+  /// the target ports (any of)
+  toSiteIds   String[]        @default([])
+  leads       SentenceLead?
+  /// the two ends are different people (true), the same (false); null = any
+  otherPerson Boolean?
+  /// a depth grade
+  depth       String?
+  description String?
+  sortOrder   Int             @default(0)
+  createdAt   DateTime        @default(now())
+
   @@index([actionId])
 }
