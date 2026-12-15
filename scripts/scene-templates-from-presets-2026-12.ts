@@ -94,7 +94,7 @@ async function main() {
     const BY_NAME: Record<string, Partial<(typeof FLUID)[string]>> = {
       "Squirting show": { from: "W1", port: "Urethra", verb: "squirts", fluid: "squirt", to: "Urethra" },
       "Gokkun": { from: "M1", port: "Penis", verb: "ejaculates", fluid: "cum", to: "Mouth", result: "swallowed" },
-      "Cum on tits": { to: "Breasts" }, "Cum on ass": { to: "Buttocks" }, "Anal creampie": { to: "Anus" },
+      "Multiple facials": { men: 2 }, "Cum on tits": { to: "Breasts" }, "Cum on ass": { to: "Buttocks" }, "Anal creampie": { to: "Anus" },
     };
     const landingOf = (name: string): Partial<(typeof FLUID)[string]> => {
       const n = name.toLowerCase();
@@ -151,6 +151,14 @@ async function main() {
             return id ? [id] : [];
           }),
         };
+        // the Depth extras retire (as the S3 migration): their choice becomes the sentence's depth
+        for (const g of act.extraGroups.filter((x) => /^Depth\b/.test(x.name))) {
+          const o = g.options.find((x) => s.extraOptionIds.includes(x.id));
+          if (!o) continue;
+          s.extraOptionIds = s.extraOptionIds.filter((x) => x !== o.id);
+          s.depth = g.name === "Depth · mouth" && o.name === "deep" ? "maxed out" : o.name === "very deep" ? "maxed out" : "significant";
+          notes.push(`${g.name}: ${o.name} → depth ${s.depth}`);
+        }
         if (p.step && (strand === "Showing herself" && verb === "show" || strand === "Openings" && verb === "insert" || strand === "On the body")) s.gradeStepId = p.step.id;
         if (verb === "insert" && toSite === "Mouth" && fromSite === "Penis") {
           const he = strand === "Openings" || /irrumatio|face ?fuck|throat fuck|rough throat/i.test(p.name);
@@ -158,6 +166,18 @@ async function main() {
           if (pl.mouthDeep || /deepthroat|deep throat/i.test(p.name)) s.depth = "maxed out";
         }
         d.sentences.push(s);
+      }
+      // corrections agreed with the user (2026-12-15, group 2)
+      const mk = (from: Ref | null, fromPort: string | null, verb: string, to: Ref, toPort: string, more: Partial<Sentence> = {}): Sentence => ({
+        from, fromSiteId: fromPort ? sites.get(fromPort) ?? null : null, objectId: null, size: null, fluid: null, to, toSiteId: sites.get(toPort)!, actionId: actionId.get(verb)!,
+        leads: null, depth: null, manners: [], result: null, gradeStepId: null, extraOptionIds: [], ...more,
+      });
+      if (p.name === "Tribbing") { d.sentences = [mk({ w: "W1" }, "Pussy", "touch", { w: "W2" }, "Pussy", { leads: "BOTH" })]; d.persons = ["W1", "W2"].map((w) => ({ ref: { w }, aroused: true, visibleSigns: false, moodId: null, abuseStepId: null })); notes.push("corrected: pussy ↔ pussy (the preset said “with penis”), both aroused"); }
+      if (p.name === "Squirting orgasm") { d.sentences.push(mk({ w: "W1" }, "Urethra", "squirts", { w: "W1" }, "Urethra", { fluid: "squirt" })); notes.push("+ her squirting (Climax)"); }
+      if (p.name === "Solo orgasm" || p.name === "Squirting orgasm") notes.push("GAP: “orgasm” has no target port — a sentence cannot hold it yet; family Own derives nothing");
+      if (p.name === "Breast bondage" && actionId.has("tie")) {
+        d.sentences = [mk({ m: 1 }, "Hand", "tie", { w: "W1" }, "Breasts", { gradeStepId: p.step?.id ?? null })];
+        notes.push("corrected: tie at Breasts · GAP: family Control derives nothing yet");
       }
       // showing herself: the grade sits on a show sentence — spreading alone gets one at the same port (D7 = show D7 at
       // Pussy + the spreading as its own row, as decided for the names)
