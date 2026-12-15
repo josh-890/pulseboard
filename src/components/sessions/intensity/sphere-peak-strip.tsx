@@ -1,5 +1,6 @@
 "use client";
 
+import { Crosshair } from "lucide-react";
 import { IntensityValue } from "@/components/intensity/intensity-value";
 import type { GalleryItem } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -7,18 +8,21 @@ import { actsInScope, peakForWoman } from "./sphere-acts-grouped";
 import type { SessionSphereActs } from "./use-session-sphere-acts";
 
 export type SpherePeakStripProps = {
-  people: { id: string; name: string; icgId: string | null }[];
+  people: { id: string; name: string; icgId: string | null; personId?: string }[];
   data: SessionSphereActs | null;
   max: number;
   photoById: Map<string, GalleryItem> | null;
   onSelectPhoto: (id: string) => void;
+  /** The gallery's focus (2026-12-15, as in the acts model): her photos with acts stand out, the others dim */
+  focusPersonId?: string | null;
+  onFocus?: (personId: string | null) => void;
 };
 
 const thumbOf = (it: GalleryItem) => it.urls.gallery_512 ?? it.urls.original;
 
 // The spheres model (S5b): each woman's peak here from her photo acts — value, act, the photo it is on (a click selects
 // it in the gallery). On a set only acts on its photos (or on no photo) count.
-export function SpherePeakStrip({ people, data, max, photoById, onSelectPhoto }: SpherePeakStripProps) {
+export function SpherePeakStrip({ people, data, max, photoById, onSelectPhoto, focusPersonId, onFocus }: SpherePeakStripProps) {
   const acts = data ? actsInScope(data.acts, (id) => !photoById || photoById.has(id)) : [];
   return (
     <ul className="space-y-1" aria-label="Peak per person" data-testid="peak-strip">
@@ -51,6 +55,18 @@ export function SpherePeakStrip({ people, data, max, photoById, onSelectPhoto }:
                   no photo
                 </span>
               ))}
+            {onFocus && c.personId && (
+              <button
+                type="button"
+                aria-pressed={focusPersonId === c.personId}
+                onClick={() => onFocus(focusPersonId === c.personId ? null : c.personId!)}
+                aria-label={`Focus the gallery on ${c.name}`}
+                title="Focus: her photos with acts stand out, the others dim"
+                className={cn("shrink-0 rounded p-1 transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", focusPersonId === c.personId ? "text-primary" : "text-muted-foreground")}
+              >
+                <Crosshair size={13} aria-hidden />
+              </button>
+            )}
           </li>
         );
       })}

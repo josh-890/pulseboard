@@ -159,11 +159,13 @@ export function SessionIntensityPanel({ sessionId, contributions, catalog }: Ses
     <PanelFrame onClose={() => setOpen(false)}>
       {spheres ? (
         <SpherePeakStrip
-          people={people.map((c) => ({ id: c.id, name: c.person.name, icgId: c.person.icgId }))}
+          people={people.map((c) => ({ id: c.id, name: c.person.name, icgId: c.person.icgId, personId: c.person.id }))}
           data={sphereActs.data}
           max={catalog.max}
           photoById={rating?.photoById ?? null}
           onSelectPhoto={(id) => rating?.selectPhotos([id])}
+          focusPersonId={focus}
+          onFocus={rating ? rating.setFocusPersonId : undefined}
         />
       ) : (
         <ul className="space-y-1" aria-label="Peak per person" data-testid="peak-strip">
