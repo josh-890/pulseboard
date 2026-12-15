@@ -221,7 +221,7 @@ export function SpheresMap({ catalog, max, templates = [] }: SpheresMapProps) {
                 )}
                 {drift && (
                   <span aria-hidden="true" className="absolute h-2 w-2 -translate-x-1/2 rounded-full border border-amber-400"
-                    style={{ left: `${pct(t.target)}%`, top: top + ROW / 2 - 4 }} />
+                    style={{ left: `${pct(t.target!)}%`, top: top + ROW / 2 - 4 }} />
                 )}
                 <a
                   href={`/settings/catalogs/intensity/templates/${t.id}`}
