@@ -272,7 +272,8 @@ async function main() {
       for (const r of rows.filter((x) => x.group === g)) {
         const v = values.get(r.id) ?? [];
         const w1 = v.filter((x) => x.person === "W1");
-        const home = w1.find((x) => x.strand === r.strand) ?? w1.sort((a, b) => b.value - a.value)[0];
+        // her value on the photo: the highest of her acts (as a photo counts) — the strand it comes from is named when it differs
+        const home = [...w1].sort((a, b) => b.value - a.value || (a.strand === r.strand ? -1 : 1))[0];
         const derived = home ? `${fmt(home.value)}${home.strand !== r.strand ? ` (${home.strand}${home.step ? ` ${home.step}` : ""})` : home.step ? ` (${home.step})` : ""}` : "—";
         const moved = r.today !== "—" && home && Math.abs(Number(r.today) - home.value) >= 0.1;
         out.push(`- **${r.name}**${r.used ? ` · used ${r.used}×` : ""} · ${r.strand}${r.step ? ` ${r.step}` : ""} · today ${r.today} → derived ${derived}${moved ? " ⚠" : ""}${r.sameAs ? ` · = name *${r.sameAs}*` : ""}`);
@@ -281,6 +282,7 @@ async function main() {
         if (r.draft.exposure != null || r.draft.details != null) out.push(`  - Exposure ${r.draft.exposure ?? "—"} · Details ${r.draft.details ?? "—"}`);
         for (const n of r.notes) out.push(`  - ⓘ ${n}`);
         const others = v.filter((x) => x !== home);
+        if (process.env.PARTS) for (const x of v) out.push(`    · ${x.person} ${x.strand} ${x.role} ${fmt(x.value)}: ${x.parts.join(" | ")}`);
         if (others.length) out.push(`  - also: ${others.map((x) => `${x.person} ${x.strand}${x.step ? ` ${x.step}` : ""} ${x.role.toLowerCase()} ${fmt(x.value)}`).join(" · ")}`);
       }
       out.push("");

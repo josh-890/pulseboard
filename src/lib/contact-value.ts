@@ -73,7 +73,12 @@ const tableValue = (rows: [number, number][], n: number) => rows.filter(([at]) =
 
 /** What the contacts add for this woman: her sites (strongest each), what she does to others, the connections */
 /** opts.noLoad: the step already is the size — what fills an opening brings no load (Stretch limit, Beyond limit) */
-export function contactValue(contacts: ContactLike[], woman: string, cat: ContactCatalog, inTurn: number | null = null, opts: { noLoad?: boolean } = {}): { points: number; parts: string[] } {
+/** opts.connections (2026-12-15, a described photo): openings / partners at once count per woman across the whole photo
+ *  — "none" leaves them out of this act, counts put them here (her strongest opening act) */
+export function contactValue(
+  contacts: ContactLike[], woman: string, cat: ContactCatalog, inTurn: number | null = null,
+  opts: { noLoad?: boolean; connections?: "none" | { openings: number; partners: number } } = {},
+): { points: number; parts: string[] } {
   const parts: string[] = [];
   let points = 0;
   const label = (c: ContactLike) => {
@@ -142,14 +147,17 @@ export function contactValue(contacts: ContactLike[], woman: string, cat: Contac
     const p = extraPartners * cat.bonus.sameOpeningPartner + extraOwn * cat.bonus.sameOpeningObject;
     if (p) { points += p; parts.push(`same opening (${cat.sites.get(siteId)?.name}) ${sgn(p)}`); }
   }
-  const openings = tableValue(cat.bonus.openings, fillsAt.size);
-  const partnersAtOnce = new Set(contacts.filter((c) => isHer(c.target, woman) && !isHer(c.actor, woman)).map((c) => refKey(c.actor))).size;
-  const several = tableValue(cat.bonus.several, partnersAtOnce);
+  const conn = opts.connections;
+  const openingsAtOnce = conn && conn !== "none" ? conn.openings : fillsAt.size;
+  const partnersAtOnce = conn && conn !== "none" ? conn.partners : new Set(contacts.filter((c) => isHer(c.target, woman) && !isHer(c.actor, woman)).map((c) => refKey(c.actor))).size;
+  const openings = conn === "none" ? 0 : tableValue(cat.bonus.openings, openingsAtOnce);
+  const several = conn === "none" ? 0 : tableValue(cat.bonus.several, partnersAtOnce);
   // openings at once and several at once never stack: the higher counts
   if (openings || several) {
     const p = Math.max(openings, several);
     points += p;
-    parts.push(openings >= several ? `${fillsAt.size} openings at once ${sgn(p)}` : `several (${partnersAtOnce}) ${sgn(p)}`);
+    const where = conn && conn !== "none" ? " on the photo" : "";
+    parts.push(openings >= several ? `${openingsAtOnce} openings at once${where} ${sgn(p)}` : `several (${partnersAtOnce})${where} ${sgn(p)}`);
   }
   if (inTurn != null && inTurn >= 2 && cat.bonus.inTurn) { points += cat.bonus.inTurn; parts.push(`in turn (${inTurn}) ${sgn(cat.bonus.inTurn)}`); }
 
@@ -173,4 +181,17 @@ export function contactCatalogOf(
     objectIsBody,
     bonus: data.bonus,
   };
+}
+
+/** Her openings filled and her partners on a photo, across all its acts (2026-12-15: the opening rule per person) */
+export function photoConnections(contacts: ContactLike[], woman: string, cat: ContactCatalog): { openings: number; partners: number } {
+  const her = contacts.filter((c) => isHer(c.target, woman));
+  const openings = new Set(her.filter((c) => cat.actions.get(c.actionId)?.fills && cat.sites.get(c.siteId)?.opening).map((c) => c.siteId)).size;
+  const partners = new Set(her.filter((c) => !isHer(c.actor, woman)).map((c) => refKey(c.actor))).size;
+  return { openings, partners };
+}
+
+/** Does this act fill one of her openings? */
+export function fillsHerOpening(contacts: ContactLike[], woman: string, cat: ContactCatalog): boolean {
+  return contacts.some((c) => isHer(c.target, woman) && !!cat.actions.get(c.actionId)?.fills && !!cat.sites.get(c.siteId)?.opening);
 }

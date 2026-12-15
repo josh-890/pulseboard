@@ -88,6 +88,9 @@ export type ValueAct = {
   /** From the description (S2b): the focus port this act touches (her focus value), the public frame */
   focus?: { contributionId: string; siteId: string } | null;
   publicId?: string | null;
+  /** A described photo (2026-12-15): openings / partners at once counted across the photo — "none" here, or her counts
+   *  on her strongest opening act */
+  connections?: "none" | { openings: number; partners: number };
 };
 
 export type ValueFor = {
@@ -243,7 +246,7 @@ export function photoActValue(
 
   // the sentences (2026-12-09): her sites, what she does to others, the connections
   if (strand.usesContacts && ctx.contacts && who.contributionId) {
-    const cv = contactValue(act.contacts ?? [], who.contributionId, ctx.contacts, act.inTurn ?? null, { noLoad: step?.includesSize === true });
+    const cv = contactValue(act.contacts ?? [], who.contributionId, ctx.contacts, act.inTurn ?? null, { noLoad: step?.includesSize === true, connections: act.connections });
     lv += cv.points;
     parts.push(...cv.parts);
     // the anal premium of the step: high where the anus in the picture is a step of its own, 0 where it is shown anyway

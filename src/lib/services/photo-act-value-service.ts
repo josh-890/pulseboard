@@ -6,7 +6,7 @@ import { getIntensityMax } from "@/lib/services/intensity-catalog-service";
 import { abuseFrameValue, counterRoleOf, photoActValue, valueContextOf, type DescriptionPoints, type ValueStrand } from "@/lib/photo-act-value";
 import type { PhotoActRoleName } from "@/lib/intensity-spheres";
 import { describeLoad, objectLoad, OBJECT_SCALE_KEY, parseObjectScale, type IntensityObjectLike, type ObjectScale } from "@/lib/intensity-objects";
-import { CONNECTION_BONUS_KEY, contactCatalogOf, parseConnectionBonus, type ContactCatalog } from "@/lib/contact-value";
+import { CONNECTION_BONUS_KEY, contactCatalogOf, fillsHerOpening, parseConnectionBonus, photoConnections, type ContactCatalog } from "@/lib/contact-value";
 
 // Values of photo acts (ADR-0036 round 6, S2): per woman per act, then her session value (the highest act; the Max
 // extra sets Max), a set's value per woman (acts on its photos, plus photo-less acts of its sessions) and a person's
@@ -167,6 +167,18 @@ export async function getSphereValues(sessionIds: string[], db: Db = prisma): Pr
   const rows = new Map<string, ContributionSphereValues>();
   for (const c of contributions) rows.set(c.id, { contributionId: c.id, personId: c.personId, acts: [], sessionValue: null });
 
+  // The opening rule per person (2026-12-15): on a described photo, openings / partners at once count across all its acts
+  // for her, once, on her strongest opening act — a first pass values every act without them, the second adds them there
+  const described = acts.filter((a) => a.descriptionId && a.mediaItemId);
+  const photoContacts = new Map<string, ReturnType<typeof contactLikeOf>[]>();
+  for (const a of described) photoContacts.set(a.mediaItemId!, [...(photoContacts.get(a.mediaItemId!) ?? []), ...a.contacts.map(contactLikeOf)]);
+  const strongest = new Map<string, { actId: string; value: number }>();
+  const connectionsOf = (a: (typeof acts)[number], w: string): "none" | { openings: number; partners: number } | undefined => {
+    if (!a.descriptionId || !a.mediaItemId || !vctx.contacts) return undefined;
+    return strongest.get(`${a.mediaItemId}|${w}`)?.actId === a.id ? photoConnections(photoContacts.get(a.mediaItemId) ?? [], w, vctx.contacts) : "none";
+  };
+  for (const pass of [1, 2] as const) {
+  if (pass === 2) for (const r of rows.values()) r.acts = [];
   for (const a of acts) {
     const strand = strands.get(a.strandId);
     if (!strand) continue;
@@ -186,6 +198,7 @@ export async function getSphereValues(sessionIds: string[], db: Db = prisma): Pr
         abuse: abuseValue != null ? { value: abuseValue, dehumanising: a.dehumanising, anusPoints: a.abuseStep?.anusPoints ?? null, surcharge: a.abuseStep?.frameSurcharge ?? 0 } : null,
         contacts: a.contacts.map(contactLikeOf), inTurn: a.inTurn,
         focus: a.focusContributionId && a.focusSiteId ? { contributionId: a.focusContributionId, siteId: a.focusSiteId } : null, publicId: a.publicId,
+        connections: pass === 1 ? (a.descriptionId ? "none" : undefined) : connectionsOf(a, p.contributionId),
       }, {
         role: p.role,
         contributionId: p.contributionId,
@@ -198,7 +211,13 @@ export async function getSphereValues(sessionIds: string[], db: Db = prisma): Pr
       }, vctx);
       const row = rows.get(p.contributionId)!;
       row.acts.push({ photoActId: a.id, mediaItemId: a.mediaItemId, strandId: a.strandId, role: p.role, value: v.value, parts: v.parts });
+      if (pass === 1 && a.descriptionId && a.mediaItemId && strand.usesContacts && vctx.contacts && fillsHerOpening(a.contacts.map(contactLikeOf), p.contributionId, vctx.contacts)) {
+        const k = `${a.mediaItemId}|${p.contributionId}`;
+        const had = strongest.get(k);
+        if (!had || v.value > had.value) strongest.set(k, { actId: a.id, value: v.value });
+      }
     }
+  }
   }
   for (const c of contributions) {
     const row = rows.get(c.id)!;
