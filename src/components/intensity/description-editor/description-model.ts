@@ -190,7 +190,7 @@ export function personDraft(d: DescriptionDraft, r: { w: string } | { m: number 
 /** The draft with one person's interpretations replaced (an all-default person drops out) */
 export function withPerson(d: DescriptionDraft, p: PersonDraft): DescriptionDraft {
   const rest = d.persons.filter((x) => !sameRef(x.ref, p.ref));
-  const empty = !p.aroused && !p.visibleSigns && !p.moodId && !p.abuseStepId;
+  const empty = !p.aroused && !p.visibleSigns && !p.moodId && !p.abuseStepId && !p.markIds?.length && !p.marksOff?.length;
   return { ...d, persons: empty ? rest : [...rest, p] };
 }
 

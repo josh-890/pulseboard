@@ -42,7 +42,7 @@ type ValueCatalogue = {
 };
 
 async function loadStrands(db: Db = prisma): Promise<ValueCatalogue> {
-  const [rows, fillings, objects, scaleRow, sites, actions, siteActions, bonusRow, moodPoints, focusSites, publicGrades] = await Promise.all([
+  const [rows, fillings, objects, scaleRow, sites, actions, siteActions, bonusRow, moodPoints, focusSites, publicGrades, marks] = await Promise.all([
     db.intensityStrand.findMany({
       include: {
         steps: { select: { id: true, code: true, name: true, sortOrder: true, valueSelf: true, valueReceives: true, valueGives: true, manBonus: true, anusPoints: true, includesSize: true } },
@@ -59,7 +59,9 @@ async function loadStrands(db: Db = prisma): Promise<ValueCatalogue> {
     db.intensityMoodPoints.findMany({ select: { moodId: true, strandId: true, points: true, stepIds: true, mood: { select: { name: true } } } }),
     db.intensitySite.findMany({ where: { focusPoints: { not: null } }, select: { id: true, name: true, focusPoints: true } }),
     db.intensityExtra.findMany({ select: { id: true, name: true, points: true } }),
+    db.intensityMark.findMany({ select: { id: true, name: true, points: { select: { strandId: true, siteId: true, pointsSelf: true, pointsReceives: true, pointsGives: true } } } }),
   ]);
+  const markOf = new Map(marks.map((m) => [m.id, { name: m.name, rows: m.points.map((r) => ({ strandId: r.strandId, siteId: r.siteId, self: r.pointsSelf ?? 0, receives: r.pointsReceives ?? 0, gives: r.pointsGives ?? 0 })) }]));
   const moodKey = new Map(moodPoints.map((m) => [`${m.moodId}|${m.strandId}`, m]));
   const focusOf = new Map(focusSites.map((x) => [x.id, x]));
   const publicOf = new Map(publicGrades.map((x) => [x.id, x]));
@@ -71,6 +73,7 @@ async function loadStrands(db: Db = prisma): Promise<ValueCatalogue> {
     },
     focus: (siteId) => { const f = focusOf.get(siteId); return f?.focusPoints != null ? { name: f.name, points: f.focusPoints } : null; },
     public: (id) => { const x = publicOf.get(id); return x ? { name: x.name, points: x.points } : null; },
+    mark: (id) => markOf.get(id) ?? null,
   };
   const strands = new Map(rows.map((s) => [s.id, {
     id: s.id,
@@ -207,7 +210,7 @@ export async function getSphereValues(sessionIds: string[], db: Db = prisma): Pr
         counterRole: counterRoleOf(p.role, menPos.length, a.participants.filter((o) => o.contributionId !== p.contributionId).map((o) => o.role)),
         signPoints: a.mediaItemId ? (signPoints.get(`${p.contributionId}:${a.mediaItemId}`) ?? 0) : 0,
         extraPoints: own + standing + (p.role !== "SELF" ? relation : 0),
-        aroused: p.aroused, moodId: p.moodId,
+        aroused: p.aroused, moodId: p.moodId, markIds: p.markIds,
       }, vctx);
       const row = rows.get(p.contributionId)!;
       row.acts.push({ photoActId: a.id, mediaItemId: a.mediaItemId, strandId: a.strandId, role: p.role, value: v.value, parts: v.parts });

@@ -14,6 +14,7 @@ import { SpheresContactMoodsTab } from "./spheres-contact-moods-tab";
 import { SpheresContactPlayedRolesTab } from "./spheres-contact-played-roles-tab";
 import { SpheresContactNamesTab } from "./spheres-contact-names-tab";
 import { SpheresContactPosesTab } from "./spheres-contact-poses-tab";
+import { SpheresContactMarksTab } from "./spheres-contact-marks-tab";
 import { SpheresStaleDescriptions } from "./spheres-stale-descriptions";
 import { useSpheresEdit } from "./use-spheres-edit";
 
@@ -26,6 +27,7 @@ const TABS = [
   { id: "poses", label: "Poses" },
   { id: "sites", label: "Ports" },
   { id: "moods", label: "Moods" },
+  { id: "marks", label: "Marks" },
   { id: "played", label: "Played roles" },
   { id: "bonus", label: "Bonus" },
 ] as const;
@@ -52,7 +54,7 @@ export function SpheresContactsPanel({ contacts, strands }: SpheresContactsPanel
             className={cn("-mb-px border-b-2 px-3 py-1.5 text-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               tab === t.id ? "border-primary font-semibold text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}>
             {t.label}
-            <span className="ml-1 text-xs tabular-nums text-muted-foreground">{t.id === "actions" ? contacts.actions.length : t.id === "sites" ? contacts.sites.length : t.id === "families" ? contacts.families.length : t.id === "moods" ? contacts.moods.length : t.id === "played" ? contacts.playedRoles.length : t.id === "names" ? contacts.sentenceNames.length : t.id === "poses" ? contacts.poses.length : ""}</span>
+            <span className="ml-1 text-xs tabular-nums text-muted-foreground">{t.id === "actions" ? contacts.actions.length : t.id === "sites" ? contacts.sites.length : t.id === "families" ? contacts.families.length : t.id === "moods" ? contacts.moods.length : t.id === "marks" ? contacts.marks.length : t.id === "played" ? contacts.playedRoles.length : t.id === "names" ? contacts.sentenceNames.length : t.id === "poses" ? contacts.poses.length : ""}</span>
           </button>
         ))}
       </div>
@@ -78,6 +80,7 @@ export function SpheresContactsPanel({ contacts, strands }: SpheresContactsPanel
       {tab === "poses" && <SpheresContactPosesTab contacts={contacts} />}
       {tab === "sites" && <SpheresContactSitesTab contacts={contacts} />}
       {tab === "moods" && <SpheresContactMoodsTab contacts={contacts} strands={strands} />}
+      {tab === "marks" && <SpheresContactMarksTab contacts={contacts} strands={strands} />}
       {tab === "played" && <SpheresContactPlayedRolesTab contacts={contacts} />}
       {tab === "bonus" && <SpheresContactBonusTab bonus={contacts.bonus} />}
     </div>

@@ -91,7 +91,7 @@ type DescriptionRow = Prisma.PhotoDescriptionGetPayload<{ include: typeof DESCRI
 function storedOf(d: DescriptionRow): StoredDescription {
   return {
     sentences: d.sentences.map(sentenceOf),
-    persons: d.persons.map((p) => ({ ref: ref(p.contributionId, p.manPosition) ?? { someone: true }, aroused: p.aroused, visibleSigns: p.visibleSigns, moodId: p.moodId, abuseStepId: p.abuseStepId })),
+    persons: d.persons.map((p) => ({ ref: ref(p.contributionId, p.manPosition) ?? { someone: true }, aroused: p.aroused, visibleSigns: p.visibleSigns, moodId: p.moodId, abuseStepId: p.abuseStepId, markIds: p.markIds, marksOff: p.marksOff })),
     focus: d.focusContributionId && d.focusSiteId ? { w: d.focusContributionId, siteId: d.focusSiteId } : null,
     exposure: d.exposure, details: d.details, publicId: d.publicId, sitsOff: d.sitsOff,
   };
@@ -113,7 +113,7 @@ async function framesFor(db: Db, d: { sessionId: string; mediaItemId: string | n
     db.session.findUniqueOrThrow({ where: { id: d.sessionId }, select: { scenePublicId: true } }),
     sceneId ? db.sessionScene.findUnique({
       where: { id: sceneId },
-      include: { absent: true, played: true, moods: true, description: { include: { sentences: { where: { sits: true }, select: SENTENCE_SELECT } } } },
+      include: { absent: true, played: true, moods: true, marks: true, description: { include: { sentences: { where: { sits: true }, select: SENTENCE_SELECT } } } },
     }) : null,
   ]);
   return {
@@ -122,6 +122,7 @@ async function framesFor(db: Db, d: { sessionId: string; mediaItemId: string | n
     publicId: scene?.publicId ?? null,
     sessionPublicId: session.scenePublicId,
     moods: Object.fromEntries((scene?.moods ?? []).map((m) => [m.contributionId, m.moodId])),
+    marks: (scene?.marks ?? []).reduce<Record<string, string[]>>((o, m) => ({ ...o, [m.contributionId]: [...(o[m.contributionId] ?? []), m.markId] }), {}),
     absent: (scene?.absent ?? []).flatMap((a) => { const r = ref(a.contributionId, a.manPosition); return r ? [r] : []; }),
     played: (scene?.played ?? []).flatMap((p) => {
       const a = ref(p.aContributionId, p.aManPosition), b = ref(p.bContributionId, p.bManPosition);
@@ -189,7 +190,7 @@ export async function writeDescriptionCacheInTx(tx: Prisma.TransactionClient, de
         exposure: a.exposure, details: a.details, exposureChecked: row.exposureChecked,
         abuseStepId: abuse, presetId: row.templateId, isAnchor: row.anchors.includes(`${a.strand} · ${a.stepCode ?? ""}`.trim()),
         focusContributionId: a.focus?.w ?? null, focusSiteId: a.focus?.siteId ?? null, publicId: a.publicId,
-        participants: { create: women.map(([w, role]) => ({ contributionId: w, role, aroused: aroused.has(w), moodId: a.moods[w] ?? null })) },
+        participants: { create: women.map(([w, role]) => ({ contributionId: w, role, aroused: aroused.has(w), moodId: a.moods[w] ?? null, markIds: a.marks?.[w] ?? [] })) },
         men: { create: a.men.map((position) => ({ position })) },
         fills: { create: fills },
         contacts: {

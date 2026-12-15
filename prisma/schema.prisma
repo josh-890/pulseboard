@@ -3026,6 +3026,8 @@ model PhotoActParticipant {
   mood           IntensityMood?              @relation(fields: [moodId], references: [id], onDelete: SetNull)
   @@id([photoActId, contributionId])
   @@index([contributionId])
+  /// her person marks on this act (a cache pointer, 2026-12-15)
+  markIds        String[]                    @default([])
 }
 
 /// A modifier that belongs to one woman in the act (Climax)
@@ -4568,6 +4570,7 @@ model SessionScene {
   createdAt   DateTime          @default(now())
 
   @@unique([sessionId, number])
+  marks       SceneMark[]
 }
 
 /// Someone of the session not present in a Szene (present = everyone by default): a woman, or a man by M-position
@@ -4678,6 +4681,9 @@ model DescriptionPerson {
   abuseStep      IntensityStep?       @relation("DescriptionAbuse", fields: [abuseStepId], references: [id], onDelete: SetNull)
 
   @@index([descriptionId])
+  /// person marks set on this photo, and the Szene's switched off here (2026-12-15)
+  markIds        String[]             @default([])
+  marksOff       String[]             @default([])
 }
 
 /// A sentence: port → port. From what enters or touches (a person's means port, with an object and its size — or
@@ -4783,9 +4789,50 @@ model DescriptionTemplate {
   targets     Json     @default("[]")
   /// A sentence name it is the same as (one sentence, nothing more): in the search only as the name
   sameAsNameId String?
+  /// Photo tags it sets when inserted (a style: lingerie, oiled …) — 2026-12-15
+  tagIds      String[] @default([])
   /// The preset it was moved from (the acts' templateId follow it)
   presetId    String?  @unique
   sortOrder   Int      @default(0)
   createdAt   DateTime @default(now())
+}
+
+// Person marks (scene-description, 2026-12-15): markers on a woman beside her mood — several at once (ass to mouth,
+// orgasm …); set on the Szene or the photo, the Szene's inherited by its photos and switched off per photo. Each adds
+// points on her acts in a strand, or on her acts at a port — by role.
+model IntensityMark {
+  id          String               @id @default(cuid())
+  name        String               @unique
+  description String?
+  sortOrder   Int                  @default(0)
+  points      IntensityMarkPoints[]
+  scenes      SceneMark[]
+  createdAt   DateTime             @default(now())
+}
+
+/// Where a mark counts: on her acts in a strand, or on her acts that touch a port of hers; points by her role (null = 0)
+model IntensityMarkPoints {
+  id             String        @id @default(cuid())
+  markId         String
+  mark           IntensityMark @relation(fields: [markId], references: [id], onDelete: Cascade)
+  strandId       String?
+  siteId         String?
+  pointsSelf     Float?
+  pointsReceives Float?
+  pointsGives    Float?
+  sortOrder      Int           @default(0)
+
+  @@index([markId])
+}
+
+/// A woman's mark on a Szene (inherited by its photos)
+model SceneMark {
+  sceneId        String
+  scene          SessionScene  @relation(fields: [sceneId], references: [id], onDelete: Cascade)
+  contributionId String
+  markId         String
+  mark           IntensityMark @relation(fields: [markId], references: [id], onDelete: Cascade)
+
+  @@id([sceneId, contributionId, markId])
 }
 

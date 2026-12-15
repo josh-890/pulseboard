@@ -14,6 +14,7 @@ import { DescriptionSentenceRow } from "./description-sentence-row";
 import { DescriptionNewSentence } from "./description-new-sentence";
 import { DescriptionSearch } from "./description-search";
 import { DescriptionAroused } from "./description-aroused";
+import { DescriptionMarks } from "./description-marks";
 import { canonical, emptyDraft, personDraft, personTone, personLabel, poseOf, portsOf, viewOf, withPerson } from "./description-model";
 
 export type DescriptionEditorProps = {
@@ -199,7 +200,7 @@ export function DescriptionEditor({ mediaItemId, onSaved, onPrev, onNext, navGua
           </div>
         )}
 
-        <Zone title="People" hint="aroused · mood · abuse · pose">
+        <Zone title="People" hint="aroused · mood · abuse · marks · pose">
           {women.length === 0 && <p className="text-[12px] italic text-white/50">No woman in this session.</p>}
           <ul className="space-y-1.5">
             {women.map((p) => {
@@ -221,6 +222,7 @@ export function DescriptionEditor({ mediaItemId, onSaved, onPrev, onNext, navGua
                     onChange={(abuseStepId) => setDraft(withPerson(draft, { ...pd, abuseStepId }))} tone={pd.abuseStepId ? "detail" : "muted"}>
                     {pd.abuseStepId ? data.abuseSteps.find((s) => s.id === pd.abuseStepId)?.code : "+ abuse"}
                   </DescriptionPill>
+                  <DescriptionMarks data={data} person={pd} inherited={data.inherited.marks[ref.w] ?? []} who={p.label} onChange={(next) => setDraft(withPerson(draft, next))} />
                   {(() => {
                     // her pose and view come from the photo's tags (a hint, no points) — set them with the tags
                     const pose = poseOf(data, ref.w), view = viewOf(data, ref.w);

@@ -30,7 +30,11 @@ export type SentenceDraft = {
   gradeStepId: string | null;
   extraOptionIds: string[];
 };
-export type PersonDraft = { ref: { w: string } | { m: number }; aroused: boolean; visibleSigns: boolean; moodId: string | null; abuseStepId: string | null };
+export type PersonDraft = {
+  ref: { w: string } | { m: number }; aroused: boolean; visibleSigns: boolean; moodId: string | null; abuseStepId: string | null;
+  /** person marks set here, and the Szene's switched off here (2026-12-15) — absent = none */
+  markIds?: string[]; marksOff?: string[];
+};
 export type DescriptionDraft = {
   persons: PersonDraft[];
   sentences: SentenceDraft[];
@@ -91,7 +95,13 @@ export type EditorData = {
   /** its own description, if any */
   draft: DescriptionDraft | null;
   /** what the Szene / session lay down: its number, the public frame, her moods, what sits */
-  inherited: { sceneNumber: number; publicName: string | null; publicFrom: "Szene" | "Session" | null; moods: Record<string, string>; sits: { id: string; text: string }[] };
+  inherited: {
+    sceneNumber: number; publicName: string | null; publicFrom: "Szene" | "Session" | null; moods: Record<string, string>; sits: { id: string; text: string }[];
+    /** her marks on the Szene (mark ids) */
+    marks: Record<string, string[]>;
+  };
+  /** the person marks (2026-12-15) */
+  marks: { id: string; name: string; description: string | null }[];
   /** What an unset Exposure / Details counts as, per strand with a matrix (its default pair) */
   presentationDefaults: { strand: string; exposure: number; details: number }[];
 };
@@ -110,7 +120,7 @@ const refOf = (w: string | null, m: number | null): { w: string } | { m: number 
 /** A stored description as the editor's draft */
 function draftOf(description: StoredDescription): DescriptionDraft {
   return {
-    persons: description.persons.flatMap((p) => { const r = refOf(p.contributionId, p.manPosition); return r ? [{ ref: r, aroused: p.aroused, visibleSigns: p.visibleSigns, moodId: p.moodId, abuseStepId: p.abuseStepId }] : []; }),
+    persons: description.persons.flatMap((p) => { const r = refOf(p.contributionId, p.manPosition); return r ? [{ ref: r, aroused: p.aroused, visibleSigns: p.visibleSigns, moodId: p.moodId, abuseStepId: p.abuseStepId, markIds: p.markIds, marksOff: p.marksOff }] : []; }),
     sentences: [...description.sentences].sort((a, b) => a.sortOrder - b.sortOrder).map((s) => ({
       from: s.fromSomeone ? { someone: true as const } : refOf(s.fromContributionId, s.fromManPosition), fromSiteId: s.fromSiteId, objectId: s.objectId, size: s.size, fluid: s.fluid,
       to: refOf(s.toContributionId, s.toManPosition) ?? { someone: true as const }, toSiteId: s.toSiteId, actionId: s.actionId, leads: s.leads, depth: s.depth, manners: s.manners,
@@ -162,7 +172,7 @@ export async function getEditorData(mediaItemId: string): Promise<EditorData> {
   const scene = sceneId
     ? await prisma.sessionScene.findUnique({
         where: { id: sceneId },
-        include: { public: { select: { name: true } }, moods: { include: { mood: { select: { name: true } } } }, description: { include: { sentences: { where: { sits: true }, include: { toSite: { select: { name: true } }, action: { select: { name: true } } } } } } },
+        include: { public: { select: { name: true } }, moods: { include: { mood: { select: { name: true } } } }, marks: true, description: { include: { sentences: { where: { sits: true }, include: { toSite: { select: { name: true } }, action: { select: { name: true } } } } } } },
       })
     : null;
   const labelOf = (c: (typeof contributions)[number]) => `${c.person.aliases[0]?.name ?? "?"} (${c.person.icgId})`;
@@ -197,6 +207,7 @@ export async function getEditorData(mediaItemId: string): Promise<EditorData> {
     objects,
     grades: GRADE_STRANDS.flatMap(([name, rule]) => { const s = strands.find((x) => x.name === name); return s ? [{ strand: name, rule, steps: s.steps }] : []; }),
     moods,
+    marks: await prisma.intensityMark.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, name: true, description: true } }),
     presentationDefaults: strands.filter((s) => s.matrix != null).map((s) => ({ strand: s.name, exposure: s.defaultExposure, details: s.defaultDetails })),
     abuseSteps: strands.filter((s) => s.sphere === "ABUSE").flatMap((s) => s.steps.map((t) => ({ ...t, strand: s.name }))),
     publicGrades: publicGroup?.extras ?? [],
@@ -206,6 +217,7 @@ export async function getEditorData(mediaItemId: string): Promise<EditorData> {
       publicName: scene?.public?.name ?? session.scenePublic?.name ?? null,
       publicFrom: scene?.public ? "Szene" : session.scenePublic ? "Session" : null,
       moods: Object.fromEntries((scene?.moods ?? []).map((m) => [m.contributionId, m.mood.name])),
+      marks: (scene?.marks ?? []).reduce<Record<string, string[]>>((o, m) => ({ ...o, [m.contributionId]: [...(o[m.contributionId] ?? []), m.markId] }), {}),
       sits: (scene?.description?.sentences ?? []).map((s) => ({ id: s.id, text: `${s.action.name} · ${s.toSite.name}` })),
     },
   };
@@ -221,7 +233,7 @@ export async function writeDraftInTx(tx: Tx, sessionId: string, mediaItemId: str
   await tx.descriptionPerson.deleteMany({ where: { descriptionId: row.id } });
   await tx.descriptionSentence.deleteMany({ where: { descriptionId: row.id } });
   await tx.descriptionPerson.createMany({
-    data: d.persons.map((p) => ({ descriptionId: row.id, contributionId: "w" in p.ref ? p.ref.w : null, manPosition: "m" in p.ref ? p.ref.m : null, aroused: p.aroused, visibleSigns: p.visibleSigns, moodId: p.moodId, abuseStepId: p.abuseStepId })),
+    data: d.persons.map((p) => ({ descriptionId: row.id, contributionId: "w" in p.ref ? p.ref.w : null, manPosition: "m" in p.ref ? p.ref.m : null, aroused: p.aroused, visibleSigns: p.visibleSigns, moodId: p.moodId, abuseStepId: p.abuseStepId, markIds: p.markIds ?? [], marksOff: p.marksOff ?? [] })),
   });
   await tx.descriptionSentence.createMany({
     data: d.sentences.map((s, i) => ({

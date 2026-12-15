@@ -36,6 +36,7 @@ async function main() {
   const { applyPreset, presetSample, previewValues, sampleState } = await import("../src/components/intensity/rating-card/rating-card-model");
   const { nameOf } = await import("../src/components/intensity/description-editor/description-model");
   const { valueTemplatesInTx } = await import("../src/lib/services/description-template-service");
+  const { ensureMarksStock } = await import("../src/lib/services/person-marks-stock");
   type Draft = import("../src/lib/services/description-editor-service").DescriptionDraft;
   type Sentence = import("../src/lib/services/description-editor-service").SentenceDraft;
   type Ref = import("../src/lib/services/description-editor-service").Ref;
@@ -108,9 +109,45 @@ async function main() {
       if (/on ass/.test(n)) return { to: "Buttocks" };
       return {};
     };
-    const NO_PROPOSAL = /ass to mouth|atogm|enema|felching|cum play|cum swap|creampie gangbang|electro|needle|knife|dry humping|lap dance|smothering/i;
+    const NO_PROPOSAL = /electro|needle|knife/i;
 
-    type Row = { id: string; name: string; aliases: string[]; strand: string; step: string | null; used: number; group: Group; draft: Draft; notes: string[]; sameAs: string | null; today: string; proposed: boolean };
+    // what needs the sandbox's catalogue (the port Body, the person marks): done inside the transaction
+    type Lookups = { site: (n: string) => string | undefined; mark: (n: string) => string | undefined; object: (re: RegExp) => string | undefined };
+    type Row = { id: string; name: string; aliases: string[]; strand: string; step: string | null; used: number; group: Group; draft: Draft; notes: string[]; sameAs: string | null; today: string; proposed: boolean; late: ((L: Lookups) => void)[]; tagIds: string[] };
+    // group C (decided): the style presets become "W1 show · Body · grade" and set their style tags; these four wait for S5
+    const S5_STYLE = /^(Suspension|Collar and leash|Humiliation|Chastity)$/;
+    const STYLE_TAGS: Record<string, string[]> = {
+      "Lingerie": ["Lingerie · lingerie"], "Swimwear pin-up": ["Swimwear · bikini"], "See-through": ["See-through · see-through-clothes"],
+      "Art nude": ["Person traits · focus-art-nude"], "Glamour nude": ["Person traits · persona-glamour"], "Outdoor nude": ["Setting · outdoor"],
+      "Full frontal": ["Facing · facing-viewer"], "Seductive striptease": ["Undress · partially-undressed"], "Body painting": ["Body decoration · decoration-body-paint"],
+      "Oiled body": ["Skin · skin-oiled"],
+    };
+    const tagRows = await prisma.tagDefinition.findMany({ select: { id: true, name: true, group: { select: { name: true } } } });
+    const tagByName = new Map(tagRows.map((t) => [`${t.group.name} · ${t.name}`, t.id]));
+    // group D (decided): the drafts for presets without a sentence
+    const sentenceOf = (L: Lookups, from: Ref | null, fromPort: string | null, verb: string, to: Ref, toPort: string, more: Partial<Sentence> = {}): Sentence | null => {
+      const toSiteId = L.site(toPort), aid = actionId.get(verb);
+      if (!toSiteId || !aid) return null;
+      return { from, fromSiteId: fromPort ? L.site(fromPort) ?? null : null, objectId: null, size: null, fluid: null, to, toSiteId, actionId: aid, leads: null, depth: null, manners: [], result: null, gradeStepId: null, extraOptionIds: [], ...more };
+    };
+    const withMark = (d: Draft, w: string, markId: string | undefined) => {
+      if (!markId) return;
+      const p = d.persons.find((x) => "w" in x.ref && x.ref.w === w);
+      if (p) p.markIds = [...(p.markIds ?? []), markId]; else d.persons.push({ ref: { w }, aroused: false, visibleSigns: false, moodId: null, abuseStepId: null, markIds: [markId] });
+    };
+    const DRAFTS: Record<string, (L: Lookups, d: Draft) => (Sentence | null)[]> = {
+      "Ass to mouth": (L, d) => { withMark(d, "W1", L.mark("ass to mouth")); return [sentenceOf(L, { m: 1 }, "Penis", "insert", { w: "W1" }, "Anus"), sentenceOf(L, { m: 1 }, "Penis", "insert", { w: "W1" }, "Mouth", { leads: "SOURCE" })]; },
+      "Ass to mouth · degrading": (L, d) => DRAFTS["Ass to mouth"]!(L, d),
+      "ATOGM": (L, d) => { withMark(d, "W2", L.mark("ass to mouth")); return [sentenceOf(L, { m: 1 }, "Penis", "insert", { w: "W1" }, "Anus"), sentenceOf(L, { m: 1 }, "Penis", "insert", { w: "W2" }, "Mouth", { leads: "SOURCE" })]; },
+      "Enema": (L) => [sentenceOf(L, { someone: true }, "Hand", "insert", { w: "W1" }, "Anus", { objectId: L.object(/enema|klistier/i) ?? null }), sentenceOf(L, { w: "W1" }, "Anus", "expel", { w: "W1" }, "Anus", { fluid: "expelled" })],
+      "Dry humping": (L) => [sentenceOf(L, { w: "W1" }, "Pussy", "touch", { m: 1 }, "Penis", { manners: ["clothed"] })],
+      "Lap dance": (L) => [sentenceOf(L, { w: "W1" }, "Buttocks", "touch", { m: 1 }, "Penis", { manners: ["clothed"] })],
+      "Smothering": (L) => [sentenceOf(L, { w: "W1" }, "Buttocks", "touch", { m: 1 }, "His face")],
+      "Creampie gangbang": (L) => [1, 2, 3].map((m) => sentenceOf(L, { m }, "Penis", "ejaculates", { w: "W1" }, "Pussy", { fluid: "cum" })),
+      "Felching": (L) => [sentenceOf(L, { w: "W1" }, "Mouth", "lick", { w: "W2" }, "Pussy")],
+      "Cum play": (L) => [sentenceOf(L, { m: 1 }, "Penis", "ejaculates", { w: "W1" }, "Mouth", { fluid: "cum" }), sentenceOf(L, { w: "W1" }, "Mouth", "spits", { w: "W1" }, "Breasts", { fluid: "cum" })],
+      "Cum swap": (L) => [sentenceOf(L, { m: 1 }, "Penis", "ejaculates", { w: "W1" }, "Mouth", { fluid: "cum" }), sentenceOf(L, { w: "W1" }, "Mouth", "spits", { w: "W2" }, "Mouth", { fluid: "cum" })],
+    };
     const rows: Row[] = [];
     for (const p of presets) {
       const pl = p.payload as unknown as import("../src/lib/intensity-spheres").PresetPayload;
@@ -118,6 +155,9 @@ async function main() {
       const d = blank();
       const strand = p.strand.name, code = p.step?.code ?? null;
       let proposed = false;
+      const late: Row["late"] = [];
+      const tagIds: string[] = [];
+      let forced: Group | null = null;
       for (const c of pl.contacts ?? []) {
         const [actor, target, site, action, withWhat, extras] = c as unknown as [string, string, string, string, string | null, string[]];
         let verb = action;
@@ -174,7 +214,7 @@ async function main() {
       });
       if (p.name === "Tribbing") { d.sentences = [mk({ w: "W1" }, "Pussy", "touch", { w: "W2" }, "Pussy", { leads: "BOTH" })]; d.persons = ["W1", "W2"].map((w) => ({ ref: { w }, aroused: true, visibleSigns: false, moodId: null, abuseStepId: null })); notes.push("corrected: pussy ↔ pussy (the preset said “with penis”), both aroused"); }
       if (p.name === "Squirting orgasm") { d.sentences.push(mk({ w: "W1" }, "Urethra", "squirts", { w: "W1" }, "Urethra", { fluid: "squirt" })); notes.push("+ her squirting (Climax)"); }
-      if (p.name === "Solo orgasm" || p.name === "Squirting orgasm") notes.push("GAP: “orgasm” has no target port — a sentence cannot hold it yet; family Own derives nothing");
+      if (p.name === "Solo orgasm" || p.name === "Squirting orgasm") { late.push((L) => withMark(d, "W1", L.mark("orgasm"))); notes.push("+ mark orgasm on W1 (the old Climax)"); }
       if (p.name === "Breast bondage" && actionId.has("tie")) {
         d.sentences = [mk({ m: 1 }, "Hand", "tie", { w: "W1" }, "Breasts", { gradeStepId: p.step?.id ?? null })];
         notes.push("corrected: tie at Breasts · GAP: family Control derives nothing yet");
@@ -216,9 +256,21 @@ async function main() {
         }
       }
 
-      let group: Group = "B";
+      if (!d.sentences.length && strand === "Showing herself" && !S5_STYLE.test(p.name) && p.step) {
+        forced = "C";
+        const grade = p.step.id;
+        late.push((L) => { const s = sentenceOf(L, { w: "W1" }, null, "show", { w: "W1" }, "Body", { gradeStepId: grade }); if (s) d.sentences.push(s); });
+        for (const t of STYLE_TAGS[p.name] ?? []) { const id = tagByName.get(t); if (id) tagIds.push(id); else notes.push(`style tag “${t}” not found`); }
+        notes.push(`W1 show · Body · ${p.step.code}${tagIds.length ? ` · sets ${(STYLE_TAGS[p.name] ?? []).join(", ")}` : ""}`);
+      } else if (!d.sentences.length && strand === "Showing herself") { forced = "C"; notes.push("waits for S5 (Control / abuse)"); }
+      const draftOf = DRAFTS[p.name];
+      if (!d.sentences.length && draftOf) {
+        forced = "D"; proposed = true;
+        late.push((L) => { for (const s of draftOf(L, d)) if (s) d.sentences.push(s); });
+      }
+      let group: Group = forced ?? "B";
       let sameAs: string | null = null;
-      if (!d.sentences.length) {
+      if (forced) { /* set above */ } else if (!d.sentences.length) {
         // the step's own sentence, refined by the name (step codes differ between tenants — the name says where it lands)
         const f = { ...(FLUID[`${strand} ${code}`] ?? {}), ...(BY_NAME[p.name] ?? {}), ...landingOf(p.name) };
         if (strand === "Showing herself") group = "C";
@@ -247,7 +299,7 @@ async function main() {
         const v = previewValues(cat, st, { cap, extrasOf: () => 0, signsOf: () => 0, relationOf: () => 0 })[0];
         if (v) today = `${Math.round(v.value * 10) / 10}`;
       } catch { /* a preset naming what the catalogue no longer has */ }
-      rows.push({ id: p.id, name: p.name, aliases: p.aliases, strand, step: code, used: p._count.photoActs, group, draft: d, notes, sameAs, today, proposed });
+      rows.push({ id: p.id, name: p.name, aliases: p.aliases, strand, step: code, used: p._count.photoActs, group, draft: d, notes, sameAs, today, proposed, late, tagIds });
     }
 
     // the derived values: every template in one sandbox, rolled back
@@ -255,6 +307,13 @@ async function main() {
     let values = new Map<string, import("../src/lib/services/description-template-service").TemplateValue[]>();
     try {
       await prisma.$transaction(async (tx) => {
+        // the starting stock the drafts need (Body, the marks) — inside the sandbox, rolled back with it
+        await ensureMarksStock(tx);
+        const siteIds = new Map((await tx.intensitySite.findMany({ select: { id: true, name: true } })).map((x) => [x.name, x.id]));
+        const markIds = new Map((await tx.intensityMark.findMany({ select: { id: true, name: true } })).map((x) => [x.name, x.id]));
+        const L: Lookups = { site: (n) => siteIds.get(n), mark: (n) => markIds.get(n), object: (re) => objects.find((o) => re.test(o.name))?.id };
+        for (const r of rows) for (const f of r.late) f(L);
+        for (const [n, id] of siteIds) if (!siteName.has(id)) siteName.set(id, n);
         values = await valueTemplatesInTx(tx, rows.filter((r) => r.draft.sentences.length).map((r) => ({ key: r.id, draft: r.draft })));
         throw new Rollback();
       }, { timeout: 900_000, maxWait: 30_000 });
@@ -278,7 +337,7 @@ async function main() {
         const moved = r.today !== "—" && home && Math.abs(Number(r.today) - home.value) >= 0.1;
         out.push(`- **${r.name}**${r.used ? ` · used ${r.used}×` : ""} · ${r.strand}${r.step ? ` ${r.step}` : ""} · today ${r.today} → derived ${derived}${moved ? " ⚠" : ""}${r.sameAs ? ` · = name *${r.sameAs}*` : ""}`);
         for (const s of r.draft.sentences) out.push(`  - ${r.proposed ? "(proposed) " : ""}${sentenceText(s)}`);
-        for (const p of r.draft.persons) out.push(`  - ${"w" in p.ref ? p.ref.w : ""}${p.aroused ? " aroused" : ""}${p.abuseStepId ? ` abuse ${steps.find((x) => x.id === p.abuseStepId)?.code}` : ""}`);
+        for (const p of r.draft.persons) out.push(`  - ${"w" in p.ref ? p.ref.w : ""}${p.aroused ? " aroused" : ""}${p.abuseStepId ? ` abuse ${steps.find((x) => x.id === p.abuseStepId)?.code}` : ""}${p.markIds?.length ? ` marks ${p.markIds.length}` : ""}`);
         if (r.draft.exposure != null || r.draft.details != null) out.push(`  - Exposure ${r.draft.exposure ?? "—"} · Details ${r.draft.details ?? "—"}`);
         for (const n of r.notes) out.push(`  - ⓘ ${n}`);
         const others = v.filter((x) => x !== home);

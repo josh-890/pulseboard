@@ -110,6 +110,8 @@ export type ValueFor = {
   /** From the description (S2b): she is aroused (the surcharge where it applies), her mood */
   aroused?: boolean;
   moodId?: string | null;
+  /** her person marks (2026-12-15) */
+  markIds?: string[];
 };
 
 /** Clear × M — the pair a strand starts with */
@@ -134,6 +136,8 @@ export type ValueContext = {
 /** The scene description's catalogue points the engine reads (S2b, 2026-12-14) */
 export type DescriptionPoints = {
   mood: (moodId: string, strandId: string, stepId: string | null) => { name: string; points: number } | null;
+  /** a person mark's rows: on a strand, or at a port of hers; points by role (2026-12-15) */
+  mark?: (markId: string) => { name: string; rows: { strandId: string | null; siteId: string | null; self: number; receives: number; gives: number }[] } | null;
   focus: (siteId: string) => { name: string; points: number } | null;
   public: (extraId: string) => { name: string; points: number } | null;
 };
@@ -283,6 +287,18 @@ export function photoActValue(
     if (f?.points) { lv += f.points; parts.push(`focus ${f.name} ${sgn(f.points)}`); }
   }
   if (who.aroused && strand.name && AROUSAL_STRAND_NAMES.has(strand.name)) { lv += AROUSAL_POINTS; parts.push(`aroused ${sgn(AROUSAL_POINTS)}`); }
+  // her person marks (2026-12-15): on her acts in a strand, or on her acts that touch a port of hers
+  for (const id of who.markIds ?? []) {
+    const m = ctx.description?.mark?.(id);
+    if (!m) continue;
+    const hers = new Set((act.contacts ?? []).filter((c) => "woman" in c.target && c.target.woman === who.contributionId).map((c) => c.siteId));
+    let pts = 0;
+    for (const r of m.rows) {
+      if (r.strandId ? r.strandId !== strand.id : !(r.siteId && hers.has(r.siteId))) continue;
+      pts = Math.max(pts, who.role === "SELF" ? r.self : who.role === "GIVES" ? r.gives : r.receives);
+    }
+    if (pts) { lv += pts; parts.push(`${m.name} ${sgn(pts)}`); }
+  }
   if (who.moodId && strand.id) {
     const m = ctx.description?.mood(who.moodId, strand.id, step?.id ?? null);
     if (m?.points) { lv += m.points; parts.push(`${m.name} ${sgn(m.points)}`); }

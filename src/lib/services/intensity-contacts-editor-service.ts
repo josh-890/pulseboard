@@ -7,6 +7,7 @@ import { moveId } from "@/lib/intensity-spheres-editor";
 import { CONNECTION_BONUS_KEY, type ConnectionBonus } from "@/lib/contact-value";
 import { withImpact, type EditResult } from "@/lib/services/intensity-spheres-editor-service";
 import { markDescriptionsStale } from "@/lib/services/scene-description-service";
+import { recomputeSphereValues } from "@/lib/services/photo-act-value-service";
 
 // The contact model's catalogue editor (slice 4, 2026-12-09): sites, actions, which action a site takes with its
 // points, the actions' extras and the connection bonuses. Every change that can move a value runs through withImpact.
@@ -528,3 +529,47 @@ export async function movePose(id: string, dir: -1 | 1): Promise<void> {
   const ids = (await prisma.intensityPose.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true } })).map((x) => x.id);
   await reorder(ids, id, dir, (x, n) => prisma.intensityPose.update({ where: { id: x }, data: { sortOrder: n } }));
 }
+
+// ── Person marks (2026-12-15) ─────────────────────────────────────────────────
+// Markers on a woman beside her mood (ass to mouth, orgasm …): each row counts on her acts in a strand, or on her acts at
+// a port of hers, by role. Recomputes the values.
+export type MarkPatch = Partial<{ name: string; description: string | null }>;
+export type MarkRowPatch = Partial<{ strandId: string | null; siteId: string | null; pointsSelf: number | null; pointsReceives: number | null; pointsGives: number | null }>;
+
+export async function createMark(name: string): Promise<{ id: string }> {
+  const last = await prisma.intensityMark.aggregate({ _max: { sortOrder: true } });
+  return prisma.intensityMark.create({ data: { name: required(name, "A name"), sortOrder: (last._max.sortOrder ?? -1) + 1 }, select: { id: true } });
+}
+
+export async function updateMark(id: string, patch: MarkPatch): Promise<void> {
+  await prisma.intensityMark.update({
+    where: { id },
+    data: { ...(patch.name !== undefined && { name: required(patch.name, "A name") }), ...(patch.description !== undefined && { description: clean(patch.description) }) },
+  });
+}
+
+export async function deleteMark(id: string): Promise<void> {
+  await prisma.intensityMark.delete({ where: { id } });
+  await recomputeSphereValues();
+}
+
+export async function moveMark(id: string, dir: -1 | 1): Promise<void> {
+  const ids = (await prisma.intensityMark.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true } })).map((x) => x.id);
+  await reorder(ids, id, dir, (x, n) => prisma.intensityMark.update({ where: { id: x }, data: { sortOrder: n } }));
+}
+
+export async function addMarkRow(markId: string, target: { strandId: string } | { siteId: string }): Promise<{ id: string }> {
+  const last = await prisma.intensityMarkPoints.aggregate({ where: { markId }, _max: { sortOrder: true } });
+  return prisma.intensityMarkPoints.create({ data: { markId, ...target, sortOrder: (last._max.sortOrder ?? -1) + 1 }, select: { id: true } });
+}
+
+export async function updateMarkRow(id: string, patch: MarkRowPatch): Promise<void> {
+  await prisma.intensityMarkPoints.update({ where: { id }, data: patch });
+  await recomputeSphereValues();
+}
+
+export async function removeMarkRow(id: string): Promise<void> {
+  await prisma.intensityMarkPoints.delete({ where: { id } });
+  await recomputeSphereValues();
+}
+

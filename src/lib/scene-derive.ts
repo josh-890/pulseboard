@@ -48,7 +48,11 @@ export type Sentence = {
   sits: boolean;
 };
 
-export type DescriptionPersonFacts = { ref: PersonRef; aroused: boolean; visibleSigns: boolean; moodId: string | null; abuseStepId: string | null };
+export type DescriptionPersonFacts = {
+  ref: PersonRef; aroused: boolean; visibleSigns: boolean; moodId: string | null; abuseStepId: string | null;
+  /** person marks (2026-12-15): set on this photo, and the Szene's switched off here */
+  markIds?: string[]; marksOff?: string[];
+};
 
 /** One description as stored (a photo's, or a Szene's) */
 export type StoredDescription = {
@@ -70,6 +74,8 @@ export type SceneFrames = {
   sessionPublicId: string | null;
   /** her mood by contribution id */
   moods: Record<string, string>;
+  /** her person marks by contribution id (2026-12-15) */
+  marks?: Record<string, string[]>;
   absent: PersonRef[];
   /** A holds side A of the pair towards B */
   played: { roleId: string; a: PersonRef; b: PersonRef }[];
@@ -99,6 +105,8 @@ export type DerivedAct = {
   moods: Record<string, string>;
   /** per woman her abuse step id */
   abuse: Record<string, string>;
+  /** per woman her person marks (2026-12-15) */
+  marks?: Record<string, string[]>;
   /** the focus port, when this act's sentences touch it */
   focus: { w: string; siteId: string } | null;
   exposure: number | null;
@@ -161,6 +169,13 @@ export function resolveDescription(d: StoredDescription, f: SceneFrames, cat: De
     const p = persons.find((x) => isW(x.ref) && x.ref.w === w);
     if (!p) persons.push({ ref: { w }, aroused: false, visibleSigns: false, moodId, abuseStepId: null });
     else if (!p.moodId) persons[persons.indexOf(p)] = { ...p, moodId };
+  }
+  // her marks: the Szene's (unless switched off here) and the photo's own
+  for (const [w, ids] of Object.entries(f.marks ?? {})) {
+    const i = persons.findIndex((x) => isW(x.ref) && x.ref.w === w);
+    const p = i >= 0 ? persons[i]! : { ref: { w }, aroused: false, visibleSigns: false, moodId: null, abuseStepId: null };
+    const merged = [...new Set([...ids.filter((id) => !(p.marksOff ?? []).includes(id)), ...(p.markIds ?? [])])];
+    if (i >= 0) persons[i] = { ...p, markIds: merged }; else if (merged.length) persons.push({ ...p, markIds: merged });
   }
   return {
     sentences, persons, focus: d.focus, exposure: d.exposure, details: d.details,
@@ -308,16 +323,17 @@ export function deriveActs(d: ResolvedDescription, cat: DeriveCatalogue): Derive
     }
     const women = Object.keys(roles);
     const touched = new Set(sentences.flatMap((s) => [isW(s.to) ? `${s.to.w}|${s.toSiteId}` : "", isW(s.from) && s.fromSiteId ? `${s.from.w}|${s.fromSiteId}` : ""]));
-    const moods: Record<string, string> = {}, abuse: Record<string, string> = {};
+    const moods: Record<string, string> = {}, abuse: Record<string, string> = {}, marks: Record<string, string[]> = {};
     for (const w of women) {
       const p = personOf(w);
       if (p?.moodId) moods[w] = p.moodId;
+      if (p?.markIds?.length) marks[w] = p.markIds;
       if (p?.abuseStepId) abuse[w] = p.abuseStepId;
     }
     out.push({
       strand, stepCode, roles, men: [...men].sort((a, b) => a - b), sentences,
       arousal: AROUSAL_STRANDS.has(strand) ? women.filter((w) => personOf(w)?.aroused) : [],
-      moods, abuse,
+      moods, abuse, marks,
       // the focus counts on her acts that touch the port, and on her Show act always — the picture centres on it (2026-12-14)
       focus: d.focus && (touched.has(`${d.focus.w}|${d.focus.siteId}`) || (strand === STRAND.show && d.focus.w in roles)) ? d.focus : null,
       exposure: d.exposure, details: d.details, publicId: d.publicId,

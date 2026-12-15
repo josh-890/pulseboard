@@ -133,6 +133,8 @@ export type ContactPoseTag = { id: string; name: string; groupId: string; groupN
 /** A played role pair (S2a, 2026-12-14): two named sides, one may lead; value 0 */
 export type ContactPlayedRole = { id: string; sideA: string; sideB: string; leads: "A" | "B" | null; description: string | null; used: number };
 /** A mood (S2c, 2026-12-14): a frame per woman, with what it adds per strand */
+/** A person mark (2026-12-15): rows on a strand or a port, points by role (null = 0) */
+export type ContactMark = { id: string; name: string; description: string | null; rows: { id: string; strandId: string | null; siteId: string | null; pointsSelf: number | null; pointsReceives: number | null; pointsGives: number | null }[] };
 export type ContactMood = { id: string; name: string; description: string | null; points: { strandId: string; points: number | null; stepIds: string[] }[] };
 /** An action family (S1, 2026-12-14) and the rule the code derives by */
 export type ContactFamily = { id: string; name: string; description: string | null; rule: RuleKind; details: string[] };
@@ -152,6 +154,7 @@ export type ContactCatalogData = {
   means: { siteId: string; actionId: string; sizes: string[] }[];
   families: ContactFamily[];
   moods: ContactMood[];
+  marks: ContactMark[];
   playedRoles: ContactPlayedRole[];
   sentenceNames: ContactSentenceName[];
   poses: ContactPose[];
@@ -185,7 +188,7 @@ export const POSE_TAG_GROUPS = ["Posture", "Posture detail", "Orientation", "Leg
 
 /** db: a transaction to read a catalogue changed inside it (dry runs, the simulation) */
 export async function getSpheresCatalog(db: Prisma.TransactionClient | typeof prisma = prisma): Promise<SpheresCatalog> {
-  const [strands, fillings, presets, boundaries, objects, objectGroups, scaleRow, pictures, sites, actions, siteActions, bonusRow, means, families, moods, playedRoles, staleDescriptions, sentenceNames, poses, poseTagRows] = await Promise.all([
+  const [strands, fillings, presets, boundaries, objects, objectGroups, scaleRow, pictures, sites, actions, siteActions, bonusRow, means, families, moods, playedRoles, staleDescriptions, sentenceNames, poses, poseTagRows, marks] = await Promise.all([
     db.intensityStrand.findMany({
       orderBy: { sortOrder: "asc" },
       include: {
@@ -218,6 +221,10 @@ export async function getSpheresCatalog(db: Prisma.TransactionClient | typeof pr
       where: { group: { name: { in: [...POSE_TAG_GROUPS] } } },
       orderBy: [{ group: { sortOrder: "asc" } }, { sortOrder: "asc" }],
       select: { id: true, name: true, groupId: true, group: { select: { name: true } } },
+    }),
+    db.intensityMark.findMany({
+      orderBy: { sortOrder: "asc" },
+      select: { id: true, name: true, description: true, points: { orderBy: { sortOrder: "asc" }, select: { id: true, strandId: true, siteId: true, pointsSelf: true, pointsReceives: true, pointsGives: true } } },
     }),
   ]);
   return {
@@ -303,6 +310,7 @@ export async function getSpheresCatalog(db: Prisma.TransactionClient | typeof pr
       means,
       families,
       moods,
+      marks: marks.map(({ points, ...m }) => ({ ...m, rows: points })),
       playedRoles: playedRoles.map(({ _count, leads, ...r }) => ({ ...r, leads: leads === "A" || leads === "B" ? leads : null, used: _count.scenes })),
       staleDescriptions,
       sentenceNames,

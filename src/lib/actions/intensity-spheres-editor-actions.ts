@@ -60,6 +60,7 @@ import {
   createPlayedRole, deletePlayedRole, movePlayedRole, updatePlayedRole, type PlayedRolePatch,
   createSentenceName, deleteSentenceName, moveSentenceName, updateSentenceName, type NamePatch,
   createPose, deletePose, movePose, updatePose, type PosePatch,
+  addMarkRow, createMark, deleteMark, moveMark, removeMarkRow, updateMark, updateMarkRow, type MarkPatch, type MarkRowPatch,
   type ActionPatch, type ExtraGroupPatch, type ExtraOptionPatch, type FamilyPatch, type MoodPatch, type SitePatch,
 } from "@/lib/services/intensity-contacts-editor-service";
 import type { ConnectionBonus } from "@/lib/contact-value";
@@ -397,3 +398,26 @@ export async function moveExtraOptionAction(id: string, dir: -1 | 1) {
 export async function updateConnectionBonusAction(b: ConnectionBonus) {
   return run(() => updateConnectionBonus(b));
 }
+// ── Person marks (2026-12-15) ──────────────────────────────────────────────────
+export async function createMarkAction(name: string) {
+  return run(async () => ({ id: (await createMark(name)).id }));
+}
+export async function updateMarkAction(id: string, patch: MarkPatch) {
+  return run(() => updateMark(id, patch));
+}
+export async function deleteMarkAction(id: string) {
+  return run(() => deleteMark(id));
+}
+export async function moveMarkAction(id: string, dir: -1 | 1) {
+  return run(() => moveMark(id, dir));
+}
+export async function addMarkRowAction(markId: string, target: { strandId: string } | { siteId: string }) {
+  return run(async () => ({ id: (await addMarkRow(markId, target)).id }));
+}
+export async function updateMarkRowAction(id: string, patch: MarkRowPatch) {
+  return run(() => updateMarkRow(id, patch));
+}
+export async function removeMarkRowAction(id: string) {
+  return run(() => removeMarkRow(id));
+}
+
