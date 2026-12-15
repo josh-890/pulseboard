@@ -95,7 +95,7 @@ export function LightboxRatePanel({ intensity, item, onPrev, onNext, onClose, fo
           <X size={14} aria-hidden="true" />
         </button>
       </div>
-      {devEditor && describe ? <DescriptionEditor key={item.id} mediaItemId={item.id} onSaved={() => { stale.current = true; }} /> : newCard ? <RatingCard items={[item]} intensity={intensity} onNext={onNext} onPrev={onPrev} onSaved={() => { stale.current = true; }} navGuard={navGuard} quiet /> : <PhotoActPicker intensity={intensity} items={[item]} dark onPrev={onPrev} onNext={onNext} />}
+      {devEditor && describe ? <DescriptionEditor key={item.id} mediaItemId={item.id} onSaved={() => { stale.current = true; }} onPrev={onPrev} onNext={onNext} /> : newCard ? <RatingCard items={[item]} intensity={intensity} onNext={onNext} onPrev={onPrev} onSaved={() => { stale.current = true; }} navGuard={navGuard} quiet /> : <PhotoActPicker intensity={intensity} items={[item]} dark onPrev={onPrev} onNext={onNext} />}
     </aside>
   );
 }

@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { DescriptionPill } from "./description-pill";
 import { DescriptionSentenceRow } from "./description-sentence-row";
 import { DescriptionNewSentence } from "./description-new-sentence";
+import { DescriptionSearch } from "./description-search";
 import { DescriptionAroused } from "./description-aroused";
 import { canonical, emptyDraft, personDraft, personTone, personLabel, poseOf, portsOf, viewOf, withPerson } from "./description-model";
 
@@ -18,6 +19,9 @@ export type DescriptionEditorProps = {
   mediaItemId: string;
   /** After a save: the page behind is read again when the panel closes */
   onSaved?: () => void;
+  /** ←/→ in the empty search line */
+  onPrev?: () => void;
+  onNext?: () => void;
 };
 
 /** A choice of the Photo zone (the user, 2026-12-15): set = filled + ✓, the default it counts as = dashed, the rest neutral */
@@ -54,7 +58,7 @@ function Zone({ title, hint, children, className }: { title: string; hint?: stri
 // The description editor (scene-description S4a, 2026-12-14 — plan ~/.claude/plans/be-my-senior-software-parallel-stallman.md):
 // a photo is described by people (aroused, mood, abuse), sentences (arrow rows) and photo properties; the acts and
 // their values are derived live below and pinned. Save writes the description; its acts replace the photo's.
-export function DescriptionEditor({ mediaItemId, onSaved }: DescriptionEditorProps) {
+export function DescriptionEditor({ mediaItemId, onSaved, onPrev, onNext }: DescriptionEditorProps) {
   const [data, setData] = useState<EditorData | null>(null);
   const [draft, setDraft] = useState<DescriptionDraft>(emptyDraft);
   const [saved, setSaved] = useState<string>(JSON.stringify(emptyDraft()));
@@ -124,6 +128,9 @@ export function DescriptionEditor({ mediaItemId, onSaved }: DescriptionEditorPro
     <div className="flex h-full flex-col" data-testid="description-editor" onKeyDown={(e) => {
       if ((e.ctrlKey || e.metaKey) && e.key === "s") { e.preventDefault(); if (dirty) void save(); }
     }}>
+      <div className="shrink-0 px-2 pt-2">
+        <DescriptionSearch data={data} onPrev={onPrev} onNext={onNext} onAdd={(s) => setDraft({ ...draft, sentences: [...draft.sentences, canonical(data, s)] })} />
+      </div>
       <div className="min-h-0 flex-1 overflow-y-auto pb-2">
         <p className="mx-2 mt-2 rounded-md bg-white/[0.04] px-2.5 py-1.5 text-[11px] text-white/55">
           Szene {data.inherited.sceneNumber}{described ? " · described" : " · not described yet"}{dirty ? " · changed" : ""}
