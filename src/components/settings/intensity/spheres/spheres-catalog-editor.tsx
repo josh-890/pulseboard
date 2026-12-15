@@ -30,6 +30,8 @@ export type SpheresCatalogEditorProps = {
   max: number;
   /** The panels both models share: extras, signs, relations, Max */
   shared: { id: string; label: string; node: ReactNode }[];
+  /** The description model: the old presets are hidden (the templates replace them — S5 clean-up, 2026-12-15) */
+  describing?: boolean;
 };
 
 const TABS = [
@@ -48,13 +50,14 @@ const ITEM = "flex w-full items-center justify-between gap-2 rounded-md px-2 py-
 // The spheres catalogue editor (ADR-0036 round 6, S4 — grilled 2026-12-07): the spheres and their strands on the
 // left, then the catalogue's other parts; the chosen strand on the right with its tabs. `?part=` and `?tab=` keep
 // the place; on a phone the list and the detail take turns.
-export function SpheresCatalogEditor({ catalog, usage, max, shared }: SpheresCatalogEditorProps) {
+export function SpheresCatalogEditor({ catalog, usage, max, shared, describing }: SpheresCatalogEditorProps) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
   const { save, run } = useSpheresEdit();
   const part = params.get("part") ?? catalog.strands[0]?.id ?? "fillings";
-  const tab = (TABS.some((t) => t.id === params.get("tab")) ? params.get("tab") : "steps") as Tab;
+  const tabs = TABS.filter((t) => !(describing && t.id === "presets"));
+  const tab = (tabs.some((t) => t.id === params.get("tab")) ? params.get("tab") : "steps") as Tab;
   const [adding, setAdding] = useState<{ sphere: Sphere; name: string; kind: (typeof STRAND_KINDS)[number]["id"] } | null>(null);
 
   const go = (next: { part?: string | null; tab?: Tab }) => {
@@ -172,7 +175,7 @@ export function SpheresCatalogEditor({ catalog, usage, max, shared }: SpheresCat
               </span>
             </header>
             <div role="tablist" aria-label="Strand" className="flex gap-1 overflow-x-auto border-b border-white/10">
-              {TABS.map((t) => (
+              {tabs.map((t) => (
                 <button
                   key={t.id}
                   type="button"

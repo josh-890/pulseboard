@@ -39,7 +39,7 @@ export async function ensureMarksStock(tx: Prisma.TransactionClient, note: (area
   const mouth = await site("Mouth");
   if (atm && mouth) { await tx.intensityMarkPoints.create({ data: { markId: atm, siteId: mouth, pointsReceives: ATM_RECEIVES } }); note("Marks", `ass to mouth: at Mouth · receives +${ATM_RECEIVES}`); }
   const orgasm = await mark("orgasm", "She comes — often not on one photo: set on the Szene or the photo (the old Climax · Orgasm)", 1);
-  if (orgasm) for (const [i, n] of ["On the body", "Openings", "Stimulation"].entries()) {
+  if (orgasm) for (const [i, n] of ["On the body", "Openings", "Caressing"].entries()) {
     const id = await strand(n);
     if (!id) continue;
     await tx.intensityMarkPoints.create({ data: { markId: orgasm, strandId: id, pointsSelf: ORGASM, pointsReceives: ORGASM, sortOrder: i } });

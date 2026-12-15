@@ -290,7 +290,8 @@ async function main() {
               sessionId: first.sessionId, mediaItemId: first.mediaItemId, sceneId,
               focusContributionId: focus?.w ?? null, focusSiteId: focus?.siteId ?? null,
               exposure: display.exposure, details: display.details, exposureChecked: pa.every((a) => a.exposureChecked),
-              templateId: pa.find((a) => a.presetId)?.presetId ?? null,
+              // the template moved from the act's preset (S5 clean-up: the link points at DescriptionTemplate)
+              templateId: await (async () => { const presetId = pa.find((a) => a.presetId)?.presetId; return presetId ? ((await tx.descriptionTemplate.findUnique({ where: { presetId }, select: { id: true } }))?.id ?? null) : null; })(),
               anchors: pa.filter((a) => a.isAnchor).map((a) => `${a.strand.name} · ${a.step?.code ?? ""}`.trim()),
               persons: { create: [...persons].map(([w, p]) => ({ contributionId: w, ...p })) },
               sentences: { create: sentences.map((s, i) => ({ ...s, sortOrder: i })) },

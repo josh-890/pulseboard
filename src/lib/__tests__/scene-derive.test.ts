@@ -90,7 +90,7 @@ describe("deriving acts from a description", () => {
     expect(one([s(W1, "Hand", "slap", W2, "Trunk")])!.notes[0]).toMatch(/derives nothing yet/);
   });
   it("Nähe: mouth ↔ mouth is a mutual kiss (St2, both BOTH); a kiss elsewhere one-sided; at a genital port oral", () => {
-    expect(one([s(W1, "Mouth", "kiss", W2, "Mouth")])).toMatchObject({ strand: "Stimulation", stepCode: "St2", roles: { w1: "BOTH", w2: "BOTH" } });
+    expect(one([s(W1, "Mouth", "kiss", W2, "Mouth")])).toMatchObject({ strand: "Caressing", stepCode: "St2", roles: { w1: "BOTH", w2: "BOTH" } });
     expect(one([s(W2, "Mouth", "kiss", W1, "Neck")])).toMatchObject({ stepCode: "St2", roles: { w2: "GIVES", w1: "RECEIVES" } });
     expect(one([s(W2, "Mouth", "kiss", W1, "Pussy")])).toMatchObject({ strand: "Oral" });
   });

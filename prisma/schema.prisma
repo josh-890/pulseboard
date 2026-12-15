@@ -2945,7 +2945,6 @@ model IntensityPreset {
   sortOrder  Int             @default(0)
   createdAt  DateTime        @default(now())
   photoActs  PhotoAct[]
-  descriptions  PhotoDescription[]
 }
 
 /// A sphere an extra does not count in (replaces the scenario exclusions)
@@ -2985,6 +2984,9 @@ model PhotoAct {
   /// The preset it was set from (2026-12-10) — kept while it still matches; null once changed and saved
   presetId        String?
   preset          IntensityPreset?            @relation(fields: [presetId], references: [id], onDelete: SetNull)
+  /// The description template it was set from (S5 clean-up, 2026-12-15) — the cache of PhotoDescription.templateId
+  templateId      String?
+  template        DescriptionTemplate?        @relation(fields: [templateId], references: [id], onDelete: SetNull)
   isAnchor        Boolean                     @default(false)
   participants    PhotoActParticipant[]
   men             PhotoActMan[]
@@ -3012,6 +3014,7 @@ model PhotoAct {
   @@index([descriptionId])
   @@index([stepId])
   @@index([presetId])
+  @@index([templateId])
 }
 
 /// A woman in a photo act, with her role (and her place, in a PLACES strand)
@@ -4653,9 +4656,9 @@ model PhotoDescription {
   /// The public frame on this photo; null = the Szene's
   publicId            String?
   public              IntensityExtra?       @relation(fields: [publicId], references: [id], onDelete: SetNull)
-  /// The template (preset) it was set from — named while it still matches
+  /// The template it was set from — named while it still matches (S5 clean-up: was the preset, re-linked by presetId)
   templateId          String?
-  template            IntensityPreset?      @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  template            DescriptionTemplate?  @relation(fields: [templateId], references: [id], onDelete: SetNull)
   /// "Strand · step" of derived acts that are anchors (re-set on every derive while the act still derives)
   anchors             String[]              @default([])
   /// The Szene's "sits" sentences switched off on this photo
@@ -4803,6 +4806,8 @@ model DescriptionTemplate {
   presetId    String?  @unique
   sortOrder   Int      @default(0)
   createdAt   DateTime @default(now())
+  descriptions PhotoDescription[]
+  photoActs    PhotoAct[]
 }
 
 // Person marks (scene-description, 2026-12-15): markers on a woman beside her mood — several at once (ass to mouth,

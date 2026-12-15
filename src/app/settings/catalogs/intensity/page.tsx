@@ -72,7 +72,7 @@ export default async function IntensityCatalogPage({ searchParams }: { searchPar
         <IntensityModelSwitch model={model} />
         {model !== "acts" ? (
           <>
-            <SpheresCatalogEditor catalog={spheres} usage={usage} max={catalog.max} shared={sharedParts(catalog)} />
+            <SpheresCatalogEditor catalog={spheres} usage={usage} max={catalog.max} shared={sharedParts(catalog)} describing={model === "description"} />
             <details className="glass rounded-xl px-4 py-3">
               <summary className="cursor-pointer text-sm font-semibold text-muted-foreground">Acts model (legacy, until S8)</summary>
               <div className="mt-4">{legacy}</div>

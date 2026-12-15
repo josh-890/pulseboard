@@ -143,7 +143,7 @@ export type DescriptionPoints = {
 };
 /** The arousal surcharge (decided 2026-12-14): +0.5 on her act in these strands, every role — lust is already in the others */
 export const AROUSAL_POINTS = 0.5;
-export const AROUSAL_STRAND_NAMES: ReadonlySet<string> = new Set(["Showing herself", "Stimulation", "On the body", "Openings"]);
+export const AROUSAL_STRAND_NAMES: ReadonlySet<string> = new Set(["Showing herself", "Caressing", "Stimulation", "On the body", "Openings"]);
 
 const fmt = (v: number) => { const r = Math.round(v * 10) / 10; return Number.isInteger(r) ? String(r) : r.toFixed(1); };
 const sgn = (v: number) => (v > 0 ? `+${fmt(v)}` : v < 0 ? `−${fmt(-v)}` : "±0");

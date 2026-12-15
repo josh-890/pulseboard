@@ -183,16 +183,15 @@ async function storedValues(): Promise<StoredValues | null> {
 /** Every template with its values now (stored) and its targets */
 export async function getTemplateReferences(): Promise<{ at: string | null; rows: TemplateReference[] }> {
   const [templates, stored] = await Promise.all([
-    prisma.descriptionTemplate.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, name: true, strandId: true, draft: true, targets: true, presetId: true } }),
+    // used = the derived acts set from it (S5 clean-up: the acts point at the template, no longer at the preset)
+    prisma.descriptionTemplate.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, name: true, strandId: true, draft: true, targets: true, _count: { select: { photoActs: true } } } }),
     storedValues(),
   ]);
-  const presetIds = templates.flatMap((t) => (t.presetId ? [t.presetId] : []));
-  const used = new Map((presetIds.length ? await prisma.intensityPreset.findMany({ where: { id: { in: presetIds } }, select: { id: true, _count: { select: { photoActs: true } } } }) : []).map((p) => [p.id, p._count.photoActs]));
   return {
     at: stored?.at ?? null,
     rows: templates.map((t) => ({
       id: t.id, name: t.name, strandId: t.strandId, sentences: ((t.draft as unknown as DescriptionDraft)?.sentences ?? []).length,
-      used: t.presetId ? (used.get(t.presetId) ?? 0) : 0,
+      used: t._count.photoActs,
       now: stored?.values[t.id] ?? [], targets: (t.targets as unknown as TemplateTarget[]) ?? [],
     })),
   };

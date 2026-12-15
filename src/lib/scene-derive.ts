@@ -128,9 +128,12 @@ export const STRAND = {
   penetration: "Penetration",
   finish: "Finish",
   bodyFunction: "Body function",
-  naehe: "Stimulation",
+  /** the Nähe strand (St1 Touching · St2 Kissing · St3 Petting) — "Stimulation" until the S5 clean-up renamed it */
+  naehe: "Caressing",
 } as const;
 /** The arousal surcharge applies here — not on oral, penetration, finish (lust is in their value) */
+/** A strand's name as the rules read it: the old name of the Nähe strand reads as the new one */
+export const strandNameOf = (name: string) => (name === "Stimulation" ? STRAND.naehe : name);
 export const AROUSAL_STRANDS: ReadonlySet<string> = new Set([STRAND.show, STRAND.naehe, STRAND.onTheBody, STRAND.openings]);
 export const AROUSAL_SURCHARGE = 0.5;
 const DEFAULT_STEP: Record<string, string | null> = { [STRAND.show]: "D4", [STRAND.openings]: "O1", [STRAND.onTheBody]: "A1", [STRAND.oral]: "Or", [STRAND.penetration]: null };

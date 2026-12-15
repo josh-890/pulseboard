@@ -3,6 +3,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import {
   abuseRank,
   deriveActs,
+  strandNameOf,
   resolveDescription,
   type DeriveCatalogue,
   type DerivedAct,
@@ -46,7 +47,8 @@ export async function loadSceneCatalogue(db: Db = prisma): Promise<SceneCatalogu
   ]);
   const steps: DeriveCatalogue["steps"] = {};
   const stepId = new Map<string, string>(), stepSort = new Map<string, number>();
-  for (const s of strands) for (const t of s.steps) {
+  for (const s0 of strands) for (const t of s0.steps) {
+    const s = { ...s0, name: strandNameOf(s0.name) };
     steps[t.id] = { strand: s.name, code: t.code, sortOrder: t.sortOrder, canReceive: t.valueReceives != null, value: t.valueReceives };
     stepId.set(`${s.name}|${t.code}`, t.id);
     stepSort.set(t.id, t.sortOrder);
@@ -63,7 +65,7 @@ export async function loadSceneCatalogue(db: Db = prisma): Promise<SceneCatalogu
       return id ? steps[id]!.canReceive : true;
     },
     playedRoles: Object.fromEntries(roles.map((r) => [r.id, { leads: r.leads === "A" || r.leads === "B" ? r.leads : null }])),
-    strandId: new Map(strands.map((s) => [s.name, s.id])),
+    strandId: new Map(strands.map((s) => [strandNameOf(s.name), s.id])),
     stepId,
     bodyObject: new Map(objects.filter((o) => o.kind === "BODY").map((o) => [o.name.toLowerCase(), o.id])),
     stepSort,
@@ -194,7 +196,7 @@ export async function writeDescriptionCacheInTx(tx: Prisma.TransactionClient, de
       data: {
         sessionId: row.sessionId, mediaItemId: row.mediaItemId, strandId, stepId: stepId ?? null, descriptionId,
         exposure: a.exposure, details: a.details, exposureChecked: row.exposureChecked,
-        abuseStepId: abuse, presetId: row.templateId, isAnchor: row.anchors.includes(`${a.strand} · ${a.stepCode ?? ""}`.trim()),
+        abuseStepId: abuse, templateId: row.templateId, isAnchor: row.anchors.includes(`${a.strand} · ${a.stepCode ?? ""}`.trim()),
         focusContributionId: a.focus?.w ?? null, focusSiteId: a.focus?.siteId ?? null, publicId: a.publicId,
         participants: { create: women.map(([w, role]) => ({ contributionId: w, role, aroused: aroused.has(w), moodId: a.moods[w] ?? null, markIds: a.marks?.[w] ?? [] })) },
         men: { create: a.men.map((position) => ({ position })) },

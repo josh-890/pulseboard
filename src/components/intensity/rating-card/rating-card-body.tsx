@@ -89,7 +89,7 @@ export function RatingCardBody({ cat, st, update, labelOf, max, cap, isSuggestio
     else update({ ...st, options: optId == null || (cur.includes(optId) && !m.required) ? others : [...others, optId] });
   };
   const oralCombo = strand.name === "Oral" && people.women === 1 && people.men > 0;
-  const showSides = strand.kind === "STEPS" && !oralCombo && people.women + people.men >= 2 && !(step?.needsOthers && !step.valueSelf && strand.name === "Stimulation" && step.code === "St2");
+  const showSides = strand.kind === "STEPS" && !oralCombo && people.women + people.men >= 2 && !(step?.needsOthers && !step.valueSelf && (strand.name === "Caressing" || strand.name === "Stimulation") && step.code === "St2");
   const perWomanPlace = strand.kind === "PLACES" && people.women >= 2;
   const abuseStrands = cat.strands.filter((s) => s.sphere === "ABUSE");
 
@@ -293,7 +293,7 @@ export function RatingCardBody({ cat, st, update, labelOf, max, cap, isSuggestio
           <Line name="Lust">
             <button type="button" className={chip(false)} title="Lust at play: switches to Sexual · Stimulation · Pleasuring; the means and the value stay"
               onClick={() => {
-                const stim = cat.strands.find((x) => x.name === "Stimulation")!;
+                const stim = cat.strands.find((x) => x.name === "Caressing" || x.name === "Stimulation")!;
                 const meansName = strand.modifiers.find((m) => m.name === "Means")?.options.find((o) => st.options.includes(o.id))?.name;
                 let next = toStrand(cat, st, stim.id, stim.steps.find((x) => x.code === "St4")?.id);
                 const means = stim.modifiers.find((m) => m.name === "Means")?.options.find((o) => o.name === meansName);

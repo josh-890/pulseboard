@@ -74,6 +74,8 @@ export function SessionIntensityPanel({ sessionId, contributions, catalog }: Ses
     setMenInfo(saidMen ?? []);
   }
   const relationGroup = catalog.groups.find((g) => g.name === "Relation");
+  // Public is the Szene / session frame now (S5 clean-up, 2026-12-15) — not a woman's extra; an old one stays to be taken off
+  const publicGroup = catalog.groups.find((g) => g.name === "Public");
   const relations = relationGroup ? catalog.extras.filter((e) => e.groupId === relationGroup.id) : [];
   const [, startTransition] = useTransition();
   const [selected, setSelected] = useState<string[]>(() => (contributions[0] ? [contributions[0].id] : []));
@@ -292,7 +294,7 @@ export function SessionIntensityPanel({ sessionId, contributions, catalog }: Ses
           <div className="space-y-1 border-t border-white/10 p-2">
             <IntensityExtrasPicker
               // Relation comes from the people now (2026-12-03): the men's row and the Connections — an old one stays to be taken off
-              extras={catalog.extras.filter((e) => e.groupId !== relationGroup?.id || common.includes(e.id) || mixed.includes(e.id))}
+              extras={catalog.extras.filter((e) => (e.groupId !== relationGroup?.id && e.groupId !== publicGroup?.id) || common.includes(e.id) || mixed.includes(e.id))}
               groups={catalog.groups}
               selected={common}
               mixed={mixed}
