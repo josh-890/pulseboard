@@ -39,8 +39,10 @@ export function LightboxRatePanel({ intensity, item, onPrev, onNext, onClose, fo
     return intensity.catalog.model === "spheres";
   });
   const toggleCard = () => { const next = !newCard; setNewCard(next); try { localStorage.setItem("rating-card-new", next ? "1" : "0"); } catch { /* private window */ } };
-  // The description editor (scene-description S4a, 2026-12-14): dev only until the switch day (S4e)
-  const devEditor = process.env.NODE_ENV === "development";
+  // The description editor (scene-description S4a, 2026-12-14): the tenant's model "description" (the switch day, S4e) —
+  // then it is the only way to rate here; before it, in development behind the "Describe" toggle
+  const described = intensity.catalog.model === "description";
+  const devEditor = process.env.NODE_ENV === "development" && !described;
   const [describe, setDescribe] = useState(() => {
     try { return devEditor && localStorage.getItem("rating-description") === "1"; } catch { return false; }
   });
@@ -58,7 +60,7 @@ export function LightboxRatePanel({ intensity, item, onPrev, onNext, onClose, fo
       ref={ref}
       aria-label="Rate an act"
       data-testid="lightbox-rate-panel"
-      className={cn("dark flex-col overflow-y-auto bg-black/60 p-3 text-white backdrop-blur-md", className, (newCard || describe) && "lg:w-[400px] p-0")}
+      className={cn("dark flex-col overflow-y-auto bg-black/60 p-3 text-white backdrop-blur-md", className, (newCard || describe || described) && "lg:w-[400px] p-0")}
       onKeyDown={(e) => {
         // Esc in the panel closes the panel only — never the viewer
         if (e.key === "Escape") {
@@ -71,7 +73,7 @@ export function LightboxRatePanel({ intensity, item, onPrev, onNext, onClose, fo
       <div className={cn("mb-2 flex items-center gap-1.5", newCard && "mb-0 border-b border-white/10 px-3 py-2")}>
         <Gauge size={14} aria-hidden="true" className="text-white/60" />
         <h2 className="text-[11px] font-semibold uppercase tracking-wide text-white/60">Rate this photo</h2>
-        <button
+        {!described && <button
           type="button"
           onClick={toggleCard}
           aria-pressed={newCard}
@@ -79,7 +81,7 @@ export function LightboxRatePanel({ intensity, item, onPrev, onNext, onClose, fo
           className="rounded-full border border-white/20 px-2 py-0.5 text-[10px] text-white/70 transition-colors duration-150 hover:border-white/50 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
         >
           {newCard ? "New card ✓" : "New card"}
-        </button>
+        </button>}
         {devEditor && (
           <button type="button" onClick={toggleDescribe} aria-pressed={describe}
             title="The description editor (scene description, in development): describe the photo; its acts replace the photo's on Save"
@@ -97,7 +99,7 @@ export function LightboxRatePanel({ intensity, item, onPrev, onNext, onClose, fo
           <X size={14} aria-hidden="true" />
         </button>
       </div>
-      {devEditor && describe ? <DescriptionEditor key={item.id} mediaItemId={item.id} onSaved={() => { stale.current = true; }} onPrev={onPrev} onNext={onNext} navGuard={navGuard} marks={marks} /> : newCard ? <RatingCard items={[item]} intensity={intensity} onNext={onNext} onPrev={onPrev} onSaved={() => { stale.current = true; }} navGuard={navGuard} quiet /> : <PhotoActPicker intensity={intensity} items={[item]} dark onPrev={onPrev} onNext={onNext} />}
+      {described || (devEditor && describe) ? <DescriptionEditor key={item.id} mediaItemId={item.id} onSaved={() => { stale.current = true; }} onPrev={onPrev} onNext={onNext} navGuard={navGuard} marks={marks} /> : newCard ? <RatingCard items={[item]} intensity={intensity} onNext={onNext} onPrev={onPrev} onSaved={() => { stale.current = true; }} navGuard={navGuard} quiet /> : <PhotoActPicker intensity={intensity} items={[item]} dark onPrev={onPrev} onNext={onNext} />}
     </aside>
   );
 }

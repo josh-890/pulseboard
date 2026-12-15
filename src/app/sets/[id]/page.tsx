@@ -1,4 +1,5 @@
 import { EntityTagsPanel } from "@/components/tags";
+import { readsSpheres } from "@/lib/services/intensity-catalog-service";
 import { getPhotoSphereActs, getSphereSummary } from "@/lib/services/photo-act-value-service";
 import { withTenantFromHeaders } from "@/lib/tenant-context";
 import { Suspense } from "react";
@@ -77,9 +78,9 @@ export default async function SetDetailPage({ params, searchParams }: SetDetailP
     // Intensity on the set (2026-10-24): its sessions', minus what it leaves out — once the catalog has acts
     const intensityCatalog = sessionIntensityCatalog(intensityCatalogFull);
     // The spheres model (S5b): the sidebar's values from the photo acts on the set's photos
-    const sphereSummary = intensityCatalog?.model === "spheres" ? await getSphereSummary(setIntensity.sessions.map((s) => s.id), id) : undefined;
+    const sphereSummary = readsSpheres(intensityCatalog?.model) ? await getSphereSummary(setIntensity.sessions.map((s) => s.id), id) : undefined;
     // Rating an act on a photo in the viewer (2026-11-28)
-    const sphereActs = intensityCatalog?.model === "spheres" ? await getPhotoSphereActs(setIntensity.sessions.map((s) => s.id)) : null;
+    const sphereActs = readsSpheres(intensityCatalog?.model) ? await getPhotoSphereActs(setIntensity.sessions.map((s) => s.id)) : null;
     const photoIntensity = intensityCatalog
       ? {
           ...buildPhotoIntensity(intensityCatalog, setIntensity.sessions.map((s) => ({ id: s.id, contributions: s.contributions }))),

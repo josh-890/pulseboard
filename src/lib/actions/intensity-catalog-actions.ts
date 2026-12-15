@@ -142,7 +142,7 @@ export async function setIntensityMaxAction(max: number) {
   return run(() => setIntensityMax(max));
 }
 /** Which model the views read — to the spheres after the migration (ADR-0036 round 6, S5) */
-export async function setIntensityModelAction(model: "acts" | "spheres"): Promise<SimpleActionResult & { values?: number }> {
+export async function setIntensityModelAction(model: "acts" | "spheres" | "description"): Promise<SimpleActionResult & { values?: number }> {
   return withTenantFromHeaders(async () => {
     try {
       const { values } = await setIntensityModel(model);

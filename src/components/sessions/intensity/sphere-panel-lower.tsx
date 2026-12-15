@@ -18,16 +18,23 @@ export type SpherePanelLowerProps = {
   onSelectPhotos: (ids: string[]) => void;
   onNextPhoto: () => void;
   onSaved: () => void;
+  /** The model "description" (S4e, 2026-12-15): rated by describing — this panel only shows */
+  describing?: boolean;
 };
+
+const DESCRIBE_HINT = "Describe a photo: a in the lightbox · several photos: mark them (m) and transfer with → marked in the editor";
 
 const thumbOf = (it: GalleryItem) => it.urls.gallery_512 ?? it.urls.original;
 
 // The spheres model (S5b), below the peaks: the rating card for the photos selected in the gallery — one act on each
 // when several are selected — or, with nothing selected, every woman's acts here grouped (the same act on several
 // photos is one row; a click selects those photos, the card then changes or deletes them) and her photos without an act.
-export function SpherePanelLower({ people, data, max, intensity, selection, photoById, onSelectPhotos, onNextPhoto, onSaved }: SpherePanelLowerProps) {
+export function SpherePanelLower({ people, data, max, intensity, selection, photoById, onSelectPhotos, onNextPhoto, onSaved, describing }: SpherePanelLowerProps) {
   // a group chosen below: while exactly its photos stay selected, the card changes its acts together (2026-12-10)
   const [group, setGroup] = useState<{ mediaIds: string[]; actIds: string[] } | null>(null);
+  if (selection.length > 0 && describing) {
+    return <p className="rounded-md border border-white/10 bg-white/[0.04] px-2 py-1.5 text-[11px] text-muted-foreground" data-testid="panel-describe-hint">ⓘ {DESCRIBE_HINT}</p>;
+  }
   if (selection.length > 0) {
     const ids = new Set(selection.map((x) => x.id));
     const editActIds = group && group.mediaIds.length === ids.size && group.mediaIds.every((m) => ids.has(m)) ? group.actIds : undefined;
@@ -42,7 +49,7 @@ export function SpherePanelLower({ people, data, max, intensity, selection, phot
   const photos = [...photoById.values()];
   return (
     <div className="space-y-3" data-testid="panel-acts">
-      <p className="text-[11px] text-muted-foreground">Select photos in the gallery to rate them — several at once set the same act on each.</p>
+      <p className="text-[11px] text-muted-foreground">{describing ? `ⓘ ${DESCRIBE_HINT}` : "Select photos in the gallery to rate them — several at once set the same act on each."}</p>
       {people.map((c) => {
         const groups = groupForWoman(data.catalog, acts, c.id);
         const rated = new Set(acts.filter((a) => a.mediaItemId && a.participants.some((p) => p.contributionId === c.id)).map((a) => a.mediaItemId!));

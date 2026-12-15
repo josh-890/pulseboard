@@ -530,7 +530,7 @@ const SPHERE_NAMES = ["Display", "Use", "Sexual", "Abuse"] as const;
 
 /** Whether this tenant reads the spheres model (Setting intensity-model, ADR-0036 round 6, S5) */
 async function usesSpheres(): Promise<boolean> {
-  return (await getIntensityModel()) === "spheres";
+  return (await getIntensityModel()) !== "acts";
 }
 
 /**

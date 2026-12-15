@@ -25,16 +25,23 @@ const MAX_KEY = INTENSITY_MAX_KEY;
 
 /** The top of this tenant's scale (2026-10-23): a whole number, 10 unless set */
 export const INTENSITY_MODEL_KEY = "intensity-model";
-export type IntensityModel = "acts" | "spheres";
+/** "description" (scene-description S4e, 2026-12-15): the spheres views, rated by describing — the description editor,
+ *  the Szenen; the old card only shows */
+export type IntensityModel = "acts" | "spheres" | "description";
 
-/** Which model the views read (ADR-0036 round 6, S5): the acts (until the migration) or the spheres */
+/** Which model the views read (ADR-0036 round 6, S5): the acts (until the migration) or the spheres — the description
+ *  model reads the spheres too */
 export async function getIntensityModel(): Promise<IntensityModel> {
-  return (await getSetting(INTENSITY_MODEL_KEY)) === "spheres" ? "spheres" : "acts";
+  const v = await getSetting(INTENSITY_MODEL_KEY);
+  return v === "spheres" || v === "description" ? v : "acts";
 }
+
+/** The views read the spheres (spheres or description) */
+export const readsSpheres = (m: IntensityModel | undefined | null) => m === "spheres" || m === "description";
 
 /** Switches the views; to the spheres it first writes every value of the photo acts (the cache) */
 export async function setIntensityModel(model: IntensityModel): Promise<{ values: number }> {
-  const values = model === "spheres" ? await recomputeSphereValues() : 0;
+  const values = model !== "acts" ? await recomputeSphereValues() : 0;
   await setSetting(INTENSITY_MODEL_KEY, model);
   return { values };
 }

@@ -7,12 +7,13 @@ import { cn } from "@/lib/utils";
 import { setIntensityModelAction } from "@/lib/actions/intensity-catalog-actions";
 
 export type IntensityModelSwitchProps = {
-  model: "acts" | "spheres";
+  model: "acts" | "spheres" | "description";
 };
 
 const MODELS = [
   { id: "acts", label: "Acts", hint: "The current model: acts ticked per person, the act picker" },
   { id: "spheres", label: "Spheres", hint: "The new model (ADR-0036 round 6): photo acts from the rating card. Switching writes every value first" },
+  { id: "description", label: "Description", hint: "The scene description (2026-12-15): photos are described, their acts derived; the Szenen; the old cards only show. Switch on the switch day (the script does it)" },
 ] as const;
 
 // Which model the views read (S5): set cards, filters, rated / unrated, peaks — and which rating panel opens by
@@ -20,13 +21,13 @@ const MODELS = [
 export function IntensityModelSwitch({ model }: IntensityModelSwitchProps) {
   const [pending, start] = useTransition();
   const [current, setCurrent] = useState(model);
-  const choose = (next: "acts" | "spheres") => {
+  const choose = (next: "acts" | "spheres" | "description") => {
     if (next === current) return;
     start(async () => {
       const r = await setIntensityModelAction(next);
       if (!r.success) { toast.error(r.error); return; }
       setCurrent(next);
-      toast.success(next === "spheres" ? `Views read the spheres — ${r.values ?? 0} values written` : "Views read the acts again");
+      toast.success(next === "acts" ? "Views read the acts again" : next === "description" ? `Rated by describing — ${r.values ?? 0} values written` : `Views read the spheres — ${r.values ?? 0} values written`);
     });
   };
   return (

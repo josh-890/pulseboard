@@ -56,8 +56,6 @@ import {
 } from "@/components/ui/select";
 import { useStoredValue } from "@/lib/hooks/use-stored-value";
 
-const SCENES_ON = process.env.NODE_ENV === "development";
-
 type SessionProductionGalleryProps = {
   items: GalleryItem[];
   sessionId?: string;
@@ -442,8 +440,8 @@ export function SessionProductionGallery({ items: initialItems, sessionId, cover
           total={localItems.length}
         />
       )}
-      {/* The Szenen (scene-description S4d) — dev only until the switch day (S4e), as the description editor */}
-      {SCENES_ON && sessionId && localItems.length > 0 && (
+      {/* The Szenen (scene-description S4d) — with the model "description" (the switch day, S4e); in development before it */}
+      {(photoIntensity?.catalog.model === "description" || process.env.NODE_ENV === "development") && sessionId && localItems.length > 0 && (
         <SessionSceneStrip sessionId={sessionId} selectedIds={selectedIds} onFilter={(ids) => setSceneFilter(ids ? new Set(ids) : null)}
           onAssigned={() => { clearSelection(); router.refresh(); }} max={photoIntensity?.catalog.max} />
       )}

@@ -336,6 +336,14 @@ async function main() {
             report.push({ kind, photo: d.name, woman: w.slice(-6), before: describe(b), after: describe(a), why: [...new Set(why)] });
           }
         }
+        // the photos whose acts were dropped: tagged "to-re-rate" (S4, decided 2026-12-14) — saving a description takes it off
+        const reRate = [...new Set(descriptionIds.filter((d) => d.dropped.length && !d.key.startsWith("session:")).map((d) => d.key))];
+        if (reRate.length) {
+          const { ensureReRateTag } = await import("../src/lib/services/re-rate-tag-service");
+          const tagId = await ensureReRateTag(tx);
+          await tx.mediaItemTag.createMany({ data: reRate.map((mediaItemId) => ({ mediaItemId, tagDefinitionId: tagId })), skipDuplicates: true });
+          catalogueNotes.push(`tagged ${reRate.length} photos "to-re-rate" (group Rating)`);
+        }
         const open = report.filter((r) => r.kind === "open").length;
         if (!apply || (open && !allowOpen)) throw new DryRun();
       }, { timeout: 3_600_000, maxWait: 30_000 });

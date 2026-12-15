@@ -54,7 +54,7 @@ export function SessionIntensityPanel({ sessionId, contributions, catalog }: Ses
   const router = useRouter();
   const rating = useRating();
   // The spheres model (ADR-0036 round 6, S5b): peaks and the lower zone come from the photo acts
-  const spheres = catalog.model === "spheres";
+  const spheres = catalog.model === "spheres" || catalog.model === "description";
   const sphereActs = useSessionSphereActs(sessionId, spheres);
   const [state, apply] = useOptimistic(initialPanelState(contributions), reducePanel);
   // Men on camera (2026-12-01): the session's, follows the server's copy
@@ -340,6 +340,7 @@ export function SessionIntensityPanel({ sessionId, contributions, catalog }: Ses
           onSelectPhotos={rating.selectPhotos}
           onNextPhoto={() => rating.movePhoto(1)}
           onSaved={() => { sphereActs.reload(); router.refresh(); }}
+          describing={catalog.model === "description"}
         />
       ) : rating && selection.length > 0 ? (
         <div className="space-y-1.5" data-testid="panel-picker">

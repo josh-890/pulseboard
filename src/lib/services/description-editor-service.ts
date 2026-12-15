@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { clearReRate } from "@/lib/services/re-rate-tag-service";
 import { addTagsToEntity } from "@/lib/services/entity-tag-service";
 import { detailsOf, type SentenceDetail } from "@/lib/sentence-details";
 import { POSE_TAG_GROUPS } from "@/lib/services/intensity-spheres-catalog-service";
@@ -322,6 +323,8 @@ export async function saveDescription(mediaItemId: string, draft: DescriptionDra
   const media = await prisma.mediaItem.findUniqueOrThrow({ where: { id: mediaItemId }, select: { sessionId: true } });
   // a template's style tags go onto the photo (2026-12-15)
   if (draft.addTagIds?.length) await addTagsToEntity("MEDIA_ITEM", mediaItemId, draft.addTagIds);
+  // described again: "to-re-rate" comes off (S4e)
+  await clearReRate(mediaItemId);
   const sessionId = media.sessionId!;
   const cat = await loadSceneCatalogue();
   const { id, notes } = await prisma.$transaction(async (tx) => {
@@ -435,6 +438,7 @@ export async function applyTransfer(source: string, draft: DescriptionDraft, tar
       const own = r.description ? draftOf(r.description) : emptyDraftOf();
       const id = await writeDraftInTx(tx, sessionId, r.id, withParts(own, draft, parts));
       await writeDescriptionCacheInTx(tx, id, cat);
+      await clearReRate(r.id, tx);
     }
   }, { timeout: 120_000 });
   await recomputeSphereValues([sessionId]);

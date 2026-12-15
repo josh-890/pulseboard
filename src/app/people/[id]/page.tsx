@@ -1,4 +1,5 @@
 import { withTenantFromHeaders } from "@/lib/tenant-context";
+import { readsSpheres } from "@/lib/services/intensity-catalog-service";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { BrowseNavBar, BrowseBackLink } from "@/components/people/browse-nav-bar";
@@ -210,7 +211,7 @@ export default async function PersonDetailPage({ params, searchParams }: PersonD
   // Intensity (ADR-0036): the header gauge and the tab — once the catalog has acts. The spheres model (S5b): the
   // spheres stand where the scenarios stood, the photo acts' descriptions where the acts stood, plus the profile
   const [spheres, personTraits, traitOptions] = await Promise.all([
-    intensityCatalog.model === "spheres" ? getPersonSphereIntensity(id) : null,
+    readsSpheres(intensityCatalog.model) ? getPersonSphereIntensity(id) : null,
     getPersonTraits(id),
     getTraitOptions(),
   ]);

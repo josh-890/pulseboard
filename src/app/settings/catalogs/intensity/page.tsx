@@ -62,7 +62,7 @@ export default async function IntensityCatalogPage({ searchParams }: { searchPar
           <div className="max-w-2xl">
             <h1 className="text-2xl font-bold">Intensity</h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              {model === "spheres"
+              {model !== "acts"
                 ? "How great the burden on her is, on one scale for every sphere. A photo act is a step of a strand, with modifiers; signs, extras and relations add to it. Every change here writes the values again."
                 : "How intense it is for a person, mentally, to do an act in a scenario. Acts are ticked on a session, per person; extras raise the level. A person's page shows their peak."}
             </p>
@@ -70,7 +70,7 @@ export default async function IntensityCatalogPage({ searchParams }: { searchPar
           {model === "acts" && <IntensityCatalogTransfer />}
         </div>
         <IntensityModelSwitch model={model} />
-        {model === "spheres" ? (
+        {model !== "acts" ? (
           <>
             <SpheresCatalogEditor catalog={spheres} usage={usage} max={catalog.max} shared={sharedParts(catalog)} />
             <details className="glass rounded-xl px-4 py-3">

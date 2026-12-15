@@ -57,7 +57,7 @@ export type SessionIntensityCatalog = {
   /** The top of the tenant's scale */
   max: number;
   /** Which model the views read (ADR-0036 round 6, S5) — the rating panel opens its card by default */
-  model?: "acts" | "spheres";
+  model?: "acts" | "spheres" | "description";
   /** Signs (2026-11-30): marked per photo and person, they lift every act of theirs there */
   signs?: SessionSign[];
   signGroups?: { id: string; name: string }[];
