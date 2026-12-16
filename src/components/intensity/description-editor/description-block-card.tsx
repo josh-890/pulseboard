@@ -16,13 +16,15 @@ export type DescriptionBlockCardProps = {
   /** Save the block as a template (photo mode only) */
   onSaveTemplate?: () => void;
   children: ReactNode;
+  /** collapsed: the details that vary, editable in place (2026-12-16) */
+  params?: ReactNode;
 };
 
 const ICON = "rounded p-0.5 text-white/45 transition-colors duration-150 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60";
 
 // A block (decided 2026-12-16 — Simulink subsystems, Blender node groups): a named group of sentences on this photo,
 // open or collapsed to one line with its key parameters. It counts nothing of its own — the sentences do.
-export function DescriptionBlockCard({ name, summary, open, onToggle, onRename, onDissolve, onRemove, onSaveTemplate, children }: DescriptionBlockCardProps) {
+export function DescriptionBlockCard({ name, summary, open, onToggle, onRename, onDissolve, onRemove, onSaveTemplate, children, params }: DescriptionBlockCardProps) {
   return (
     <div className="rounded-md border border-sky-300/25 bg-sky-300/[0.04]" data-testid="description-block">
       <div className="flex items-center gap-1 px-1 py-0.5">
@@ -31,7 +33,7 @@ export function DescriptionBlockCard({ name, summary, open, onToggle, onRename, 
         </button>
         <input defaultValue={name} key={name} aria-label="Name of the block" onBlur={(e) => { if (e.target.value.trim() && e.target.value !== name) onRename(e.target.value); }}
           className="h-6 w-36 min-w-0 rounded border border-transparent bg-transparent px-1 text-[12px] font-semibold text-white hover:border-white/15 focus:border-white/30 focus:outline-none" />
-        {!open && <span className="min-w-0 flex-1 truncate text-[11px] text-white/55" data-testid="description-block-summary">{summary}</span>}
+        {!open && !params && <span className="min-w-0 flex-1 truncate text-[11px] text-white/55" data-testid="description-block-summary">{summary}</span>}
         <span className={cn("ml-auto flex items-center gap-0.5", !open && "ml-0")}>
           {onSaveTemplate && <button type="button" onClick={onSaveTemplate} aria-label={`Save ${name} as a template`} title="Save as a template" className={ICON}><Save size={12} /></button>}
           <button type="button" onClick={onDissolve} aria-label={`Dissolve ${name}`} title="Dissolve — the sentences stay" className={ICON}><Ungroup size={12} /></button>
@@ -39,6 +41,7 @@ export function DescriptionBlockCard({ name, summary, open, onToggle, onRename, 
         </span>
       </div>
       {open && <div className="space-y-1 px-1.5 pb-1.5">{children}</div>}
+      {!open && params && <div className="space-y-0.5 px-1.5 pb-1.5 pl-6">{params}</div>}
     </div>
   );
 }

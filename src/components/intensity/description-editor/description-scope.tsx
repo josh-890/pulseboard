@@ -66,7 +66,15 @@ export function DescriptionScope({ data, draft, setDraft, home, sitsToggle, coll
           <DescriptionBlockCard key={b.key} name={b.name} summary={summaryOf(data, inside.map((x) => x.s))} open={!collapsed.has(b.key)} onToggle={() => onToggle(b.key)}
             onRename={(name) => setDraft({ ...draft, blocks: (draft.blocks ?? []).map((x) => (x.key === b.key ? { ...x, name } : x)) })}
             onDissolve={() => setDraft(dissolveBlock(draft, b.key))} onRemove={() => setDraft(dissolveBlock(draft, b.key, true))}
-            onSaveTemplate={onSaveTemplate ? () => onSaveTemplate(b.key) : undefined}>
+            onSaveTemplate={onSaveTemplate ? () => onSaveTemplate(b.key) : undefined}
+            params={inside.map(({ s, index }) => (
+              <div key={index} className="flex flex-wrap items-center gap-1 text-[11px]">
+                <span className="w-24 shrink-0 truncate text-white/70">{isShowState(data, s) ? portName(data, s.toSiteId) : sentenceTitle(data, s)}</span>
+                {isShowState(data, s)
+                  ? <DescriptionShownPort compact data={data} sentence={s} onChange={(n) => change(index, n)} onRemove={() => remove(index)} />
+                  : [s.size && `size ${s.size}`, s.depth && `depth ${s.depth}`].filter(Boolean).map((x) => <span key={String(x)} className="rounded-full border border-white/15 px-1.5 text-white/60">{x}</span>)}
+              </div>
+            ))}>
             {inside.map(row)}
           </DescriptionBlockCard>
         );

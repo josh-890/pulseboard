@@ -128,7 +128,8 @@ test("groups what she shows into a block in her card, collapses it and saves it 
   const block = card.getByTestId("description-block");
   await expect(block.getByTestId("description-shown-port")).toHaveCount(2);
   await block.getByRole("button", { name: "Collapse Ass spread pose" }).click();
-  await expect(block.getByTestId("description-block-summary")).toContainText("D5");
+  // collapsed: the details that vary are pills in the block line (Simulink's mask) — set without opening it
+  await expect(block.getByTestId("description-block-param").first()).toContainText("D5");
   await page.keyboard.press("Control+s");
   await expect.poll(async () => (await db.query(`SELECT count(*)::int n FROM "DescriptionBlock" b JOIN "PhotoDescription" d ON d.id = b."descriptionId" WHERE d."sessionId" = $1 AND b.name = 'Ass spread pose'`, [SESSION])).rows[0].n, { timeout: 20_000 }).toBe(1);
 });
