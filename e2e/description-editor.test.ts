@@ -312,3 +312,40 @@ test("connects on the canvas: drag from a port, only fitting ports light up, pic
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
   expect((await db.query(`SELECT count(*)::int n FROM "MediaItem" WHERE "sessionId" = $1`, [SESSION])).rows[0].n).toBe(PHOTOS.length);
 });
+
+test("dives into a block between people and back (S6d, 2026-12-16)", async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 950 });
+  const search = await openEditor(page);
+  const toggle = page.getByTestId("description-canvas-toggle");
+  if ((await toggle.getAttribute("aria-pressed")) !== "true") await toggle.click();
+  for (const q of ["m1 penis dora pussy", "m1 penis dora anus"]) {
+    await search.pressSequentially(q);
+    await search.press("Enter");
+  }
+  // group both (they connect two people) into a block — on the canvas it is one masked block
+  const between = page.getByTestId("description-scope-between");
+  await between.getByRole("button", { name: "+ block" }).click();
+  await between.getByLabel("Name of the new block").fill("Both holes");
+  for (const box of await between.getByTestId("description-grouping").getByRole("checkbox").all()) await box.check();
+  await between.getByRole("button", { name: "group", exact: true }).click();
+  const canvas = page.getByTestId("description-canvas");
+  const masked = canvas.getByTestId("graph-template-Both holes");
+  await expect(masked).toBeVisible({ timeout: 20_000 });
+  await expect(canvas.getByTestId("graph-verb").filter({ hasText: "insert" })).toHaveCount(0);
+  // double-click: inside it — the breadcrumb, its two verbs drawn open
+  // click selects it, Tab dives in (a real double click does too — its timing cannot be replayed on the dev server)
+  await masked.click();
+  await expect(page.getByTestId("description-property-editor")).toBeVisible();
+  await canvas.focus();
+  await page.keyboard.press("Tab");
+  await expect(canvas.getByTestId("graph-breadcrumb")).toContainText("Both holes");
+  await expect(canvas.getByTestId("graph-verb")).toHaveCount(2);
+  // Esc: back on the photo, the block masked again
+  await canvas.focus();
+  await page.keyboard.press("Escape");
+  await expect(canvas.getByTestId("graph-breadcrumb")).toHaveCount(0);
+  await expect(canvas.getByTestId("graph-template-Both holes")).toBeVisible();
+  // the browser's double click dives in too
+  await canvas.getByTestId("graph-template-Both holes").dispatchEvent("dblclick");
+  await expect(canvas.getByTestId("graph-breadcrumb")).toContainText("Both holes");
+});

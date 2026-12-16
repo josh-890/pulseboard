@@ -43,10 +43,14 @@ export function DescriptionCanvas({ data, draft, view, changed, ghost, selected,
   const wrap = useRef<HTMLDivElement>(null);
   const [pinned, setPinned] = useState<Map<string, Set<string>>>(new Map());
   const [drag, setDrag] = useState<Drag | null>(null);
+  // inside a masked block (S6d — Simulink's "look under mask", Blender's Tab into a group): its key, null = the photo
+  const [insideRaw, setInside] = useState<string | null>(null);
+  const insideBlock = insideRaw ? (draft.blocks ?? []).find((b) => b.key === insideRaw && draft.sentences.some((x) => x.block === b.key)) ?? null : null;
+  const inside = insideBlock?.key ?? null;
   // the menu after a drop: from where, onto whom, the choices (a port fixed, or every fitting port of the block)
   const [picker, setPicker] = useState<{ at: { x: number; y: number }; from: End; onto: string; title: string; entries: PickerEntry[]; choosePort: boolean } | null>(null);
   // the blocks with the ports pinned with "+"; laid out without the drag's ports — a drag keeps the blocks where they are
-  const base = useMemo(() => withPorts(data, toGraph(data, draft, view, changed), pinned), [data, draft, view, changed, pinned]);
+  const base = useMemo(() => withPorts(data, toGraph(data, draft, view, changed, { inside: inside ?? undefined }), pinned), [data, draft, view, changed, pinned, inside]);
   const pos = useMemo(() => layoutGraph(base), [base]);
 
   const { nodes, edges } = useMemo(() => {
@@ -75,7 +79,7 @@ export function DescriptionCanvas({ data, draft, view, changed, ghost, selected,
       }),
       ...g.templates.map((t): TemplateFlowNode => ({
         id: `t:${t.key}`, type: "template", position: pos.get(`t:${t.key}`) ?? { x: 0, y: 0 }, connectable: false,
-        data: { template: t, ghost, selected: selected?.kind === "template" && selected.key === t.key, onSelect: () => onSelect({ kind: "template", key: t.key }), onRemove: () => onRemove({ kind: "template", key: t.key }) },
+        data: { template: t, ghost, selected: selected?.kind === "template" && selected.key === t.key, onSelect: () => onSelect({ kind: "template", key: t.key }), onRemove: () => onRemove({ kind: "template", key: t.key }), onDive: () => { setInside(t.key); onSelect(null); } },
       })),
     ];
     const edges: Edge[] = [];
@@ -95,6 +99,9 @@ export function DescriptionCanvas({ data, draft, view, changed, ghost, selected,
     }
     return { nodes: nodes as Node[], edges };
   }, [data, base, pos, ghost, drag, selected, onSelect, onRemove]);
+  // which blocks there are: when one comes or goes, the view fits itself again (a remount runs fitView)
+  const shape = nodes.map((n) => n.id).sort().join(",");
+  const add = (s: SentenceDraft) => onAdd(inside ? { ...s, block: inside } : s);
 
   // everyone a connection can reach: the people on the photo, and someone unseen once a sentence has them
   const persons = useMemo<Ref[]>(() => [...data.people.map((p) => p.ref as Ref), ...(draft.sentences.some((s) => s.from && "someone" in s.from) ? [{ someone: true as const }] : [])], [data.people, draft.sentences]);
@@ -145,23 +152,27 @@ export function DescriptionCanvas({ data, draft, view, changed, ghost, selected,
     const giving = !!data.ports.find((x) => x.id === picker.from.port)?.means.length;
     const s = giving ? sentenceOf(picker.from, other, e.actionId) : sentenceOf(other, picker.from, e.actionId);
     setPicker(null);
-    onAdd(s);
+    add(s);
   };
 
   return (
     <div ref={wrap} tabIndex={-1} className="relative h-full w-full bg-zinc-950 outline-none" data-testid="description-canvas"
       onKeyDown={(e) => {
         if ((e.key === "Delete" || e.key === "Backspace") && selected && (selected.kind === "verb" || selected.kind === "template")) { e.preventDefault(); onRemove(selected); }
-        if (e.key === "Escape" && (selected || picker)) { e.preventDefault(); e.stopPropagation(); setPicker(null); onSelect(null); }
+        if (e.key === "Escape" && (selected || picker)) { e.preventDefault(); e.stopPropagation(); setPicker(null); onSelect(null); return; }
+        // Esc with nothing selected leaves a block; Tab dives into the selected one or leaves
+        if (e.key === "Escape" && inside) { e.preventDefault(); e.stopPropagation(); setInside(null); }
+        if (e.key === "Tab" && !e.shiftKey && (inside || selected?.kind === "template")) { e.preventDefault(); if (inside) setInside(null); else if (selected?.kind === "template") { setInside(selected.key); onSelect(null); } }
       }}>
       <ReactFlowProvider>
-        <ReactFlow key={data.mediaItemId} nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} colorMode="dark"
-          connectionMode={ConnectionMode.Loose} elementsSelectable={false} deleteKeyCode={null} fitView fitViewOptions={{ padding: 0.15, maxZoom: 1 }}
+        <ReactFlow key={`${data.mediaItemId}|${inside ?? ""}|${shape}`} nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} colorMode="dark"
+          connectionMode={ConnectionMode.Loose} elementsSelectable={false} deleteKeyCode={null} zoomOnDoubleClick={false} nodesDraggable={false} fitView fitViewOptions={{ padding: 0.15, maxZoom: 1 }}
           isValidConnection={(c) => !!drag?.lit.get(c.target)?.has(c.targetHandle ?? "")}
           onConnectStart={onConnectStart} onConnectEnd={onConnectEnd}
-          onPaneClick={() => { onSelect(null); setPicker(null); wrap.current?.focus(); }}
-          onNodeClick={() => wrap.current?.focus()}
-          onEdgeClick={(_, edge) => { const d = edge.data as { verb?: { index: number } } | undefined; if (d?.verb) onSelect({ kind: "verb", index: d.verb.index }); wrap.current?.focus(); }}
+          onPaneClick={() => { onSelect(null); setPicker(null); wrap.current?.focus({ preventScroll: true }); }}
+          onNodeClick={() => wrap.current?.focus({ preventScroll: true })}
+          onNodeDoubleClick={(_, node) => { if (node.type === "template") { setInside(node.id.slice(2)); onSelect(null); } }}
+          onEdgeClick={(_, edge) => { const d = edge.data as { verb?: { index: number } } | undefined; if (d?.verb) onSelect({ kind: "verb", index: d.verb.index }); wrap.current?.focus({ preventScroll: true }); }}
           connectionLineStyle={{ stroke: "#7dd3fc", strokeWidth: 2 }}
           minZoom={0.3} maxZoom={2} proOptions={{ hideAttribution: true }}>
           <Background gap={24} size={1} className="!bg-zinc-950" />
@@ -170,6 +181,14 @@ export function DescriptionCanvas({ data, draft, view, changed, ghost, selected,
       </ReactFlowProvider>
       {picker && (
         <DescriptionGraphVerbPicker at={picker.at} title={picker.title} entries={picker.entries} choosePort={picker.choosePort} onPick={pick} onCancel={() => setPicker(null)} />
+      )}
+      {insideBlock && (
+        <nav aria-label="Where you are" className="absolute left-3 top-3 z-10 flex items-center gap-1.5 rounded-md border border-violet-300/60 bg-violet-950/90 px-2 py-1 text-[12px] text-white shadow-lg" data-testid="graph-breadcrumb">
+          <button type="button" onClick={() => setInside(null)} className="rounded px-1 text-white/75 hover:bg-white/10 hover:text-white">Photo</button>
+          <span className="text-white/40">›</span>
+          <span className="font-semibold">{insideBlock.name}</span>
+          <span className="ml-1 text-[10px] text-white/50">Esc / Tab back · new connections join it</span>
+        </nav>
       )}
       {!draft.sentences.length && (
         <p className="pointer-events-none absolute inset-x-0 top-3 text-center text-[12px] text-white/50">Drag from a port to another — + on a block adds ports. Click anything to edit it on the left.</p>

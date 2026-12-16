@@ -88,7 +88,9 @@ function optionNames(data: EditorData, s: SentenceDraft): string[] {
 const gradeCode = (data: EditorData, s: SentenceDraft) => (s.gradeStepId ? gradesFor(data, s.actionId).find((g) => g.id === s.gradeStepId) ?? null : null);
 
 /** The graph of a description (the canvas's model): persons, verbs, masked blocks */
-export function toGraph(data: EditorData, draft: DescriptionDraft, derived: DerivedView | null, changed: Set<number> = new Set()): DescriptionGraph {
+export function toGraph(data: EditorData, draft: DescriptionDraft, derived: DerivedView | null, changed: Set<number> = new Set(), opts: { inside?: string } = {}): DescriptionGraph {
+  // inside a block (S6d — Simulink's "look under mask"): only its sentences and the people they touch, drawn open
+  const inside = opts.inside ?? null;
   const persons = new Map<string, GraphPerson>();
   const person = (r: Ref): GraphPerson => {
     const k = personKey(r);
@@ -106,15 +108,16 @@ export function toGraph(data: EditorData, draft: DescriptionDraft, derived: Deri
     if (port) p.ports.push({ id: port.id, name: port.name, side: port.side, shown: null, focus: false });
   };
 
-  // everyone on the photo has a block, in the editor's order (women, then men)
-  for (const pp of data.people) person(pp.ref);
+  // everyone on the photo has a block, in the editor's order (women, then men) — inside a block only those it touches
+  if (!inside) for (const pp of data.people) person(pp.ref);
 
   // the masked blocks: blocks whose sentences span people (personal ones are rows in her block)
   const blocks = draft.blocks ?? [];
-  const masked = new Set(blocks.filter((b) => blockHome(draft, b.key) == null && draft.sentences.some((s) => s.block === b.key)).map((b) => b.key));
+  const masked = new Set(blocks.filter((b) => b.key !== inside && blockHome(draft, b.key) == null && draft.sentences.some((s) => s.block === b.key)).map((b) => b.key));
 
   const verbs: GraphVerb[] = [];
   draft.sentences.forEach((s, index) => {
+    if (inside && s.block !== inside) return;
     if (isShowState(data, s)) {
       const p = person(s.to);
       addPort(p, s.toSiteId);
@@ -172,6 +175,7 @@ export function toGraph(data: EditorData, draft: DescriptionDraft, derived: Deri
 
   // the people's flags and badges
   for (const pd of draft.persons) {
+    if (inside && !persons.has(personKey(pd.ref))) continue;
     const p = person(pd.ref);
     if (pd.aroused) p.flags.push("aroused");
     if (pd.visibleSigns) p.flags.push("visible signs");

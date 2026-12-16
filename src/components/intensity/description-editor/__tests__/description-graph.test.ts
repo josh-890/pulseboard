@@ -154,3 +154,23 @@ describe("editing on the canvas", () => {
     expect(g.persons.find((p) => p.key === "w:anna")!.ports.map((p) => p.name)).toEqual(["Hand", "Anus"]);
   });
 });
+
+describe("inside a masked block (S6d)", () => {
+  it("shows only its sentences, drawn open, and the people they touch", () => {
+    const draft: DescriptionDraft = {
+      ...emptyDraft(),
+      blocks: [{ key: "spit", name: "Spitroast", templateId: "t1" }],
+      sentences: [
+        s({ from: { m: 1 }, fromSiteId: "Penis", to: W, toSiteId: "Mouth", actionId: "insert", block: "spit" }),
+        s({ from: W, to: W, toSiteId: "Anus", actionId: "show", gradeStepId: "D7" }),
+        s({ from: { m: 2 }, fromSiteId: "Penis", to: W, toSiteId: "Pussy", actionId: "insert", block: "spit" }),
+      ],
+    };
+    const g = toGraph(data, draft, null, new Set(), { inside: "spit" });
+    expect(g.templates).toEqual([]);
+    expect(g.verbs.map((v) => [v.index, v.template])).toEqual([[0, null], [2, null]]);
+    expect(g.persons.map((p) => p.key)).toEqual(["w:anna", "m:1", "m:2"]);
+    // what she shows outside the block stays outside
+    expect(g.persons.find((p) => p.key === "w:anna")!.rows).toEqual([]);
+  });
+});
