@@ -14,6 +14,7 @@ import { intensityColor } from "@/lib/intensity";
 import { cn } from "@/lib/utils";
 import { DescriptionPill } from "./description-pill";
 import { DescriptionScope } from "./description-scope";
+import { DetailsSizeIcon } from "@/components/intensity/details-size-icon";
 import { DescriptionNewSentence } from "./description-new-sentence";
 import { DescriptionSearch } from "./description-search";
 import { DescriptionAroused } from "./description-aroused";
@@ -348,7 +349,7 @@ export function DescriptionEditor({ mediaItemId, templateId, scene, onSaved, onP
             const defExposure = most("exposure", 1), defDetails = most("details", 3);
             const odd = (k: "exposure" | "details", def: number, names: readonly string[]) =>
               pairs.filter((d) => d[k] !== def).map((d) => `${d.strand}: ${names[d[k]]}`).join(", ");
-            const row = (label: string, names: readonly string[], value: number | null, def: number, set: (v: number | null) => void, hints?: readonly string[], k?: "exposure" | "details") => {
+            const row = (label: string, names: readonly string[], value: number | null, def: number, set: (v: number | null) => void, hints?: readonly string[], k?: "exposure" | "details", icon?: (i: number) => ReactNode) => {
               const others = k ? odd(k, def, names) : "";
               return (
                 <div className="flex flex-wrap items-center gap-1">
@@ -356,10 +357,10 @@ export function DescriptionEditor({ mediaItemId, templateId, scene, onSaved, onP
                   {names.map((x, i) => {
                     const state = value === i ? "set" : value == null && i === def ? "default" : "off";
                     return (
-                      <button key={x} type="button" aria-pressed={value === i} onClick={() => set(value === i ? null : i)}
-                        title={[hints?.[i], state === "default" ? `Not set — counts as ${x}${others ? ` (other strands: ${others})` : ""}` : state === "set" ? "Set — click to go back to the default" : ""].filter(Boolean).join(" · ") || undefined}
+                      <button key={x} type="button" aria-pressed={value === i} aria-label={icon ? x : undefined} onClick={() => set(value === i ? null : i)}
+                        title={[icon ? x : null, hints?.[i], state === "default" ? `Not set — counts as ${x}${others ? ` (other strands: ${others})` : ""}` : state === "set" ? "Set — click to go back to the default" : ""].filter(Boolean).join(" · ") || undefined}
                         className={cn("rounded-md border px-1.5 py-0.5 text-[11px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60", CHOICE[state])}>
-                        <ChoiceLabel state={state}>{x}</ChoiceLabel>
+                        <ChoiceLabel state={state}>{icon ? icon(i) : x}</ChoiceLabel>
                       </button>
                     );
                   })}
@@ -380,7 +381,8 @@ export function DescriptionEditor({ mediaItemId, templateId, scene, onSaved, onP
                   </DescriptionPill>
                 </div>
                 {row("exposure", EXPOSURE_GRADES, draft.exposure, defExposure, (exposure) => setDraft({ ...draft, exposure }), undefined, "exposure")}
-                {row("details", DETAILS_SIZES, draft.details, defDetails, (details) => setDraft({ ...draft, details }), DETAILS_HINTS, "details")}
+                {/* the Details sizes as the user's sketch icons (2026-12-16) — the name stays the tooltip and the label */}
+                {row("details", DETAILS_SIZES, draft.details, defDetails, (details) => setDraft({ ...draft, details }), DETAILS_HINTS, "details", (i) => <DetailsSizeIcon size={i} className="h-5 w-5" />)}
                 {!isTemplate && <div className="flex flex-wrap items-center gap-1">
                   <span className="w-14 text-[11px] text-white/45">public</span>
                   <DescriptionPill label="Public" options={data.publicGrades.map((g) => ({ id: g.id, label: `${g.name} (${g.points})` }))} value={draft.publicId} clearable
