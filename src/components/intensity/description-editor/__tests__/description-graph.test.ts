@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DerivedView, DescriptionDraft, EditorData, SentenceDraft } from "@/lib/services/description-editor-service";
-import { connectable, toGraph } from "../description-graph";
+import { connectable, layoutGraph, toGraph } from "../description-graph";
 import { emptyDraft } from "../description-model";
 
 // The node view's model (S6a, 2026-12-16): the user's sketch — a person is a block with ports on fixed sides, a
@@ -110,5 +110,31 @@ describe("the node view's model", () => {
     expect([...connectable(data, "Penis", W)]).toEqual([["Pussy", ["insert"]], ["Anus", ["insert"]], ["Mouth", ["insert"]]]);
     expect([...connectable(data, "Hand", W)]).toEqual([["Pussy", ["insert"]], ["Anus", ["insert"]], ["Mouth", ["insert"]], ["Buttocks", ["spread"]]]);
     expect([...connectable(data, "Mouth", { m: 1 })]).toEqual([["Penis", ["lick"]]]);
+  });
+});
+
+describe("the node view's layout", () => {
+  it("puts men left, masked blocks between, women in the middle, someone at the edge — no overlap", () => {
+    const draft: DescriptionDraft = {
+      ...emptyDraft(),
+      blocks: [{ key: "spit", name: "Spitroast", templateId: null }],
+      sentences: [
+        s({ from: { m: 1 }, fromSiteId: "Penis", to: W, toSiteId: "Mouth", actionId: "insert", block: "spit" }),
+        s({ from: { m: 2 }, fromSiteId: "Penis", to: W, toSiteId: "Pussy", actionId: "insert", block: "spit" }),
+        s({ from: { someone: true }, fromSiteId: "Hand", to: W, toSiteId: "Buttocks", actionId: "spread" }),
+      ],
+    };
+    const pos = layoutGraph(toGraph(data, draft, null));
+    const x = (k: string) => pos.get(k)!.x;
+    expect(x("m:1")).toBe(x("m:2"));
+    expect(x("m:1")).toBeLessThan(x("t:spit"));
+    expect(x("t:spit")).toBeLessThan(x("w:anna"));
+    expect(x("w:anna")).toBeLessThan(x("someone"));
+    const m1 = pos.get("m:1")!, m2 = pos.get("m:2")!;
+    expect(m1.y + m1.h).toBeLessThanOrEqual(m2.y);
+  });
+  it("is the same for the same description", () => {
+    const draft: DescriptionDraft = { ...emptyDraft(), sentences: [s({ from: { m: 1 }, fromSiteId: "Penis", to: W, toSiteId: "Pussy", actionId: "insert" })] };
+    expect([...layoutGraph(toGraph(data, draft, null))]).toEqual([...layoutGraph(toGraph(data, draft, null))]);
   });
 });

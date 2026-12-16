@@ -212,3 +212,25 @@ test("a template is created, duplicated and deleted from its page (2026-12-16)",
   }
   expect((await db.query(`SELECT count(*)::int n FROM "DescriptionTemplate" WHERE name LIKE $1`, [`New ${RUN}%`])).rows[0].n).toBe(0);
 });
+
+test("the description as blocks and lines between the panel and the photo (S6b, 2026-12-16)", async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 950 });
+  const search = await openEditor(page);
+  // the user's sketch: M1 has vaginal sex with her, she inserts a finger into her anus — and she presents her pussy
+  for (const q of ["m1 penis dora pussy", "dora hand dora anus", "presenting pus"]) {
+    await search.pressSequentially(q);
+    await search.press("Enter");
+  }
+  await page.getByTestId("description-canvas-toggle").click();
+  const canvas = page.getByTestId("description-canvas");
+  await expect(canvas).toBeVisible({ timeout: 20_000 });
+  // her block and his, the verb as a block on the line with its name
+  await expect(canvas.getByTestId(`graph-person-w:${A.c}`)).toBeVisible();
+  // (earlier tests leave their sentences on this photo — look for the ones added here)
+  await expect(canvas.getByTestId("graph-verb").filter({ hasText: "Vaginal sex" })).toBeVisible();
+  await expect(canvas.getByTestId(`graph-person-w:${A.c}`)).toContainText("Pussy");
+  await page.screenshot({ path: process.env.SHOT_CANVAS ?? "test-results/canvas.png" });
+  // remembered: Alt+G hides it again
+  await search.press("Alt+g");
+  await expect(canvas).toBeHidden();
+});

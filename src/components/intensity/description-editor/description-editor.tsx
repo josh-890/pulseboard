@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { Check, Loader2, RotateCcw } from "lucide-react";
+import { createPortal } from "react-dom";
+import { Check, Loader2, RotateCcw, Workflow } from "lucide-react";
 import { DETAILS_HINTS, DETAILS_SIZES, EXPOSURE_GRADES } from "@/lib/intensity-presentation";
 import type { DerivedView, DescriptionDraft, DescriptionSuggestion, EditorData, EditorPerson, SceneSuggestionEntry, TemplateTarget } from "@/lib/services/description-editor-service";
 import {
@@ -20,6 +21,8 @@ import { DescriptionNewSentence } from "./description-new-sentence";
 import { DescriptionSearch } from "./description-search";
 import { DescriptionAroused } from "./description-aroused";
 import { DescriptionMarks } from "./description-marks";
+import { DescriptionCanvas } from "./description-canvas";
+import { useDescriptionCanvasSlot } from "./description-canvas-slot";
 import { applyTemplate, canonical, changedSentences, editState, emptyDraft, newBlockKey, removedCount, personDraft, personTone, personLabel, poseOf, portsOf, viewOf, withPerson } from "./description-model";
 
 export type DescriptionEditorProps = {
@@ -248,6 +251,8 @@ export function DescriptionEditor({ mediaItemId, templateId, scene, onSaved, onP
   const useSuggestion = () => { if (suggestion) { setDraft(suggestion.draft); setFromSuggestion(true); } };
 
   const women = useMemo(() => (data?.people ?? []).filter((p) => p.kind === "woman"), [data]);
+  // the node view (S6b, 2026-12-16): the lightbox's place between the panel and the photo, g / Alt+G
+  const canvasSlot = useDescriptionCanvasSlot();
   const labelOfW = (w: string) => personLabel(data!, { w }, true);
 
   if (error && !data) return <p className="p-3 text-[12px] text-red-300">{error}</p>;
@@ -258,7 +263,21 @@ export function DescriptionEditor({ mediaItemId, templateId, scene, onSaved, onP
   return (
     <div className="relative flex h-full flex-col" data-testid="description-editor" onKeyDown={(e) => {
       if ((e.ctrlKey || e.metaKey) && e.key === "s") { e.preventDefault(); if (dirty) void save(); }
+      if (e.altKey && (e.key === "g" || e.key === "G" || e.code === "KeyG") && canvasSlot) { e.preventDefault(); canvasSlot.toggle(); }
     }}>
+      {canvasSlot && !isTemplate && !isScene && (
+        <div className="flex shrink-0 justify-end px-2 pt-1.5">
+          <button type="button" onClick={canvasSlot.toggle} aria-pressed={canvasSlot.open} data-testid="description-canvas-toggle"
+            title="The description as blocks and lines, between this panel and the photo (g · Alt+G)"
+            className={cn("inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[11px] transition-colors duration-150", canvasSlot.open ? "border-sky-300/70 bg-sky-500/25 text-white" : "border-white/20 text-white/70 hover:bg-white/10 hover:text-white")}>
+            <Workflow size={12} aria-hidden="true" /> Blocks
+          </button>
+        </div>
+      )}
+      {canvasSlot?.open && canvasSlot.el && !isTemplate && !isScene && createPortal(
+        <DescriptionCanvas data={data} draft={draft} view={view} changed={changedIdx} ghost={state === "suggested"} />,
+        canvasSlot.el,
+      )}
       <div className="shrink-0 px-2 pt-2">
         <DescriptionSearch data={data} onPrev={guardedPrev} onNext={guardedNext} onEnterEmpty={() => void saveAndNext()} onMark={marks?.toggle}
           onTemplate={(t) => { const r = applyTemplate(data, draft, t); if ("missing" in r) toast.error(r.missing); else { setDraft(r.draft); toast.success(`${t.name} inserted`); } }}

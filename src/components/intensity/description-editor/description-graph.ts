@@ -222,3 +222,48 @@ export function connectable(data: EditorData, fromSiteId: string, to: Ref): Map<
   }
   return out;
 }
+
+// ── the layout (S6b, 2026-12-16 — decided: automatic, never stored) ──────────────────────────────────────────────────
+// Men in the left column (they mostly give), the masked blocks between, women in the middle, someone unseen at the right
+// edge; each column stacked and centred on the tallest. Sizes are estimated from what a block holds, so the layout is a
+// pure function of the description — the same description looks the same on every photo.
+
+export const NODE_W = 236;
+export const TEMPLATE_W = 170;
+const GAP_X = 190;
+const GAP_Y = 64;
+
+/** A person block's height: header, badges, rows, the taller port side, status line, bottom ports */
+export function personHeight(p: GraphPerson): number {
+  const left = p.ports.filter((x) => x.side === "LEFT").length;
+  const right = p.ports.filter((x) => x.side === "RIGHT").length;
+  const bottom = p.ports.some((x) => x.side === "BOTTOM");
+  return 40 + (p.flags.length || p.badges.length ? 22 : 0) + p.rows.length * 20 + Math.max(left, right, bottom ? 0 : 1) * 24 + (p.status.length ? 24 : 0) + (bottom ? 30 : 0) + 8;
+}
+export const templateHeight = (t: GraphTemplate) => 46 + (t.params.length ? 22 : 0);
+
+export type Placed = { x: number; y: number; w: number; h: number };
+
+/** Where every block goes: person keys and "t:<block key>" → position and size */
+export function layoutGraph(g: DescriptionGraph): Map<string, Placed> {
+  const men = g.persons.filter((p) => p.kind === "man");
+  const women = g.persons.filter((p) => p.kind === "woman");
+  const someone = g.persons.filter((p) => p.kind === "someone");
+  const columns: { items: { key: string; w: number; h: number }[] }[] = [];
+  const add = (items: { key: string; w: number; h: number }[]) => { if (items.length) columns.push({ items }); };
+  add(men.map((p) => ({ key: p.key, w: NODE_W, h: personHeight(p) })));
+  add(g.templates.map((t) => ({ key: `t:${t.key}`, w: TEMPLATE_W, h: templateHeight(t) })));
+  add(women.map((p) => ({ key: p.key, w: NODE_W, h: personHeight(p) })));
+  add(someone.map((p) => ({ key: p.key, w: NODE_W, h: personHeight(p) })));
+  const heights = columns.map((c) => c.items.reduce((s, i) => s + i.h, 0) + GAP_Y * (c.items.length - 1));
+  const tallest = Math.max(0, ...heights);
+  const out = new Map<string, Placed>();
+  let x = 0;
+  columns.forEach((c, i) => {
+    let y = (tallest - heights[i]!) / 2;
+    const w = Math.max(...c.items.map((it) => it.w));
+    for (const it of c.items) { out.set(it.key, { x: x + (w - it.w) / 2, y, w: it.w, h: it.h }); y += it.h + GAP_Y; }
+    x += w + GAP_X;
+  });
+  return out;
+}

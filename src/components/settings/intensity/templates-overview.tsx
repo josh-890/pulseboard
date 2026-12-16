@@ -9,7 +9,7 @@ import { createTemplateAction } from "@/lib/actions/description-editor-actions";
 import { cn } from "@/lib/utils";
 import { TemplateCard } from "./templates/template-card";
 import { compareHref, useTemplateCompare } from "./templates/use-template-compare";
-import { useStoredValue } from "./templates/use-stored-value";
+import { useStoredValue } from "@/lib/hooks/use-stored-value";
 
 export type TemplatesOverviewProps = { rows: TemplateGalleryRow[]; max: number; strands: { id: string; name: string }[] };
 
@@ -37,9 +37,9 @@ export function TemplatesOverview({ rows, max, strands }: TemplatesOverviewProps
   const [only, setOnly] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
   const [sort, setSort] = useState<Sort>("value");
-  const [sizeRaw, setSizeRaw] = useStoredValue(SIZE_KEY, "M");
+  const [sizeRaw, setSizeRaw] = useStoredValue<string>(SIZE_KEY, "M");
   const size: Size = sizeRaw === "S" || sizeRaw === "L" ? sizeRaw : "M";
-  const [closedRaw, setClosedRaw] = useStoredValue(OPEN_KEY, "[]");
+  const [closedRaw, setClosedRaw] = useStoredValue<string>(OPEN_KEY, "[]");
   const closed = useMemo(() => { try { return new Set(JSON.parse(closedRaw) as string[]); } catch { return new Set<string>(); } }, [closedRaw]);
   const [creating, setCreating] = useState<{ name: string; strandId: string } | null>(null);
 

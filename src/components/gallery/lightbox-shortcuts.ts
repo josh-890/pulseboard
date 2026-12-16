@@ -22,6 +22,7 @@ export type ShortcutId =
   | "acts"
   | "compare"
   | "mark"
+  | "blocks"
   | "background"
   | "cover"
   | "focal"
@@ -66,6 +67,7 @@ export const LIGHTBOX_SHORTCUT_GROUPS: { title: string; note?: string; items: Sh
       { id: "acts", label: "Rate an act — tick it and link the photo (with intensity)", keys: ["A"] },
       { id: "compare", label: "Compare tray — add / remove", keys: ["X"] },
       { id: "mark", label: "Mark the photo — a description's transfer target (Alt+M from the editor's search; Ctrl / Shift + click in the filmstrip)", keys: ["M"] },
+      { id: "blocks", label: "The description as blocks and lines, between the panel and the photo (Alt+G from the editor)", keys: ["g"] },
       { id: "background", label: "In the shot, not the focus (bg) ↔ the focus — the filtered person or the only lead", keys: ["N"] },
       { id: "cover", label: "Set as cover", keys: ["#"] },
     ],

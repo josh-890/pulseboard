@@ -46,6 +46,8 @@ import { LightboxShortcutsSheet } from "./lightbox-shortcuts-sheet";
 import type { PhotoIntensity } from "@/components/intensity/use-photo-intensity";
 import { GalleryInfoPanel } from "./gallery-info-panel";
 import { LightboxRatePanel } from "./lightbox-rate-panel";
+import { DescriptionCanvasSlotContext, type DescriptionCanvasSlot } from "@/components/intensity/description-editor";
+import { useStoredValue } from "@/lib/hooks/use-stored-value";
 import { useMediaQuery } from "@/lib/hooks/use-media-query";
 import { useMediaOrigin } from "./use-media-origin";
 import { mediaOriginTarget } from "@/lib/media-origin-href";
@@ -204,6 +206,12 @@ function SimpleLightbox({
   const [rateFocus, setRateFocus] = useState(0);
   // One panel at a time: beside the photo on a wide screen, a bottom sheet on a phone
   const wide = useMediaQuery("(min-width: 1024px)");
+  // The node view (S6b, 2026-12-16): Panel │ Blocks │ Photo — g (Alt+G in the panel); remembered per browser
+  const [canvasRaw, setCanvasRaw] = useStoredValue<"0" | "1">("description-canvas-open", "0");
+  const [canvasEl, setCanvasEl] = useState<HTMLDivElement | null>(null);
+  const canvasOpen = canvasRaw === "1" && wide;
+  const toggleCanvas = useCallback(() => setCanvasRaw(canvasRaw === "1" ? "0" : "1"), [canvasRaw, setCanvasRaw]);
+  const canvasSlot = useMemo<DescriptionCanvasSlot | null>(() => (wide ? { el: canvasEl, open: canvasOpen, toggle: toggleCanvas } : null), [wide, canvasEl, canvasOpen, toggleCanvas]);
   const openRatePanel = useCallback(() => {
     setRatePanel(true);
     setRateFocus((n) => n + 1);
@@ -814,6 +822,13 @@ function SimpleLightbox({
             addToTarget();
           }
           break;
+        case "g":
+          // S6b: the description as blocks, between the panel and the photo
+          if (ratePanel && !e.metaKey && !e.ctrlKey && !e.altKey) {
+            e.preventDefault();
+            toggleCanvas();
+          }
+          break;
         case "a":
         case "A":
           // ADR-0036 (2026-11-28): rate an act on this photo
@@ -879,7 +894,7 @@ function SimpleLightbox({
     }
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [onClose, goNext, goPrev, guarded, handleToggleInfoPanel, hasFocalPointSupport, canCopyToReference, handleCopyTrigger, setMark, addToTarget, item, armedTag, applyTagToCurrent, tagSlots, toggleTagMark, deleteConfirmOpen, shortcutsOpen, toolbarMenu, traceOpen, toggleTray, toggleMark, photoIntensity, ratePanel, openRatePanel, onDelete, onSetCover, coverMediaItemId, showOrigin, origin, router, cast, toggleFocusHotkey]);
+  }, [onClose, goNext, goPrev, guarded, handleToggleInfoPanel, hasFocalPointSupport, canCopyToReference, handleCopyTrigger, setMark, addToTarget, item, armedTag, applyTagToCurrent, tagSlots, toggleTagMark, deleteConfirmOpen, shortcutsOpen, toolbarMenu, traceOpen, toggleTray, toggleMark, photoIntensity, ratePanel, openRatePanel, onDelete, onSetCover, coverMediaItemId, showOrigin, origin, router, cast, toggleFocusHotkey, toggleCanvas]);
 
   useEffect(() => {
     const original = document.body.style.overflow;
@@ -963,6 +978,7 @@ function SimpleLightbox({
       : null;
 
   return createPortal(
+    <DescriptionCanvasSlotContext.Provider value={canvasSlot}>
     <div
       role="dialog"
       aria-modal="true"
@@ -1092,7 +1108,12 @@ function SimpleLightbox({
       <div className="flex flex-1 min-h-0">
         {/* Left: the rating panel (desktop) — the photo re-fits beside it, never under it */}
         {ratePanel && ratePanelProps && wide && <LightboxRatePanel {...ratePanelProps} className="flex w-[320px] shrink-0 border-r border-white/10" />}
-        <div className="flex flex-1 flex-col min-w-0">
+        {ratePanel && ratePanelProps && canvasOpen && (
+          <div ref={setCanvasEl} className="relative min-w-0 flex-[3] border-r border-white/10" data-testid="lightbox-canvas-slot">
+            <p className="absolute inset-x-0 top-1/2 -z-0 text-center text-[12px] text-white/40">The blocks show with the description editor (g hides them)</p>
+          </div>
+        )}
+        <div className={cn("flex flex-col min-w-0", canvasOpen && ratePanel ? "flex-[2]" : "flex-1")}>
           {/* Image area with nav */}
           <div className="relative flex flex-1 items-center justify-center p-4 sm:p-6 min-h-0 overflow-hidden">
             {localItems.length > 1 && (
@@ -1281,6 +1302,7 @@ function SimpleLightbox({
         />
       )}
     </div>,
+    </DescriptionCanvasSlotContext.Provider>,
     document.body,
   );
 }
