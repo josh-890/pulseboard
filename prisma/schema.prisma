@@ -2448,6 +2448,14 @@ enum IntensitySiteOwner {
   BOTH
 }
 
+/// Where a port sits on a person's block in the node view (S6, 2026-12-16 — the user's sketch): receiving left, giving
+/// right, dual at the bottom. Layout only — a line may attach at any port whatever its side.
+enum IntensityPortSide {
+  LEFT
+  RIGHT
+  BOTTOM
+}
+
 /// How close a port is (scene-description model S1, 2026-12-14): the Nähe rule reads it — a tender touch or kiss at a
 /// NONE port is Berühren / Küssen, at an INTIMATE port Petting, at a GENITAL port play (On the body) or Oral
 enum IntensityCloseness {
@@ -2491,6 +2499,8 @@ model IntensitySite {
   depthPoints Float[]               @default([])
   /// What "maxed out" means here (throat, cervix, very deep)
   depthAnchor String?
+  /// Its side on the person's block in the node view (S6, 2026-12-16)
+  side        IntensityPortSide     @default(LEFT)
   description String?
   sortOrder   Int                   @default(0)
   /// What happens to it (receiving), with its points

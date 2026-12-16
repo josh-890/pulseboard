@@ -83,6 +83,15 @@ export function SpheresContactSitesTab({ contacts }: SpheresContactSitesTabProps
                           {CLOSENESS.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
                         </select>
                       </label>
+                      <label className="inline-flex items-center gap-1 text-xs text-muted-foreground" title="Where it sits on the person's block in the node view — receiving left, giving right, dual below (layout only)">
+                        side
+                        <select className={SELECT} value={s.side} aria-label={`Side of ${s.name}`}
+                          onChange={(e) => run(() => updateSiteAction(s.id, { side: e.target.value as ContactSite["side"] }), () => updateSiteAction(s.id, { side: s.side }))}>
+                          <option value="LEFT">left · receives</option>
+                          <option value="RIGHT">right · gives</option>
+                          <option value="BOTTOM">bottom · both</option>
+                        </select>
+                      </label>
                       <label className="inline-flex items-center gap-1 text-xs text-muted-foreground" title="Its value as the photo's focus — added to every act whose sentences touch it; empty = ? (open, counts 0)">
                         focus
                         <SpheresValueInput value={s.focusPoints} allowNull allowNegative label={`Focus value of ${s.name}`} className="w-14"

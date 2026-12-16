@@ -59,3 +59,21 @@ rated xpulse acts (81 → 85% identical, the rest named gaps) led to the model b
   old models").
 - Two migrations of real data were needed once (S3 on the switch day: 406 identical, 23 intended, 37 dropped and
   tagged *to-re-rate*); afterwards no act value moved in any slice.
+
+## Addendum 2026-12-16 — the node view (S6)
+
+The description gets a second projection beside the sentence list: blocks and lines (Simulink as the model, the user's
+sketch). Decided with the user:
+
+- A person is a **block**; its ports sit on a **fixed side** per port (`IntensitySite.side`, catalogue Ports tab):
+  receiving left, giving right, dual at the bottom (start: Hand, Feet right; Penis bottom; the rest left). A line may
+  attach at any port whatever its side.
+- What she shows and her personal blocks are **rows inside** her block; flags (aroused) and badges (mood, abuse, marks,
+  pose) in its header; the derived acts as its **status line**.
+- A sentence between ports is a **line with the verb as a small block** on it; port modifiers at its ends (size, object
+  at the giving port; depth, extras at the receiving one), connection modifiers on the verb block. A self-act is a loop.
+- A block that spans people is a **masked block** (one node with its parameters); double-click / Tab dives in, Esc back.
+- The lightbox becomes **Panel │ Blocks │ Photo** (key g); the panel is the **Property Editor** of the selection.
+- Editing: drag port → port (only compatible ports light up, then the verbs possible), properties in the Property Editor.
+- The layout is **automatic and never stored** — the view is a pure function of the description (`toGraph` in
+  `description-graph.ts`); suggestions and transfers stay coordinate-free.

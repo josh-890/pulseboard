@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
 import { getContactUsage, type ContactUsage, type RuleKind } from "@/lib/services/intensity-contacts-editor-service";
-import { parsePresetPayload, type Opening, type PresetPayload, type Sphere } from "@/lib/intensity-spheres";
+import { parsePresetPayload, type Opening, type PortSide, type PresetPayload, type Sphere } from "@/lib/intensity-spheres";
 import { parseConditions, type ModifierCondition } from "@/lib/modifier-conditions";
 import { CONNECTION_BONUS_KEY, parseConnectionBonus, parseSiteActionMatrix, type ConnectionBonus, type SiteActionMatrix } from "@/lib/contact-value";
 import { getObjectTitleExamples } from "@/lib/services/intensity-object-example-service";
@@ -118,6 +118,8 @@ export type ContactSite = {
   closeness: "NONE" | "INTIMATE" | "GENITAL"; depthReach: string[]; fluids: string[];
   /** The points of each depth grade (order of depthReach) and what "maxed out" means here (2026-12-15) */
   depthPoints: number[]; depthAnchor: string | null;
+  /** Its side on the person's block in the node view (S6, 2026-12-16) */
+  side: PortSide;
   /** Its value as the photo's focus (S2c); null = "?" */
   focusPoints: number | null;
 };
@@ -205,7 +207,7 @@ export async function getSpheresCatalog(db: Prisma.TransactionClient | typeof pr
     db.intensityObjectGroup.findMany({ orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true, sortOrder: true, parentId: true } }),
     db.setting.findUnique({ where: { key: OBJECT_SCALE_KEY } }),
     getObjectTitleExamples(),
-    db.intensitySite.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, name: true, owner: true, opening: true, area: true, description: true, closeness: true, depthReach: true, fluids: true, focusPoints: true, depthPoints: true, depthAnchor: true } }),
+    db.intensitySite.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, name: true, owner: true, opening: true, area: true, description: true, closeness: true, depthReach: true, fluids: true, focusPoints: true, depthPoints: true, depthAnchor: true, side: true } }),
     db.intensityAction.findMany({
       orderBy: { sortOrder: "asc" },
       include: { extraGroups: { orderBy: { sortOrder: "asc" }, include: { options: { orderBy: { sortOrder: "asc" }, select: { id: true, name: true, hint: true, points: true, pointsGiver: true } } } } },

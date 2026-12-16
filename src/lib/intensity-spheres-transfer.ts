@@ -66,6 +66,8 @@ export type FileContacts = {
     focusPoints?: number | null;
     /** Depth grades (2026-12-15) — absent in older files: left as they are */
     depthPoints?: number[]; depthAnchor?: string | null;
+    /** S6 node view (2026-12-16) — absent in older files: left as it is */
+    side?: "LEFT" | "RIGHT" | "BOTTOM";
   }[];
   /** Action families (S1) — absent in older files: left as they are */
   families?: { name: string; description: string | null; rule: "SHOW" | "CONTACT" | "INSERT" | "MANIPULATE" | "FLUID" | "AUDIENCE" | "CONTROL" | "NONE";
@@ -332,6 +334,7 @@ function readContacts(raw: unknown): FileContacts {
       ...(x.focusPoints !== undefined && { focusPoints: optNum(x, "focusPoints", w) }),
       ...(x.depthPoints !== undefined && { depthPoints: arr(x, "depthPoints", w).map((v) => (typeof v === "number" ? v : fail(w, "depthPoints must be numbers"))) }),
       ...(x.depthAnchor !== undefined && { depthAnchor: optStr(x, "depthAnchor") }),
+      ...(x.side !== undefined && { side: oneOf(x, "side", ["LEFT", "RIGHT", "BOTTOM"] as const, w) }),
     };
   });
   unique(sites.map((s) => s.name), "Contacts", "the site");

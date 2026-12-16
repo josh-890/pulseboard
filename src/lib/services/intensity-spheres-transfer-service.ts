@@ -87,7 +87,7 @@ export async function exportSpheres(): Promise<SpheresFile> {
       return {
         sites: cat.contacts.sites.map((x) => ({
           name: x.name, owner: x.owner, opening: x.opening, area: x.area, description: x.description, closeness: x.closeness, depthReach: x.depthReach, fluids: x.fluids,
-          focusPoints: x.focusPoints, depthPoints: x.depthPoints, depthAnchor: x.depthAnchor,
+          focusPoints: x.focusPoints, depthPoints: x.depthPoints, depthAnchor: x.depthAnchor, side: x.side,
         })),
         families: cat.contacts.families.map((f) => ({ name: f.name, description: f.description, rule: f.rule, details: f.details })),
         sentenceNames: cat.contacts.sentenceNames.map((n) => ({
@@ -250,6 +250,7 @@ export async function applySpheresImport(raw: unknown, fingerprint: string): Pro
           ...(s.closeness && { closeness: s.closeness }), ...(s.depthReach && { depthReach: s.depthReach }), ...(s.fluids && { fluids: s.fluids }),
           ...(s.focusPoints !== undefined && { focusPoints: s.focusPoints }),
           ...(s.depthPoints !== undefined && { depthPoints: s.depthPoints }), ...(s.depthAnchor !== undefined && { depthAnchor: s.depthAnchor }),
+          ...(s.side && { side: s.side }),
         };
         sid.set(s.name, (await tx.intensitySite.upsert({ where: { name: s.name }, create: { name: s.name, ...data }, update: data, select: { id: true } })).id);
       }

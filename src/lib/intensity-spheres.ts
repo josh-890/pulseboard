@@ -10,6 +10,10 @@ export type PhotoActRoleName = (typeof PHOTO_ACT_ROLES)[number];
 export const OPENINGS = ["PUSSY", "ANUS", "MOUTH"] as const;
 export type Opening = (typeof OPENINGS)[number];
 
+/** Where a port sits on a person's block in the node view (S6, 2026-12-16): receiving left, giving right, dual below */
+export const PORT_SIDES = ["LEFT", "RIGHT", "BOTTOM"] as const;
+export type PortSide = (typeof PORT_SIDES)[number];
+
 /** "Several at once": two or more people in the counter role, staggered (2 → +1 · 3–4 → +1.5 · 5+ → +2) */
 export function severalPoints(counterRole: number): number {
   if (counterRole >= 5) return 2;

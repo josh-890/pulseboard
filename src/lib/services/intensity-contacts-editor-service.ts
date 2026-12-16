@@ -17,6 +17,7 @@ import { recomputeSphereValues } from "@/lib/services/photo-act-value-service";
 type Tx = Prisma.TransactionClient;
 type SiteOwner = "WOMAN" | "MAN" | "BOTH";
 type Closeness = "NONE" | "INTIMATE" | "GENITAL";
+type PortSide = "LEFT" | "RIGHT" | "BOTTOM";
 export type RuleKind = "SHOW" | "CONTACT" | "INSERT" | "MANIPULATE" | "FLUID" | "AUDIENCE" | "CONTROL" | "NONE";
 /** A comma list from the editor: trimmed, empty dropped, each once, in its order */
 const list = (xs: string[]) => [...new Set(xs.map((x) => x.trim()).filter(Boolean))];
@@ -91,6 +92,8 @@ export type SitePatch = Partial<{
   focusPoints: number | null;
   /** The depth grades' points (order of depthReach) and what "maxed out" means here (2026-12-15) */
   depthPoints: number[]; depthAnchor: string | null;
+  /** Its side on the person's block in the node view (S6, 2026-12-16) */
+  side: PortSide;
 }>;
 
 export async function createSite(input: { name: string; owner: SiteOwner }): Promise<{ id: string }> {
@@ -124,6 +127,7 @@ export async function updateSite(id: string, patch: SitePatch): Promise<EditResu
         ...(patch.focusPoints !== undefined && { focusPoints: patch.focusPoints }),
         ...(patch.depthPoints && { depthPoints: patch.depthPoints }),
         ...(patch.depthAnchor !== undefined && { depthAnchor: clean(patch.depthAnchor) }),
+        ...(patch.side && { side: patch.side }),
       },
     });
     if (name && name !== cur.name) await rewritePresets(tx, (c) => (c[2] === cur.name ? [c[0], c[1], name, c[3], c[4], c[5]] : c));

@@ -64,6 +64,8 @@ export type EditorPort = {
   depthReach: string[]; fluids: string[];
   /** the points of each depth grade and what "maxed out" means here */
   depthPoints: number[]; depthAnchor: string | null;
+  /** its side on the person's block in the node view (S6, 2026-12-16) */
+  side: "LEFT" | "RIGHT" | "BOTTOM";
   /** the actions it takes (receiving) */
   takes: string[];
   /** the actions it does as a means, with the sizes */
@@ -243,7 +245,7 @@ async function buildEditorData(mediaItemId: string | null, forSession?: string):
       ...men.map((m): EditorPerson => ({ ref: { m: m.position }, label: `M${m.position}${m.note ? ` ${m.note}` : ""}`, kind: "man" })),
     ],
     ports: sites.map((s) => ({
-      id: s.id, name: s.name, owner: s.owner, area: s.area, closeness: s.closeness, depthReach: s.depthReach, fluids: s.fluids, depthPoints: s.depthPoints, depthAnchor: s.depthAnchor,
+      id: s.id, name: s.name, owner: s.owner, area: s.area, closeness: s.closeness, depthReach: s.depthReach, fluids: s.fluids, depthPoints: s.depthPoints, depthAnchor: s.depthAnchor, side: s.side,
       takes: s.actions.map((a) => a.actionId), means: s.means,
     })),
     actions: actions.map((a) => ({
