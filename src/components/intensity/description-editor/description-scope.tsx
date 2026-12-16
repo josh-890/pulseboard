@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { DescriptionDraft, EditorData, SentenceDraft } from "@/lib/services/description-editor-service";
 import { cn } from "@/lib/utils";
 import { DescriptionAddMenu } from "./description-add-menu";
@@ -22,6 +22,8 @@ export type DescriptionScopeProps = {
   onSaveTemplate?: (key: string) => void;
   /** a block linked to a template: is this photo its favourite, and toggle it (photo mode) */
   favoriteOf?: (templateId: string) => { on: boolean; onToggle: () => void } | undefined;
+  /** a sentence's state against what is saved (2026-12-16): ghost = suggested, changed = new or changed */
+  mark?: (index: number) => "ghost" | "changed" | null;
 };
 
 /** One line of a block's key parameters */
@@ -35,7 +37,7 @@ function summaryOf(data: EditorData, sentences: SentenceDraft[]): string {
 // A scope of the description (decided 2026-12-16 — the person as a subsystem, Simulink / SysML internal block diagrams):
 // her card holds everything that stays with her — the ports she shows, her inner arrows, what sits on her or is done by
 // someone unseen; "Between people" holds what connects two people on the photo. Blocks live where their sentences do.
-export function DescriptionScope({ data, draft, setDraft, home, sitsToggle, collapsed, onToggle, onSaveTemplate, favoriteOf }: DescriptionScopeProps) {
+export function DescriptionScope({ data, draft, setDraft, home, sitsToggle, collapsed, onToggle, onSaveTemplate, favoriteOf, mark }: DescriptionScopeProps) {
   const [grouping, setGrouping] = useState<{ picked: number[]; name: string } | null>(null);
   // a sentence lives in its block's scope; a loose one (or one whose block is gone) where it stays — with her or between
   const known = new Set((draft.blocks ?? []).map((b) => b.key));
@@ -45,10 +47,20 @@ export function DescriptionScope({ data, draft, setDraft, home, sitsToggle, coll
   const loose = items.filter(({ s }) => !s.block || !known.has(s.block));
   const change = (index: number, next: SentenceDraft) => setDraft({ ...draft, sentences: draft.sentences.map((x, k) => (k === index ? canonical(data, next) : x)) });
   const remove = (index: number) => setDraft({ ...draft, sentences: draft.sentences.filter((_, k) => k !== index) });
-  const row = ({ s, index }: { s: SentenceDraft; index: number }) => isShowState(data, s)
-    ? <DescriptionShownPort key={index} data={data} sentence={s} onChange={(n) => change(index, n)} onRemove={() => remove(index)} />
-    : <ul key={index} className="list-none"><DescriptionSentenceRow data={data} sentence={s} sitsToggle={sitsToggle} inner={home != null && !!s.from && "w" in s.from}
-        onChange={(n) => change(index, n)} onRemove={() => remove(index)} /></ul>;
+  // ghost (suggested): dashed and dimmed; changed: an amber bar and ● — like git's modified marks
+  const marked = (index: number, node: ReactNode) => {
+    const m = mark?.(index);
+    return (
+      <div key={index} data-mark={m ?? undefined} className={cn("relative rounded-md", m === "ghost" && "opacity-60 outline-dashed outline-1 outline-offset-1 outline-sky-400/70", m === "changed" && "border-l-2 border-amber-400 pl-1.5")}>
+        {m === "changed" && <span className="absolute -left-[11px] top-0.5 text-[10px] text-amber-300" aria-label="changed" title="New or changed — not saved yet">●</span>}
+        {node}
+      </div>
+    );
+  };
+  const row = ({ s, index }: { s: SentenceDraft; index: number }) => marked(index, isShowState(data, s)
+    ? <DescriptionShownPort data={data} sentence={s} onChange={(n) => change(index, n)} onRemove={() => remove(index)} />
+    : <ul className="list-none"><DescriptionSentenceRow data={data} sentence={s} sitsToggle={sitsToggle} inner={home != null && !!s.from && "w" in s.from}
+        onChange={(n) => change(index, n)} onRemove={() => remove(index)} /></ul>);
 
   // her additions: a port she shows, an act on herself
   const show = data.actions.find((a) => a.name === "show");
@@ -70,6 +82,7 @@ export function DescriptionScope({ data, draft, setDraft, home, sitsToggle, coll
             onDissolve={() => setDraft(dissolveBlock(draft, b.key))} onRemove={() => setDraft(dissolveBlock(draft, b.key, true))}
             onSaveTemplate={onSaveTemplate ? () => onSaveTemplate(b.key) : undefined}
             favorite={b.templateId ? favoriteOf?.(b.templateId) : undefined}
+            marked={inside.some((x) => mark?.(x.index) === "ghost") ? "ghost" : inside.some((x) => mark?.(x.index) === "changed") ? "changed" : null}
             params={inside.map(({ s, index }) => (
               <div key={index} className="flex flex-wrap items-center gap-1 text-[11px]">
                 <span className="w-24 shrink-0 truncate text-white/70">{isShowState(data, s) ? portName(data, s.toSiteId) : sentenceTitle(data, s)}</span>

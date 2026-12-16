@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { EditorData } from "@/lib/services/description-editor-service";
-import { actionsFor, applyTemplate, blockHome, canonical, dissolveBlock, extrasFor, groupAsBlock, meansPortsOf, nameOf, parseSentence, personalOf, portsOf, poseOf, targetsFor, viewOf, withPerson, emptyDraft } from "../description-model";
+import { actionsFor, applyTemplate, blockHome, canonical, changedSentences, dissolveBlock, editState, extrasFor, groupAsBlock, removedCount, meansPortsOf, nameOf, parseSentence, personalOf, portsOf, poseOf, targetsFor, viewOf, withPerson, emptyDraft } from "../description-model";
 
 // The description editor's rules (S4a, 2026-12-14): each step of the chain offers only what the previous allows; the
 // search completes a whole sentence from words.
@@ -154,5 +154,23 @@ describe("a group hidden by another's choice", () => {
     const h = canonical(d, { ...s, extraOptionIds: ["hidden", "sep"] });
     expect(h.extraOptionIds).toEqual(["hidden"]);
     expect(extrasFor(d, h).map((g) => g.name)).toEqual(["Inner labia position"]);
+  });
+});
+
+// The editor's states (2026-12-16): suggested · unsaved · saved, and what changed per sentence
+describe("edit state and changes", () => {
+  const base = { from: { w: "anna" }, fromSiteId: null, objectId: null, size: null, fluid: null, to: { w: "anna" }, toSiteId: "Anus", actionId: "show", leads: null, depth: null, manners: [], result: null, gradeStepId: "D4", extraOptionIds: [] };
+  it("tells the four states apart", () => {
+    expect(editState({ dirty: true, described: false, fromSuggestion: true, untouched: true })).toBe("suggested");
+    expect(editState({ dirty: true, described: false, fromSuggestion: true, untouched: false })).toBe("unsaved");
+    expect(editState({ dirty: false, described: true, fromSuggestion: false, untouched: true })).toBe("saved");
+    expect(editState({ dirty: false, described: false, fromSuggestion: false, untouched: true })).toBe("empty");
+  });
+  it("marks new and changed sentences and counts the removed ones", () => {
+    const saved = { ...emptyDraft(), sentences: [base, { ...base, toSiteId: "Mouth" }] };
+    const draft = { ...emptyDraft(), sentences: [base, { ...base, gradeStepId: "D5" }] };
+    expect([...changedSentences(draft, saved)]).toEqual([1]);
+    expect(removedCount(draft, saved)).toBe(1);
+    expect(changedSentences(saved, saved).size).toBe(0);
   });
 });

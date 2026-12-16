@@ -70,12 +70,17 @@ test("describes a photo by a name, saves it, and the next photo opens with the s
   await expect(page.getByTestId("description-search").getByRole("option", { name: /Blowjob/ })).toBeVisible();
   await search.press("Enter");
   await expect(page.getByTestId("description-sentence").first()).toContainText("Blowjob");
+  // the state at a glance (2026-12-16): unsaved before, saved after
+  await expect(page.getByTestId("description-state")).toHaveAttribute("data-state", "unsaved");
   await page.keyboard.press("Control+s");
   await expect.poll(async () => (await described()).length, { timeout: 20_000 }).toBe(1);
+  await expect(page.getByTestId("description-state")).toHaveAttribute("data-state", "saved");
 
   // ⏎ in the empty search: the next photo — undescribed, it opens with photo 1's description as the suggestion
   await search.press("Enter");
   await expect(page.getByTestId("description-suggested")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId("description-state")).toHaveAttribute("data-state", "suggested");
+  await expect(page.locator('[data-mark="ghost"]').first()).toBeVisible();
   await expect(page.getByTestId("description-sentence").first()).toContainText("Blowjob");
   // ⏎ saves the suggestion as shown
   await page.getByRole("combobox", { name: "Describe — a name or words" }).press("Enter");

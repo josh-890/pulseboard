@@ -116,6 +116,8 @@ export type EditorData = {
   publicGrades: { id: string; name: string; points: number }[];
   /** its own description, if any */
   draft: DescriptionDraft | null;
+  /** when the stored description was last saved (ISO) — the editor's "saved" state shows it (2026-12-16) */
+  savedAt?: string | null;
   /** what the Szene / session lay down: its number, the public frame, her moods, what sits */
   inherited: {
     sceneNumber: number; publicName: string | null; publicFrom: "Szene" | "Session" | null; moods: Record<string, string>; sits: { id: string; text: string }[];
@@ -256,6 +258,7 @@ async function buildEditorData(mediaItemId: string | null, forSession?: string):
     abuseSteps: strands.filter((s) => s.sphere === "ABUSE").flatMap((s) => s.steps.map((t) => ({ ...t, strand: s.name }))),
     publicGrades: publicGroup?.extras ?? [],
     draft: description ? draftOf(description) : null,
+    savedAt: description?.updatedAt.toISOString() ?? null,
     inherited: {
       sceneNumber: (scene && "number" in scene ? scene.number : 1) as number,
       publicName: scene?.public?.name ?? session.scenePublic?.name ?? null,
@@ -511,7 +514,7 @@ export async function getSceneEditorData(sessionId: string, sceneId: string): Pr
     prisma.sessionScene.findUniqueOrThrow({ where: { id: sceneId }, select: { number: true, sessionId: true } }),
   ]);
   if (scene.sessionId !== sessionId) throw new Error("The Szene belongs to another session");
-  return { ...base, draft: d ? draftOf(d) : null, inherited: { ...base.inherited, sceneNumber: scene.number, sits: [] } };
+  return { ...base, draft: d ? draftOf(d) : null, savedAt: d?.updatedAt.toISOString() ?? null, inherited: { ...base.inherited, sceneNumber: scene.number, sits: [] } };
 }
 
 /** What a Szene's draft derives — written and rolled back */

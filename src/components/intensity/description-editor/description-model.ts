@@ -241,6 +241,36 @@ export function dissolveBlock(d: DescriptionDraft, key: string, remove = false):
   };
 }
 
+/** The editor's state (decided 2026-12-16 — VS Code ghost text, Prodigy, Label Studio predictions, git's modified marks):
+ * empty · suggested (another photo's description shown, not saved) · unsaved (changed since saved) · saved */
+export type EditState = "empty" | "suggested" | "unsaved" | "saved";
+export function editState(o: { dirty: boolean; described: boolean; fromSuggestion: boolean; untouched: boolean }): EditState {
+  if (o.fromSuggestion && o.untouched && !o.described) return "suggested";
+  if (o.dirty) return "unsaved";
+  return o.described ? "saved" : "empty";
+}
+
+/** A sentence in a fixed field order — to compare a draft with what is saved */
+export const sentenceKey = (s: SentenceDraft): string => JSON.stringify([s.from, s.fromSiteId, s.objectId, s.size, s.fluid, s.to, s.toSiteId, s.actionId, s.leads, s.depth, [...s.manners].sort(), s.result, s.gradeStepId, [...s.extraOptionIds].sort(), !!s.sits]);
+
+/** The indexes of the draft's sentences that are new or changed against the saved ones (a multiset compare) */
+export function changedSentences(draft: DescriptionDraft, saved: DescriptionDraft): Set<number> {
+  const left = new Map<string, number>();
+  for (const s of saved.sentences) { const k = sentenceKey(s); left.set(k, (left.get(k) ?? 0) + 1); }
+  const out = new Set<number>();
+  draft.sentences.forEach((s, i) => { const k = sentenceKey(s); const n = left.get(k) ?? 0; if (n > 0) left.set(k, n - 1); else out.add(i); });
+  return out;
+}
+
+/** How many saved sentences the draft no longer has */
+export function removedCount(draft: DescriptionDraft, saved: DescriptionDraft): number {
+  const left = new Map<string, number>();
+  for (const s of draft.sentences) { const k = sentenceKey(s); left.set(k, (left.get(k) ?? 0) + 1); }
+  let n = 0;
+  for (const s of saved.sentences) { const k = sentenceKey(s); const m = left.get(k) ?? 0; if (m > 0) left.set(k, m - 1); else n++; }
+  return n;
+}
+
 export const FLUID_RESULTS = ["lands", "swallowed", "passed on", "spat"];
 /** What a sentence can leave: a fluid's fate, or on the body visible marks (welts, discolouring — brings B2, 2026-12-15) */
 export const resultsFor = (rule: string | null | undefined): string[] => (rule === "FLUID" ? FLUID_RESULTS : ["marks"]);

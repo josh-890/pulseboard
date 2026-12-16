@@ -20,21 +20,25 @@ export type DescriptionBlockCardProps = {
   params?: ReactNode;
   /** linked to a template: this photo as one of its favourites (good examples) */
   favorite?: { on: boolean; onToggle: () => void };
+  /** against what is saved: ghost = suggested, changed = something inside is new or changed (2026-12-16) */
+  marked?: "ghost" | "changed" | null;
 };
 
 const ICON = "rounded p-0.5 text-white/45 transition-colors duration-150 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60";
 
 // A block (decided 2026-12-16 — Simulink subsystems, Blender node groups): a named group of sentences on this photo,
 // open or collapsed to one line with its key parameters. It counts nothing of its own — the sentences do.
-export function DescriptionBlockCard({ name, summary, open, onToggle, onRename, onDissolve, onRemove, onSaveTemplate, children, params, favorite }: DescriptionBlockCardProps) {
+export function DescriptionBlockCard({ name, summary, open, onToggle, onRename, onDissolve, onRemove, onSaveTemplate, children, params, favorite, marked }: DescriptionBlockCardProps) {
   return (
-    <div className="rounded-md border border-sky-300/25 bg-sky-300/[0.04]" data-testid="description-block">
+    <div className={cn("rounded-md border bg-sky-300/[0.04]", marked === "ghost" ? "border-dashed border-sky-400/70" : marked === "changed" ? "border-amber-400/80" : "border-sky-300/25")}
+      data-testid="description-block" data-mark={marked ?? undefined}>
       <div className="flex items-center gap-1 px-1 py-0.5">
         <button type="button" onClick={onToggle} aria-expanded={open} aria-label={open ? `Collapse ${name}` : `Open ${name}`} className={ICON}>
           {open ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
         </button>
         <input defaultValue={name} key={name} aria-label="Name of the block" onBlur={(e) => { if (e.target.value.trim() && e.target.value !== name) onRename(e.target.value); }}
           className="h-6 w-36 min-w-0 rounded border border-transparent bg-transparent px-1 text-[12px] font-semibold text-white hover:border-white/15 focus:border-white/30 focus:outline-none" />
+        {marked === "changed" && <span className="text-[11px] text-amber-300" aria-label="changed" title="Something inside is new or changed — not saved yet">●</span>}
         {!open && !params && <span className="min-w-0 flex-1 truncate text-[11px] text-white/55" data-testid="description-block-summary">{summary}</span>}
         <span className={cn("ml-auto flex items-center gap-0.5", !open && "ml-0")}>
           {favorite && (

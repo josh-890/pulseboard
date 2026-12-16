@@ -19,7 +19,7 @@ import { DescriptionNewSentence } from "./description-new-sentence";
 import { DescriptionSearch } from "./description-search";
 import { DescriptionAroused } from "./description-aroused";
 import { DescriptionMarks } from "./description-marks";
-import { applyTemplate, canonical, emptyDraft, personDraft, personTone, personLabel, poseOf, portsOf, viewOf, withPerson } from "./description-model";
+import { applyTemplate, canonical, changedSentences, editState, emptyDraft, removedCount, personDraft, personTone, personLabel, poseOf, portsOf, viewOf, withPerson } from "./description-model";
 
 export type DescriptionEditorProps = {
   /** The photo described — or, with `templateId`, empty: the template mode (2026-12-15) */
@@ -57,11 +57,12 @@ const fmt = (v: number) => { const r = Math.round(v * 10) / 10; return Number.is
 const ROLE: Record<string, string> = { SELF: "herself", RECEIVES: "receives", GIVES: "gives", BOTH: "both" };
 
 /** A zone of the panel: its own header, a faint tint, a clear edge — distinguishable at first glance (the user, 2026-12-14) */
-function Zone({ title, hint, children, className }: { title: string; hint?: string; children: ReactNode; className?: string }) {
+function Zone({ title, hint, children, className, changed }: { title: string; hint?: string; children: ReactNode; className?: string; changed?: boolean }) {
   return (
     <section aria-label={title} className={cn("mx-2 mt-2 rounded-lg border border-white/10 bg-white/[0.03]", className)}>
       <header className="flex items-baseline gap-2 border-b border-white/10 px-2.5 py-1.5">
         <h3 className="text-[10px] font-semibold uppercase tracking-[0.12em] text-white/60">{title}</h3>
+        {changed && <span className="text-[11px] text-amber-300" title="Changed — not saved yet" aria-label="changed">●</span>}
         {hint && <span className="truncate text-[11px] text-white/40">{hint}</span>}
       </header>
       <div className="space-y-2 p-2.5">{children}</div>
@@ -125,6 +126,7 @@ export function DescriptionEditor({ mediaItemId, templateId, scene, onSaved, onP
   const [saved, setSaved] = useState<string>(JSON.stringify(emptyDraft()));
   const [view, setView] = useState<DerivedView | null>(null);
   const [described, setDescribed] = useState(false);
+  const [savedAt, setSavedAt] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<"load" | "preview" | "save" | null>("load");
   const seq = useRef(0);
@@ -164,6 +166,7 @@ export function DescriptionEditor({ mediaItemId, templateId, scene, onSaved, onP
       setBaseline(JSON.stringify(d));
       setSaved(JSON.stringify(own ?? emptyDraft()));
       setDescribed(!!own);
+      setSavedAt(r.data.savedAt ?? null);
       setError(null);
       setBusy(null);
     });
@@ -190,6 +193,15 @@ export function DescriptionEditor({ mediaItemId, templateId, scene, onSaved, onP
 
   const dirty = key !== saved || (isTemplate && JSON.stringify(targets) !== savedTargets);
   const changed = key !== baseline;
+  // the editor's state at a glance (2026-12-16): suggested (ghost) · unsaved (amber, ● per change) · saved (green)
+  const savedDraft = useMemo(() => JSON.parse(saved) as DescriptionDraft, [saved]);
+  const state = editState({ dirty, described, fromSuggestion, untouched: !changed });
+  const changedIdx = state === "unsaved" ? changedSentences(draft, savedDraft) : new Set<number>();
+  const removed = state === "unsaved" ? removedCount(draft, savedDraft) : 0;
+  const peopleChanged = state === "unsaved" && JSON.stringify(draft.persons) !== JSON.stringify(savedDraft.persons);
+  const photoChanged = state === "unsaved" && JSON.stringify([draft.focus, draft.exposure, draft.details, draft.publicId]) !== JSON.stringify([savedDraft.focus, savedDraft.exposure, savedDraft.details, savedDraft.publicId]);
+  const nChanges = changedIdx.size + removed + (peopleChanged ? 1 : 0) + (photoChanged ? 1 : 0);
+  const mark = (index: number): "ghost" | "changed" | null => (state === "suggested" ? "ghost" : changedIdx.has(index) ? "changed" : null);
   const save = useCallback(async (): Promise<boolean> => {
     setBusy("save");
     if (templateId) {
@@ -209,6 +221,8 @@ export function DescriptionEditor({ mediaItemId, templateId, scene, onSaved, onP
     setSaved(JSON.stringify(draft));
     setBaseline(JSON.stringify(draft));
     setDescribed(true);
+    setSavedAt(new Date().toISOString());
+    setFromSuggestion(false);
     onSaved?.();
     toast.success("Description saved — its acts replace the photo's");
     return true;
@@ -248,15 +262,24 @@ export function DescriptionEditor({ mediaItemId, templateId, scene, onSaved, onP
           onTemplate={(t) => { const r = applyTemplate(data, draft, t); if ("missing" in r) toast.error(r.missing); else { setDraft(r.draft); toast.success(`${t.name} inserted`); } }}
           onAdd={(s) => setDraft({ ...draft, sentences: [...draft.sentences, canonical(data, s)] })} />
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto pb-2">
-        <div className="mx-2 mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md bg-white/[0.04] px-2.5 py-1.5 text-[11px] text-white/55">
-          {isScene ? <span className="text-amber-100">Szene {data.inherited.sceneNumber} · its own description — no photo; ☑ sits = on every photo of the Szene{changed ? " · changed" : ""}</span> : isTemplate
-            ? <span className="text-amber-100">Template · <b className="font-semibold">{data.template?.name}</b> · placeholders W1 … / M1 …{changed ? " · changed" : ""}</span>
-            : <span>Szene {data.inherited.sceneNumber}{described ? " · described" : " · not described yet"}{changed ? " · changed" : ""}</span>}
+      <div className={cn("min-h-0 flex-1 overflow-y-auto border-l-[3px] pb-2 transition-colors duration-200",
+        state === "suggested" ? "border-dashed border-sky-400/70" : state === "unsaved" ? "border-amber-400" : state === "saved" ? "border-emerald-500/70" : "border-transparent")}>
+        <div data-testid="description-state" data-state={state} className={cn("mx-2 mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border px-2.5 py-1.5 text-[11px]",
+          state === "suggested" ? "border-dashed border-sky-400/70 bg-sky-400/10 text-sky-100"
+            : state === "unsaved" ? "border-amber-400/70 bg-amber-400/15 text-amber-50"
+              : state === "saved" ? "border-emerald-400/50 bg-emerald-400/10 text-emerald-50" : "border-white/10 bg-white/[0.04] text-white/60")}>
+          {/* the state first, at a glance (2026-12-16) */}
+          <b className="font-semibold uppercase tracking-wide">
+            {state === "suggested" ? "Suggested — not saved" : state === "unsaved" ? `● Unsaved · ${nChanges || "some"} change${nChanges === 1 ? "" : "s"}` : state === "saved" ? `✓ Saved${savedAt ? ` ${new Date(savedAt).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}` : ""}` : "Not described yet"}
+          </b>
+          {isScene ? <span className="opacity-80">Szene {data.inherited.sceneNumber} · its own description — no photo; ☑ sits = on every photo of the Szene</span> : isTemplate
+            ? <span className="opacity-80">Template · <b className="font-semibold">{data.template?.name}</b> · placeholders W1 … / M1 …</span>
+            : <span className="opacity-80">Szene {data.inherited.sceneNumber}</span>}
+          {state === "unsaved" && <span className="opacity-80">Ctrl+S saves</span>}
           {fromSuggestion && suggestion && (
-            <span className="text-sky-200" data-testid="description-suggested">
-              suggested from <b className="font-semibold">{suggestion.fileName}</b> · ⏎ saves + next
-              <button type="button" onClick={() => { setDraft(emptyDraft()); setFromSuggestion(false); }} className="ml-1.5 rounded px-1 text-white/50 hover:bg-white/10 hover:text-white">clear</button>
+            <span data-testid="description-suggested">
+              from <b className="font-semibold">{suggestion.fileName}</b>{state === "suggested" ? " · ⏎ accept + next" : ""}
+              <button type="button" onClick={() => { setDraft(emptyDraft()); setFromSuggestion(false); }} className="ml-1.5 rounded px-1 opacity-70 hover:bg-white/10 hover:opacity-100">clear</button>
             </span>
           )}
           {!fromSuggestion && suggestion && (
@@ -273,7 +296,7 @@ export function DescriptionEditor({ mediaItemId, templateId, scene, onSaved, onP
           </div>
         )}
 
-        <Zone title="People" hint="aroused · mood · abuse · marks · pose · what she shows">
+        <Zone title="People" hint="aroused · mood · abuse · marks · pose · what she shows" changed={peopleChanged}>
           {women.length === 0 && <p className="text-[12px] italic text-white/50">No woman in this session.</p>}
           {isTemplate && (
             <div className="flex flex-wrap items-center gap-1 text-[11px] text-white/55" data-testid="template-people">
@@ -321,7 +344,7 @@ export function DescriptionEditor({ mediaItemId, templateId, scene, onSaved, onP
                   })()}
                   {/* her subsystem (2026-12-16): what she shows, her inner arrows, what sits on her — and her blocks */}
                   <DescriptionScope data={data} draft={draft} setDraft={setDraft} home={ref.w} sitsToggle={isScene}
-                    collapsed={collapsed} onToggle={toggleBlock} onSaveTemplate={saveBlockTemplate} favoriteOf={favoriteOf} />
+                    collapsed={collapsed} onToggle={toggleBlock} onSaveTemplate={saveBlockTemplate} favoriteOf={favoriteOf} mark={mark} />
                 </li>
               );
             })}
@@ -330,7 +353,7 @@ export function DescriptionEditor({ mediaItemId, templateId, scene, onSaved, onP
 
         <Zone title="Between people" hint="what connects two people: who · with · does ──▶ whom · where">
           <DescriptionScope data={data} draft={draft} setDraft={setDraft} home={null} sitsToggle={isScene}
-            collapsed={collapsed} onToggle={toggleBlock} onSaveTemplate={saveBlockTemplate} favoriteOf={favoriteOf} />
+            collapsed={collapsed} onToggle={toggleBlock} onSaveTemplate={saveBlockTemplate} favoriteOf={favoriteOf} mark={mark} />
           {data.inherited.sits.map((x) => {
             const off = draft.sitsOff.includes(x.id);
             return (
@@ -346,7 +369,7 @@ export function DescriptionEditor({ mediaItemId, templateId, scene, onSaved, onP
         </Zone>
 
         {!isScene && (<>
-        <Zone title="Photo" hint="focus · exposure · details · public">
+        <Zone title="Photo" hint="focus · exposure · details · public" changed={photoChanged}>
           {draft.addTagIds && draft.addTagIds.length > 0 && (
             <p className="flex flex-wrap items-center gap-1 text-[11px] text-white/60" data-testid="description-add-tags">
               <span className="w-14 text-white/45">tags</span>
