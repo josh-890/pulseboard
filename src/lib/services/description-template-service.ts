@@ -466,3 +466,20 @@ export async function getTemplateStrands(): Promise<{ id: string; name: string }
   const strands = await prisma.intensityStrand.findMany({ select: { id: true, name: true, sphere: true, sortOrder: true } });
   return strands.sort((a, b) => SPHERES.indexOf(a.sphere as (typeof SPHERES)[number]) - SPHERES.indexOf(b.sphere as (typeof SPHERES)[number]) || a.sortOrder - b.sortOrder).map(({ id, name }) => ({ id, name }));
 }
+
+/** The templates each photo of these sessions uses (2026-12-16 — the tile's 🔗): its blocks' links and its description's
+ * own (moved from a preset), by name */
+export async function getPhotoTemplates(sessionIds: string[]): Promise<Record<string, { id: string; name: string }[]>> {
+  if (!sessionIds.length) return {};
+  const rows = await prisma.$queryRaw<{ m: string; id: string; name: string }[]>`
+    SELECT DISTINCT x.m, t.id, t.name FROM (
+      SELECT d."mediaItemId" m, b."templateId" t FROM "DescriptionBlock" b JOIN "PhotoDescription" d ON d.id = b."descriptionId"
+       WHERE d."sessionId" = ANY(${sessionIds}) AND d."mediaItemId" IS NOT NULL AND b."templateId" IS NOT NULL
+      UNION
+      SELECT d."mediaItemId", d."templateId" FROM "PhotoDescription" d
+       WHERE d."sessionId" = ANY(${sessionIds}) AND d."mediaItemId" IS NOT NULL AND d."templateId" IS NOT NULL
+    ) x JOIN "DescriptionTemplate" t ON t.id = x.t ORDER BY t.name`;
+  const out: Record<string, { id: string; name: string }[]> = {};
+  for (const r of rows) (out[r.m] ??= []).push({ id: r.id, name: r.name });
+  return out;
+}

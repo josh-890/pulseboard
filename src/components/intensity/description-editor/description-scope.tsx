@@ -81,7 +81,7 @@ export function DescriptionScope({ data, draft, setDraft, home, sitsToggle, coll
             onRename={(name) => setDraft({ ...draft, blocks: (draft.blocks ?? []).map((x) => (x.key === b.key ? { ...x, name } : x)) })}
             onDissolve={() => setDraft(dissolveBlock(draft, b.key))} onRemove={() => setDraft(dissolveBlock(draft, b.key, true))}
             onSaveTemplate={onSaveTemplate ? () => onSaveTemplate(b.key) : undefined}
-            favorite={b.templateId ? favoriteOf?.(b.templateId) : undefined}
+            favorite={b.templateId ? favoriteOf?.(b.templateId) : undefined} template={!!b.templateId}
             marked={inside.some((x) => mark?.(x.index) === "ghost") ? "ghost" : inside.some((x) => mark?.(x.index) === "changed") ? "changed" : null}
             params={inside.map(({ s, index }) => (
               <div key={index} className="flex flex-wrap items-center gap-1 text-[11px]">

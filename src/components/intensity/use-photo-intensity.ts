@@ -625,6 +625,8 @@ export function usePhotoIntensity(
     spheres: sphereData !== undefined,
     /** Each woman's photo acts on a photo with her cached value (spheres model; [] otherwise) */
     sphereOn,
+    /** The templates a photo uses (description model, 2026-12-16) — the tile's 🔗 */
+    templatesOn: (item: GalleryItem) => data.templates?.[item.id] ?? [],
     /** The rating card's saved acts of a photo, shown at once on its pill, crowns and peaks (2026-12-10) */
     setSphereActs: (mediaId: string, acts: PhotoSphereAct[]) => setSphereLocal((prev) => (JSON.stringify(prev[mediaId] ?? null) === JSON.stringify(acts) ? prev : { ...prev, [mediaId]: acts })),
     /** A woman's peak from her photo acts — on a set only its photos (photo-less acts count everywhere) */

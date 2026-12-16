@@ -46,6 +46,8 @@ export type PhotoIntensityData = {
   spheres?: Record<string, PhotoSphereAct[]>;
   /** The spheres model: photo-less acts per contribution — they count for her peak everywhere */
   spheresNoPhoto?: Record<string, PhotoSphereAct[]>;
+  /** The description model (2026-12-16): photo id → the templates it uses — the tile's 🔗 */
+  templates?: Record<string, { id: string; name: string }[]>;
 };
 
 export type PhotoSphereAct = { contributionId: string; value: number; act: string };

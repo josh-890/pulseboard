@@ -1,5 +1,6 @@
 import { EntityTagsPanel } from "@/components/tags";
 import { readsSpheres } from "@/lib/services/intensity-catalog-service";
+import { getPhotoTemplates } from "@/lib/services/description-template-service";
 import { getPhotoSphereActs, getSphereSummary } from "@/lib/services/photo-act-value-service";
 import { withTenantFromHeaders } from "@/lib/tenant-context";
 import { Suspense } from "react";
@@ -81,10 +82,11 @@ export default async function SetDetailPage({ params, searchParams }: SetDetailP
     const sphereSummary = readsSpheres(intensityCatalog?.model) ? await getSphereSummary(setIntensity.sessions.map((s) => s.id), id) : undefined;
     // Rating an act on a photo in the viewer (2026-11-28)
     const sphereActs = readsSpheres(intensityCatalog?.model) ? await getPhotoSphereActs(setIntensity.sessions.map((s) => s.id)) : null;
+    const photoTemplates = readsSpheres(intensityCatalog?.model) ? await getPhotoTemplates(setIntensity.sessions.map((s) => s.id)) : null;
     const photoIntensity = intensityCatalog
       ? {
           ...buildPhotoIntensity(intensityCatalog, setIntensity.sessions.map((s) => ({ id: s.id, contributions: s.contributions }))),
-          ...(sphereActs && { spheres: sphereActs.byPhoto, spheresNoPhoto: sphereActs.noPhoto }),
+          ...(sphereActs && { spheres: sphereActs.byPhoto, spheresNoPhoto: sphereActs.noPhoto }), ...(photoTemplates && { templates: photoTemplates }),
         }
       : undefined;
     const intensityPanelOpen = cookieStore.get(INTENSITY_PANEL_COOKIE)?.value === "1";

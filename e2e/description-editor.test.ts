@@ -164,6 +164,13 @@ test("a block saved as a template links its photo; a star makes it a favourite, 
   await expect.poll(async () => (await db.query(`SELECT count(*)::int n FROM "DescriptionBlock" b JOIN "DescriptionTemplate" t ON t.id = b."templateId" WHERE t.name = $1`, [`Spread ${RUN}`])).rows[0].n, { timeout: 20_000 }).toBe(1);
   await star.click();
   await expect.poll(async () => (await db.query(`SELECT count(*)::int n FROM "DescriptionTemplateFavorite" f JOIN "DescriptionTemplate" t ON t.id = f."templateId" WHERE t.name = $1`, [`Spread ${RUN}`])).rows[0].n, { timeout: 20_000 }).toBe(1);
+  // the panel shows that a template is used (violet band with its name) and the block wears violet + 🔗
+  await expect(page.getByTestId("description-templates")).toContainText(`Spread ${RUN}`);
+  await expect(block).toHaveAttribute("data-template", "true");
+  // the gallery tile: its value pill carries the violet 🔗 of the template
+  await page.goto(`/sessions/${SESSION}`);
+  await expect(page.getByTestId("photo-templates").first()).toBeVisible({ timeout: 20_000 });
+  await page.getByTestId("photo-templates").first().locator("..").screenshot({ path: process.env.SHOT_TILE ?? "test-results/tile-template.png" });
   // the overview shows it as a card with its favourite; the card opens its page with the favourite large
   await page.goto("/settings/catalogs/intensity/templates");
   const card2 = page.getByTestId(`template-card-Spread ${RUN}`);

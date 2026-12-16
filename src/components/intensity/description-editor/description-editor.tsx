@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { createPortal } from "react-dom";
-import { Check, Loader2, RotateCcw, Workflow } from "lucide-react";
+import { Check, Link2, Loader2, RotateCcw, Workflow } from "lucide-react";
 import { DETAILS_HINTS, DETAILS_SIZES, EXPOSURE_GRADES } from "@/lib/intensity-presentation";
 import type { DerivedView, DescriptionDraft, DescriptionSuggestion, EditorData, EditorPerson, SceneSuggestionEntry, TemplateTarget } from "@/lib/services/description-editor-service";
 import {
@@ -365,6 +365,22 @@ export function DescriptionEditor({ mediaItemId, templateId, scene, onSaved, onP
               className="ml-auto rounded border border-sky-400/40 px-1.5 text-sky-200 hover:bg-sky-400/15">Suggest from {suggestion.fileName}</button>
           )}
         </div>
+        {/* the templates this photo uses (2026-12-16 — violet + 🔗 = a template): its blocks' links and its own */}
+        {!isTemplate && (() => {
+          const ids = [...new Set([...(draft.blocks ?? []).map((b) => b.templateId), data.descriptionTemplateId].filter((x): x is string => !!x))];
+          const used = ids.map((id) => ({ id, name: data.templates.find((t) => t.id === id)?.name ?? "template" }));
+          if (!used.length) return null;
+          return (
+            <div className="mx-2 mt-1.5 flex flex-wrap items-center gap-1 rounded-md border-2 border-violet-400/70 bg-violet-500/25 px-2 py-1 text-[11px] text-violet-50" data-testid="description-templates">
+              <Link2 size={12} aria-hidden="true" />
+              <b className="font-semibold uppercase tracking-wide">Template{used.length > 1 ? "s" : ""}</b>
+              {used.map((t) => (
+                <a key={t.id} href={`/settings/catalogs/intensity/templates/${t.id}`} target="_blank" rel="noreferrer" title={`Open ${t.name} — its page, its photos`}
+                  className="rounded bg-violet-600 px-1.5 font-semibold text-white hover:bg-violet-500">{t.name}</a>
+              ))}
+            </div>
+          );
+        })()}
         {!isTemplate && !isScene && (
           <DescriptionSceneList data={data} entries={sceneEntries} activeKey={fromSuggestion ? activeEntry : null}
             onSuggest={(e) => {

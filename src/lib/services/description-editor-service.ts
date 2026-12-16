@@ -122,6 +122,8 @@ export type EditorData = {
   draft: DescriptionDraft | null;
   /** when the stored description was last saved (ISO) — the editor's "saved" state shows it (2026-12-16) */
   savedAt?: string | null;
+  /** the stored description's own template link (moved from a preset) — beside its blocks' links (2026-12-16) */
+  descriptionTemplateId?: string | null;
   /** what the Szene / session lay down: its number, the public frame, her moods, what sits */
   inherited: {
     sceneNumber: number; publicName: string | null; publicFrom: "Szene" | "Session" | null; moods: Record<string, string>; sits: { id: string; text: string }[];
@@ -263,6 +265,7 @@ async function buildEditorData(mediaItemId: string | null, forSession?: string):
     publicGrades: publicGroup?.extras ?? [],
     draft: description ? draftOf(description) : null,
     savedAt: description?.updatedAt.toISOString() ?? null,
+    descriptionTemplateId: description?.templateId ?? null,
     inherited: {
       sceneNumber: (scene && "number" in scene ? scene.number : 1) as number,
       publicName: scene?.public?.name ?? session.scenePublic?.name ?? null,

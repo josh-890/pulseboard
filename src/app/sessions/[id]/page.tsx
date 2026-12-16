@@ -1,5 +1,6 @@
 import { withTenantFromHeaders } from "@/lib/tenant-context";
 import { readsSpheres } from "@/lib/services/intensity-catalog-service";
+import { getPhotoTemplates } from "@/lib/services/description-template-service";
 import { getPhotoSphereActs, getSphereSummary } from "@/lib/services/photo-act-value-service";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
@@ -270,8 +271,9 @@ export default async function SessionDetailPage({ params, searchParams }: Sessio
   // The spheres model (S5b): the sidebar's values from the photo acts
   const sphereSummary = readsSpheres(intensityCatalog?.model) ? await getSphereSummary([id]) : undefined;
   const sphereActs = readsSpheres(intensityCatalog?.model) ? await getPhotoSphereActs([id]) : null;
+  const photoTemplates = readsSpheres(intensityCatalog?.model) ? await getPhotoTemplates([id]) : null;
   const photoIntensity = intensityCatalog
-    ? { ...buildPhotoIntensity(intensityCatalog, [{ id, contributions: intensityRows }]), ...(sphereActs && { spheres: sphereActs.byPhoto, spheresNoPhoto: sphereActs.noPhoto }) }
+    ? { ...buildPhotoIntensity(intensityCatalog, [{ id, contributions: intensityRows }]), ...(sphereActs && { spheres: sphereActs.byPhoto, spheresNoPhoto: sphereActs.noPhoto }), ...(photoTemplates && { templates: photoTemplates }) }
     : undefined;
   const behindCameraContributors = mergeSessionContributors([], behindCameraCredits).filter(
     (c): c is Extract<SessionContributor, { kind: "artist" }> => c.kind === "artist",
