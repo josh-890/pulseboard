@@ -6,6 +6,7 @@ import { buildUrl } from "@/lib/media-url";
 import { SPHERES } from "@/lib/intensity-spheres";
 import type { PhotoVariants } from "@/lib/types";
 import { loadSceneCatalogue, writeDescriptionCacheInTx } from "@/lib/services/scene-description-service";
+import { cascadeHardDeleteMediaItems } from "@/lib/services/cascade-helpers";
 
 // Description templates (scene-description, 2026-12-15 — the presets' successor). A template is a description with
 // placeholders W1, W2 … / M1 …; its value is derived by the real engine in a SANDBOX: a throwaway session with as many
@@ -43,8 +44,32 @@ class Rollback extends Error {
   constructor(readonly values: Map<string, TemplateValue[]>) { super("rollback"); }
 }
 
-/** Values templates in a sandbox inside `tx` — the caller rolls back */
+/** Values templates in a sandbox inside `tx`. The sandbox removes itself before it returns (2026-12-16: callers that
+ * committed their transaction left "SANDBOX-…" sessions with people and photo copies on prod) — the photo copies share a
+ * real photo's storage keys, so they go by SQL only, never through a delete that removes files. */
 export async function valueTemplatesInTx(tx: Tx, items: { key: string; draft: TemplateDraft }[]): Promise<Map<string, TemplateValue[]>> {
+  const made: { session: string | null; persons: string[] } = { session: null, persons: [] };
+  try {
+    return await sandboxValues(tx, items, made);
+  } finally {
+    if (made.session) {
+      const media = (await tx.mediaItem.findMany({ where: { sessionId: made.session }, select: { id: true } })).map((m) => m.id);
+      await tx.photoAct.deleteMany({ where: { sessionId: made.session } });
+      await tx.descriptionBlock.deleteMany({ where: { description: { sessionId: made.session } } });
+      await tx.photoDescription.deleteMany({ where: { sessionId: made.session } });
+      if (media.length) await cascadeHardDeleteMediaItems(tx, media);
+      await tx.sessionContribution.deleteMany({ where: { sessionId: made.session } });
+      await tx.sessionMan.deleteMany({ where: { sessionId: made.session } });
+      await tx.session.deleteMany({ where: { id: made.session } });
+    }
+    if (made.persons.length) {
+      await tx.personAlias.deleteMany({ where: { personId: { in: made.persons } } });
+      await tx.person.deleteMany({ where: { id: { in: made.persons } } });
+    }
+  }
+}
+
+async function sandboxValues(tx: Tx, items: { key: string; draft: TemplateDraft }[], made: { session: string | null; persons: string[] }): Promise<Map<string, TemplateValue[]>> {
   const out = new Map<string, TemplateValue[]>();
   if (!items.length) return out;
   const women = [...new Set(items.flatMap((i) => peopleOf(i.draft).women))].sort();
@@ -53,9 +78,11 @@ export async function valueTemplatesInTx(tx: Tx, items: { key: string; draft: Te
   if (!src) throw new Error("No photo to build the sandbox from");
   const tag = `SANDBOX-${Date.now().toString(36)}`;
   const session = await tx.session.create({ data: { name: `${tag} template values` } });
+  made.session = session.id;
   const contribution = new Map<string, string>();
   for (const w of women) {
     const person = await tx.person.create({ data: { icgId: `${tag}-${w}`, sexAtBirth: "female", aliases: { create: { name: w, isCommon: true } } } });
+    made.persons.push(person.id);
     contribution.set(w, (await tx.sessionContribution.create({ data: { sessionId: session.id, personId: person.id, roleDefinitionId: "crd_model" } })).id);
   }
   for (let m = 1; m <= men; m++) await tx.sessionMan.create({ data: { sessionId: session.id, position: m } });
