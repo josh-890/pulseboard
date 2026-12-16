@@ -245,24 +245,37 @@ test("connects on the canvas: drag from a port, only fitting ports light up, pic
   const before = await page.getByTestId("description-sentence").count();
   // + on M1's block pins his penis
   await canvas.getByRole("button", { name: /Add a port to M1/ }).click();
-  await page.getByRole("menuitem", { name: /^Penis/ }).click();
+  // the groups: genital only by default — his hand (not intimate) shows after switching ni on
+  await expect(page.getByRole("menuitem", { name: /^Hand/ })).toHaveCount(0);
+  await page.getByTestId("graph-port-group-ni").click();
+  await expect(page.getByRole("menuitem", { name: /^Hand/ })).toHaveCount(1);
+  const item = page.getByRole("menuitem", { name: /^Penis/ });
+  // the menu lies on top of the lightbox — the element at its centre is the item itself (it once opened behind it)
+  const box = (await item.boundingBox())!;
+  expect(await page.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.closest("[role=menuitem]"), { x: box.x + box.width / 2, y: box.y + box.height / 2 })).toBe(true);
+  await item.click();
+  // the menu closes (its animation blocks the page's pointer for a moment)
+  await expect(page.getByRole("menu")).toHaveCount(0);
   const m1 = canvas.getByTestId("graph-person-m:1");
   const from = m1.locator("div:has(> [data-testid='graph-port-Penis']) > .react-flow__handle");
   await expect(from).toBeVisible();
-  // drag: her pussy lights up while dragging, drop on it
+  // drag onto her block (Blender's lazy connect): it glows, the blocks keep their size; dropped, a menu picks port · verb
   const a = (await from.boundingBox())!;
   await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
   await page.mouse.down();
   await page.mouse.move(a.x + 40, a.y + 20, { steps: 4 });
   const her = canvas.getByTestId(`graph-person-w:${A.c}`);
-  const to = her.locator("div:has(> [data-testid='graph-port-Pussy']) > .react-flow__handle");
-  await expect(to).toBeVisible();
-  const b = (await to.boundingBox())!;
+  await expect(her).toHaveAttribute("data-target", "true");
+  const b = (await her.boundingBox())!;
   await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 8 });
   await page.mouse.up();
   const picker = page.getByTestId("graph-verb-picker");
   await expect(picker).toBeVisible();
-  await picker.getByRole("menuitem", { name: "insert" }).click();
+  // the groups are shared with "Add a port" (ni was switched on there): her mouth shows; ni off hides it
+  await expect(picker.getByRole("menuitem", { name: /^Mouth/ }).first()).toBeVisible();
+  await picker.getByTestId("graph-port-group-ni").click();
+  await expect(picker.getByRole("menuitem", { name: /^Mouth/ })).toHaveCount(0);
+  await picker.getByRole("menuitem", { name: /^Pussy · insert/ }).click();
   // the same draft as the list: the sentence is there — and, selected, also in the Property Editor
   const editor = page.getByTestId("description-property-editor");
   await expect(page.getByTestId("description-sentence")).toHaveCount(before + 2);
@@ -272,4 +285,7 @@ test("connects on the canvas: drag from a port, only fitting ports light up, pic
   await canvas.focus();
   await page.keyboard.press("Delete");
   await expect(page.getByTestId("description-sentence")).toHaveCount(before);
+  // …and never the photo (2026-12-16: Del on the canvas once reached the lightbox and deleted photos with their files)
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  expect((await db.query(`SELECT count(*)::int n FROM "MediaItem" WHERE "sessionId" = $1`, [SESSION])).rows[0].n).toBe(PHOTOS.length);
 });

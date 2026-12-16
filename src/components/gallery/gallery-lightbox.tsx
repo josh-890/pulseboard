@@ -701,6 +701,8 @@ function SimpleLightbox({
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
       // The rating panel keeps its keys (2026-12-02): letters choose people, digits and arrows its card
       if ((e.target as HTMLElement)?.closest?.('[data-testid="lightbox-rate-panel"]')) return;
+      // …and so does the node view (S6c): its Del removes a line, never the photo (2026-12-16 — a photo was deleted so)
+      if ((e.target as HTMLElement)?.closest?.('[data-testid="lightbox-canvas-slot"]')) return;
       // The delete confirmation owns the keyboard (Esc cancels it, not the viewer)
       if (deleteConfirmOpen || shortcutsOpen || toolbarMenu || traceOpen) return;
 

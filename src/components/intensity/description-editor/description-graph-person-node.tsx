@@ -6,6 +6,8 @@ import { cn } from "@/lib/utils";
 import { IntensityValue } from "@/components/intensity/intensity-value";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import type { GraphPerson, GraphPort } from "./description-graph";
+import { PORT_GROUPS, usePortGroups, type Closeness } from "./description-port-groups";
+import { DescriptionPortGroupToggles } from "./description-port-group-toggles";
 
 export type PersonNodeData = {
   person: GraphPerson; dot: string; head: string; max: number; ghost: boolean;
@@ -13,10 +15,12 @@ export type PersonNodeData = {
   lit: Set<string>;
   /** a connection is being dragged — the rest dims */
   dragging: boolean;
+  /** while dragging: this block can take (or give) it — drop on it to pick the port */
+  target: boolean;
   selected: boolean;
   selectedPort: string | null;
   /** the ports "+" can pin on the block (not on it yet) */
-  addable: { id: string; name: string; side: GraphPort["side"] }[];
+  addable: { id: string; name: string; side: GraphPort["side"]; closeness: Closeness }[];
   onSelect: () => void;
   onSelectPort: (id: string) => void;
   onAddPort: (id: string) => void;
@@ -36,12 +40,14 @@ const SIDE: Record<GraphPort["side"], string> = { LEFT: "receives", RIGHT: "give
 // fixed sides — receiving left, giving right, dual below; the derived acts as the status line (Node-RED). A port is a
 // handle: drag from it to another (only the ones that fit light up); click a port or the header to edit it on the left.
 export function DescriptionGraphPersonNode({ data }: NodeProps<PersonFlowNode>) {
-  const { person: p, dot, head, max, ghost, lit, dragging, selected, selectedPort, addable, onSelect, onSelectPort, onAddPort } = data;
+  const { person: p, dot, head, max, ghost, lit, dragging, target, selected, selectedPort, addable, onSelect, onSelectPort, onAddPort } = data;
   const left = p.ports.filter((x) => x.side === "LEFT");
   const right = p.ports.filter((x) => x.side === "RIGHT");
   const bottom = p.ports.filter((x) => x.side === "BOTTOM");
   // a row per port on the taller side; none when all its ports sit below (a man with only his penis in use)
   const rows = Math.max(left.length, right.length, bottom.length ? 0 : 1);
+  // which groups "Add a port" lists — remembered per browser, the same in every menu
+  const { shown, toggle: toggleGroup } = usePortGroups();
 
   const handle = (port: GraphPort, position: Position) => (
     <Handle id={port.id} type="source" position={position}
@@ -60,7 +66,9 @@ export function DescriptionGraphPersonNode({ data }: NodeProps<PersonFlowNode>) 
 
   return (
     <div className={cn("w-[236px] rounded-md border bg-zinc-900/95 text-[11px] text-white shadow-lg", p.kind === "someone" ? "border-dashed border-white/40" : "border-white/25",
-      selected && "ring-2 ring-sky-300", ghost && "opacity-70")} data-testid={`graph-person-${p.key}`}>
+      selected && "ring-2 ring-sky-300", ghost && "opacity-70",
+      // while dragging: a block that can take it glows — drop on it, then pick the port
+      dragging && (target ? "ring-2 ring-sky-400 shadow-[0_0_18px_rgba(56,189,248,0.45)]" : "opacity-45"))} data-testid={`graph-person-${p.key}`} data-target={target || undefined}>
       <div className={cn("flex items-center gap-1.5 rounded-t-md border-b px-2 py-1.5", head)}>
         <button type="button" onClick={(e) => { e.stopPropagation(); onSelect(); }} className="nodrag flex min-w-0 flex-1 items-center gap-1.5 text-left" title="Her flags, badges and states — on the left">
           <span className={cn("h-2 w-2 shrink-0 rounded-full", dot)} aria-hidden="true" />
@@ -73,9 +81,15 @@ export function DescriptionGraphPersonNode({ data }: NodeProps<PersonFlowNode>) 
                 <Plus size={13} />
               </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="max-h-72 overflow-y-auto">
-              <DropdownMenuLabel className="text-xs">Add a port</DropdownMenuLabel>
-              {addable.map((a) => <DropdownMenuItem key={a.id} onSelect={() => onAddPort(a.id)} className="text-xs">{a.name} <span className="ml-auto text-muted-foreground">{SIDE[a.side]}</span></DropdownMenuItem>)}
+            <DropdownMenuContent align="end" className="dark z-[120] max-h-72 overflow-y-auto border-white/15 bg-zinc-900 text-white">
+              <DropdownMenuLabel className="flex items-center gap-1.5 text-xs">
+                Add a port
+                <DescriptionPortGroupToggles shown={shown} onToggle={toggleGroup} />
+              </DropdownMenuLabel>
+              {PORT_GROUPS.filter((g) => shown.has(g.id)).flatMap((g) => addable.filter((a) => a.closeness === g.id).map((a) => (
+                <DropdownMenuItem key={a.id} onSelect={() => onAddPort(a.id)} className="text-xs">{a.name} <span className="ml-auto text-white/50">{SIDE[a.side]}</span></DropdownMenuItem>
+              )))}
+              {!addable.some((a) => shown.has(a.closeness)) && <p className="px-2 py-1 text-[11px] text-white/50">No port in the groups shown — switch one on above</p>}
             </DropdownMenuContent>
           </DropdownMenu>
         )}

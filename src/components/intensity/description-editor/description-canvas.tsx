@@ -4,12 +4,12 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { Background, ConnectionMode, Controls, MarkerType, ReactFlow, ReactFlowProvider, type Edge, type Node, type OnConnectEnd, type OnConnectStart } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import type { DerivedView, DescriptionDraft, EditorData, Ref, SentenceDraft } from "@/lib/services/description-editor-service";
-import { connectable, giversTo, layoutGraph, personKey, sentenceOf, toGraph, withPorts, type CanvasSelection } from "./description-graph";
-import { actionName, personTone, portsOf } from "./description-model";
+import { connectable, giversTo, layoutGraph, personKey, refOfKey, sentenceOf, toGraph, withPorts, type CanvasSelection } from "./description-graph";
+import { actionName, personLabel, personTone, portsOf } from "./description-model";
 import { DescriptionGraphPersonNode, type PersonFlowNode } from "./description-graph-person-node";
 import { DescriptionGraphTemplateNode, type TemplateFlowNode } from "./description-graph-template-node";
 import { DescriptionGraphVerbEdge, type VerbFlowEdge } from "./description-graph-verb-edge";
-import { DescriptionGraphVerbPicker } from "./description-graph-verb-picker";
+import { DescriptionGraphVerbPicker, type PickerEntry } from "./description-graph-verb-picker";
 
 export type DescriptionCanvasProps = {
   data: EditorData;
@@ -43,14 +43,16 @@ export function DescriptionCanvas({ data, draft, view, changed, ghost, selected,
   const wrap = useRef<HTMLDivElement>(null);
   const [pinned, setPinned] = useState<Map<string, Set<string>>>(new Map());
   const [drag, setDrag] = useState<Drag | null>(null);
-  const [picker, setPicker] = useState<{ at: { x: number; y: number }; from: End; to: End; verbs: string[] } | null>(null);
+  // the menu after a drop: from where, onto whom, the choices (a port fixed, or every fitting port of the block)
+  const [picker, setPicker] = useState<{ at: { x: number; y: number }; from: End; onto: string; title: string; entries: PickerEntry[]; choosePort: boolean } | null>(null);
   // the blocks with the ports pinned with "+"; laid out without the drag's ports — a drag keeps the blocks where they are
   const base = useMemo(() => withPorts(data, toGraph(data, draft, view, changed), pinned), [data, draft, view, changed, pinned]);
   const pos = useMemo(() => layoutGraph(base), [base]);
 
   const { nodes, edges } = useMemo(() => {
-    // while dragging, every port that lights up joins its block
-    const g = drag ? withPorts(data, base, new Map([...drag.lit].map(([k, ports]) => [k, new Set(ports.keys())]))) : base;
+    // while dragging the blocks stay as they are (Blender / Houdini): a block that can take it glows, its visible
+    // fitting ports light up; dropped on the block, a menu picks the port
+    const g = base;
     const nodes: (PersonFlowNode | TemplateFlowNode)[] = [
       ...g.persons.map((p): PersonFlowNode => {
         const tone = personTone(data, p.ref);
@@ -59,13 +61,15 @@ export function DescriptionCanvas({ data, draft, view, changed, ghost, selected,
           id: p.key, type: "person", position: pos.get(p.key) ?? { x: 0, y: 0 },
           data: {
             person: p, dot: tone.dot, head: tone.head, max: data.max, ghost,
-            lit: new Set(drag?.lit.get(p.key)?.keys() ?? []), dragging: !!drag,
+            lit: new Set(drag?.lit.get(p.key)?.keys() ?? []), dragging: !!drag, target: !!drag?.lit.has(p.key),
             selected: selected?.kind === "person" && selected.key === p.key,
             selectedPort: selected?.kind === "port" && selected.key === p.key ? selected.port : null,
-            addable: portsOf(data, p.ref).filter((x) => !on.has(x.id)).map((x) => ({ id: x.id, name: x.name, side: x.side })),
+            // a port that takes nothing and gives nothing (Delta: a focus only) has no place on a block
+            addable: portsOf(data, p.ref).filter((x) => !on.has(x.id) && (x.takes.length > 0 || x.means.length > 0)).map((x) => ({ id: x.id, name: x.name, side: x.side, closeness: x.closeness })),
             onSelect: () => onSelect({ kind: "person", key: p.key }),
             onSelectPort: (port) => onSelect({ kind: "port", key: p.key, port }),
-            onAddPort: (port) => setPinned((m) => new Map(m).set(p.key, new Set([...(m.get(p.key) ?? []), port]))),
+            // a port pinned with "+" is selected at once: the Property Editor shows it (nothing at it yet, + shows …)
+            onAddPort: (port) => { setPinned((m) => new Map(m).set(p.key, new Set([...(m.get(p.key) ?? []), port]))); onSelect({ kind: "port", key: p.key, port }); },
           },
         };
       }),
@@ -111,28 +115,39 @@ export function DescriptionCanvas({ data, draft, view, changed, ghost, selected,
     setDrag({ from: { person: nodeId, port: handleId }, giving, lit });
   }, [data, persons]);
 
-  const onConnectEnd: OnConnectEnd = useCallback((_, state) => {
+  const onConnectEnd: OnConnectEnd = useCallback((event, state) => {
     const d = drag;
     setDrag(null);
-    if (!d || !state.isValid || !state.toNode || !state.toHandle?.id) return;
-    const to: End = { person: state.toNode.id, port: state.toHandle.id };
-    const verbs = d.lit.get(to.person)?.get(to.port) ?? [];
-    if (!verbs.length) return;
-    // the giving end first (the anatomical direction)
-    const [from, onto] = d.giving ? [d.from, to] : [to, d.from];
+    if (!d) return;
+    // dropped on a visible port, or anywhere on a block that can take it
+    const onPort = state.isValid && state.toNode && state.toHandle?.id ? { person: state.toNode.id, port: state.toHandle.id } : null;
+    const target = event.target instanceof Element ? event.target.closest(".react-flow__node")?.getAttribute("data-id") ?? null : null;
+    const person = onPort?.person ?? target;
+    const fits = person ? d.lit.get(person) : undefined;
+    if (!person || !fits) return;
+    const entries: PickerEntry[] = [...fits].filter(([port]) => !onPort || port === onPort.port).flatMap(([port, verbs]) => {
+      const p = data.ports.find((x) => x.id === port);
+      return p ? verbs.map((a) => ({ port, portName: p.name, closeness: p.closeness, actionId: a, verb: actionName(data, a) })) : [];
+    });
+    if (!entries.length) return;
     const box = wrap.current?.getBoundingClientRect();
-    const at = state.pointer && box ? { x: Math.max(8, Math.min(state.pointer.x, box.width - 170)), y: Math.max(8, Math.min(state.pointer.y, box.height - 50 - verbs.length * 28)) } : { x: 40, y: 40 };
-    setPicker({ at, from, to: onto, verbs });
-  }, [drag]);
+    const pointer = state.pointer ?? (box && "clientX" in event ? { x: event.clientX - box.left, y: event.clientY - box.top } : null);
+    const at = pointer && box ? { x: Math.max(8, Math.min(pointer.x, box.width - 200)), y: Math.max(8, Math.min(pointer.y, box.height - 60 - Math.min(entries.length, 10) * 28)) } : { x: 40, y: 40 };
+    const fromName = data.ports.find((x) => x.id === d.from.port)?.name ?? "?";
+    const title = onPort ? `${fromName} → ${entries[0]!.portName}` : `${fromName} → ${personLabel(data, refOfKey(person), true)}`;
+    setPicker({ at, from: d.from, onto: person, title, entries, choosePort: !onPort });
+  }, [drag, data]);
 
-  const pick = (actionId: string) => {
+  const pick = (e: PickerEntry) => {
     if (!picker) return;
-    const s = sentenceOf(picker.from, picker.to, actionId);
+    const other: End = { person: picker.onto, port: e.port };
+    // the giving end first (the anatomical direction)
+    const giving = !!data.ports.find((x) => x.id === picker.from.port)?.means.length;
+    const s = giving ? sentenceOf(picker.from, other, e.actionId) : sentenceOf(other, picker.from, e.actionId);
     setPicker(null);
     onAdd(s);
   };
 
-  const portName = (id: string) => data.ports.find((p) => p.id === id)?.name ?? "?";
   return (
     <div ref={wrap} tabIndex={-1} className="relative h-full w-full bg-zinc-950 outline-none" data-testid="description-canvas"
       onKeyDown={(e) => {
@@ -154,8 +169,7 @@ export function DescriptionCanvas({ data, draft, view, changed, ghost, selected,
         </ReactFlow>
       </ReactFlowProvider>
       {picker && (
-        <DescriptionGraphVerbPicker at={picker.at} title={`${portName(picker.from.port)} → ${portName(picker.to.port)}`}
-          verbs={picker.verbs.map((id) => ({ id, name: actionName(data, id) }))} onPick={pick} onCancel={() => setPicker(null)} />
+        <DescriptionGraphVerbPicker at={picker.at} title={picker.title} entries={picker.entries} choosePort={picker.choosePort} onPick={pick} onCancel={() => setPicker(null)} />
       )}
       {!draft.sentences.length && (
         <p className="pointer-events-none absolute inset-x-0 top-3 text-center text-[12px] text-white/50">Drag from a port to another — + on a block adds ports. Click anything to edit it on the left.</p>
