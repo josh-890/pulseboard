@@ -417,6 +417,54 @@ export async function suggestDescription(mediaItemId: string, earlier: string[])
   return null;
 }
 
+/** One description used in the Szene (2026-12-16 — Lightroom's keyword suggestions): photos with the same sentences
+ * folded together, the nearest one's draft */
+export type SceneSuggestionEntry = { key: string; fromMediaItemId: string; fileName: string; fileNames: string[]; count: number; distance: number; draft: DescriptionDraft };
+
+const contentKey = (d: DescriptionDraft) => JSON.stringify([
+  d.sentences.map((s) => JSON.stringify([s.from, s.fromSiteId, s.objectId, s.size, s.fluid, s.to, s.toSiteId, s.actionId, s.leads, s.depth, [...s.manners].sort(), s.result, s.gradeStepId, [...s.extraOptionIds].sort()])).sort(),
+  (d.blocks ?? []).map((b) => b.name).sort(),
+]);
+
+/** Every description of the photo's Szene, folded by content, nearest first (before or after it in the viewer's
+ * order), then the most used; and the automatic suggestion — the nearest — for an undescribed photo */
+export async function getSceneSuggestions(mediaItemId: string, order: string[]): Promise<{ auto: DescriptionSuggestion | null; entries: SceneSuggestionEntry[] }> {
+  const media = await prisma.mediaItem.findUniqueOrThrow({ where: { id: mediaItemId }, select: { sessionId: true } });
+  if (!media.sessionId) return { auto: null, entries: [] };
+  const sessionId = media.sessionId;
+  const [rows, assignments, one] = await Promise.all([
+    prisma.photoDescription.findMany({ where: { sessionId, mediaItemId: { not: null } }, include: { persons: true, sentences: true, blocks: true, mediaItem: { select: { filename: true } } } }),
+    prisma.sceneAssignment.findMany({ where: { mediaItem: { sessionId } }, select: { mediaItemId: true, sceneId: true } }),
+    prisma.sessionScene.findUnique({ where: { sessionId_number: { sessionId, number: 1 } }, select: { id: true } }),
+  ]);
+  const sceneOf = new Map(assignments.map((a) => [a.mediaItemId, a.sceneId]));
+  const scene = sceneOf.get(mediaItemId) ?? one?.id ?? null;
+  const pos = new Map(order.map((id, i) => [id, i]));
+  const here = pos.get(mediaItemId) ?? 0;
+  const groups = new Map<string, { id: string; fileName: string; distance: number; at: number }[]>();
+  for (const r of rows) {
+    const id = r.mediaItemId!;
+    if (id === mediaItemId || (sceneOf.get(id) ?? one?.id ?? null) !== scene || !r.sentences.length) continue;
+    const k = contentKey(draftOf(r));
+    const at = pos.get(id) ?? Number.MAX_SAFE_INTEGER;
+    const m = { id, fileName: r.mediaItem?.filename ?? id, distance: Math.abs(at - here), at };
+    groups.set(k, [...(groups.get(k) ?? []), m]);
+  }
+  const entries = [...groups.entries()].map(([key, members]) => {
+    const near = [...members].sort((a, b) => a.distance - b.distance)[0]!;
+    const nearRow = rows.find((r) => r.mediaItemId === near.id)!;
+    return { key, fromMediaItemId: near.id, fileName: near.fileName, fileNames: [...members].sort((a, b) => a.at - b.at).map((x) => x.fileName), count: members.length, distance: near.distance, draft: draftOf(nearRow) };
+  }).sort((a, b) => a.distance - b.distance || b.count - a.count);
+  const first = entries[0];
+  let auto: DescriptionSuggestion | null = null;
+  if (first) {
+    const r = rows.find((x) => x.mediaItemId === first.fromMediaItemId)!;
+    const view = await viewOf(prisma, sessionId, r.id, []);
+    auto = { fromMediaItemId: first.fromMediaItemId, fileName: r.mediaItem?.filename ?? first.fromMediaItemId, draft: first.draft, values: view.acts.flatMap((a) => a.women.map((w) => ({ strand: a.strand, w: w.w, value: w.value }))) };
+  }
+  return { auto, entries };
+}
+
 export type TransferParts = { sentences: boolean; people: boolean; photo: boolean };
 
 /** A target's draft with the chosen parts of the source in place of its own */

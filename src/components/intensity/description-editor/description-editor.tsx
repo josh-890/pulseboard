@@ -4,22 +4,23 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { toast } from "sonner";
 import { Check, Loader2, RotateCcw } from "lucide-react";
 import { DETAILS_HINTS, DETAILS_SIZES, EXPOSURE_GRADES } from "@/lib/intensity-presentation";
-import type { DerivedView, DescriptionDraft, DescriptionSuggestion, EditorData, EditorPerson, TemplateTarget } from "@/lib/services/description-editor-service";
+import type { DerivedView, DescriptionDraft, DescriptionSuggestion, EditorData, EditorPerson, SceneSuggestionEntry, TemplateTarget } from "@/lib/services/description-editor-service";
 import {
   createTemplateFromPhotoAction, toggleTemplateFavoriteAction, getDescriptionEditorAction, getSceneEditorAction, getTemplateEditorAction, previewDescriptionAction, previewSceneDescriptionAction,
-  previewTemplateAction, saveDescriptionAction, saveSceneDescriptionAction, saveTemplateAction, suggestDescriptionAction,
+  previewTemplateAction, saveDescriptionAction, saveSceneDescriptionAction, saveTemplateAction, getSceneSuggestionsAction,
 } from "@/lib/actions/description-editor-actions";
 import { DescriptionTransfer } from "./description-transfer";
 import { intensityColor } from "@/lib/intensity";
 import { cn } from "@/lib/utils";
 import { DescriptionPill } from "./description-pill";
 import { DescriptionScope } from "./description-scope";
+import { DescriptionSceneList } from "./description-scene-list";
 import { DetailsSizeIcon } from "@/components/intensity/details-size-icon";
 import { DescriptionNewSentence } from "./description-new-sentence";
 import { DescriptionSearch } from "./description-search";
 import { DescriptionAroused } from "./description-aroused";
 import { DescriptionMarks } from "./description-marks";
-import { applyTemplate, canonical, changedSentences, editState, emptyDraft, removedCount, personDraft, personTone, personLabel, poseOf, portsOf, viewOf, withPerson } from "./description-model";
+import { applyTemplate, canonical, changedSentences, editState, emptyDraft, newBlockKey, removedCount, personDraft, personTone, personLabel, poseOf, portsOf, viewOf, withPerson } from "./description-model";
 
 export type DescriptionEditorProps = {
   /** The photo described — or, with `templateId`, empty: the template mode (2026-12-15) */
@@ -62,7 +63,7 @@ function Zone({ title, hint, children, className, changed }: { title: string; hi
     <section aria-label={title} className={cn("mx-2 mt-2 rounded-lg border border-white/10 bg-white/[0.03]", className)}>
       <header className="flex items-baseline gap-2 border-b border-white/10 px-2.5 py-1.5">
         <h3 className="text-[10px] font-semibold uppercase tracking-[0.12em] text-white/60">{title}</h3>
-        {changed && <span className="text-[11px] text-amber-300" title="Changed — not saved yet" aria-label="changed">●</span>}
+        {changed && <span className="text-[12px] text-amber-300" title="Changed — not saved yet" aria-label="changed">●</span>}
         {hint && <span className="truncate text-[11px] text-white/40">{hint}</span>}
       </header>
       <div className="space-y-2 p-2.5">{children}</div>
@@ -137,12 +138,11 @@ export function DescriptionEditor({ mediaItemId, templateId, scene, onSaved, onP
   const [baseline, setBaseline] = useState<string>(JSON.stringify(emptyDraft()));
   const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null);
   const [transferring, setTransferring] = useState(false);
-  const earlier = useMemo(() => {
-    const order = marks?.order ?? [];
-    const i = order.indexOf(mediaItemId);
-    return i > 0 ? order.slice(0, i).reverse() : [];
-  }, [marks?.order, mediaItemId]);
-  const earlierKey = earlier.join(",");
+  // the viewer's order: the Szene's suggestions are ranked by their nearness in it, before or after (2026-12-16)
+  const order = useMemo(() => marks?.order ?? [], [marks?.order]);
+  const earlierKey = order.join(",");
+  const [sceneEntries, setSceneEntries] = useState<SceneSuggestionEntry[]>([]);
+  const [activeEntry, setActiveEntry] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -150,14 +150,16 @@ export function DescriptionEditor({ mediaItemId, templateId, scene, onSaved, onP
     setView(null);
     Promise.all([
       templateId ? getTemplateEditorAction(templateId) : scene ? getSceneEditorAction(scene.sessionId, scene.sceneId) : getDescriptionEditorAction(mediaItemId),
-      templateId || scene ? Promise.resolve({ success: true as const, data: null }) : suggestDescriptionAction(mediaItemId, earlier),
+      templateId || scene ? Promise.resolve({ success: true as const, data: null }) : getSceneSuggestionsAction(mediaItemId, order),
     ]).then(([r, sg]) => {
       if (!alive) return;
       if (!r.success) { setError(r.error); setBusy(null); return; }
       setTargets(r.data.template?.targets ?? []);
       setSavedTargets(JSON.stringify(r.data.template?.targets ?? []));
       const own = r.data.draft;
-      const sug = sg.success ? sg.data : null;
+      const sug = sg.success && sg.data ? sg.data.auto : null;
+      setSceneEntries(sg.success && sg.data ? sg.data.entries : []);
+      setActiveEntry(!own && sg.success && sg.data?.entries[0] ? sg.data.entries[0].key : null);
       const d = own ?? sug?.draft ?? emptyDraft();
       setData(r.data);
       setSuggestion(sug);
@@ -262,12 +264,13 @@ export function DescriptionEditor({ mediaItemId, templateId, scene, onSaved, onP
           onTemplate={(t) => { const r = applyTemplate(data, draft, t); if ("missing" in r) toast.error(r.missing); else { setDraft(r.draft); toast.success(`${t.name} inserted`); } }}
           onAdd={(s) => setDraft({ ...draft, sentences: [...draft.sentences, canonical(data, s)] })} />
       </div>
-      <div className={cn("min-h-0 flex-1 overflow-y-auto border-l-[3px] pb-2 transition-colors duration-200",
-        state === "suggested" ? "border-dashed border-sky-400/70" : state === "unsaved" ? "border-amber-400" : state === "saved" ? "border-emerald-500/70" : "border-transparent")}>
+      <div className={cn("min-h-0 flex-1 overflow-y-auto border-l-4 pb-2 transition-colors duration-200",
+        state === "suggested" ? "border-dashed border-sky-300" : state === "unsaved" ? "border-amber-300" : state === "saved" ? "border-emerald-400" : "border-transparent")}>
         <div data-testid="description-state" data-state={state} className={cn("mx-2 mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border px-2.5 py-1.5 text-[11px]",
-          state === "suggested" ? "border-dashed border-sky-400/70 bg-sky-400/10 text-sky-100"
-            : state === "unsaved" ? "border-amber-400/70 bg-amber-400/15 text-amber-50"
-              : state === "saved" ? "border-emerald-400/50 bg-emerald-400/10 text-emerald-50" : "border-white/10 bg-white/[0.04] text-white/60")}>
+          // strong on the dark panel (the user, 2026-12-16): saturated borders, a clear tint, light text
+          state === "suggested" ? "border-2 border-dashed border-sky-300 bg-sky-500/30 text-sky-50"
+            : state === "unsaved" ? "border-2 border-amber-300 bg-amber-500/35 text-amber-50"
+              : state === "saved" ? "border-2 border-emerald-300 bg-emerald-500/30 text-emerald-50" : "border-white/20 bg-white/[0.06] text-white/70")}>
           {/* the state first, at a glance (2026-12-16) */}
           <b className="font-semibold uppercase tracking-wide">
             {state === "suggested" ? "Suggested — not saved" : state === "unsaved" ? `● Unsaved · ${nChanges || "some"} change${nChanges === 1 ? "" : "s"}` : state === "saved" ? `✓ Saved${savedAt ? ` ${new Date(savedAt).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}` : ""}` : "Not described yet"}
@@ -287,6 +290,23 @@ export function DescriptionEditor({ mediaItemId, templateId, scene, onSaved, onP
               className="ml-auto rounded border border-sky-400/40 px-1.5 text-sky-200 hover:bg-sky-400/15">Suggest from {suggestion.fileName}</button>
           )}
         </div>
+        {!isTemplate && !isScene && (
+          <DescriptionSceneList data={data} entries={sceneEntries} activeKey={fromSuggestion ? activeEntry : null}
+            onSuggest={(e) => {
+              // shown as the suggestion: a ghost on an undescribed photo, a change on a described one
+              setDraft(e.draft); setActiveEntry(e.key);
+              setSuggestion({ fromMediaItemId: e.fromMediaItemId, fileName: e.fileName, draft: e.draft, values: [] });
+              setFromSuggestion(true);
+              if (!described) setBaseline(JSON.stringify(e.draft));
+            }}
+            onAdd={(e) => {
+              // its sentences and blocks join this description (fresh block keys)
+              const keys = new Map((e.draft.blocks ?? []).map((b) => [b.key, newBlockKey()]));
+              setDraft({ ...draft, blocks: [...(draft.blocks ?? []), ...(e.draft.blocks ?? []).map((b) => ({ ...b, key: keys.get(b.key)! }))],
+                sentences: [...draft.sentences, ...e.draft.sentences.map((s) => ({ ...s, block: s.block ? keys.get(s.block) ?? null : null }))] });
+              toast.success(`Added from ${e.fileName}`);
+            }} />
+        )}
         {pendingLeave && (
           <div role="alertdialog" aria-label="Unsaved description" className="mx-2 mt-2 flex flex-wrap items-center gap-1.5 rounded-md border border-amber-400/60 bg-amber-400/10 px-2 py-1.5 text-[12px]" data-testid="unsaved-guard">
             <span className="min-w-0 flex-1 text-amber-100">Unsaved description</span>

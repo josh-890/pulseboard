@@ -3,7 +3,7 @@
 import { withTenantFromHeaders } from "@/lib/tenant-context";
 import {
   applyTransfer, getEditorData, getSceneEditorData, getTemplateEditorData, previewDescription, previewSceneDescription, previewTransfer,
-  saveDescription, saveSceneDescription, suggestDescription,
+  saveDescription, saveSceneDescription, suggestDescription, getSceneSuggestions,
   type DescriptionDraft, type TemplateTarget, type TransferParts,
 } from "@/lib/services/description-editor-service";
 import {
@@ -39,6 +39,11 @@ export async function saveDescriptionAction(mediaItemId: string, draft: Descript
 // ── S4c (2026-12-15) ──
 export async function suggestDescriptionAction(mediaItemId: string, earlier: string[]) {
   return attempt("suggest", () => suggestDescription(mediaItemId, earlier));
+}
+
+/** The Szene's descriptions as suggestions, nearest first, and the automatic one (2026-12-16) */
+export async function getSceneSuggestionsAction(mediaItemId: string, order: string[]) {
+  return attempt("suggest", () => getSceneSuggestions(mediaItemId, order));
 }
 
 export async function previewTransferAction(source: string, draft: DescriptionDraft, targets: string[], parts: TransferParts) {

@@ -51,8 +51,8 @@ export function DescriptionScope({ data, draft, setDraft, home, sitsToggle, coll
   const marked = (index: number, node: ReactNode) => {
     const m = mark?.(index);
     return (
-      <div key={index} data-mark={m ?? undefined} className={cn("relative rounded-md", m === "ghost" && "opacity-60 outline-dashed outline-1 outline-offset-1 outline-sky-400/70", m === "changed" && "border-l-2 border-amber-400 pl-1.5")}>
-        {m === "changed" && <span className="absolute -left-[11px] top-0.5 text-[10px] text-amber-300" aria-label="changed" title="New or changed — not saved yet">●</span>}
+      <div key={index} data-mark={m ?? undefined} className={cn("relative rounded-md", m === "ghost" && "opacity-70 outline-dashed outline-2 outline-offset-1 outline-sky-300", m === "changed" && "border-l-4 border-amber-300 bg-amber-400/15 pl-1.5")}>
+        {m === "changed" && <span className="absolute -left-[13px] top-0.5 text-[11px] text-amber-300" aria-label="changed" title="New or changed — not saved yet">●</span>}
         {node}
       </div>
     );

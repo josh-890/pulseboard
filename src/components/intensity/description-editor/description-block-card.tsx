@@ -30,7 +30,7 @@ const ICON = "rounded p-0.5 text-white/45 transition-colors duration-150 hover:b
 // open or collapsed to one line with its key parameters. It counts nothing of its own — the sentences do.
 export function DescriptionBlockCard({ name, summary, open, onToggle, onRename, onDissolve, onRemove, onSaveTemplate, children, params, favorite, marked }: DescriptionBlockCardProps) {
   return (
-    <div className={cn("rounded-md border bg-sky-300/[0.04]", marked === "ghost" ? "border-dashed border-sky-400/70" : marked === "changed" ? "border-amber-400/80" : "border-sky-300/25")}
+    <div className={cn("rounded-md border bg-sky-300/[0.04]", marked === "ghost" ? "border-2 border-dashed border-sky-300" : marked === "changed" ? "border-2 border-amber-300" : "border-sky-300/25")}
       data-testid="description-block" data-mark={marked ?? undefined}>
       <div className="flex items-center gap-1 px-1 py-0.5">
         <button type="button" onClick={onToggle} aria-expanded={open} aria-label={open ? `Collapse ${name}` : `Open ${name}`} className={ICON}>

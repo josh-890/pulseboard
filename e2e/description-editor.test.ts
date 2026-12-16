@@ -89,6 +89,11 @@ test("describes a photo by a name, saves it, and the next photo opens with the s
 
 test("finds templates under TEMPLATES with the t filter", async ({ page }) => {
   const search = await openEditor(page);
+  // the Szene's descriptions (2026-12-16): the other photo's Blowjob, whatever its direction; a click shows it as the suggestion
+  const entry = page.getByTestId("description-scene-entry").first();
+  await expect(entry).toContainText("Blowjob", { timeout: 20_000 });
+  await entry.getByRole("button").first().click();
+  await expect(page.getByTestId("description-suggested")).toBeVisible();
   await search.pressSequentially("t sp");
   await expect(page.getByTestId("description-search")).toContainText("Templates");
 });
