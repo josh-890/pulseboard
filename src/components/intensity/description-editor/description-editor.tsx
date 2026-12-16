@@ -96,7 +96,9 @@ export function DescriptionEditor({ mediaItemId, templateId, scene, onSaved, onP
     const sentences = draft.sentences.filter((x) => x.block === key);
     const refs = new Set(sentences.flatMap((x) => [x.from, x.to]).map((r) => JSON.stringify(r)));
     const sub: DescriptionDraft = { ...emptyDraft(), sentences, blocks: block ? [block] : [], persons: draft.persons.filter((p) => refs.has(JSON.stringify(p.ref))) };
-    const r = await createTemplateFromPhotoAction(mediaItemId, sub, name);
+    const r = await createTemplateFromPhotoAction(mediaItemId, sub, name, key);
+    // the origin block is linked to the new template (stored right away when the block is saved; the draft too)
+    if (r.success) setDraft((d) => ({ ...d, blocks: (d.blocks ?? []).map((b) => (b.key === key ? { ...b, templateId: r.data.id } : b)) }));
     if (r.success) toast.success(`Template “${name}” saved`, { action: { label: "Open", onClick: () => window.open(`/settings/catalogs/intensity/templates/${r.data.id}`, "_blank") } });
     else toast.error(r.error);
   };

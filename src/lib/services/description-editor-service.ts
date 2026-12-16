@@ -53,7 +53,7 @@ export type DescriptionDraft = {
   /** photo tags to set on save (a template's style, 2026-12-15) — not stored on the description */
   addTagIds?: string[];
   /** named groups of sentences (2026-12-16): key (the stored id, or a fresh one) and name, in order */
-  blocks?: { key: string; name: string }[];
+  blocks?: { key: string; name: string; /** the template it came from or was saved as (2026-12-16) */ templateId?: string | null }[];
 };
 
 export type EditorPerson = { ref: { w: string } | { m: number }; label: string; kind: "woman" | "man" };
@@ -83,7 +83,9 @@ export type EditorName = {
 /** A template's expected value: for a placeholder woman, in a strand */
 export type TemplateTarget = { person: string; strand: string; value: number };
 /** A description template (2026-12-15): its placeholder draft, how many women / men it asks for, the style tags it sets */
-export type EditorTemplate = { id: string; name: string; aliases: string[]; description: string | null; draft: DescriptionDraft; women: string[]; men: number; tagIds: string[]; tagNames: string[] };
+export type EditorTemplate = { id: string; name: string; aliases: string[]; description: string | null; draft: DescriptionDraft; women: string[]; men: number; tagIds: string[]; tagNames: string[];
+  /** photos it is linked to — blocks from it or saved as it, and the presets' old links (2026-12-16) */
+  uses: number };
 /** A pose name (2026-12-15): the tags it asks for */
 export type EditorPose = { id: string; name: string; aliases: string[]; tags: { id: string; group: string }[] };
 /** A posture tag on this photo: its group, and the women it is marked on (null = the photo, everyone) */
@@ -144,7 +146,7 @@ function draftOf(description: StoredDescription): DescriptionDraft {
       to: refOf(s.toContributionId, s.toManPosition) ?? { someone: true as const }, toSiteId: s.toSiteId, actionId: s.actionId, leads: s.leads, depth: s.depth, manners: s.manners,
       result: s.result, gradeStepId: s.gradeStepId, extraOptionIds: s.extraOptionIds, ...(s.sits && { sits: true }), ...(s.blockId && { block: s.blockId }),
     })),
-    blocks: [...description.blocks].sort((a, b) => a.sortOrder - b.sortOrder).map((b) => ({ key: b.id, name: b.name })),
+    blocks: [...description.blocks].sort((a, b) => a.sortOrder - b.sortOrder).map((b) => ({ key: b.id, name: b.name, templateId: b.templateId })),
     focus: description.focusContributionId && description.focusSiteId ? { w: description.focusContributionId, siteId: description.focusSiteId } : null,
     exposure: description.exposure, details: description.details, exposureChecked: description.exposureChecked, publicId: description.publicId, sitsOff: description.sitsOff,
   };
@@ -210,14 +212,14 @@ async function buildEditorData(mediaItemId: string | null, forSession?: string):
       gradeStepIds: n.gradeStepIds,
     })),
     templates: await (async () => {
-      const rows = await prisma.descriptionTemplate.findMany({ where: { sameAsNameId: null }, orderBy: { sortOrder: "asc" } });
+      const [rows, uses] = await Promise.all([prisma.descriptionTemplate.findMany({ where: { sameAsNameId: null }, orderBy: { sortOrder: "asc" } }), (await import("@/lib/services/description-template-service")).getTemplateUses()]);
       const tagIds = [...new Set(rows.flatMap((r) => r.tagIds))];
       const tagName = new Map((tagIds.length ? await prisma.tagDefinition.findMany({ where: { id: { in: tagIds } }, select: { id: true, name: true } }) : []).map((t) => [t.id, t.name]));
       return rows.flatMap((r) => {
         const draft = r.draft as unknown as DescriptionDraft;
         if (!draft?.sentences?.length && !r.tagIds.length) return [];
         const { women, men } = peopleOfDraft(draft);
-        return [{ id: r.id, name: r.name, aliases: r.aliases, description: r.description, draft, women, men, tagIds: r.tagIds, tagNames: r.tagIds.map((t) => tagName.get(t) ?? "?") }];
+        return [{ id: r.id, name: r.name, aliases: r.aliases, description: r.description, draft, women, men, tagIds: r.tagIds, tagNames: r.tagIds.map((t) => tagName.get(t) ?? "?"), uses: uses.get(r.id) ?? 0 }];
       });
     })(),
     poses: poses.map((p) => ({ id: p.id, name: p.name, aliases: p.aliases, tags: p.tagIds.flatMap((id) => { const g = groupOfTag.get(id); return g ? [{ id, group: g }] : []; }) })),
@@ -275,7 +277,8 @@ export async function writeDraftInTx(tx: Tx, sessionId: string, target: string |
   const blockId = new Map<string, string>();
   for (const [i, b] of (d.blocks ?? []).entries()) {
     if (!d.sentences.some((s) => s.block === b.key)) continue;
-    blockId.set(b.key, (await tx.descriptionBlock.create({ data: { descriptionId: row.id, name: b.name.trim() || "Block", sortOrder: i }, select: { id: true } })).id);
+    const templateId = b.templateId && (await tx.descriptionTemplate.findUnique({ where: { id: b.templateId }, select: { id: true } })) ? b.templateId : null;
+    blockId.set(b.key, (await tx.descriptionBlock.create({ data: { descriptionId: row.id, name: b.name.trim() || "Block", sortOrder: i, templateId }, select: { id: true } })).id);
   }
   await tx.descriptionPerson.createMany({
     data: d.persons.map((p) => ({ descriptionId: row.id, contributionId: "w" in p.ref ? p.ref.w : null, manPosition: "m" in p.ref ? p.ref.m : null, aroused: p.aroused, visibleSigns: p.visibleSigns, moodId: p.moodId, abuseStepId: p.abuseStepId, markIds: p.markIds ?? [], marksOff: p.marksOff ?? [] })),

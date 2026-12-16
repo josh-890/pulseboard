@@ -4815,6 +4815,7 @@ model DescriptionTemplate {
   createdAt   DateTime @default(now())
   descriptions PhotoDescription[]
   photoActs    PhotoAct[]
+  blocks       DescriptionBlock[]
 }
 
 // Person marks (scene-description, 2026-12-15): markers on a woman beside her mood — several at once (ass to mouth,
@@ -4870,7 +4871,11 @@ model DescriptionBlock {
   name          String
   sortOrder     Int                   @default(0)
   sentences     DescriptionSentence[]
+  /// The template it came from, or was saved as (2026-12-16) — the template's preview shows these photos
+  templateId    String?
+  template      DescriptionTemplate?  @relation(fields: [templateId], references: [id], onDelete: SetNull)
   createdAt     DateTime              @default(now())
 
   @@index([descriptionId])
+  @@index([templateId])
 }

@@ -2,6 +2,8 @@ import { prisma } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
 import { writeDraftInTx, type DerivedView, type DescriptionDraft, type Ref, type TemplateTarget } from "@/lib/services/description-editor-service";
 import { getSphereValues } from "@/lib/services/photo-act-value-service";
+import { buildUrl } from "@/lib/media-url";
+import type { PhotoVariants } from "@/lib/types";
 import { loadSceneCatalogue, writeDescriptionCacheInTx } from "@/lib/services/scene-description-service";
 
 // Description templates (scene-description, 2026-12-15 — the presets' successor). A template is a description with
@@ -133,7 +135,7 @@ export async function saveTemplate(id: string, patch: { draft: TemplateDraft; ta
 }
 
 /** "Save as template" on a photo: its people become W1 … / M1 … in the photo's order; the targets = the values now */
-export async function createTemplateFromPhoto(mediaItemId: string, draft: DescriptionDraft, name: string): Promise<{ id: string }> {
+export async function createTemplateFromPhoto(mediaItemId: string, draft: DescriptionDraft, name: string, blockKey?: string): Promise<{ id: string }> {
   const media = await prisma.mediaItem.findUniqueOrThrow({ where: { id: mediaItemId }, select: { sessionId: true } });
   const [women, men] = await Promise.all([
     prisma.sessionContribution.findMany({ where: { sessionId: media.sessionId!, person: { sexAtBirth: { not: "male" } } }, orderBy: { createdAt: "asc" }, select: { id: true } }),
@@ -150,10 +152,13 @@ export async function createTemplateFromPhoto(mediaItemId: string, draft: Descri
   const placeholder = mapDraftRefs(rest, (r) => ("w" in r ? { w: wMap.get(r.w) ?? r.w } : "m" in r ? { m: mMap.get(r.m) ?? r.m } : r));
   const targets = peaks((await valueTemplates([{ key: "t", draft: placeholder }])).get("t") ?? []);
   const last = await prisma.descriptionTemplate.aggregate({ _max: { sortOrder: true } });
-  return prisma.descriptionTemplate.create({
+  const created = await prisma.descriptionTemplate.create({
     data: { name: name.trim() || "Template", draft: placeholder as never, targets: targets as never, sortOrder: (last._max.sortOrder ?? -1) + 1 },
     select: { id: true },
   });
+  // saved from a block (2026-12-16): the stored block is linked to it — its photo is the template's first preview
+  if (blockKey) await prisma.descriptionBlock.updateMany({ where: { id: blockKey, description: { mediaItemId } }, data: { templateId: created.id } });
+  return created;
 }
 
 /** A template's name (the page's heading) */
@@ -226,4 +231,42 @@ export async function setTargetsToNow(ids: string[]): Promise<number> {
     n++;
   }
   return n;
+}
+
+// ── the photos a template is linked to (2026-12-16) ─────────────────────────────────────────────────────────────────
+// A block remembers the template it came from or was saved as; descriptions moved from presets carry it themselves.
+
+/** template id → how many photos it is linked to */
+export async function getTemplateUses(): Promise<Map<string, number>> {
+  const rows = await prisma.$queryRaw<{ t: string; n: number }[]>`
+    SELECT t, count(DISTINCT m)::int n FROM (
+      SELECT b."templateId" t, d."mediaItemId" m FROM "DescriptionBlock" b JOIN "PhotoDescription" d ON d.id = b."descriptionId"
+       WHERE b."templateId" IS NOT NULL AND d."mediaItemId" IS NOT NULL
+      UNION ALL
+      SELECT d."templateId" t, d."mediaItemId" m FROM "PhotoDescription" d WHERE d."templateId" IS NOT NULL AND d."mediaItemId" IS NOT NULL
+    ) x GROUP BY t`;
+  return new Map(rows.map((r) => [r.t, r.n]));
+}
+
+export type TemplatePreview = { total: number; photos: { mediaItemId: string; url: string; fileName: string }[] };
+
+/** Up to `take` of the photos a template is linked to, the newest first */
+export async function getTemplatePreviews(templateId: string, take = 3): Promise<TemplatePreview> {
+  const rows = await prisma.$queryRaw<{ m: string; at: Date }[]>`
+    SELECT m, max(at) at FROM (
+      SELECT d."mediaItemId" m, b."createdAt" at FROM "DescriptionBlock" b JOIN "PhotoDescription" d ON d.id = b."descriptionId"
+       WHERE b."templateId" = ${templateId} AND d."mediaItemId" IS NOT NULL
+      UNION ALL
+      SELECT d."mediaItemId" m, d."updatedAt" at FROM "PhotoDescription" d WHERE d."templateId" = ${templateId} AND d."mediaItemId" IS NOT NULL
+    ) x GROUP BY m ORDER BY max(at) DESC`;
+  const media = await prisma.mediaItem.findMany({ where: { id: { in: rows.slice(0, take).map((r) => r.m) } }, select: { id: true, filename: true, fileRef: true, variants: true } });
+  const byId = new Map(media.map((m) => [m.id, m]));
+  return {
+    total: rows.length,
+    photos: rows.slice(0, take).flatMap((r) => {
+      const m = byId.get(r.m);
+      const key = (m?.variants as PhotoVariants | null)?.gallery_512 ?? m?.fileRef;
+      return m && key ? [{ mediaItemId: m.id, url: buildUrl(key), fileName: m.filename }] : [];
+    }),
+  };
 }

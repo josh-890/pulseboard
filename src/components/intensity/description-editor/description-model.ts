@@ -289,11 +289,12 @@ export function applyTemplate(data: EditorData, d: DescriptionDraft, t: EditorTe
   if (t.men > men.length) return { missing: `${t.name} needs ${t.men} men — the photo has ${men.length}` };
   const wOf = new Map(t.women.map((w, i) => [w, women[i]!.w]));
   const bind = <R extends Ref | null>(r: R): R => (!r ? r : "w" in r ? ({ w: wOf.get(r.w) ?? r.w } as R) : "m" in r ? ({ m: men[r.m - 1]?.m ?? r.m } as R) : r);
-  // blocks (2026-12-16): the template's own blocks come along with fresh keys; a template of several sentences without
-  // blocks becomes one block named after it
+  // blocks (2026-12-16): the template's own blocks come along with fresh keys; a template without blocks becomes one
+  // block named after it
+  // every insert is a block linked to the template (2026-12-16) — the template's preview shows its photos
   const keyOf = new Map((t.draft.blocks ?? []).map((b) => [b.key, newBlockKey()]));
-  const own = t.draft.sentences.length > 1 && !keyOf.size ? newBlockKey() : null;
-  const blocks = [...(t.draft.blocks ?? []).map((b) => ({ key: keyOf.get(b.key)!, name: b.name })), ...(own ? [{ key: own, name: t.name }] : [])];
+  const own = t.draft.sentences.length > 0 && !keyOf.size ? newBlockKey() : null;
+  const blocks = [...(t.draft.blocks ?? []).map((b) => ({ key: keyOf.get(b.key)!, name: b.name, templateId: t.id })), ...(own ? [{ key: own, name: t.name, templateId: t.id }] : [])];
   const sentences = t.draft.sentences.map((s) => canonical(data, { ...s, from: bind(s.from), to: bind(s.to), block: own ?? (s.block ? keyOf.get(s.block) ?? null : null) }));
   let next: DescriptionDraft = { ...d, sentences: [...d.sentences, ...sentences], blocks: [...(d.blocks ?? []), ...blocks] };
   for (const p of t.draft.persons ?? []) {

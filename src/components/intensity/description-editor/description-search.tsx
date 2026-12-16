@@ -6,6 +6,7 @@ import type { EditorData, SentenceDraft } from "@/lib/services/description-edito
 import { cn } from "@/lib/utils";
 import type { EditorTemplate } from "@/lib/services/description-editor-service";
 import { actionName, parseSentence, portName, sentenceFromName } from "./description-model";
+import { DescriptionTemplatePreview } from "./description-template-preview";
 
 export type DescriptionSearchProps = {
   data: EditorData;
@@ -120,6 +121,7 @@ export function DescriptionSearch({ data, onAdd, onPrev, onNext, onEnterEmpty, o
                       <span className="w-3 shrink-0 text-sky-200">{i === at ? "⏎" : ""}</span>
                       <span className="truncate font-medium">{h.title}</span>
                       {h.hint && <span className="ml-auto shrink-0 truncate text-[11px] text-white/45">{h.hint}</span>}
+                      {h.t && h.t.uses > 0 && <DescriptionTemplatePreview templateId={h.t.id} uses={h.t.uses} />}
                     </button>
                   </li>
                 ))}
