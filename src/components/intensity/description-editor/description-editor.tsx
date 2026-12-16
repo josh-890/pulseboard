@@ -13,13 +13,12 @@ import { DescriptionTransfer } from "./description-transfer";
 import { intensityColor } from "@/lib/intensity";
 import { cn } from "@/lib/utils";
 import { DescriptionPill } from "./description-pill";
-import { DescriptionSentenceRow } from "./description-sentence-row";
-import { DescriptionShownPorts } from "./description-shown-ports";
+import { DescriptionScope } from "./description-scope";
 import { DescriptionNewSentence } from "./description-new-sentence";
 import { DescriptionSearch } from "./description-search";
 import { DescriptionAroused } from "./description-aroused";
 import { DescriptionMarks } from "./description-marks";
-import { applyTemplate, canonical, emptyDraft, isShowState, personDraft, personTone, personLabel, poseOf, portsOf, viewOf, withPerson } from "./description-model";
+import { applyTemplate, canonical, emptyDraft, personDraft, personTone, personLabel, poseOf, portsOf, viewOf, withPerson } from "./description-model";
 
 export type DescriptionEditorProps = {
   /** The photo described — or, with `templateId`, empty: the template mode (2026-12-15) */
@@ -85,6 +84,21 @@ export function DescriptionEditor({ mediaItemId, templateId, scene, onSaved, onP
   const [savedTargets, setSavedTargets] = useState("[]");
   const [data, setData] = useState<EditorData | null>(null);
   const [draft, setDraft] = useState<DescriptionDraft>(emptyDraft);
+  // blocks collapsed by key (2026-12-16) — a view state, not stored
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
+  const toggleBlock = (key: string) => setCollapsed((c) => { const n = new Set(c); if (n.has(key)) n.delete(key); else n.add(key); return n; });
+  // a block kept as a template (photo mode): its sentences, the people they name, the block itself
+  const saveBlockTemplate = isTemplate || isScene ? undefined : async (key: string) => {
+    const block = (draft.blocks ?? []).find((b) => b.key === key);
+    const name = prompt("Name of the template", block?.name ?? "");
+    if (!name?.trim()) return;
+    const sentences = draft.sentences.filter((x) => x.block === key);
+    const refs = new Set(sentences.flatMap((x) => [x.from, x.to]).map((r) => JSON.stringify(r)));
+    const sub: DescriptionDraft = { ...emptyDraft(), sentences, blocks: block ? [block] : [], persons: draft.persons.filter((p) => refs.has(JSON.stringify(p.ref))) };
+    const r = await createTemplateFromPhotoAction(mediaItemId, sub, name);
+    if (r.success) toast.success(`Template “${name}” saved`, { action: { label: "Open", onClick: () => window.open(`/settings/catalogs/intensity/templates/${r.data.id}`, "_blank") } });
+    else toast.error(r.error);
+  };
   const [saved, setSaved] = useState<string>(JSON.stringify(emptyDraft()));
   const [view, setView] = useState<DerivedView | null>(null);
   const [described, setDescribed] = useState(false);
@@ -282,26 +296,18 @@ export function DescriptionEditor({ mediaItemId, templateId, scene, onSaved, onP
                       </DescriptionPill>
                     );
                   })()}
-                  {/* what she shows — a state of her ports, not an arrow (2026-12-16) */}
-                  <DescriptionShownPorts data={data} who={ref} showActionId={data.actions.find((a) => a.name === "show")?.id ?? null}
-                    shown={draft.sentences.flatMap((s, index) => (isShowState(data, s) && s.to.w === ref.w ? [{ index, sentence: s }] : []))}
-                    onChange={(index, next) => setDraft({ ...draft, sentences: draft.sentences.map((x, k) => (k === index ? next : x)) })}
-                    onRemove={(index) => setDraft({ ...draft, sentences: draft.sentences.filter((_, k) => k !== index) })}
-                    onAdd={(s) => setDraft({ ...draft, sentences: [...draft.sentences, s] })} />
+                  {/* her subsystem (2026-12-16): what she shows, her inner arrows, what sits on her — and her blocks */}
+                  <DescriptionScope data={data} draft={draft} setDraft={setDraft} home={ref.w} sitsToggle={isScene}
+                    collapsed={collapsed} onToggle={toggleBlock} onSaveTemplate={saveBlockTemplate} />
                 </li>
               );
             })}
           </ul>
         </Zone>
 
-        <Zone title="Sentences" hint="what acts on a port: who · with · does ──▶ whom · where">
-          <ul className="space-y-1.5">
-            {draft.sentences.map((s, i) => isShowState(data, s) ? null : (
-              <DescriptionSentenceRow key={i} data={data} sentence={s} sitsToggle={isScene}
-                onChange={(next) => setDraft({ ...draft, sentences: draft.sentences.map((x, k) => (k === i ? canonical(data, next) : x)) })}
-                onRemove={() => setDraft({ ...draft, sentences: draft.sentences.filter((_, k) => k !== i) })} />
-            ))}
-          </ul>
+        <Zone title="Between people" hint="what connects two people: who · with · does ──▶ whom · where">
+          <DescriptionScope data={data} draft={draft} setDraft={setDraft} home={null} sitsToggle={isScene}
+            collapsed={collapsed} onToggle={toggleBlock} onSaveTemplate={saveBlockTemplate} />
           {data.inherited.sits.map((x) => {
             const off = draft.sitsOff.includes(x.id);
             return (

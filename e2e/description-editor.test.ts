@@ -33,6 +33,7 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   await db.query(`DELETE FROM "PhotoAct" WHERE "sessionId" = $1`, [SESSION]);
+  await db.query(`DELETE FROM "DescriptionBlock" WHERE "descriptionId" IN (SELECT id FROM "PhotoDescription" WHERE "sessionId" = $1)`, [SESSION]);
   await db.query(`DELETE FROM "PhotoDescription" WHERE "sessionId" = $1`, [SESSION]);
   await db.query(`DELETE FROM "SessionScene" WHERE "sessionId" = $1`, [SESSION]);
   await db.query(`DELETE FROM media_item_tag WHERE "mediaItemId" = ANY($1)`, [PHOTOS.map((p) => p.id)]);
@@ -105,9 +106,29 @@ test("showing herself is a state in her person card, not an arrow (2026-12-16)",
   const search = await openEditor(page);
   await search.pressSequentially("presenting pus");
   await page.getByTestId("description-search").getByRole("option", { name: /Presenting pussy/ }).first().click();
-  const shows = page.getByTestId(`description-shows-${A.c}`);
+  const shows = page.getByTestId(`description-scope-${A.c}`);
   await expect(shows.getByTestId("description-shown-port")).toContainText("Presenting pussy");
   await expect(shows).toContainText("D5");
-  await expect(page.getByTestId("description-sentence")).toHaveCount(0);
+  await expect(page.getByTestId("description-scope-between")).not.toContainText("Presenting pussy");
   await page.screenshot({ path: process.env.SHOT ?? "test-results/shown-ports.png" });
+});
+
+test("groups what she shows into a block in her card, collapses it and saves it (2026-12-16)", async ({ page }) => {
+  const search = await openEditor(page);
+  for (const q of ["presenting pus", "showing an"]) {
+    await search.pressSequentially(q);
+    await page.getByTestId("description-search").getByRole("option").first().click();
+  }
+  const card = page.getByTestId(`description-scope-${A.c}`);
+  await expect(card.getByTestId("description-shown-port")).toHaveCount(2);
+  await card.getByRole("button", { name: "+ block" }).click();
+  await card.getByLabel("Name of the new block").fill("Ass spread pose");
+  for (const box of await card.getByTestId("description-grouping").getByRole("checkbox").all()) await box.check();
+  await card.getByRole("button", { name: "group", exact: true }).click();
+  const block = card.getByTestId("description-block");
+  await expect(block.getByTestId("description-shown-port")).toHaveCount(2);
+  await block.getByRole("button", { name: "Collapse Ass spread pose" }).click();
+  await expect(block.getByTestId("description-block-summary")).toContainText("D5");
+  await page.keyboard.press("Control+s");
+  await expect.poll(async () => (await db.query(`SELECT count(*)::int n FROM "DescriptionBlock" b JOIN "PhotoDescription" d ON d.id = b."descriptionId" WHERE d."sessionId" = $1 AND b.name = 'Ass spread pose'`, [SESSION])).rows[0].n, { timeout: 20_000 }).toBe(1);
 });

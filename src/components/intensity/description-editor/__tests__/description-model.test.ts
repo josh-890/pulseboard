@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { EditorData } from "@/lib/services/description-editor-service";
-import { actionsFor, applyTemplate, canonical, meansPortsOf, nameOf, parseSentence, portsOf, poseOf, targetsFor, viewOf, withPerson, emptyDraft } from "../description-model";
+import { actionsFor, applyTemplate, blockHome, canonical, dissolveBlock, groupAsBlock, meansPortsOf, nameOf, parseSentence, personalOf, portsOf, poseOf, targetsFor, viewOf, withPerson, emptyDraft } from "../description-model";
 
 // The description editor's rules (S4a, 2026-12-14): each step of the chain offers only what the previous allows; the
 // search completes a whole sentence from words.
@@ -103,3 +103,37 @@ describe("the description editor's rules", () => {
   });
 });
 
+
+// The person as a subsystem and blocks (2026-12-16)
+describe("scopes and blocks", () => {
+  const base = { fromSiteId: null, objectId: null, size: null, fluid: null, leads: null, depth: null, manners: [], result: null, gradeStepId: null, extraOptionIds: [] };
+  const spread = { ...base, from: { w: "anna" }, fromSiteId: "Hand", to: { w: "anna" }, toSiteId: "Anus", actionId: "touch" };
+  const shows = { ...base, from: { w: "anna" }, to: { w: "anna" }, toSiteId: "Anus", actionId: "show" };
+  const tied = { ...base, from: { someone: true as const }, to: { w: "anna" }, toSiteId: "Anus", actionId: "touch" };
+  const licks = { ...base, from: { m: 1 }, fromSiteId: "Penis", to: { w: "anna" }, toSiteId: "Mouth", actionId: "insert" };
+  it("a sentence stays with her when it comes from herself, nobody or someone unseen; else it connects two people", () => {
+    expect([spread, shows, tied].map(personalOf)).toEqual(["anna", "anna", "anna"]);
+    expect(personalOf(licks)).toBeNull();
+  });
+  it("a block lives in her card when all its sentences stay with her, else between people", () => {
+    const d = groupAsBlock({ ...emptyDraft(), sentences: [spread, shows, licks] }, [0, 1], "Ass spread pose");
+    const key = d.blocks![0]!.key;
+    expect(blockHome(d, key)).toBe("anna");
+    const mixed = { ...d, sentences: d.sentences.map((s, i) => (i === 2 ? { ...s, block: key } : s)) };
+    expect(blockHome(mixed, key)).toBeNull();
+  });
+  it("dissolving keeps the sentences, removing drops them with the block", () => {
+    const d = groupAsBlock({ ...emptyDraft(), sentences: [spread, shows, licks] }, [0, 1], "Ass spread pose");
+    const key = d.blocks![0]!.key;
+    expect(dissolveBlock(d, key)).toMatchObject({ blocks: [], sentences: [{ block: null }, { block: null }, {}] });
+    expect(dissolveBlock(d, key, true).sentences).toHaveLength(1);
+  });
+  it("a template of several sentences comes in as one block named after it", () => {
+    const t = { id: "t", name: "Ass spread pose", aliases: [], description: null, draft: { ...emptyDraft(), sentences: [{ ...spread, from: { w: "W1" }, to: { w: "W1" } }, { ...shows, from: { w: "W1" }, to: { w: "W1" } }] }, women: ["W1"], men: 0, tagIds: [], tagNames: [] };
+    const r = applyTemplate(data, emptyDraft(), t as never);
+    if (!("draft" in r)) throw new Error("missing");
+    expect(r.draft.blocks).toHaveLength(1);
+    expect(r.draft.blocks![0]!.name).toBe("Ass spread pose");
+    expect(r.draft.sentences.every((s) => s.block === r.draft.blocks![0]!.key)).toBe(true);
+  });
+});

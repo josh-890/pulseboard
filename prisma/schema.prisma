@@ -4670,6 +4670,7 @@ model PhotoDescription {
   stale               Boolean               @default(false)
   persons             DescriptionPerson[]
   sentences           DescriptionSentence[]
+  blocks              DescriptionBlock[]
   acts                PhotoAct[]
   createdAt           DateTime              @default(now())
   updatedAt           DateTime              @updatedAt
@@ -4707,6 +4708,9 @@ model DescriptionSentence {
   descriptionId      String
   description        PhotoDescription     @relation(fields: [descriptionId], references: [id], onDelete: Cascade)
   sortOrder          Int                  @default(0)
+  /// The block it belongs to (2026-12-16 — a named group of sentences, Simulink-like); null = loose
+  blockId            String?
+  block              DescriptionBlock?    @relation(fields: [blockId], references: [id], onDelete: SetNull)
   fromContributionId String?
   fromContribution   SessionContribution? @relation("SentenceFrom", fields: [fromContributionId], references: [id], onDelete: Cascade)
   fromManPosition    Int?
@@ -4855,3 +4859,18 @@ model SceneMark {
   @@id([sceneId, contributionId, markId])
 }
 
+
+/// A named group of a description's sentences (2026-12-16): made when a template with several sentences is inserted,
+/// or by hand; shown collapsed or open, in her person card when all its sentences stay with one woman, else between
+/// people. No effect on the derivation.
+model DescriptionBlock {
+  id            String                @id @default(cuid())
+  descriptionId String
+  description   PhotoDescription      @relation(fields: [descriptionId], references: [id], onDelete: Cascade)
+  name          String
+  sortOrder     Int                   @default(0)
+  sentences     DescriptionSentence[]
+  createdAt     DateTime              @default(now())
+
+  @@index([descriptionId])
+}

@@ -33,6 +33,8 @@ export type SentenceDraft = {
   extraOptionIds: string[];
   /** a Szene's sentence that sits — on each photo of the Szene (the Szene mode, 2026-12-15) */
   sits?: boolean;
+  /** the block it belongs to, by the draft's block key (2026-12-16); absent = loose */
+  block?: string | null;
 };
 export type PersonDraft = {
   ref: { w: string } | { m: number }; aroused: boolean; visibleSigns: boolean; moodId: string | null; abuseStepId: string | null;
@@ -50,6 +52,8 @@ export type DescriptionDraft = {
   sitsOff: string[];
   /** photo tags to set on save (a template's style, 2026-12-15) — not stored on the description */
   addTagIds?: string[];
+  /** named groups of sentences (2026-12-16): key (the stored id, or a fresh one) and name, in order */
+  blocks?: { key: string; name: string }[];
 };
 
 export type EditorPerson = { ref: { w: string } | { m: number }; label: string; kind: "woman" | "man" };
@@ -128,7 +132,7 @@ export type DerivedView = {
 
 const GRADE_STRANDS: [string, RuleKind][] = [["Showing herself", "SHOW"], ["Openings", "INSERT"], ["On the body", "MANIPULATE"]];
 
-type StoredDescription = Prisma.PhotoDescriptionGetPayload<{ include: { persons: true; sentences: true } }>;
+type StoredDescription = Prisma.PhotoDescriptionGetPayload<{ include: { persons: true; sentences: true; blocks: true } }>;
 const refOf = (w: string | null, m: number | null): { w: string } | { m: number } | null => (w ? { w } : m != null ? { m } : null);
 
 /** A stored description as the editor's draft */
@@ -138,8 +142,9 @@ function draftOf(description: StoredDescription): DescriptionDraft {
     sentences: [...description.sentences].sort((a, b) => a.sortOrder - b.sortOrder).map((s) => ({
       from: s.fromSomeone ? { someone: true as const } : refOf(s.fromContributionId, s.fromManPosition), fromSiteId: s.fromSiteId, objectId: s.objectId, size: s.size, fluid: s.fluid,
       to: refOf(s.toContributionId, s.toManPosition) ?? { someone: true as const }, toSiteId: s.toSiteId, actionId: s.actionId, leads: s.leads, depth: s.depth, manners: s.manners,
-      result: s.result, gradeStepId: s.gradeStepId, extraOptionIds: s.extraOptionIds, ...(s.sits && { sits: true }),
+      result: s.result, gradeStepId: s.gradeStepId, extraOptionIds: s.extraOptionIds, ...(s.sits && { sits: true }), ...(s.blockId && { block: s.blockId }),
     })),
+    blocks: [...description.blocks].sort((a, b) => a.sortOrder - b.sortOrder).map((b) => ({ key: b.id, name: b.name })),
     focus: description.focusContributionId && description.focusSiteId ? { w: description.focusContributionId, siteId: description.focusSiteId } : null,
     exposure: description.exposure, details: description.details, exposureChecked: description.exposureChecked, publicId: description.publicId, sitsOff: description.sitsOff,
   };
@@ -172,7 +177,7 @@ async function buildEditorData(mediaItemId: string | null, forSession?: string):
     prisma.intensityStrand.findMany({ orderBy: { sortOrder: "asc" }, select: { name: true, sphere: true, matrix: true, defaultExposure: true, defaultDetails: true, steps: { orderBy: { sortOrder: "asc" }, select: { id: true, code: true, name: true } } } }),
     prisma.intensityMood.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, name: true } }),
     prisma.intensityExtraGroup.findUnique({ where: { name: "Public" }, select: { extras: { orderBy: { sortOrder: "asc" }, select: { id: true, name: true, points: true } } } }),
-    !mediaItemId ? null : prisma.photoDescription.findUnique({ where: { mediaItemId }, include: { persons: true, sentences: { orderBy: { sortOrder: "asc" } } } }),
+    !mediaItemId ? null : prisma.photoDescription.findUnique({ where: { mediaItemId }, include: { persons: true, sentences: { orderBy: { sortOrder: "asc" } }, blocks: true } }),
     !mediaItemId ? null : prisma.sceneAssignment.findUnique({ where: { mediaItemId }, select: { scene: { select: { id: true } } } }),
     !photo ? null : prisma.sessionScene.findUnique({ where: { sessionId_number: { sessionId, number: 1 } }, select: { id: true } }),
     !photo ? { scenePublic: null } : prisma.session.findUniqueOrThrow({ where: { id: sessionId }, select: { scenePublic: { select: { name: true } } } }),
@@ -265,6 +270,13 @@ export async function writeDraftInTx(tx: Tx, sessionId: string, target: string |
   const row = await tx.photoDescription.upsert({ where, create: { sessionId, ...where, ...data }, update: data, select: { id: true } });
   await tx.descriptionPerson.deleteMany({ where: { descriptionId: row.id } });
   await tx.descriptionSentence.deleteMany({ where: { descriptionId: row.id } });
+  await tx.descriptionBlock.deleteMany({ where: { descriptionId: row.id } });
+  // blocks (2026-12-16): only those that hold a sentence; the draft's keys become fresh ids
+  const blockId = new Map<string, string>();
+  for (const [i, b] of (d.blocks ?? []).entries()) {
+    if (!d.sentences.some((s) => s.block === b.key)) continue;
+    blockId.set(b.key, (await tx.descriptionBlock.create({ data: { descriptionId: row.id, name: b.name.trim() || "Block", sortOrder: i }, select: { id: true } })).id);
+  }
   await tx.descriptionPerson.createMany({
     data: d.persons.map((p) => ({ descriptionId: row.id, contributionId: "w" in p.ref ? p.ref.w : null, manPosition: "m" in p.ref ? p.ref.m : null, aroused: p.aroused, visibleSigns: p.visibleSigns, moodId: p.moodId, abuseStepId: p.abuseStepId, markIds: p.markIds ?? [], marksOff: p.marksOff ?? [] })),
   });
@@ -275,6 +287,7 @@ export async function writeDraftInTx(tx: Tx, sessionId: string, target: string |
       fromSiteId: s.fromSiteId, objectId: s.objectId, size: s.size, fluid: s.fluid,
       toContributionId: "w" in s.to ? s.to.w : null, toManPosition: "m" in s.to ? s.to.m : null, toSiteId: s.toSiteId, actionId: s.actionId,
       leads: s.leads, depth: s.depth, manners: s.manners, result: s.result, gradeStepId: s.gradeStepId, extraOptionIds: s.extraOptionIds, sits: !!s.sits,
+      blockId: s.block ? (blockId.get(s.block) ?? null) : null,
     })),
   });
   return row.id;
@@ -377,7 +390,7 @@ export async function suggestDescription(mediaItemId: string, earlier: string[])
   const scene = await sceneIdOf(sessionId, mediaItemId);
   const rows = await prisma.photoDescription.findMany({
     where: { mediaItemId: { in: earlier.slice(0, 500) }, mediaItem: { sessionId } },
-    include: { persons: true, sentences: true, mediaItem: { select: { filename: true } } },
+    include: { persons: true, sentences: true, blocks: true, mediaItem: { select: { filename: true } } },
   });
   const byId = new Map(rows.map((r) => [r.mediaItemId!, r]));
   for (const id of earlier) {
@@ -399,7 +412,7 @@ export type TransferParts = { sentences: boolean; people: boolean; photo: boolea
 function withParts(target: DescriptionDraft, source: DescriptionDraft, parts: TransferParts): DescriptionDraft {
   return {
     ...target,
-    ...(parts.sentences && { sentences: source.sentences }),
+    ...(parts.sentences && { sentences: source.sentences, blocks: source.blocks ?? [] }),
     ...(parts.people && { persons: source.persons }),
     ...(parts.photo && { focus: source.focus, exposure: source.exposure, details: source.details, exposureChecked: source.exposureChecked, publicId: source.publicId }),
   };
@@ -411,7 +424,7 @@ async function transferTargets(source: string, targets: string[]) {
   const src = await prisma.mediaItem.findUniqueOrThrow({ where: { id: source }, select: { sessionId: true } });
   const rows = await prisma.mediaItem.findMany({
     where: { id: { in: targets.filter((t) => t !== source) }, sessionId: src.sessionId },
-    select: { id: true, filename: true, sessionId: true, description: { include: { persons: true, sentences: true } } },
+    select: { id: true, filename: true, sessionId: true, description: { include: { persons: true, sentences: true, blocks: true } } },
   });
   const order = new Map(targets.map((t, i) => [t, i]));
   return { sessionId: src.sessionId!, rows: rows.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0)) };
@@ -486,7 +499,7 @@ export async function getTemplateEditorData(templateId: string): Promise<EditorD
 export async function getSceneEditorData(sessionId: string, sceneId: string): Promise<EditorData> {
   const [base, d, scene] = await Promise.all([
     buildEditorData(null, sessionId),
-    prisma.photoDescription.findUnique({ where: { sceneId }, include: { persons: true, sentences: { orderBy: { sortOrder: "asc" } } } }),
+    prisma.photoDescription.findUnique({ where: { sceneId }, include: { persons: true, sentences: { orderBy: { sortOrder: "asc" } }, blocks: true } }),
     prisma.sessionScene.findUniqueOrThrow({ where: { id: sceneId }, select: { number: true, sessionId: true } }),
   ]);
   if (scene.sessionId !== sessionId) throw new Error("The Szene belongs to another session");

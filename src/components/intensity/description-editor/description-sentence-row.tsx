@@ -18,6 +18,8 @@ export type DescriptionSentenceRowProps = {
   onRemove: () => void;
   /** The Szene mode: the sentence may "sit" — on every photo of the Szene */
   sitsToggle?: boolean;
+  /** Inside her person card (2026-12-16): both ends are her — no person heads */
+  inner?: boolean;
 };
 
 const LEADS: Record<string, string> = { SOURCE: "from leads", TARGET: "to leads", BOTH: "both lead" };
@@ -26,14 +28,16 @@ const OFF = "border-amber-400/70 bg-amber-400/15 text-amber-100";
 
 /** One end of the arrow (layout L4 — a node box): the person's header in their colour (description below, muted), the
  * port band with the socket at the inner edge, the body with the end's details (a thin "+" line when empty) */
-function End({ side, tone, head, sub, socket, body }: { side: "from" | "to"; tone: { head: string }; head: ReactNode; sub: string | null; socket: ReactNode; body: ReactNode }) {
+function End({ side, tone, head, sub, socket, body, inner }: { side: "from" | "to"; tone: { head: string }; head: ReactNode; sub: string | null; socket: ReactNode; body: ReactNode; inner?: boolean }) {
   return (
     <div className="min-w-0 overflow-hidden rounded-md border border-white/15 bg-black/20">
       {/* one line, never wrapping: the name, then the description muted, cut off when too long (the user, 2026-12-15) */}
-      <div className={cn("flex h-6 min-w-0 items-center gap-1 overflow-hidden whitespace-nowrap border-b px-1.5", tone.head)} title={sub ?? undefined}>
-        <span className="shrink-0">{head}</span>
-        {sub && <span className="min-w-0 truncate text-[10px] text-white/60">{sub}</span>}
-      </div>
+      {!inner && (
+        <div className={cn("flex h-6 min-w-0 items-center gap-1 overflow-hidden whitespace-nowrap border-b px-1.5", tone.head)} title={sub ?? undefined}>
+          <span className="shrink-0">{head}</span>
+          {sub && <span className="min-w-0 truncate text-[10px] text-white/60">{sub}</span>}
+        </div>
+      )}
       <div className={cn("flex h-8 items-center border-b border-white/10 bg-violet-400/[0.08] px-1", side === "from" ? "justify-end" : "justify-start")}>
         {socket}
       </div>
@@ -46,7 +50,7 @@ function End({ side, tone, head, sub, socket, body }: { side: "from" | "to"; ton
 // receiving end (whom + port), the verb on the arrow between with who leads; each detail sits where it belongs (means
 // under the left end, receiving under the right, how on the arrow, grade / result / scored extras below), only set
 // values show, one "+" per place offers the rest. The same picture as the node view (S6).
-export function DescriptionSentenceRow({ data, sentence: s, onChange, onRemove, sitsToggle }: DescriptionSentenceRowProps) {
+export function DescriptionSentenceRow({ data, sentence: s, onChange, onRemove, sitsToggle, inner }: DescriptionSentenceRowProps) {
   const set = (patch: Partial<SentenceDraft>) => onChange({ ...s, ...patch });
   const people = data.people.map((p) => ({ id: JSON.stringify(p.ref), label: p.label, group: p.kind === "woman" ? "Women" : "Men" }));
   const parse = (id: string | null) => (id ? (JSON.parse(id) as SentenceDraft["to"]) : null);
@@ -135,7 +139,7 @@ export function DescriptionSentenceRow({ data, sentence: s, onChange, onRemove, 
       </div>
 
       <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start">
-        <End side="from" tone={personTone(data, s.from)}
+        <End side="from" inner={inner} tone={personTone(data, s.from)}
           head={
             <DescriptionPill tone="person" label="Who" options={[...people, { id: JSON.stringify({ someone: true }), label: "someone (not in the picture)" }]}
               value={JSON.stringify(s.from)} clearable onChange={(id) => set({ from: parse(id), fromSiteId: null, size: null })} title={personLabel(data, s.from)} className="border-transparent bg-transparent px-0 text-[13px] font-semibold">
@@ -160,7 +164,7 @@ export function DescriptionSentenceRow({ data, sentence: s, onChange, onRemove, 
           </>}
         />
 
-        <div className="flex min-w-[76px] flex-col items-stretch pt-[29px]" aria-label="The action">
+        <div className={cn("flex min-w-[76px] flex-col items-stretch", inner ? "pt-[5px]" : "pt-[29px]")} aria-label="The action">
           <div className="flex items-center">
             <span aria-hidden="true" className={cn("h-px flex-1", s.leads === "SOURCE" || s.leads === "BOTH" ? "bg-white" : "bg-white/40")} />
             {(s.leads === "SOURCE" || s.leads === "BOTH") && <span aria-hidden="true" className="-ml-1 h-1.5 w-1.5 rounded-full bg-white" />}
@@ -185,7 +189,7 @@ export function DescriptionSentenceRow({ data, sentence: s, onChange, onRemove, 
           </div>
         </div>
 
-        <End side="to" tone={personTone(data, s.to)}
+        <End side="to" inner={inner} tone={personTone(data, s.to)}
           head={
             <DescriptionPill tone="person" label="To whom" options={people} value={JSON.stringify(s.to)} onChange={(id) => { const to = parse(id); if (to) set({ to }); }} title={personLabel(data, s.to)}
               className="border-transparent bg-transparent px-0 text-[13px] font-semibold">

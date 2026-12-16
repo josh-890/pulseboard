@@ -188,6 +188,38 @@ export function isShowState(data: EditorData, s: SentenceDraft): s is SentenceDr
   return !!a && a.name === "show" && !s.fromSiteId && !s.objectId && !!s.from && "w" in s.from && "w" in s.to && s.from.w === s.to.w;
 }
 
+/** A sentence that stays with one woman (2026-12-16 — the person as a subsystem): it lands on her and comes from herself,
+ * from nobody (an object that sits) or from someone not in the picture. Returns her id; null = it connects two people. */
+export function personalOf(s: SentenceDraft): string | null {
+  if (!("w" in s.to)) return null;
+  if (!s.from || "someone" in s.from) return s.to.w;
+  return "w" in s.from && s.from.w === s.to.w ? s.to.w : null;
+}
+
+/** Where a block lives: in her card when all its sentences stay with one woman, else between people */
+export function blockHome(d: DescriptionDraft, key: string): string | null {
+  const homes = new Set(d.sentences.filter((s) => s.block === key).map(personalOf));
+  return homes.size === 1 ? [...homes][0]! : null;
+}
+
+/** A fresh block key (no crypto.randomUUID — prod is plain http) */
+export const newBlockKey = () => `b-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+
+/** Groups sentences (by their index in the draft) into a new block */
+export function groupAsBlock(d: DescriptionDraft, indexes: number[], name: string): DescriptionDraft {
+  const key = newBlockKey();
+  return { ...d, blocks: [...(d.blocks ?? []), { key, name: name.trim() || "Block" }], sentences: d.sentences.map((s, i) => (indexes.includes(i) ? { ...s, block: key } : s)) };
+}
+
+/** Dissolves a block — its sentences stay, loose; remove: they go too */
+export function dissolveBlock(d: DescriptionDraft, key: string, remove = false): DescriptionDraft {
+  return {
+    ...d,
+    blocks: (d.blocks ?? []).filter((b) => b.key !== key),
+    sentences: remove ? d.sentences.filter((s) => s.block !== key) : d.sentences.map((s) => (s.block === key ? { ...s, block: null } : s)),
+  };
+}
+
 export const FLUID_RESULTS = ["lands", "swallowed", "passed on", "spat"];
 /** What a sentence can leave: a fluid's fate, or on the body visible marks (welts, discolouring — brings B2, 2026-12-15) */
 export const resultsFor = (rule: string | null | undefined): string[] => (rule === "FLUID" ? FLUID_RESULTS : ["marks"]);
@@ -257,8 +289,13 @@ export function applyTemplate(data: EditorData, d: DescriptionDraft, t: EditorTe
   if (t.men > men.length) return { missing: `${t.name} needs ${t.men} men — the photo has ${men.length}` };
   const wOf = new Map(t.women.map((w, i) => [w, women[i]!.w]));
   const bind = <R extends Ref | null>(r: R): R => (!r ? r : "w" in r ? ({ w: wOf.get(r.w) ?? r.w } as R) : "m" in r ? ({ m: men[r.m - 1]?.m ?? r.m } as R) : r);
-  const sentences = t.draft.sentences.map((s) => canonical(data, { ...s, from: bind(s.from), to: bind(s.to) }));
-  let next: DescriptionDraft = { ...d, sentences: [...d.sentences, ...sentences] };
+  // blocks (2026-12-16): the template's own blocks come along with fresh keys; a template of several sentences without
+  // blocks becomes one block named after it
+  const keyOf = new Map((t.draft.blocks ?? []).map((b) => [b.key, newBlockKey()]));
+  const own = t.draft.sentences.length > 1 && !keyOf.size ? newBlockKey() : null;
+  const blocks = [...(t.draft.blocks ?? []).map((b) => ({ key: keyOf.get(b.key)!, name: b.name })), ...(own ? [{ key: own, name: t.name }] : [])];
+  const sentences = t.draft.sentences.map((s) => canonical(data, { ...s, from: bind(s.from), to: bind(s.to), block: own ?? (s.block ? keyOf.get(s.block) ?? null : null) }));
+  let next: DescriptionDraft = { ...d, sentences: [...d.sentences, ...sentences], blocks: [...(d.blocks ?? []), ...blocks] };
   for (const p of t.draft.persons ?? []) {
     const ref = bind(p.ref);
     const mine = personDraft(next, ref);
