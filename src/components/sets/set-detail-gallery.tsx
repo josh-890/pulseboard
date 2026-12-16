@@ -25,6 +25,7 @@ import { JustifiedGrid } from "@/components/gallery/justified-grid";
 import { BulkPeopleShownControl } from "@/components/gallery/bulk-people-shown";
 import { applyBulkShown } from "@/lib/image-shown";
 import { BulkTagControls, GalleryTagFilter } from "@/components/tags";
+import { SessionSceneStrip } from "@/components/sessions/session-scene-strip";
 import type { TagFacetGroup } from "@/lib/services/tag-filter-service";
 import { applyTagChangeToItems } from "@/lib/gallery-tag-update";
 import { GroupSelectToggle } from "@/components/gallery/group-select-toggle";
@@ -299,15 +300,17 @@ export function SetDetailGallery({
   // The tag filter narrows the base list, so every view (flat, by session, by
   // clip, people filter) shows only matching images.
   const tagMatchSet = useMemo(() => (tagFilter?.matchIds ? new Set(tagFilter.matchIds) : null), [tagFilter]);
+  // a Szene chosen in the strip (2026-12-16 — the Szenen in the set view too): only its photos
+  const [sceneFilter, setSceneFilter] = useState<Set<string> | null>(null);
   const baseItems = useMemo(
     () =>
       applyGallerySort(
         localItems
-          .filter((item) => !tagMatchSet || tagMatchSet.has(item.id))
+          .filter((item) => (!tagMatchSet || tagMatchSet.has(item.id)) && (!sceneFilter || sceneFilter.has(item.id)))
           .map((item) => ({ ...item, isCover: item.id === coverId })),
         sortMode,
       ),
-    [localItems, coverId, sortMode, tagMatchSet],
+    [localItems, coverId, sortMode, tagMatchSet, sceneFilter],
   );
   // While rating (2026-12-02): only rated / unrated photos, and sorted by level
   // a tile's value pill: the photo in the viewer with its rating panel open (2026-12-10)
@@ -373,6 +376,9 @@ export function SetDetailGallery({
     singledOut: filteredPersonId,
   } = usePeopleFilter(items, cast);
   const toneCounts = useMemo(() => tallyTones(filterItems(baseItems)), [filterItems, baseItems]);
+
+  // the sessions of the set's photos — each has its Szenen
+  const sceneSessions = useMemo(() => [...new Set([...(sessionLinks ?? []).map((l) => l.sessionId), ...localItems.map((i) => i.sessionId).filter((id): id is string => !!id)])], [sessionLinks, localItems]);
 
   // True when gallery items actually span multiple sessions (drives "Group by session" visibility)
   const hasMultipleSessions = useMemo(() => {
@@ -724,6 +730,14 @@ export function SetDetailGallery({
           total={localItems.length}
         />
       )}
+      {/* The Szenen of the set's sessions (2026-12-16 — the user rates in the set view): the same strip as on the session */}
+      {(photoIntensity?.catalog.model === "description" || process.env.NODE_ENV === "development") && !isReordering && sceneSessions.map((sid) => (
+        <div key={sid}>
+          {sceneSessions.length > 1 && <p className="mb-1 text-[11px] text-muted-foreground">Session {(sessionLinks ?? []).find((l) => l.sessionId === sid)?.sessionName ?? sid}</p>}
+          <SessionSceneStrip sessionId={sid} selectedIds={selectedIds} onFilter={(ids) => setSceneFilter(ids ? new Set(ids) : null)}
+            onAssigned={() => { clearSelection(); router.refresh(); }} max={photoIntensity?.catalog.max} />
+        </div>
+      ))}
       {/* Color / B&W (ADR-0041) — only when the set holds both */}
       {(toneAvailable || composeHref) && !isReordering && (
         <div className="mb-3 flex flex-wrap items-center gap-2">

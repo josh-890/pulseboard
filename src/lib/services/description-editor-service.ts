@@ -125,6 +125,9 @@ export type EditorData = {
   savedAt?: string | null;
   /** the stored description's own template link (moved from a preset) — beside its blocks' links (2026-12-16) */
   descriptionTemplateId?: string | null;
+  /** the session's Szenen and the photo's (2026-12-16 — move the photo from the panel); Szene 1 may not exist yet */
+  scenes?: { id: string; number: number; name: string | null }[];
+  sceneId?: string | null;
   /** what the Szene / session lay down: its number, the public frame, her moods, what sits */
   inherited: {
     sceneNumber: number; publicName: string | null; publicFrom: "Szene" | "Session" | null; moods: Record<string, string>; sits: { id: string; text: string }[];
@@ -214,6 +217,7 @@ async function buildEditorData(mediaItemId: string | null, forSession?: string):
         include: { absent: true, public: { select: { name: true } }, moods: { include: { mood: { select: { name: true } } } }, marks: true, description: { include: { sentences: { where: { sits: true }, include: { toSite: { select: { name: true } }, action: { select: { name: true } } } } } } },
       })
     : null;
+  const sceneList = photo && mediaItemId ? await prisma.sessionScene.findMany({ where: { sessionId }, orderBy: { number: "asc" }, select: { id: true, number: true, name: true } }) : [];
   const labelOf = (c: (typeof contributions)[number]) => `${c.person.aliases[0]?.name ?? "?"} (${c.person.icgId})`;
   // the photo's Szene leaves out who is absent there (2026-12-16) — unless the description names them anyway
   const named = description ? draftOf(description) : null;
@@ -272,6 +276,7 @@ async function buildEditorData(mediaItemId: string | null, forSession?: string):
     draft: description ? draftOf(description) : null,
     savedAt: description?.updatedAt.toISOString() ?? null,
     descriptionTemplateId: description?.templateId ?? null,
+    scenes: sceneList, sceneId,
     inherited: {
       sceneNumber: (scene && "number" in scene ? scene.number : 1) as number,
       publicName: scene?.public?.name ?? session.scenePublic?.name ?? null,

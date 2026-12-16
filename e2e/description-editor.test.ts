@@ -379,3 +379,16 @@ test("the men on the photo have a row in People; + acts on … starts the senten
   // who is M1 already — the next step offers his ports (with what)
   await expect(chain.getByRole("button", { name: /^Penis/ })).toBeVisible();
 });
+
+test("moves the photo to another Szene from the panel (2026-12-16)", async ({ page }) => {
+  await openEditor(page);
+  const state = page.getByTestId("description-state");
+  const chip = state.getByRole("button", { name: /The photo's Szene/ });
+  await expect(chip).toBeVisible({ timeout: 20_000 });
+  const before = (await chip.innerText()).match(/Szene (\d+)/)?.[1];
+  await chip.click();
+  await page.getByRole("option", { name: /a new Szene/ }).or(page.getByRole("button", { name: /a new Szene/ })).first().click();
+  await expect(chip).not.toContainText(`Szene ${before} `, { timeout: 20_000 });
+  const after = (await chip.innerText()).match(/Szene (\d+)/)?.[1];
+  expect(Number(after)).toBeGreaterThan(Number(before));
+});

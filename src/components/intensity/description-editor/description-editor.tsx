@@ -11,6 +11,7 @@ import {
   previewTemplateAction, saveDescriptionAction, saveSceneDescriptionAction, saveTemplateAction, getSceneSuggestionsAction,
 } from "@/lib/actions/description-editor-actions";
 import { DescriptionTransfer } from "./description-transfer";
+import { assignPhotosToSceneAction } from "@/lib/actions/session-scene-actions";
 import { intensityColor } from "@/lib/intensity";
 import { cn } from "@/lib/utils";
 import { DescriptionPill } from "./description-pill";
@@ -258,6 +259,16 @@ export function DescriptionEditor({ mediaItemId, templateId, scene, onSaved, onP
     if (dirty && !(await save())) return;
     onNext?.();
   };
+  /** moves this photo to another Szene (or a new one): its people, frames and what sits change — the draft stays */
+  const moveToScene = async (sceneId: string) => {
+    if (!data?.sessionId || !mediaItemId) return;
+    const r = await assignPhotosToSceneAction(data.sessionId, [mediaItemId], sceneId);
+    if (!r.success) { toast.error(r.error); return; }
+    const fresh = await getDescriptionEditorAction(mediaItemId);
+    if (fresh.success) setData(fresh.data);
+    toast.success(`Moved to Szene ${fresh.success ? fresh.data.inherited.sceneNumber : ""}`);
+    onSaved?.();
+  };
   const useSuggestion = () => { if (suggestion) { setDraft(suggestion.draft); setFromSuggestion(true); } };
 
   const women = useMemo(() => (data?.people ?? []).filter((p) => p.kind === "woman"), [data]);
@@ -362,7 +373,19 @@ export function DescriptionEditor({ mediaItemId, templateId, scene, onSaved, onP
           </b>
           {isScene ? <span className="opacity-80">Szene {data.inherited.sceneNumber} · its own description — no photo; ☑ sits = on every photo of the Szene</span> : isTemplate
             ? <span className="opacity-80">Template · <b className="font-semibold">{data.template?.name}</b> · placeholders W1 … / M1 …</span>
-            : <span className="opacity-80">Szene {data.inherited.sceneNumber}</span>}
+            : (
+              // the photo's Szene — and moving it to another (2026-12-16: the user rates in the set view, where a photo left
+              // in the wrong Szene went unnoticed)
+              <DescriptionPill label="The photo's Szene" tone="muted" className="border-current/40 text-inherit" value={null}
+                title={`Szene ${data.inherited.sceneNumber} — move this photo to another Szene`}
+                options={[
+                  ...(data.scenes ?? []).filter((x) => x.id !== data.sceneId && !(x.number === data.inherited.sceneNumber)).map((x) => ({ id: x.id, label: `→ Szene ${x.number}${x.name ? ` · ${x.name}` : ""}` })),
+                  { id: "new", label: "→ a new Szene" },
+                ]}
+                onChange={(id) => { if (id) void moveToScene(id); }}>
+                Szene {data.inherited.sceneNumber}{(data.scenes ?? []).find((x) => x.number === data.inherited.sceneNumber)?.name ? ` · ${(data.scenes ?? []).find((x) => x.number === data.inherited.sceneNumber)!.name}` : ""} ▾
+              </DescriptionPill>
+            )}
           {state === "unsaved" && <span className="opacity-80">Ctrl+S saves</span>}
           {fromSuggestion && suggestion && (
             <span data-testid="description-suggested">
