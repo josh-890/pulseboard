@@ -100,3 +100,14 @@ test("moves a photo into a new Szene and marks her on it", async ({ page }) => {
   await inspector.getByRole("button", { name: "orgasm", exact: true }).click();
   await expect.poll(async () => (await db.query(`SELECT count(*)::int n FROM "SceneMark" m JOIN "SessionScene" s ON s.id = m."sceneId" WHERE s."sessionId" = $1`, [SESSION])).rows[0].n, { timeout: 20_000 }).toBe(1);
 });
+
+test("showing herself is a state in her person card, not an arrow (2026-12-16)", async ({ page }) => {
+  const search = await openEditor(page);
+  await search.pressSequentially("presenting pus");
+  await page.getByTestId("description-search").getByRole("option", { name: /Presenting pussy/ }).first().click();
+  const shows = page.getByTestId(`description-shows-${A.c}`);
+  await expect(shows.getByTestId("description-shown-port")).toContainText("Presenting pussy");
+  await expect(shows).toContainText("D5");
+  await expect(page.getByTestId("description-sentence")).toHaveCount(0);
+  await page.screenshot({ path: process.env.SHOT ?? "test-results/shown-ports.png" });
+});

@@ -14,11 +14,12 @@ import { intensityColor } from "@/lib/intensity";
 import { cn } from "@/lib/utils";
 import { DescriptionPill } from "./description-pill";
 import { DescriptionSentenceRow } from "./description-sentence-row";
+import { DescriptionShownPorts } from "./description-shown-ports";
 import { DescriptionNewSentence } from "./description-new-sentence";
 import { DescriptionSearch } from "./description-search";
 import { DescriptionAroused } from "./description-aroused";
 import { DescriptionMarks } from "./description-marks";
-import { applyTemplate, canonical, emptyDraft, personDraft, personTone, personLabel, poseOf, portsOf, viewOf, withPerson } from "./description-model";
+import { applyTemplate, canonical, emptyDraft, isShowState, personDraft, personTone, personLabel, poseOf, portsOf, viewOf, withPerson } from "./description-model";
 
 export type DescriptionEditorProps = {
   /** The photo described — or, with `templateId`, empty: the template mode (2026-12-15) */
@@ -235,7 +236,7 @@ export function DescriptionEditor({ mediaItemId, templateId, scene, onSaved, onP
           </div>
         )}
 
-        <Zone title="People" hint="aroused · mood · abuse · marks · pose">
+        <Zone title="People" hint="aroused · mood · abuse · marks · pose · what she shows">
           {women.length === 0 && <p className="text-[12px] italic text-white/50">No woman in this session.</p>}
           {isTemplate && (
             <div className="flex flex-wrap items-center gap-1 text-[11px] text-white/55" data-testid="template-people">
@@ -255,7 +256,7 @@ export function DescriptionEditor({ mediaItemId, templateId, scene, onSaved, onP
               const pd = personDraft(draft, ref);
               const inheritedMood = data.inherited.moods[ref.w];
               return (
-                <li key={ref.w} className="flex flex-wrap items-center gap-1" data-testid={`description-person-${ref.w}`}>
+                <li key={ref.w} className="flex flex-wrap items-center gap-1 rounded-md border border-white/10 bg-black/10 p-1.5" data-testid={`description-person-${ref.w}`}>
                   <span className="mr-1 inline-flex min-w-0 items-center gap-1.5 truncate text-[12px] font-medium text-white">
                     <span aria-hidden="true" className={cn("h-2.5 w-2.5 shrink-0 rounded-full", personTone(data, p.ref).dot)} />{p.label}
                   </span>
@@ -281,15 +282,21 @@ export function DescriptionEditor({ mediaItemId, templateId, scene, onSaved, onP
                       </DescriptionPill>
                     );
                   })()}
+                  {/* what she shows — a state of her ports, not an arrow (2026-12-16) */}
+                  <DescriptionShownPorts data={data} who={ref} showActionId={data.actions.find((a) => a.name === "show")?.id ?? null}
+                    shown={draft.sentences.flatMap((s, index) => (isShowState(data, s) && s.to.w === ref.w ? [{ index, sentence: s }] : []))}
+                    onChange={(index, next) => setDraft({ ...draft, sentences: draft.sentences.map((x, k) => (k === index ? next : x)) })}
+                    onRemove={(index) => setDraft({ ...draft, sentences: draft.sentences.filter((_, k) => k !== index) })}
+                    onAdd={(s) => setDraft({ ...draft, sentences: [...draft.sentences, s] })} />
                 </li>
               );
             })}
           </ul>
         </Zone>
 
-        <Zone title="Sentences" hint="who · with · does ──▶ whom · where">
+        <Zone title="Sentences" hint="what acts on a port: who · with · does ──▶ whom · where">
           <ul className="space-y-1.5">
-            {draft.sentences.map((s, i) => (
+            {draft.sentences.map((s, i) => isShowState(data, s) ? null : (
               <DescriptionSentenceRow key={i} data={data} sentence={s} sitsToggle={isScene}
                 onChange={(next) => setDraft({ ...draft, sentences: draft.sentences.map((x, k) => (k === i ? canonical(data, next) : x)) })}
                 onRemove={() => setDraft({ ...draft, sentences: draft.sentences.filter((_, k) => k !== i) })} />

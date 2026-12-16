@@ -181,6 +181,13 @@ export function depthChip(port: EditorPort, grade: string): string {
   return `${grade}${pts ? ` +${pts}` : ""}`;
 }
 
+/** A port she shows (2026-12-16 — Simulink parameters / scene-graph attributes): "show" from herself to herself, no
+ * means port, no object — a state of her port, drawn in her person card, not as an arrow */
+export function isShowState(data: EditorData, s: SentenceDraft): s is SentenceDraft & { to: { w: string } } {
+  const a = data.actions.find((x) => x.id === s.actionId);
+  return !!a && a.name === "show" && !s.fromSiteId && !s.objectId && !!s.from && "w" in s.from && "w" in s.to && s.from.w === s.to.w;
+}
+
 export const FLUID_RESULTS = ["lands", "swallowed", "passed on", "spat"];
 /** What a sentence can leave: a fluid's fate, or on the body visible marks (welts, discolouring — brings B2, 2026-12-15) */
 export const resultsFor = (rule: string | null | undefined): string[] => (rule === "FLUID" ? FLUID_RESULTS : ["marks"]);

@@ -69,7 +69,7 @@ export type EditorAction = {
   inverseOfId: string | null; inverseAtSiteIds: string[]; inverseDepth: string | null;
   /** what its sentence's "+" menus offer (family + its own switches, 2026-12-15) */
   details: SentenceDetail[];
-  extras: { id: string; name: string; hint: string | null; siteIds: string[]; stepIds: string[]; options: { id: string; name: string; points: number }[] }[];
+  extras: { id: string; name: string; hint: string | null; siteIds: string[]; stepIds: string[]; options: { id: string; name: string; points: number; hint: string | null }[] }[];
 };
 /** A sentence name (S4b): optional conditions on a canonical sentence */
 export type EditorName = {
@@ -166,7 +166,7 @@ async function buildEditorData(mediaItemId: string | null, forSession?: string):
     prisma.intensitySite.findMany({ orderBy: { sortOrder: "asc" }, include: { actions: { select: { actionId: true } }, means: { select: { actionId: true, sizes: true } } } }),
     prisma.intensityAction.findMany({
       orderBy: { sortOrder: "asc" },
-      include: { family: { select: { name: true, rule: true, details: true } }, extraGroups: { orderBy: { sortOrder: "asc" }, include: { options: { orderBy: { sortOrder: "asc" }, select: { id: true, name: true, points: true } } } } },
+      include: { family: { select: { name: true, rule: true, details: true } }, extraGroups: { orderBy: { sortOrder: "asc" }, include: { options: { orderBy: { sortOrder: "asc" }, select: { id: true, name: true, points: true, hint: true } } } } },
     }),
     prisma.intensityObject.findMany({ orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true, kind: true } }),
     prisma.intensityStrand.findMany({ orderBy: { sortOrder: "asc" }, select: { name: true, sphere: true, matrix: true, defaultExposure: true, defaultDetails: true, steps: { orderBy: { sortOrder: "asc" }, select: { id: true, code: true, name: true } } } }),
