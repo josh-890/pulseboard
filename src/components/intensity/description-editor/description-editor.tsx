@@ -34,7 +34,8 @@ export type DescriptionEditorProps = {
   /** The Szene mode (S4d, 2026-12-15): a Szene's own description — sentences without a photo, some "sits" */
   scene?: { sessionId: string; sceneId: string };
   /** After a save: the page behind is read again when the panel closes */
-  onSaved?: () => void;
+  /** after a save: the templates the photo uses now (its blocks' links and its own) — the tile shows them at once */
+  onSaved?: (info?: { templates: { id: string; name: string }[]; acts: { contributionId: string; value: number; act: string }[] }) => void;
   /** ←/→ in the empty search line */
   onPrev?: () => void;
   onNext?: () => void;
@@ -230,10 +231,17 @@ export function DescriptionEditor({ mediaItemId, templateId, scene, onSaved, onP
     setDescribed(true);
     setSavedAt(new Date().toISOString());
     setFromSuggestion(false);
-    onSaved?.();
+    {
+      const ids = [...new Set([...(draft.blocks ?? []).map((b) => b.templateId), data?.descriptionTemplateId].filter((x): x is string => !!x))];
+      onSaved?.({
+        templates: ids.map((id) => ({ id, name: data?.templates.find((t) => t.id === id)?.name ?? "template" })),
+        // the values just derived — the tile's pill shows them at once, as the rating card's do
+        acts: r.data.acts.flatMap((a) => a.women.map((w) => ({ contributionId: w.w, value: w.value, act: a.step ? `${a.strand} ${a.step}` : a.strand }))),
+      });
+    }
     toast.success("Description saved — its acts replace the photo's");
     return true;
-  }, [mediaItemId, templateId, scene, draft, targets, onSaved]);
+  }, [mediaItemId, templateId, scene, draft, targets, onSaved, data]);
 
   // leaving the photo (arrows, filmstrip, closing the panel) asks while the draft differs from what it opened with
   const leaveRef = useRef<(go: () => void) => void>((go) => go());

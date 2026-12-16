@@ -164,6 +164,8 @@ test("a block saved as a template links its photo; a star makes it a favourite, 
   await expect.poll(async () => (await db.query(`SELECT count(*)::int n FROM "DescriptionBlock" b JOIN "DescriptionTemplate" t ON t.id = b."templateId" WHERE t.name = $1`, [`Spread ${RUN}`])).rows[0].n, { timeout: 20_000 }).toBe(1);
   await star.click();
   await expect.poll(async () => (await db.query(`SELECT count(*)::int n FROM "DescriptionTemplateFavorite" f JOIN "DescriptionTemplate" t ON t.id = f."templateId" WHERE t.name = $1`, [`Spread ${RUN}`])).rows[0].n, { timeout: 20_000 }).toBe(1);
+  // at once, without reading the page again: the gallery's tile behind the viewer carries the 🔗 (same data as the viewer's pill)
+  await expect(page.locator("[data-testid='photo-templates']").first()).toBeAttached({ timeout: 10_000 });
   // the panel shows that a template is used (violet band with its name) and the block wears violet + 🔗
   await expect(page.getByTestId("description-templates")).toContainText(`Spread ${RUN}`);
   await expect(block).toHaveAttribute("data-template", "true");

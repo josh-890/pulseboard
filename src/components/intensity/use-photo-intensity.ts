@@ -72,6 +72,8 @@ export function usePhotoIntensity(
   const [menSaid, setMenSaid] = useState<Record<string, number | null>>({});
   /** The spheres values of photos the rating card just saved (2026-12-10) — shown at once; the page's next load wins */
   const [sphereLocal, setSphereLocal] = useState<Record<string, PhotoSphereAct[]>>({});
+  // the templates a photo uses, as just saved in the description panel (2026-12-16) — before the page is read again
+  const [templatesLocal, setTemplatesLocal] = useState<Record<string, { id: string; name: string }[]>>({});
   const [, startTransition] = useTransition();
   if (seen !== data) {
     setSeen(data);
@@ -626,7 +628,9 @@ export function usePhotoIntensity(
     /** Each woman's photo acts on a photo with her cached value (spheres model; [] otherwise) */
     sphereOn,
     /** The templates a photo uses (description model, 2026-12-16) — the tile's 🔗 */
-    templatesOn: (item: GalleryItem) => data.templates?.[item.id] ?? [],
+    templatesOn: (item: GalleryItem) => templatesLocal[item.id] ?? data.templates?.[item.id] ?? [],
+    /** The description panel's saved templates of a photo, shown at once on its tile */
+    setTemplates: (mediaId: string, list: { id: string; name: string }[]) => setTemplatesLocal((prev) => (JSON.stringify(prev[mediaId] ?? null) === JSON.stringify(list) ? prev : { ...prev, [mediaId]: list })),
     /** The rating card's saved acts of a photo, shown at once on its pill, crowns and peaks (2026-12-10) */
     setSphereActs: (mediaId: string, acts: PhotoSphereAct[]) => setSphereLocal((prev) => (JSON.stringify(prev[mediaId] ?? null) === JSON.stringify(acts) ? prev : { ...prev, [mediaId]: acts })),
     /** A woman's peak from her photo acts — on a set only its photos (photo-less acts count everywhere) */
