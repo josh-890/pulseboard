@@ -53,6 +53,8 @@ export function DetailsSizeIcon({ size, className }: DetailsSizeIconProps) {
           <>
             {size <= 4 && <path d="M5 22 L7 10 M19 22 L17 10" fill="none" stroke="currentColor" strokeWidth="1.2" opacity="0.6" />}
             <path d={starPath(STAR[size - 3]!)} fill="var(--color-amber-400, #fbbf24)" />
+            {/* XXL: a red circle in the star's centre (the user, 2026-12-16) */}
+            {size === 6 && <circle cx="12" cy="12.5" r="2.6" fill="var(--color-red-500, #ef4444)" />}
           </>
         )}
       </g>
