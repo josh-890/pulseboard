@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { getSessionMen } from "@/lib/services/session-men-service";
 import { descriptionsTouchedBy, writeDescriptionCaches } from "@/lib/services/scene-description-service";
 import { getSphereValues } from "@/lib/services/photo-act-value-service";
 
@@ -52,7 +53,7 @@ export async function getSessionScenes(sessionId: string): Promise<SessionScenes
       where: { sessionId, person: { sexAtBirth: { not: "male" } } }, orderBy: { createdAt: "asc" },
       select: { id: true, person: { select: { icgId: true, aliases: { where: { isCommon: true }, select: { name: true }, take: 1 } } } },
     }),
-    prisma.sessionMan.findMany({ where: { sessionId }, orderBy: { position: "asc" }, select: { position: true, note: true } }),
+    getSessionMen(sessionId),
     prisma.sessionScene.findMany({
       where: { sessionId }, orderBy: { number: "asc" },
       include: { absent: true, played: true, moods: true, marks: true, assignments: { select: { mediaItemId: true } }, description: { select: { id: true } } },

@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { getSessionMen } from "@/lib/services/session-men-service";
 import { buildUrl } from "@/lib/media-url";
 import type { PhotoVariants } from "@/lib/types";
 import { clearReRate } from "@/lib/services/re-rate-tag-service";
@@ -179,7 +180,7 @@ async function buildEditorData(mediaItemId: string | null, forSession?: string):
       select: { id: true, personId: true, person: { select: { icgId: true, aliases: { where: { isCommon: true }, select: { name: true }, take: 1 } } } },
       orderBy: { createdAt: "asc" },
     }),
-    !photo ? [] : prisma.sessionMan.findMany({ where: { sessionId }, orderBy: { position: "asc" }, select: { position: true, note: true } }),
+    !photo ? [] : getSessionMen(sessionId),
     prisma.intensitySite.findMany({ orderBy: { sortOrder: "asc" }, include: { actions: { select: { actionId: true } }, means: { select: { actionId: true, sizes: true } } } }),
     prisma.intensityAction.findMany({
       orderBy: { sortOrder: "asc" },
@@ -210,10 +211,15 @@ async function buildEditorData(mediaItemId: string | null, forSession?: string):
   const scene = sceneId
     ? await prisma.sessionScene.findUnique({
         where: { id: sceneId },
-        include: { public: { select: { name: true } }, moods: { include: { mood: { select: { name: true } } } }, marks: true, description: { include: { sentences: { where: { sits: true }, include: { toSite: { select: { name: true } }, action: { select: { name: true } } } } } } },
+        include: { absent: true, public: { select: { name: true } }, moods: { include: { mood: { select: { name: true } } } }, marks: true, description: { include: { sentences: { where: { sits: true }, include: { toSite: { select: { name: true } }, action: { select: { name: true } } } } } } },
       })
     : null;
   const labelOf = (c: (typeof contributions)[number]) => `${c.person.aliases[0]?.name ?? "?"} (${c.person.icgId})`;
+  // the photo's Szene leaves out who is absent there (2026-12-16) — unless the description names them anyway
+  const named = description ? draftOf(description) : null;
+  const inDraft = (r: { w: string } | { m: number }) => !!named && [...named.persons.map((p) => p.ref), ...named.sentences.flatMap((x) => [x.from, x.to])].some((x) => !!x && ("w" in r ? "w" in x && x.w === r.w : "m" in x && x.m === r.m));
+  const absentWoman = new Set((scene?.absent ?? []).flatMap((a) => (a.contributionId && !inDraft({ w: a.contributionId }) ? [a.contributionId] : [])));
+  const absentMan = new Set((scene?.absent ?? []).flatMap((a) => (a.manPosition != null && !inDraft({ m: a.manPosition }) ? [a.manPosition] : [])));
   return {
     sessionId,
     names: names.map((n) => ({
@@ -243,8 +249,8 @@ async function buildEditorData(mediaItemId: string | null, forSession?: string):
     max,
     mediaItemId: mediaItemId ?? "",
     people: [
-      ...contributions.map((c): EditorPerson => ({ ref: { w: c.id }, label: labelOf(c), kind: "woman" })),
-      ...men.map((m): EditorPerson => ({ ref: { m: m.position }, label: `M${m.position}${m.note ? ` ${m.note}` : ""}`, kind: "man" })),
+      ...contributions.filter((c) => !absentWoman.has(c.id)).map((c): EditorPerson => ({ ref: { w: c.id }, label: labelOf(c), kind: "woman" })),
+      ...men.filter((m) => !absentMan.has(m.position)).map((m): EditorPerson => ({ ref: { m: m.position }, label: `M${m.position}${m.note ? ` ${m.note}` : ""}`, kind: "man" })),
     ],
     ports: sites.map((s) => ({
       id: s.id, name: s.name, owner: s.owner, area: s.area, closeness: s.closeness, depthReach: s.depthReach, fluids: s.fluids, depthPoints: s.depthPoints, depthAnchor: s.depthAnchor, side: s.side,
