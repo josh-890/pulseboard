@@ -4,7 +4,7 @@ import { BaseEdge, EdgeLabelRenderer, getSmoothStepPath, Position, useInternalNo
 import { cn } from "@/lib/utils";
 import type { GraphVerb } from "./description-graph";
 
-export type VerbEdgeData = { verb: GraphVerb; ghost: boolean };
+export type VerbEdgeData = { verb: GraphVerb; ghost: boolean; selected: boolean; onSelect: () => void };
 export type VerbFlowEdge = Edge<VerbEdgeData, "verb">;
 
 const OUT = 18;
@@ -46,14 +46,15 @@ export function DescriptionGraphVerbEdge({ id, source, sourceX, sourceY, targetX
       <BaseEdge id={id} path={path} markerEnd={markerEnd} className={cn("!stroke-[1.6]", stroke, (v.fluid || data!.ghost) && "[stroke-dasharray:5_4]")} />
       {sourceLeads && <circle cx={sourceX} cy={sourceY} r={4} className="fill-white" aria-label="leads" />}
       <EdgeLabelRenderer>
-        <div className={cn("nodrag nopan pointer-events-auto absolute flex flex-col items-center", data!.ghost && "opacity-60")}
-          style={{ transform: `translate(-50%, -50%) translate(${lx}px, ${ly}px)` }} data-testid="graph-verb">
+        <button type="button" onClick={(e) => { e.stopPropagation(); data!.onSelect(); }}
+          className={cn("nodrag nopan pointer-events-auto absolute flex flex-col items-center", data!.ghost && "opacity-60")}
+          style={{ transform: `translate(-50%, -50%) translate(${lx}px, ${ly}px)` }} data-testid="graph-verb" title="Its properties — on the left · Del removes it">
           {v.name && <span className="mb-0.5 whitespace-nowrap rounded bg-zinc-950/80 px-1 text-[10px] font-semibold text-white">{v.name}</span>}
-          <span className={cn("whitespace-nowrap rounded border bg-zinc-900 px-1.5 py-0.5 text-[11px] text-white", v.changed ? "border-amber-300" : "border-white/40")}>
+          <span className={cn("whitespace-nowrap rounded border bg-zinc-900 px-1.5 py-0.5 text-[11px] text-white hover:bg-zinc-800", v.changed ? "border-amber-300" : "border-white/40", data!.selected && "ring-2 ring-sky-300")}>
             {v.sits && <span title="sits — on every photo of the Szene">📌 </span>}
             {v.verb}{v.mods.length ? <span className="text-white/65"> · {v.mods.join(" · ")}</span> : null}
           </span>
-        </div>
+        </button>
         {v.fromMods.length > 0 && (
           <div className="nodrag nopan pointer-events-none absolute whitespace-nowrap rounded bg-zinc-950/80 px-1 text-[10px] text-sky-100"
             style={{ transform: endLabel(sourceX, sourceY, sourcePosition) }}>{v.fromMods.join(" · ")}</div>

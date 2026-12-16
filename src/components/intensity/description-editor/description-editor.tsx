@@ -23,7 +23,9 @@ import { DescriptionAroused } from "./description-aroused";
 import { DescriptionMarks } from "./description-marks";
 import { DescriptionCanvas } from "./description-canvas";
 import { useDescriptionCanvasSlot } from "./description-canvas-slot";
-import { applyTemplate, canonical, changedSentences, editState, emptyDraft, newBlockKey, removedCount, personDraft, personTone, personLabel, poseOf, portsOf, viewOf, withPerson } from "./description-model";
+import { DescriptionPropertyEditor } from "./description-property-editor";
+import type { CanvasSelection } from "./description-graph";
+import { applyTemplate, canonical, changedSentences, dissolveBlock, editState, emptyDraft, newBlockKey, removedCount, personDraft, personTone, personLabel, poseOf, portsOf, viewOf, withPerson } from "./description-model";
 
 export type DescriptionEditorProps = {
   /** The photo described — or, with `templateId`, empty: the template mode (2026-12-15) */
@@ -253,11 +255,59 @@ export function DescriptionEditor({ mediaItemId, templateId, scene, onSaved, onP
   const women = useMemo(() => (data?.people ?? []).filter((p) => p.kind === "woman"), [data]);
   // the node view (S6b, 2026-12-16): the lightbox's place between the panel and the photo, g / Alt+G
   const canvasSlot = useDescriptionCanvasSlot();
+  // what is selected on the canvas — its properties in the Property Editor (S6c)
+  const [selectedRaw, setSelected] = useState<CanvasSelection | null>(null);
   const labelOfW = (w: string) => personLabel(data!, { w }, true);
 
   if (error && !data) return <p className="p-3 text-[12px] text-red-300">{error}</p>;
   if (!data) return <p className="flex items-center gap-2 p-3 text-[12px] text-white/60"><Loader2 size={13} className="animate-spin" aria-hidden="true" /> Loading the description…</p>;
 
+  /** her card (People zone) — also the Property Editor of her block on the canvas (S6c) */
+  const womanCard = (p: EditorPerson) => {
+    const ref = p.ref as { w: string };
+    const pd = personDraft(draft, ref);
+    const inheritedMood = data.inherited.moods[ref.w];
+    return (
+      <li key={ref.w} className="flex flex-wrap items-center gap-1 rounded-md border border-white/10 bg-black/10 p-1.5" data-testid={`description-person-${ref.w}`}>
+        <span className="mr-1 inline-flex min-w-0 items-center gap-1.5 truncate text-[12px] font-medium text-white">
+          <span aria-hidden="true" className={cn("h-2.5 w-2.5 shrink-0 rounded-full", personTone(data, p.ref).dot)} />{p.label}
+        </span>
+        <DescriptionAroused aroused={pd.aroused} visibleSigns={pd.visibleSigns} who={p.label}
+          onChange={(aroused, visibleSigns) => setDraft(withPerson(draft, { ...pd, aroused, visibleSigns: aroused && visibleSigns }))} />
+        <DescriptionPill label={`Mood of ${p.label}`} options={data.moods.map((m) => ({ id: m.id, label: m.name }))} value={pd.moodId} clearable
+          onChange={(moodId) => setDraft(withPerson(draft, { ...pd, moodId }))} tone={pd.moodId ? "detail" : "muted"}>
+          {pd.moodId ? data.moods.find((m) => m.id === pd.moodId)?.name : inheritedMood ? `${inheritedMood} (Szene)` : "+ mood"}
+        </DescriptionPill>
+        <DescriptionPill label={`Abuse on ${p.label}`} options={data.abuseSteps.map((s) => ({ id: s.id, label: `${s.code} ${s.name}`, group: s.strand }))} value={pd.abuseStepId} clearable
+          onChange={(abuseStepId) => setDraft(withPerson(draft, { ...pd, abuseStepId }))} tone={pd.abuseStepId ? "detail" : "muted"}>
+          {pd.abuseStepId ? data.abuseSteps.find((s) => s.id === pd.abuseStepId)?.code : "+ abuse"}
+        </DescriptionPill>
+        <DescriptionMarks data={data} person={pd} inherited={data.inherited.marks[ref.w] ?? []} who={p.label} onChange={(next) => setDraft(withPerson(draft, next))} />
+        {(() => {
+          // her pose and view come from the photo's tags (a hint, no points) — set them with the tags
+          const pose = poseOf(data, ref.w), view = viewOf(data, ref.w);
+          if (!pose && !view.length) return null;
+          const tags = data.photoTags.filter((t) => !t.women || t.women.includes(ref.w)).map((t) => `${t.group}: ${t.name}`).join(" · ");
+          return (
+            <DescriptionPill label={`Pose of ${p.label}`} title={`From the photo's tags — ${tags}`} tone="muted" className="border-solid">
+              {[pose?.name, ...view.map((v) => v.replace(/-/g, " "))].filter(Boolean).join(" · ")}
+            </DescriptionPill>
+          );
+        })()}
+        {/* her subsystem (2026-12-16): what she shows, her inner arrows, what sits on her — and her blocks */}
+        <DescriptionScope data={data} draft={draft} setDraft={setDraft} home={ref.w} sitsToggle={isScene}
+          collapsed={collapsed} onToggle={toggleBlock} onSaveTemplate={saveBlockTemplate} favoriteOf={favoriteOf} mark={mark} />
+      </li>
+    );
+  };
+
+  // a selection that no longer exists (its sentence removed) is dropped
+  const selected = selectedRaw && (selectedRaw.kind !== "verb" || selectedRaw.index < draft.sentences.length) && (selectedRaw.kind !== "template" || (draft.blocks ?? []).some((b) => b.key === selectedRaw.key)) ? selectedRaw : null;
+  const removeSelected = (sel: CanvasSelection) => {
+    if (sel.kind === "verb") setDraft({ ...draft, sentences: draft.sentences.filter((_, k) => k !== sel.index) });
+    if (sel.kind === "template") setDraft(dissolveBlock(draft, sel.key, true));
+    setSelected(null);
+  };
   const focusOptions = women.flatMap((p) => portsOf(data, p.ref).map((port) => ({ id: JSON.stringify({ w: (p.ref as { w: string }).w, siteId: port.id }), label: `${port.name}`, group: p.label })));
 
   return (
@@ -275,7 +325,9 @@ export function DescriptionEditor({ mediaItemId, templateId, scene, onSaved, onP
         </div>
       )}
       {canvasSlot?.open && canvasSlot.el && !isTemplate && !isScene && createPortal(
-        <DescriptionCanvas data={data} draft={draft} view={view} changed={changedIdx} ghost={state === "suggested"} />,
+        <DescriptionCanvas data={data} draft={draft} view={view} changed={changedIdx} ghost={state === "suggested"}
+          selected={selected} onSelect={setSelected} onRemove={removeSelected}
+          onAdd={(s) => { const next = [...draft.sentences, canonical(data, s)]; setDraft({ ...draft, sentences: next }); setSelected({ kind: "verb", index: next.length - 1 }); }} />,
         canvasSlot.el,
       )}
       <div className="shrink-0 px-2 pt-2">
@@ -283,6 +335,10 @@ export function DescriptionEditor({ mediaItemId, templateId, scene, onSaved, onP
           onTemplate={(t) => { const r = applyTemplate(data, draft, t); if ("missing" in r) toast.error(r.missing); else { setDraft(r.draft); toast.success(`${t.name} inserted`); } }}
           onAdd={(s) => setDraft({ ...draft, sentences: [...draft.sentences, canonical(data, s)] })} />
       </div>
+      {selected && canvasSlot?.open && (
+        <DescriptionPropertyEditor data={data} draft={draft} setDraft={setDraft} selected={selected} onClose={() => setSelected(null)} mark={mark}
+          renderWoman={(w) => { const p = women.find((x) => (x.ref as { w: string }).w === w); return p ? womanCard(p) : null; }} />
+      )}
       <div className={cn("min-h-0 flex-1 overflow-y-auto border-l-4 pb-2 transition-colors duration-200",
         state === "suggested" ? "border-dashed border-sky-300" : state === "unsaved" ? "border-amber-300" : state === "saved" ? "border-emerald-400" : "border-transparent")}>
         <div data-testid="description-state" data-state={state} className={cn("mx-2 mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border px-2.5 py-1.5 text-[11px]",
@@ -350,43 +406,7 @@ export function DescriptionEditor({ mediaItemId, templateId, scene, onSaved, onP
             </div>
           )}
           <ul className="space-y-1.5">
-            {women.map((p) => {
-              const ref = p.ref as { w: string };
-              const pd = personDraft(draft, ref);
-              const inheritedMood = data.inherited.moods[ref.w];
-              return (
-                <li key={ref.w} className="flex flex-wrap items-center gap-1 rounded-md border border-white/10 bg-black/10 p-1.5" data-testid={`description-person-${ref.w}`}>
-                  <span className="mr-1 inline-flex min-w-0 items-center gap-1.5 truncate text-[12px] font-medium text-white">
-                    <span aria-hidden="true" className={cn("h-2.5 w-2.5 shrink-0 rounded-full", personTone(data, p.ref).dot)} />{p.label}
-                  </span>
-                  <DescriptionAroused aroused={pd.aroused} visibleSigns={pd.visibleSigns} who={p.label}
-                    onChange={(aroused, visibleSigns) => setDraft(withPerson(draft, { ...pd, aroused, visibleSigns: aroused && visibleSigns }))} />
-                  <DescriptionPill label={`Mood of ${p.label}`} options={data.moods.map((m) => ({ id: m.id, label: m.name }))} value={pd.moodId} clearable
-                    onChange={(moodId) => setDraft(withPerson(draft, { ...pd, moodId }))} tone={pd.moodId ? "detail" : "muted"}>
-                    {pd.moodId ? data.moods.find((m) => m.id === pd.moodId)?.name : inheritedMood ? `${inheritedMood} (Szene)` : "+ mood"}
-                  </DescriptionPill>
-                  <DescriptionPill label={`Abuse on ${p.label}`} options={data.abuseSteps.map((s) => ({ id: s.id, label: `${s.code} ${s.name}`, group: s.strand }))} value={pd.abuseStepId} clearable
-                    onChange={(abuseStepId) => setDraft(withPerson(draft, { ...pd, abuseStepId }))} tone={pd.abuseStepId ? "detail" : "muted"}>
-                    {pd.abuseStepId ? data.abuseSteps.find((s) => s.id === pd.abuseStepId)?.code : "+ abuse"}
-                  </DescriptionPill>
-                  <DescriptionMarks data={data} person={pd} inherited={data.inherited.marks[ref.w] ?? []} who={p.label} onChange={(next) => setDraft(withPerson(draft, next))} />
-                  {(() => {
-                    // her pose and view come from the photo's tags (a hint, no points) — set them with the tags
-                    const pose = poseOf(data, ref.w), view = viewOf(data, ref.w);
-                    if (!pose && !view.length) return null;
-                    const tags = data.photoTags.filter((t) => !t.women || t.women.includes(ref.w)).map((t) => `${t.group}: ${t.name}`).join(" · ");
-                    return (
-                      <DescriptionPill label={`Pose of ${p.label}`} title={`From the photo's tags — ${tags}`} tone="muted" className="border-solid">
-                        {[pose?.name, ...view.map((v) => v.replace(/-/g, " "))].filter(Boolean).join(" · ")}
-                      </DescriptionPill>
-                    );
-                  })()}
-                  {/* her subsystem (2026-12-16): what she shows, her inner arrows, what sits on her — and her blocks */}
-                  <DescriptionScope data={data} draft={draft} setDraft={setDraft} home={ref.w} sitsToggle={isScene}
-                    collapsed={collapsed} onToggle={toggleBlock} onSaveTemplate={saveBlockTemplate} favoriteOf={favoriteOf} mark={mark} />
-                </li>
-              );
-            })}
+            {women.map((p) => womanCard(p))}
           </ul>
         </Zone>
 

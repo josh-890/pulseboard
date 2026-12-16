@@ -234,3 +234,42 @@ test("the description as blocks and lines between the panel and the photo (S6b, 
   await search.press("Alt+g");
   await expect(canvas).toBeHidden();
 });
+
+test("connects on the canvas: drag from a port, only fitting ports light up, pick the verb; edit it on the left; Del removes it (S6c, 2026-12-16)", async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 950 });
+  await openEditor(page);
+  const toggle = page.getByTestId("description-canvas-toggle");
+  if ((await toggle.getAttribute("aria-pressed")) !== "true") await toggle.click();
+  const canvas = page.getByTestId("description-canvas");
+  await expect(canvas).toBeVisible({ timeout: 20_000 });
+  const before = await page.getByTestId("description-sentence").count();
+  // + on M1's block pins his penis
+  await canvas.getByRole("button", { name: /Add a port to M1/ }).click();
+  await page.getByRole("menuitem", { name: /^Penis/ }).click();
+  const m1 = canvas.getByTestId("graph-person-m:1");
+  const from = m1.locator("div:has(> [data-testid='graph-port-Penis']) > .react-flow__handle");
+  await expect(from).toBeVisible();
+  // drag: her pussy lights up while dragging, drop on it
+  const a = (await from.boundingBox())!;
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(a.x + 40, a.y + 20, { steps: 4 });
+  const her = canvas.getByTestId(`graph-person-w:${A.c}`);
+  const to = her.locator("div:has(> [data-testid='graph-port-Pussy']) > .react-flow__handle");
+  await expect(to).toBeVisible();
+  const b = (await to.boundingBox())!;
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 8 });
+  await page.mouse.up();
+  const picker = page.getByTestId("graph-verb-picker");
+  await expect(picker).toBeVisible();
+  await picker.getByRole("menuitem", { name: "insert" }).click();
+  // the same draft as the list: the sentence is there — and, selected, also in the Property Editor
+  const editor = page.getByTestId("description-property-editor");
+  await expect(page.getByTestId("description-sentence")).toHaveCount(before + 2);
+  await expect(editor).toBeVisible();
+  await expect(editor.getByTestId("description-sentence")).toHaveCount(1);
+  // Del on the canvas removes the selected line
+  await canvas.focus();
+  await page.keyboard.press("Delete");
+  await expect(page.getByTestId("description-sentence")).toHaveCount(before);
+});

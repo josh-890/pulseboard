@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DerivedView, DescriptionDraft, EditorData, SentenceDraft } from "@/lib/services/description-editor-service";
-import { connectable, layoutGraph, toGraph } from "../description-graph";
+import { connectable, giversTo, layoutGraph, sentenceOf, toGraph, withPorts } from "../description-graph";
 import { emptyDraft } from "../description-model";
 
 // The node view's model (S6a, 2026-12-16): the user's sketch — a person is a block with ports on fixed sides, a
@@ -136,5 +136,21 @@ describe("the node view's layout", () => {
   it("is the same for the same description", () => {
     const draft: DescriptionDraft = { ...emptyDraft(), sentences: [s({ from: { m: 1 }, fromSiteId: "Penis", to: W, toSiteId: "Pussy", actionId: "insert" })] };
     expect([...layoutGraph(toGraph(data, draft, null))]).toEqual([...layoutGraph(toGraph(data, draft, null))]);
+  });
+});
+
+describe("editing on the canvas", () => {
+  it("dragging from a receiving port lights up the ports that can give it something", () => {
+    expect([...giversTo(data, "Pussy", { m: 1 })]).toEqual([["Hand", ["insert"]], ["Penis", ["insert"]]]);
+    expect([...giversTo(data, "Buttocks", W)]).toEqual([["Hand", ["spread"]]]);
+  });
+  it("a connection becomes a sentence from the giving end", () => {
+    expect(sentenceOf({ person: "m:1", port: "Penis" }, { person: "w:anna", port: "Pussy" }, "insert"))
+      .toMatchObject({ from: { m: 1 }, fromSiteId: "Penis", to: { w: "anna" }, toSiteId: "Pussy", actionId: "insert" });
+    expect(sentenceOf({ person: "someone", port: "Hand" }, { person: "w:anna", port: "Buttocks" }, "spread").from).toEqual({ someone: true });
+  });
+  it("pins extra ports on a block in catalogue order", () => {
+    const g = withPorts(data, toGraph(data, emptyDraft(), null), new Map([["w:anna", new Set(["Anus", "Hand"])]]));
+    expect(g.persons.find((p) => p.key === "w:anna")!.ports.map((p) => p.name)).toEqual(["Hand", "Anus"]);
   });
 });

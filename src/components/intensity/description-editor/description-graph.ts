@@ -267,3 +267,56 @@ export function layoutGraph(g: DescriptionGraph): Map<string, Placed> {
   });
   return out;
 }
+
+// ── editing on the canvas (S6c, 2026-12-16 — decided: connect on the canvas, properties in the Property Editor) ───────
+
+/** What is selected on the canvas — the Property Editor shows its properties */
+export type CanvasSelection =
+  | { kind: "person"; key: string }
+  | { kind: "port"; key: string; port: string }
+  | { kind: "verb"; index: number }
+  | { kind: "template"; key: string };
+
+/** A person's key back to the reference */
+export function refOfKey(key: string): Ref {
+  if (key.startsWith("w:")) return { w: key.slice(2) };
+  if (key.startsWith("m:")) return { m: Number(key.slice(2)) };
+  return { someone: true };
+}
+
+/** Dragging from a receiving port: the ports of `from` that can give it something, with the verbs between the two */
+export function giversTo(data: EditorData, toSiteId: string, from: Ref): Map<string, string[]> {
+  const to = data.ports.find((p) => p.id === toSiteId);
+  const out = new Map<string, string[]>();
+  if (!to) return out;
+  const takes = new Set(to.takes);
+  const theirs = data.ports.filter((p) => "someone" in from || p.owner === "BOTH" || p.owner === (isW(from) ? "WOMAN" : "MAN"));
+  for (const p of theirs) {
+    const verbs = p.means.map((m) => m.actionId).filter((a) => takes.has(a));
+    if (verbs.length) out.set(p.id, uniq(verbs));
+  }
+  return out;
+}
+
+/** Adds ports to persons' blocks (a port pinned with "+", the ports that light up while dragging), in catalogue order */
+export function withPorts(data: EditorData, g: DescriptionGraph, extra: Map<string, Set<string>>): DescriptionGraph {
+  if (!extra.size) return g;
+  const order = new Map(data.ports.map((x, i) => [x.id, i]));
+  return {
+    ...g,
+    persons: g.persons.map((p) => {
+      const add = [...(extra.get(p.key) ?? [])].filter((id) => !p.ports.some((x) => x.id === id));
+      if (!add.length) return p;
+      const more = add.flatMap((id) => { const port = data.ports.find((x) => x.id === id); return port ? [{ id, name: port.name, side: port.side, shown: null, focus: false }] : []; });
+      return { ...p, ports: [...p.ports, ...more].sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0)) };
+    }),
+  };
+}
+
+/** A new sentence from a connection: the giving end first (the anatomical direction), no details yet */
+export function sentenceOf(from: { person: string; port: string }, to: { person: string; port: string }, actionId: string): SentenceDraft {
+  return {
+    from: refOfKey(from.person), fromSiteId: from.port, objectId: null, size: null, fluid: null, to: refOfKey(to.person), toSiteId: to.port, actionId,
+    leads: null, depth: null, manners: [], result: null, gradeStepId: null, extraOptionIds: [],
+  };
+}
