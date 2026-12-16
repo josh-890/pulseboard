@@ -83,6 +83,11 @@ test("describes a photo by a name, saves it, and the next photo opens with the s
   await expect(page.getByTestId("description-state")).toHaveAttribute("data-state", "suggested");
   await expect(page.locator('[data-mark="ghost"]').first()).toBeVisible();
   await expect(page.getByTestId("description-sentence").first()).toContainText("Blowjob");
+  // the Szene's list (2026-12-16): each entry shows what it is — its title, its value, its photo — not only file names
+  const entry = page.getByTestId("description-scene-entry").first();
+  await expect(entry).toContainText("Blowjob");
+  await expect(entry.locator("img")).toHaveCount(1);
+  await page.getByTestId("description-scene-list").screenshot({ path: process.env.SHOT_SCENE ?? "test-results/scene-list.png" });
   // ⏎ saves the suggestion as shown
   await page.getByRole("combobox", { name: "Describe — a name or words" }).press("Enter");
   await expect.poll(described, { timeout: 20_000 }).toEqual(["p1:1", "p2:1"]);

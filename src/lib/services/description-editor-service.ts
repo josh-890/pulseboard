@@ -1,4 +1,6 @@
 import { prisma } from "@/lib/db";
+import { buildUrl } from "@/lib/media-url";
+import type { PhotoVariants } from "@/lib/types";
 import { clearReRate } from "@/lib/services/re-rate-tag-service";
 import { addTagsToEntity } from "@/lib/services/entity-tag-service";
 import { detailsOf, type SentenceDetail } from "@/lib/sentence-details";
@@ -419,7 +421,13 @@ export async function suggestDescription(mediaItemId: string, earlier: string[])
 
 /** One description used in the Szene (2026-12-16 — Lightroom's keyword suggestions): photos with the same sentences
  * folded together, the nearest one's draft */
-export type SceneSuggestionEntry = { key: string; fromMediaItemId: string; fileName: string; fileNames: string[]; count: number; distance: number; draft: DescriptionDraft };
+export type SceneSuggestionEntry = {
+  key: string; fromMediaItemId: string; fileName: string; fileNames: string[]; count: number; distance: number; draft: DescriptionDraft;
+  /** the nearest photo with it: thumbnail and medium size (the row's picture and its hover, 2026-12-16) */
+  thumbUrl: string | null; viewUrl: string | null;
+  /** that photo's highest value */
+  value: number | null;
+};
 
 const contentKey = (d: DescriptionDraft) => JSON.stringify([
   d.sentences.map((s) => JSON.stringify([s.from, s.fromSiteId, s.objectId, s.size, s.fluid, s.to, s.toSiteId, s.actionId, s.leads, s.depth, [...s.manners].sort(), s.result, s.gradeStepId, [...s.extraOptionIds].sort()])).sort(),
@@ -450,10 +458,26 @@ export async function getSceneSuggestions(mediaItemId: string, order: string[]):
     const m = { id, fileName: r.mediaItem?.filename ?? id, distance: Math.abs(at - here), at };
     groups.set(k, [...(groups.get(k) ?? []), m]);
   }
-  const entries = [...groups.entries()].map(([key, members]) => {
+  const nearest = [...groups.values()].map((members) => [...members].sort((a, b) => a.distance - b.distance)[0]!);
+  const [nearMedia, values] = await Promise.all([
+    prisma.mediaItem.findMany({ where: { id: { in: nearest.map((n) => n.id) } }, select: { id: true, fileRef: true, variants: true } }),
+    nearest.length ? getSphereValues([sessionId]) : Promise.resolve(new Map()),
+  ]);
+  const pics = new Map(nearMedia.map((m) => {
+    const v = m.variants as PhotoVariants | null;
+    const thumb = v?.gallery_512 ?? m.fileRef;
+    const view = v?.view_1200 ?? v?.full_2400 ?? thumb;
+    return [m.id, { thumbUrl: thumb ? buildUrl(thumb) : null, viewUrl: view ? buildUrl(view) : null }];
+  }));
+  const peak = new Map<string, number>();
+  for (const list of values.values()) for (const row of list) for (const a of row.acts) if (a.mediaItemId) peak.set(a.mediaItemId, Math.max(peak.get(a.mediaItemId) ?? 0, a.value));
+  const entries: SceneSuggestionEntry[] = [...groups.entries()].map(([key, members]) => {
     const near = [...members].sort((a, b) => a.distance - b.distance)[0]!;
     const nearRow = rows.find((r) => r.mediaItemId === near.id)!;
-    return { key, fromMediaItemId: near.id, fileName: near.fileName, fileNames: [...members].sort((a, b) => a.at - b.at).map((x) => x.fileName), count: members.length, distance: near.distance, draft: draftOf(nearRow) };
+    return {
+      key, fromMediaItemId: near.id, fileName: near.fileName, fileNames: [...members].sort((a, b) => a.at - b.at).map((x) => x.fileName), count: members.length, distance: near.distance, draft: draftOf(nearRow),
+      thumbUrl: pics.get(near.id)?.thumbUrl ?? null, viewUrl: pics.get(near.id)?.viewUrl ?? null, value: peak.get(near.id) ?? null,
+    };
   }).sort((a, b) => a.distance - b.distance || b.count - a.count);
   const first = entries[0];
   let auto: DescriptionSuggestion | null = null;
