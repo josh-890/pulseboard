@@ -75,7 +75,7 @@ export function DescriptionCanvas({ data, draft, view, changed, ghost, selected,
       }),
       ...g.templates.map((t): TemplateFlowNode => ({
         id: `t:${t.key}`, type: "template", position: pos.get(`t:${t.key}`) ?? { x: 0, y: 0 }, connectable: false,
-        data: { template: t, ghost, selected: selected?.kind === "template" && selected.key === t.key, onSelect: () => onSelect({ kind: "template", key: t.key }) },
+        data: { template: t, ghost, selected: selected?.kind === "template" && selected.key === t.key, onSelect: () => onSelect({ kind: "template", key: t.key }), onRemove: () => onRemove({ kind: "template", key: t.key }) },
       })),
     ];
     const edges: Edge[] = [];
@@ -86,7 +86,7 @@ export function DescriptionCanvas({ data, draft, view, changed, ghost, selected,
       edges.push({
         id: v.key, type: "verb", source: v.from.person, sourceHandle: v.from.port, target: v.to.person, targetHandle: v.to.port,
         markerEnd: { type: arrow, width: 16, height: 16, color: v.changed ? "#fcd34d" : v.fluid ? "#7dd3fc" : "#e4e4e7" },
-        data: { verb: v, ghost, selected: selected?.kind === "verb" && selected.index === v.index, onSelect: () => onSelect({ kind: "verb", index: v.index }) },
+        data: { verb: v, ghost, selected: selected?.kind === "verb" && selected.index === v.index, onSelect: () => onSelect({ kind: "verb", index: v.index }), onRemove: () => onRemove({ kind: "verb", index: v.index }) },
       } satisfies VerbFlowEdge);
     }
     for (const t of g.templates) {
@@ -94,7 +94,7 @@ export function DescriptionCanvas({ data, draft, view, changed, ghost, selected,
       t.outputs.forEach((e, i) => { if (e.port) edges.push({ id: `t:${t.key}:out:${i}`, source: `t:${t.key}`, sourceHandle: "out", target: e.person, targetHandle: e.port, type: "smoothstep", markerEnd: { type: MarkerType.Arrow, color: "#c4b5fd" }, className: "[&_path]:!stroke-violet-300/70" }); });
     }
     return { nodes: nodes as Node[], edges };
-  }, [data, base, pos, ghost, drag, selected, onSelect]);
+  }, [data, base, pos, ghost, drag, selected, onSelect, onRemove]);
 
   // everyone a connection can reach: the people on the photo, and someone unseen once a sentence has them
   const persons = useMemo<Ref[]>(() => [...data.people.map((p) => p.ref as Ref), ...(draft.sentences.some((s) => s.from && "someone" in s.from) ? [{ someone: true as const }] : [])], [data.people, draft.sentences]);

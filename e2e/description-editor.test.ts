@@ -285,6 +285,20 @@ test("connects on the canvas: drag from a port, only fitting ports light up, pic
   await canvas.focus();
   await page.keyboard.press("Delete");
   await expect(page.getByTestId("description-sentence")).toHaveCount(before);
+  // …and so does the × on a verb block: connect again (drop on her block), then ×
+  {
+    const a2 = (await from.boundingBox())!;
+    await page.mouse.move(a2.x + a2.width / 2, a2.y + a2.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(a2.x + 40, a2.y + 20, { steps: 4 });
+    const b2 = (await her.boundingBox())!;
+    await page.mouse.move(b2.x + b2.width / 2, b2.y + b2.height / 2, { steps: 8 });
+    await page.mouse.up();
+    await page.getByTestId("graph-verb-picker").getByRole("menuitem", { name: /^Pussy · insert/ }).click();
+    await expect(canvas.getByTestId("graph-verb")).toHaveCount(1);
+    await canvas.getByTestId("graph-verb-remove").click();
+    await expect(canvas.getByTestId("graph-verb")).toHaveCount(0);
+  }
   // …and never the photo (2026-12-16: Del on the canvas once reached the lightbox and deleted photos with their files)
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
   expect((await db.query(`SELECT count(*)::int n FROM "MediaItem" WHERE "sessionId" = $1`, [SESSION])).rows[0].n).toBe(PHOTOS.length);

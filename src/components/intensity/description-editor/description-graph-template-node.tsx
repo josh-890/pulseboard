@@ -1,11 +1,11 @@
 "use client";
 
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
-import { Link2 } from "lucide-react";
+import { Link2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { GraphTemplate } from "./description-graph";
 
-export type TemplateNodeData = { template: GraphTemplate; ghost: boolean; selected: boolean; onSelect: () => void };
+export type TemplateNodeData = { template: GraphTemplate; ghost: boolean; selected: boolean; onSelect: () => void; onRemove: () => void };
 export type TemplateFlowNode = Node<TemplateNodeData, "template">;
 
 // A block that spans people, masked (S6b, 2026-12-16 — Simulink's masked subsystem): one node on the lines with its name,
@@ -21,6 +21,8 @@ export function DescriptionGraphTemplateNode({ data }: NodeProps<TemplateFlowNod
         {t.templateId && <Link2 size={12} className="shrink-0 text-violet-200" aria-label="from a template" />}
         <span className="truncate">{t.name}</span>
         <span className="ml-auto text-[10px] font-normal text-white/55">{t.indexes.length}×</span>
+        <button type="button" onClick={(e) => { e.stopPropagation(); data.onRemove(); }} aria-label={`Remove ${t.name}`} title="Remove the block and its sentences"
+          className="nodrag rounded p-0.5 text-white/50 hover:bg-red-500/30 hover:text-white"><X size={11} /></button>
       </div>
       {t.params.length > 0 && <div className="mt-0.5 truncate text-[10px] text-violet-100/80" title={t.params.join(" · ")}>{t.params.join(" · ")}</div>}
       <Handle id="out" type="source" position={Position.Right} isConnectable={false} className="!h-2.5 !w-2.5 !rounded-[2px] !border !border-white/70 !bg-zinc-800" />
