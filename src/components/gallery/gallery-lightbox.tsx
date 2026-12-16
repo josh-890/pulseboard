@@ -211,6 +211,19 @@ function SimpleLightbox({
   const [canvasEl, setCanvasEl] = useState<HTMLDivElement | null>(null);
   const canvasOpen = canvasRaw === "1" && wide;
   const toggleCanvas = useCallback(() => setCanvasRaw(canvasRaw === "1" ? "0" : "1"), [canvasRaw, setCanvasRaw]);
+  // the divider between the blocks and the photo (2026-12-16): the canvas's share of the space, remembered per browser
+  const [splitRaw, setSplitRaw] = useStoredValue<string>("description-canvas-split", "60");
+  const split = Math.min(80, Math.max(25, Number(splitRaw) || 60));
+  const startSplit = (e: React.PointerEvent<HTMLDivElement>) => {
+    const box = e.currentTarget.parentElement?.getBoundingClientRect();
+    const left = canvasEl?.getBoundingClientRect().left;
+    if (!box || left == null) return;
+    e.preventDefault();
+    const move = (ev: PointerEvent) => setSplitRaw(String(Math.round(Math.min(80, Math.max(25, ((ev.clientX - left) / (box.right - left)) * 100)))));
+    const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
   const canvasSlot = useMemo<DescriptionCanvasSlot | null>(() => (wide ? { el: canvasEl, open: canvasOpen, toggle: toggleCanvas } : null), [wide, canvasEl, canvasOpen, toggleCanvas]);
   const openRatePanel = useCallback(() => {
     setRatePanel(true);
@@ -702,7 +715,7 @@ function SimpleLightbox({
       // The rating panel keeps its keys (2026-12-02): letters choose people, digits and arrows its card
       if ((e.target as HTMLElement)?.closest?.('[data-testid="lightbox-rate-panel"]')) return;
       // …and so does the node view (S6c): its Del removes a line, never the photo (2026-12-16 — a photo was deleted so)
-      if ((e.target as HTMLElement)?.closest?.('[data-testid="lightbox-canvas-slot"]')) return;
+      if ((e.target as HTMLElement)?.closest?.('[data-testid="lightbox-canvas-slot"], [data-testid="lightbox-canvas-divider"]')) return;
       // The delete confirmation owns the keyboard (Esc cancels it, not the viewer)
       if (deleteConfirmOpen || shortcutsOpen || toolbarMenu || traceOpen) return;
 
@@ -1111,11 +1124,18 @@ function SimpleLightbox({
         {/* Left: the rating panel (desktop) — the photo re-fits beside it, never under it */}
         {ratePanel && ratePanelProps && wide && <LightboxRatePanel {...ratePanelProps} className="flex w-[320px] shrink-0 border-r border-white/10" />}
         {ratePanel && ratePanelProps && canvasOpen && (
-          <div ref={setCanvasEl} className="relative min-w-0 flex-[3] border-r border-white/10" data-testid="lightbox-canvas-slot">
-            <p className="absolute inset-x-0 top-1/2 -z-0 text-center text-[12px] text-white/40">The blocks show with the description editor (g hides them)</p>
-          </div>
+          <>
+            <div ref={setCanvasEl} className="relative min-w-0 shrink-0" style={{ flexBasis: `calc((100% - 320px) * ${split / 100})` }} data-testid="lightbox-canvas-slot">
+              <p className="absolute inset-x-0 top-1/2 -z-0 text-center text-[12px] text-white/40">The blocks show with the description editor (g hides them)</p>
+            </div>
+            <div role="separator" aria-orientation="vertical" aria-label="Divide blocks and photo" aria-valuenow={split} aria-valuemin={25} aria-valuemax={80} tabIndex={0}
+              onPointerDown={startSplit} onDoubleClick={() => setSplitRaw("60")}
+              onKeyDown={(e) => { if (e.key === "ArrowLeft") setSplitRaw(String(Math.max(25, split - 5))); if (e.key === "ArrowRight") setSplitRaw(String(Math.min(80, split + 5))); }}
+              title="Drag: divide blocks and photo · double-click: back to 60 %"
+              className="w-1.5 shrink-0 cursor-col-resize bg-white/10 transition-colors duration-150 hover:bg-sky-400/60 focus-visible:bg-sky-400/60 focus-visible:outline-none" data-testid="lightbox-canvas-divider" />
+          </>
         )}
-        <div className={cn("flex flex-col min-w-0", canvasOpen && ratePanel ? "flex-[2]" : "flex-1")}>
+        <div className={cn("flex flex-col min-w-0 flex-1")}>
           {/* Image area with nav */}
           <div className="relative flex flex-1 items-center justify-center p-4 sm:p-6 min-h-0 overflow-hidden">
             {localItems.length > 1 && (

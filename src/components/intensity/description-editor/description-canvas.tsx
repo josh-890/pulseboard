@@ -8,6 +8,7 @@ import { connectable, giversTo, layoutGraph, personKey, refOfKey, sentenceOf, to
 import { actionName, personLabel, personTone, portsOf } from "./description-model";
 import { DescriptionGraphPersonNode, type PersonFlowNode } from "./description-graph-person-node";
 import { DescriptionGraphTemplateNode, type TemplateFlowNode } from "./description-graph-template-node";
+import { DescriptionGraphObjectNode, type ObjectFlowNode } from "./description-graph-object-node";
 import { DescriptionGraphVerbEdge, type VerbFlowEdge } from "./description-graph-verb-edge";
 import { DescriptionGraphVerbPicker, type PickerEntry } from "./description-graph-verb-picker";
 
@@ -31,7 +32,11 @@ type End = { person: string; port: string };
 /** A connection being dragged: from where, and per person the ports that light up (with the verbs between) */
 type Drag = { from: End; giving: boolean; lit: Map<string, Map<string, string[]>> };
 
-const nodeTypes = { person: DescriptionGraphPersonNode, template: DescriptionGraphTemplateNode };
+/** The ports pinned with "+", per session (2026-12-16): they stay while paging through its photos — the same people
+ * need the same ports again; kept for this tab only */
+const pinnedBySession = new Map<string, Map<string, Set<string>>>();
+
+const nodeTypes = { person: DescriptionGraphPersonNode, template: DescriptionGraphTemplateNode, object: DescriptionGraphObjectNode };
 const edgeTypes = { verb: DescriptionGraphVerbEdge };
 
 // The node view (S6b/c, 2026-12-16 — the user's sketch, Simulink as the model; Unreal Blueprint's compatible pins): the
@@ -41,7 +46,9 @@ const edgeTypes = { verb: DescriptionGraphVerbEdge };
 // selected line or block, Esc lets go. The same draft as the sentence list.
 export function DescriptionCanvas({ data, draft, view, changed, ghost, selected, onSelect, onAdd, onRemove }: DescriptionCanvasProps) {
   const wrap = useRef<HTMLDivElement>(null);
-  const [pinned, setPinned] = useState<Map<string, Set<string>>>(new Map());
+  const [pinned, setPinnedState] = useState<Map<string, Set<string>>>(() => pinnedBySession.get(data.sessionId) ?? new Map());
+  const session = data.sessionId;
+  const setPinned = useCallback((f: (m: Map<string, Set<string>>) => Map<string, Set<string>>) => setPinnedState((m) => { const n = f(m); pinnedBySession.set(session, n); return n; }), [session]);
   const [drag, setDrag] = useState<Drag | null>(null);
   // inside a masked block (S6d — Simulink's "look under mask", Blender's Tab into a group): its key, null = the photo
   const [insideRaw, setInside] = useState<string | null>(null);
@@ -57,7 +64,7 @@ export function DescriptionCanvas({ data, draft, view, changed, ghost, selected,
     // while dragging the blocks stay as they are (Blender / Houdini): a block that can take it glows, its visible
     // fitting ports light up; dropped on the block, a menu picks the port
     const g = base;
-    const nodes: (PersonFlowNode | TemplateFlowNode)[] = [
+    const nodes: (PersonFlowNode | TemplateFlowNode | ObjectFlowNode)[] = [
       ...g.persons.map((p): PersonFlowNode => {
         const tone = personTone(data, p.ref);
         const on = new Set(p.ports.map((x) => x.id));
@@ -83,9 +90,23 @@ export function DescriptionCanvas({ data, draft, view, changed, ghost, selected,
       })),
     ];
     const edges: Edge[] = [];
+    const objects = new Map<string, number>();
     for (const v of g.verbs) {
       if (v.template) continue; // drawn through its masked block
-      if (!v.from || !v.from.port) continue; // nothing gives it (an object that sits) — in the list
+      if (!v.from || !v.from.port) {
+        // nobody gives it (an object that sits, something unnamed): a small node left of its target
+        const at = pos.get(v.to.person);
+        const k = objects.get(v.to.person) ?? 0;
+        objects.set(v.to.person, k + 1);
+        nodes.push({ id: `o:${v.index}`, type: "object", connectable: false, position: { x: (at?.x ?? 0) - 150, y: (at?.y ?? 0) + 8 + k * 34 },
+          data: { label: v.fromMods[0] ?? "something", sits: v.sits, ghost } });
+        edges.push({
+          id: v.key, type: "verb", source: `o:${v.index}`, sourceHandle: "out", target: v.to.person, targetHandle: v.to.port,
+          markerEnd: { type: MarkerType.Arrow, width: 16, height: 16, color: v.changed ? "#fcd34d" : "#e4e4e7" },
+          data: { verb: { ...v, fromMods: [] }, ghost, selected: selected?.kind === "verb" && selected.index === v.index, onSelect: () => onSelect({ kind: "verb", index: v.index }), onRemove: () => onRemove({ kind: "verb", index: v.index }) },
+        } satisfies VerbFlowEdge);
+        continue;
+      }
       const arrow = v.leads === "TARGET" || v.leads === "BOTH" ? MarkerType.ArrowClosed : MarkerType.Arrow;
       edges.push({
         id: v.key, type: "verb", source: v.from.person, sourceHandle: v.from.port, target: v.to.person, targetHandle: v.to.port,
@@ -98,7 +119,7 @@ export function DescriptionCanvas({ data, draft, view, changed, ghost, selected,
       t.outputs.forEach((e, i) => { if (e.port) edges.push({ id: `t:${t.key}:out:${i}`, source: `t:${t.key}`, sourceHandle: "out", target: e.person, targetHandle: e.port, type: "smoothstep", markerEnd: { type: MarkerType.Arrow, color: "#c4b5fd" }, className: "[&_path]:!stroke-violet-300/70" }); });
     }
     return { nodes: nodes as Node[], edges };
-  }, [data, base, pos, ghost, drag, selected, onSelect, onRemove]);
+  }, [data, base, pos, ghost, drag, selected, onSelect, onRemove, setPinned]);
   // which blocks there are: when one comes or goes, the view fits itself again (a remount runs fitView)
   const shape = nodes.map((n) => n.id).sort().join(",");
   const add = (s: SentenceDraft) => onAdd(inside ? { ...s, block: inside } : s);

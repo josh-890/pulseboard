@@ -349,3 +349,22 @@ test("dives into a block between people and back (S6d, 2026-12-16)", async ({ pa
   await canvas.getByTestId("graph-template-Both holes").dispatchEvent("dblclick");
   await expect(canvas.getByTestId("graph-breadcrumb")).toContainText("Both holes");
 });
+
+test("the divider between the blocks and the photo moves and is remembered (2026-12-16)", async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 950 });
+  await openEditor(page);
+  const toggle = page.getByTestId("description-canvas-toggle");
+  if ((await toggle.getAttribute("aria-pressed")) !== "true") await toggle.click();
+  const slot = page.getByTestId("lightbox-canvas-slot");
+  const before = (await slot.boundingBox())!.width;
+  const d = (await page.getByTestId("lightbox-canvas-divider").boundingBox())!;
+  await page.mouse.move(d.x + d.width / 2, d.y + d.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(d.x - 200, d.y + d.height / 2, { steps: 6 });
+  await page.mouse.up();
+  await expect.poll(async () => (await slot.boundingBox())!.width).toBeLessThan(before - 100);
+  // arrows on the divider move it, never the photo
+  await page.getByTestId("lightbox-canvas-divider").focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByText(/^1 \/ 2/)).toBeVisible();
+});
