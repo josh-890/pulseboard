@@ -2608,6 +2608,9 @@ model IntensitySiteAction {
   points      Float           @default(0)
   /// For the one who acts on it; null = nothing
   pointsGiver Float?
+  /// Two of the action's extra groups combined as a matrix at this port (2026-12-16: outer × inner labia at show ·
+  /// Pussy): { rows: optionId[], cols: optionId[], cells: number[][] } — a sentence with one option of each adds the cell
+  matrix      Json?
 
   @@id([siteId, actionId])
 }

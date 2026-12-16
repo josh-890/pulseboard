@@ -61,9 +61,10 @@ import {
   createSentenceName, deleteSentenceName, moveSentenceName, updateSentenceName, type NamePatch,
   createPose, deletePose, movePose, updatePose, type PosePatch,
   addMarkRow, createMark, deleteMark, moveMark, removeMarkRow, updateMark, updateMarkRow, type MarkPatch, type MarkRowPatch,
+  setSiteActionMatrix,
   type ActionPatch, type ExtraGroupPatch, type ExtraOptionPatch, type FamilyPatch, type MoodPatch, type SitePatch,
 } from "@/lib/services/intensity-contacts-editor-service";
-import type { ConnectionBonus } from "@/lib/contact-value";
+import type { ConnectionBonus, SiteActionMatrix } from "@/lib/contact-value";
 import { previewRederive, rederive, type RederiveChange } from "@/lib/services/scene-description-service";
 
 // The spheres catalogue editor (ADR-0036 round 6, S4). Each action revalidates the whole app: values move everywhere.
@@ -276,6 +277,10 @@ export async function moveContactActionAction(id: string, dir: -1 | 1) {
 }
 export async function setSiteActionAction(actionId: string, siteId: string, values: { points: number; pointsGiver: number | null }) {
   return run(() => setSiteAction(actionId, siteId, values));
+}
+
+export async function setSiteActionMatrixAction(actionId: string, siteId: string, matrix: SiteActionMatrix | null) {
+  return run(() => setSiteActionMatrix(actionId, siteId, matrix));
 }
 export async function removeSiteActionAction(actionId: string, siteId: string) {
   return run(() => removeSiteAction(actionId, siteId));

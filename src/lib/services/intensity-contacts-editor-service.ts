@@ -4,7 +4,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { parsePresetPayload, type Opening, type PresetContact } from "@/lib/intensity-spheres";
 import { parseConditions, type ModifierCondition } from "@/lib/modifier-conditions";
 import { moveId } from "@/lib/intensity-spheres-editor";
-import { CONNECTION_BONUS_KEY, type ConnectionBonus } from "@/lib/contact-value";
+import { CONNECTION_BONUS_KEY, parseSiteActionMatrix, type ConnectionBonus, type SiteActionMatrix } from "@/lib/contact-value";
 import { withImpact, type EditResult } from "@/lib/services/intensity-spheres-editor-service";
 import { markDescriptionsStale } from "@/lib/services/scene-description-service";
 import { recomputeSphereValues } from "@/lib/services/photo-act-value-service";
@@ -238,6 +238,20 @@ export async function setSiteAction(actionId: string, siteId: string, values: { 
       create: { siteId, actionId, points: values.points, pointsGiver: values.pointsGiver },
       update: { points: values.points, pointsGiver: values.pointsGiver },
     });
+  });
+}
+
+/** Two of the action's extra groups as a matrix at this port (2026-12-16, outer × inner labia); null removes it */
+export async function setSiteActionMatrix(actionId: string, siteId: string, matrix: SiteActionMatrix | null): Promise<EditResult> {
+  return withImpact(async (tx) => {
+    if (matrix) {
+      const parsed = parseSiteActionMatrix(matrix);
+      if (!parsed) throw new Error("The matrix is malformed");
+      const ids = new Set((await tx.intensityActionExtraOption.findMany({ where: { group: { actionId } }, select: { id: true } })).map((o) => o.id));
+      if (![...parsed.rows, ...parsed.cols].every((id) => ids.has(id))) throw new Error("The matrix names options this action does not have");
+      matrix = parsed;
+    }
+    await tx.intensitySiteAction.update({ where: { siteId_actionId: { siteId, actionId } }, data: { matrix: (matrix ?? Prisma.DbNull) as never } });
   });
 }
 

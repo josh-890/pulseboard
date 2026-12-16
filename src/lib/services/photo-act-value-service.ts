@@ -54,7 +54,7 @@ async function loadStrands(db: Db = prisma): Promise<ValueCatalogue> {
     db.setting.findUnique({ where: { key: OBJECT_SCALE_KEY } }),
     db.intensitySite.findMany({ select: { id: true, name: true, opening: true, depthReach: true, depthPoints: true } }),
     db.intensityAction.findMany({ select: { id: true, name: true, fills: true, extraGroups: { select: { options: { select: { id: true, name: true, points: true, pointsGiver: true } } } } } }),
-    db.intensitySiteAction.findMany({ select: { siteId: true, actionId: true, points: true, pointsGiver: true } }),
+    db.intensitySiteAction.findMany({ select: { siteId: true, actionId: true, points: true, pointsGiver: true, matrix: true } }),
     db.setting.findUnique({ where: { key: CONNECTION_BONUS_KEY } }),
     db.intensityMoodPoints.findMany({ select: { moodId: true, strandId: true, points: true, stepIds: true, mood: { select: { name: true } } } }),
     db.intensitySite.findMany({ where: { focusPoints: { not: null } }, select: { id: true, name: true, focusPoints: true } }),

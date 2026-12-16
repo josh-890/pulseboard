@@ -50,11 +50,34 @@ export function parseConnectionBonus(raw: string | null | undefined): Connection
   }
 }
 
+/** Two extra groups of an action combined at a port: the option ids of the rows and columns, the points per cell */
+export type SiteActionMatrix = { rows: string[]; cols: string[]; cells: (number | null)[][] };
+
+/** A stored matrix, checked — anything malformed reads as none */
+export function parseSiteActionMatrix(x: unknown): SiteActionMatrix | null {
+  if (!x || typeof x !== "object") return null;
+  const m = x as Record<string, unknown>;
+  const ids = (v: unknown) => (Array.isArray(v) && v.every((i) => typeof i === "string") ? (v as string[]) : null);
+  const rows = ids(m.rows), cols = ids(m.cols);
+  if (!rows || !cols || !Array.isArray(m.cells) || m.cells.length !== rows.length) return null;
+  const cells = (m.cells as unknown[]).map((r) => (Array.isArray(r) && r.length === cols.length ? r.map((v) => (typeof v === "number" && Number.isFinite(v) ? v : null)) : null));
+  return cells.every(Boolean) ? { rows, cols, cells: cells as (number | null)[][] } : null;
+}
+
+/** The matrix cell a contact's two options pick, or null */
+export function matrixCell(m: SiteActionMatrix | null | undefined, optionIds: string[]): { row: string; col: string; points: number } | null {
+  if (!m) return null;
+  const row = m.rows.find((r) => optionIds.includes(r)), col = m.cols.find((c) => optionIds.includes(c));
+  if (!row || !col) return null;
+  const v = m.cells[m.rows.indexOf(row)]?.[m.cols.indexOf(col)];
+  return v == null ? null : { row, col, points: v };
+}
+
 export type ContactCatalog = {
   sites: Map<string, { name: string; opening: Opening | null; /** depth grade → points (2026-12-15) */ depth?: Map<string, number> }>;
   actions: Map<string, { name: string; fills: boolean }>;
-  /** `${siteId}|${actionId}` */
-  siteActions: Map<string, { points: number; pointsGiver: number | null }>;
+  /** `${siteId}|${actionId}` — matrix: two extra groups combined at this port (2026-12-16, outer × inner labia) */
+  siteActions: Map<string, { points: number; pointsGiver: number | null; matrix?: SiteActionMatrix | null }>;
   extraOptions: Map<string, { name: string; points: number; pointsGiver: number | null }>;
   /** An object in an opening → its load points and a short label */
   objectLoad: (objectId: string, opening: Opening) => { points: number; label: string };
@@ -100,6 +123,9 @@ export function contactValue(
       const o = cat.extraOptions.get(id);
       if (o && o.points) { score += o.points; bits.push(`${o.name} ${sgn(o.points)}`); }
     }
+    // two extra groups combined at this port (outer × inner labia, 2026-12-16)
+    const cell = matrixCell(sa.matrix, c.extraOptionIds);
+    if (cell && cell.points) { score += cell.points; bits.push(`${cat.extraOptions.get(cell.row)?.name ?? "?"} × ${cat.extraOptions.get(cell.col)?.name ?? "?"} ${sgn(cell.points)}`); }
     // how deep: the site's points for the grade (2026-12-15)
     const dp = c.depth ? cat.sites.get(c.siteId)?.depth?.get(c.depth) : undefined;
     if (dp) { score += dp; bits.push(`${c.depth} ${sgn(dp)}`); }
@@ -166,7 +192,7 @@ export function contactValue(
 
 /** The engine's catalogue from the loaded catalogue data and an object-load function */
 export function contactCatalogOf(
-  data: { sites: { id: string; name: string; opening: Opening | null; depthReach?: string[]; depthPoints?: number[] }[]; actions: { id: string; name: string; fills: boolean; extraGroups: { options: { id: string; name: string; points: number; pointsGiver: number | null }[] }[] }[]; siteActions: { siteId: string; actionId: string; points: number; pointsGiver: number | null }[]; bonus: ConnectionBonus },
+  data: { sites: { id: string; name: string; opening: Opening | null; depthReach?: string[]; depthPoints?: number[] }[]; actions: { id: string; name: string; fills: boolean; extraGroups: { options: { id: string; name: string; points: number; pointsGiver: number | null }[] }[] }[]; siteActions: { siteId: string; actionId: string; points: number; pointsGiver: number | null; matrix?: unknown }[]; bonus: ConnectionBonus },
   objectLoad: ContactCatalog["objectLoad"],
   objectName: ContactCatalog["objectName"],
   objectIsBody: ContactCatalog["objectIsBody"] = () => false,
@@ -174,7 +200,7 @@ export function contactCatalogOf(
   return {
     sites: new Map(data.sites.map((x) => [x.id, { name: x.name, opening: x.opening, depth: new Map((x.depthReach ?? []).map((g, i) => [g, x.depthPoints?.[i] ?? 0])) }])),
     actions: new Map(data.actions.map((a) => [a.id, { name: a.name, fills: a.fills }])),
-    siteActions: new Map(data.siteActions.map((x) => [`${x.siteId}|${x.actionId}`, { points: x.points, pointsGiver: x.pointsGiver }])),
+    siteActions: new Map(data.siteActions.map((x) => [`${x.siteId}|${x.actionId}`, { points: x.points, pointsGiver: x.pointsGiver, matrix: parseSiteActionMatrix(x.matrix) }])),
     extraOptions: new Map(data.actions.flatMap((a) => a.extraGroups.flatMap((g) => g.options.map((o) => [o.id, { name: o.name, points: o.points, pointsGiver: o.pointsGiver }] as const)))),
     objectLoad,
     objectName,

@@ -16,6 +16,7 @@ import {
 import { cn } from "@/lib/utils";
 import { DEFAULT_DETAILS, SENTENCE_DETAILS, SENTENCE_DETAIL_LABELS } from "@/lib/sentence-details";
 import { SpheresBringsFrameSelect } from "./spheres-brings-frame-select";
+import { SpheresSiteMatrix } from "./spheres-site-matrix";
 import { SpheresTextInput } from "./spheres-text-input";
 import { SpheresValueInput } from "./spheres-value-input";
 import { SpheresContactExtraGroup } from "./spheres-contact-extra-group";
@@ -179,6 +180,8 @@ export function SpheresContactActionRow({ contacts, strands, action: a, index, o
                 })}
               </tbody>
             </table>
+            {/* two extra groups combined as a matrix at a port (2026-12-16: outer × inner labia) */}
+            {rows.map(({ site: s, pair: p }) => <SpheresSiteMatrix key={`m-${s.id}`} action={a} site={s} matrix={p.matrix} />)}
             {free.length > 0 && (
               <label className="inline-flex items-center gap-1">
                 <Plus size={12} className="text-muted-foreground" aria-hidden="true" />

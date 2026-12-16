@@ -3,7 +3,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { getContactUsage, type ContactUsage, type RuleKind } from "@/lib/services/intensity-contacts-editor-service";
 import { parsePresetPayload, type Opening, type PresetPayload, type Sphere } from "@/lib/intensity-spheres";
 import { parseConditions, type ModifierCondition } from "@/lib/modifier-conditions";
-import { CONNECTION_BONUS_KEY, parseConnectionBonus, type ConnectionBonus } from "@/lib/contact-value";
+import { CONNECTION_BONUS_KEY, parseConnectionBonus, parseSiteActionMatrix, type ConnectionBonus, type SiteActionMatrix } from "@/lib/contact-value";
 import { getObjectTitleExamples } from "@/lib/services/intensity-object-example-service";
 import { OBJECT_SCALE_KEY, parseObjectScale, type ObjectKind, type ObjectScale } from "@/lib/intensity-objects";
 
@@ -151,7 +151,7 @@ export type ContactAction = {
 export type ContactCatalogData = {
   sites: ContactSite[];
   actions: ContactAction[];
-  siteActions: { siteId: string; actionId: string; points: number; pointsGiver: number | null }[];
+  siteActions: { siteId: string; actionId: string; points: number; pointsGiver: number | null; /** outer × inner labia (2026-12-16) */ matrix: SiteActionMatrix | null }[];
   /** What a port does as a means, with its sizes (S1) */
   means: { siteId: string; actionId: string; sizes: string[] }[];
   families: ContactFamily[];
@@ -210,7 +210,7 @@ export async function getSpheresCatalog(db: Prisma.TransactionClient | typeof pr
       orderBy: { sortOrder: "asc" },
       include: { extraGroups: { orderBy: { sortOrder: "asc" }, include: { options: { orderBy: { sortOrder: "asc" }, select: { id: true, name: true, hint: true, points: true, pointsGiver: true } } } } },
     }),
-    db.intensitySiteAction.findMany({ select: { siteId: true, actionId: true, points: true, pointsGiver: true } }),
+    db.intensitySiteAction.findMany({ select: { siteId: true, actionId: true, points: true, pointsGiver: true, matrix: true } }),
     db.setting.findUnique({ where: { key: CONNECTION_BONUS_KEY } }),
     db.intensitySiteMeans.findMany({ select: { siteId: true, actionId: true, sizes: true } }),
     db.intensityActionFamily.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, name: true, description: true, rule: true, details: true } }),
@@ -308,7 +308,7 @@ export async function getSpheresCatalog(db: Prisma.TransactionClient | typeof pr
         inverseOfId: a.inverseOfId, inverseAtSiteIds: a.inverseAtSiteIds, inverseDepth: a.inverseDepth, detailsOn: a.detailsOn, detailsOff: a.detailsOff, bringsAbuseStepId: a.bringsAbuseStepId,
         extraGroups: a.extraGroups.map((g) => ({ id: g.id, name: g.name, hint: g.hint, siteIds: g.siteIds, withWhat: g.withWhat, stepIds: g.stepIds, options: g.options })),
       })),
-      siteActions,
+      siteActions: siteActions.map((x) => ({ ...x, matrix: parseSiteActionMatrix(x.matrix) })),
       means,
       families,
       moods,
