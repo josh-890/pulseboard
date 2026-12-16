@@ -368,3 +368,14 @@ test("the divider between the blocks and the photo moves and is remembered (2026
   await page.keyboard.press("ArrowRight");
   await expect(page.getByText(/^1 \/ 2/)).toBeVisible();
 });
+
+test("the men on the photo have a row in People; + acts on … starts the sentence with him (2026-12-16)", async ({ page }) => {
+  await openEditor(page);
+  const row = page.getByTestId("description-man-1");
+  await expect(row).toBeVisible({ timeout: 20_000 });
+  await row.getByRole("button", { name: /acts on/ }).click();
+  const chain = page.getByTestId("description-new-sentence");
+  await expect(chain).toBeVisible();
+  // who is M1 already — the next step offers his ports (with what)
+  await expect(chain.getByRole("button", { name: /^Penis/ })).toBeVisible();
+});

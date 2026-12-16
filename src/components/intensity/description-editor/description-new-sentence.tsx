@@ -1,12 +1,17 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { Plus } from "lucide-react";
 import type { EditorData, Ref, SentenceDraft } from "@/lib/services/description-editor-service";
 import { cn } from "@/lib/utils";
 import { actionsFor, meansPortsOf, portsOf, targetsFor } from "./description-model";
 
-export type DescriptionNewSentenceProps = { data: EditorData; onAdd: (s: SentenceDraft) => void };
+export type DescriptionNewSentenceProps = {
+  data: EditorData;
+  onAdd: (s: SentenceDraft) => void;
+  /** opened from a person's row (2026-12-16 — "+ acts on …" at a man): the chain starts with them as who acts */
+  startFrom?: Ref | null;
+};
 
 type Partial_ = { from?: Ref | null; fromSiteId?: string | null; actionId?: string; to?: Ref };
 
@@ -16,9 +21,11 @@ const chip = (on = false) =>
 
 // A new sentence by the guided chain (S4, decided 2026-12-14): who → with → does → to whom → where — each step offers
 // only what the previous allows. The words, names and templates live in the search line at the top (2026-12-15).
-export function DescriptionNewSentence({ data, onAdd }: DescriptionNewSentenceProps) {
-  const [open, setOpen] = useState(false);
-  const [p, setP] = useState<Partial_>({});
+export function DescriptionNewSentence({ data, onAdd, startFrom }: DescriptionNewSentenceProps) {
+  const [open, setOpen] = useState(!!startFrom);
+  const [p, setP] = useState<Partial_>(startFrom ? { from: startFrom } : {});
+  // opened from a person's row: bring the chain into view
+  const into = useCallback((el: HTMLDivElement | null) => { if (el && startFrom) el.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [startFrom]);
   const reset = () => { setP({}); setOpen(false); };
   const add = (s: SentenceDraft) => { onAdd(s); reset(); };
   const finish = (toSiteId: string) =>
@@ -40,7 +47,7 @@ export function DescriptionNewSentence({ data, onAdd }: DescriptionNewSentencePr
   );
   const whoDone = "from" in p;
   return (
-    <div className="space-y-2 rounded-lg border border-sky-400/30 bg-sky-400/[0.05] p-2" data-testid="description-new-sentence">
+    <div ref={into} className="space-y-2 rounded-lg border border-sky-400/30 bg-sky-400/[0.05] p-2" data-testid="description-new-sentence">
       <div className="space-y-1">
         {step("who", <>
           {data.people.map((x) => <button key={JSON.stringify(x.ref)} type="button" className={chip(whoDone && JSON.stringify(p.from) === JSON.stringify(x.ref))} onClick={() => setP({ from: x.ref })}>{x.label.replace(/\s*\(.*\)$/, "")}</button>)}

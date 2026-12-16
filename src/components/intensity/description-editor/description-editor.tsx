@@ -263,6 +263,8 @@ export function DescriptionEditor({ mediaItemId, templateId, scene, onSaved, onP
   const women = useMemo(() => (data?.people ?? []).filter((p) => p.kind === "woman"), [data]);
   // the node view (S6b, 2026-12-16): the lightbox's place between the panel and the photo, g / Alt+G
   const canvasSlot = useDescriptionCanvasSlot();
+  // the sentence chain started from a man's row ("+ acts on …")
+  const [chainFrom, setChainFrom] = useState<{ ref: EditorPerson["ref"]; n: number } | null>(null);
   // what is selected on the canvas — its properties in the Property Editor (S6c)
   const [selectedRaw, setSelected] = useState<CanvasSelection | null>(null);
   const labelOfW = (w: string) => personLabel(data!, { w }, true);
@@ -431,6 +433,17 @@ export function DescriptionEditor({ mediaItemId, templateId, scene, onSaved, onP
           )}
           <ul className="space-y-1.5">
             {women.map((p) => womanCard(p))}
+            {/* the men on the photo (2026-12-16): no interpretations of theirs — a row to see them and to start what they do */}
+            {data.people.filter((p) => p.kind === "man").map((p) => (
+              <li key={personLabel(data, p.ref, true)} className="flex items-center gap-1.5 rounded-md border border-white/10 bg-black/10 px-1.5 py-1" data-testid={`description-man-${"m" in p.ref ? p.ref.m : ""}`}>
+                <span aria-hidden="true" className={cn("h-2.5 w-2.5 shrink-0 rounded-full", personTone(data, p.ref).dot)} />
+                <span className="min-w-0 flex-1 truncate text-[12px] font-medium text-white">{p.label}</span>
+                <button type="button" onClick={() => setChainFrom((c) => ({ ref: p.ref, n: (c?.n ?? 0) + 1 }))}
+                  className="rounded border border-white/20 px-1.5 text-[11px] text-white/75 hover:bg-white/10 hover:text-white" title={`Start a sentence: ${p.label} · with what → does → to whom → where`}>
+                  + acts on …
+                </button>
+              </li>
+            ))}
           </ul>
         </Zone>
 
@@ -448,7 +461,8 @@ export function DescriptionEditor({ mediaItemId, templateId, scene, onSaved, onP
               </p>
             );
           })}
-          <DescriptionNewSentence data={data} onAdd={(s) => setDraft({ ...draft, sentences: [...draft.sentences, canonical(data, s)] })} />
+          <DescriptionNewSentence key={chainFrom ? `from-${chainFrom.n}` : "chain"} data={data} startFrom={chainFrom?.ref ?? null}
+            onAdd={(s) => { setDraft({ ...draft, sentences: [...draft.sentences, canonical(data, s)] }); setChainFrom(null); }} />
         </Zone>
 
         {!isScene && (<>
