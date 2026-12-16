@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { ExternalLink, Loader2, RefreshCw } from "lucide-react";
+import { ExternalLink, Images, Loader2, RefreshCw } from "lucide-react";
 import type { SpheresStrand } from "@/lib/services/intensity-spheres-catalog-service";
 import { getTemplateReferencesAction, recomputeTemplateValuesAction, setTargetsToNowAction, setTemplateTargetAction } from "@/lib/actions/description-editor-actions";
 import { cn } from "@/lib/utils";
@@ -62,14 +62,17 @@ export function SpheresTemplateReferencesTab({ strands }: SpheresTemplateReferen
       <p className="text-xs text-muted-foreground">
         The templates are the references of the calibration: each is a description with W1 … / M1 …, valued by the real derivation. <em>Now</em> is her
         highest act, the <em>target</em> what it should be; a drift of {DRIFT} or more is marked. Values are computed on <em>Recompute</em> — after catalogue
-        changes, recompute to see the drift move. With their photos and favourites:{" "}
-        <Link href="/settings/catalogs/intensity/templates" className="underline hover:text-foreground">Templates overview</Link>.
+        changes, recompute to see the drift move.
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" onClick={recompute} disabled={busy}
           className="inline-flex h-8 items-center gap-1.5 rounded-md border border-white/15 px-2.5 text-xs hover:bg-white/10 disabled:opacity-50">
           {busy ? <Loader2 size={13} className="animate-spin" /> : <RefreshCw size={13} />} Recompute
         </button>
+        <Link href="/settings/catalogs/intensity/templates" title="Every template with its photos and favourites"
+          className="inline-flex h-8 items-center gap-1.5 rounded-md border border-white/15 px-2.5 text-xs hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <Images size={13} aria-hidden="true" /> Templates overview
+        </Link>
         <span className="text-[11px] text-muted-foreground">{data.at ? `values from ${new Date(data.at).toLocaleString()}` : "not computed yet"}</span>
         <div role="group" aria-label="Show" className="ml-auto flex overflow-hidden rounded-md border border-white/15 text-xs">
           {(["all", "used", "drift"] as const).map((f) => (

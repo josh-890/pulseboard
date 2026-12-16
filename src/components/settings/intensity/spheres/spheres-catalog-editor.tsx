@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ArrowDown, ArrowLeft, ArrowUp, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, Images, Plus, Trash2 } from "lucide-react";
 import type { SpheresCatalog } from "@/lib/services/intensity-spheres-catalog-service";
 import { SPHERES, type Sphere } from "@/lib/intensity-spheres";
 import { createStrandAction, deleteStrandAction, moveStrandAction, updateStrandAction } from "@/lib/actions/intensity-spheres-editor-actions";
@@ -133,6 +134,11 @@ export function SpheresCatalogEditor({ catalog, usage, max, shared, describing }
           {listItem("objects", "Objects", <span className="text-xs tabular-nums text-muted-foreground">{catalog.objects.length || ""}</span>)}
           {listItem("object-scale", "Object scale")}
           {listItem("contacts", "Places & actions", <span className="text-xs tabular-nums text-muted-foreground">{catalog.contacts.actions.length || ""}</span>)}
+          {/* the templates with their photos and favourites — its own page (2026-12-16) */}
+          <Link href="/settings/catalogs/intensity/templates" className={cn(ITEM, "text-muted-foreground hover:bg-muted/40 hover:text-foreground")} data-testid="templates-overview-link">
+            <span className="truncate">Templates</span>
+            <Images size={14} aria-hidden="true" />
+          </Link>
           {listItem("fillings", "Fillings")}
           {listItem("boundaries", "Boundaries")}
           {shared.map((s) => <div key={s.id}>{listItem(s.id, s.label)}</div>)}
