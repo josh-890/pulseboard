@@ -33,6 +33,7 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   await db.query(`DELETE FROM "PhotoAct" WHERE "sessionId" = $1`, [SESSION]);
+  await db.query(`DELETE FROM "DescriptionTemplate" WHERE name = $1`, [`Spread ${RUN}`]);
   await db.query(`DELETE FROM "DescriptionBlock" WHERE "descriptionId" IN (SELECT id FROM "PhotoDescription" WHERE "sessionId" = $1)`, [SESSION]);
   await db.query(`DELETE FROM "PhotoDescription" WHERE "sessionId" = $1`, [SESSION]);
   await db.query(`DELETE FROM "SessionScene" WHERE "sessionId" = $1`, [SESSION]);
@@ -132,4 +133,23 @@ test("groups what she shows into a block in her card, collapses it and saves it 
   await expect(block.getByTestId("description-block-param").first()).toContainText("D5");
   await page.keyboard.press("Control+s");
   await expect.poll(async () => (await db.query(`SELECT count(*)::int n FROM "DescriptionBlock" b JOIN "PhotoDescription" d ON d.id = b."descriptionId" WHERE d."sessionId" = $1 AND b.name = 'Ass spread pose'`, [SESSION])).rows[0].n, { timeout: 20_000 }).toBe(1);
+});
+
+test("a block saved as a template links its photo; a star makes it a favourite, shown in the search and the overview (2026-12-16)", async ({ page }) => {
+  await openEditor(page);
+  const card = page.getByTestId(`description-scope-${A.c}`);
+  const block = card.getByTestId("description-block");
+  await expect(block).toHaveCount(1, { timeout: 20_000 });
+  page.once("dialog", (d) => void d.accept(`Spread ${RUN}`));
+  await block.getByRole("button", { name: /as a template/ }).click();
+  const star = block.getByRole("button", { name: /favourite of/ });
+  await expect(star).toBeVisible({ timeout: 20_000 });
+  await page.keyboard.press("Control+s");
+  await expect.poll(async () => (await db.query(`SELECT count(*)::int n FROM "DescriptionBlock" b JOIN "DescriptionTemplate" t ON t.id = b."templateId" WHERE t.name = $1`, [`Spread ${RUN}`])).rows[0].n, { timeout: 20_000 }).toBe(1);
+  await star.click();
+  await expect.poll(async () => (await db.query(`SELECT count(*)::int n FROM "DescriptionTemplateFavorite" f JOIN "DescriptionTemplate" t ON t.id = f."templateId" WHERE t.name = $1`, [`Spread ${RUN}`])).rows[0].n, { timeout: 20_000 }).toBe(1);
+  // the overview shows it with its favourite
+  await page.goto("/settings/catalogs/intensity/templates");
+  const row = page.getByTestId(`template-row-Spread ${RUN}`);
+  await expect(row.getByRole("button", { name: /Take .* off the favourites/ })).toBeVisible({ timeout: 20_000 });
 });

@@ -20,6 +20,8 @@ export type DescriptionScopeProps = {
   collapsed: Set<string>;
   onToggle: (key: string) => void;
   onSaveTemplate?: (key: string) => void;
+  /** a block linked to a template: is this photo its favourite, and toggle it (photo mode) */
+  favoriteOf?: (templateId: string) => { on: boolean; onToggle: () => void } | undefined;
 };
 
 /** One line of a block's key parameters */
@@ -33,7 +35,7 @@ function summaryOf(data: EditorData, sentences: SentenceDraft[]): string {
 // A scope of the description (decided 2026-12-16 — the person as a subsystem, Simulink / SysML internal block diagrams):
 // her card holds everything that stays with her — the ports she shows, her inner arrows, what sits on her or is done by
 // someone unseen; "Between people" holds what connects two people on the photo. Blocks live where their sentences do.
-export function DescriptionScope({ data, draft, setDraft, home, sitsToggle, collapsed, onToggle, onSaveTemplate }: DescriptionScopeProps) {
+export function DescriptionScope({ data, draft, setDraft, home, sitsToggle, collapsed, onToggle, onSaveTemplate, favoriteOf }: DescriptionScopeProps) {
   const [grouping, setGrouping] = useState<{ picked: number[]; name: string } | null>(null);
   // a sentence lives in its block's scope; a loose one (or one whose block is gone) where it stays — with her or between
   const known = new Set((draft.blocks ?? []).map((b) => b.key));
@@ -67,6 +69,7 @@ export function DescriptionScope({ data, draft, setDraft, home, sitsToggle, coll
             onRename={(name) => setDraft({ ...draft, blocks: (draft.blocks ?? []).map((x) => (x.key === b.key ? { ...x, name } : x)) })}
             onDissolve={() => setDraft(dissolveBlock(draft, b.key))} onRemove={() => setDraft(dissolveBlock(draft, b.key, true))}
             onSaveTemplate={onSaveTemplate ? () => onSaveTemplate(b.key) : undefined}
+            favorite={b.templateId ? favoriteOf?.(b.templateId) : undefined}
             params={inside.map(({ s, index }) => (
               <div key={index} className="flex flex-wrap items-center gap-1 text-[11px]">
                 <span className="w-24 shrink-0 truncate text-white/70">{isShowState(data, s) ? portName(data, s.toSiteId) : sentenceTitle(data, s)}</span>

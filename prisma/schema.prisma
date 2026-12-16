@@ -1324,6 +1324,8 @@ model DismissedSetDuplicate {
 // ─── Media ───────────────────────────────────────────────────────────────────
 
 model MediaItem {
+  /// a good example of these description templates (2026-12-16)
+  templateFavorites DescriptionTemplateFavorite[]
   id                  String        @id @default(cuid())
   sessionId           String
   session             Session       @relation(fields: [sessionId], references: [id])
@@ -4816,6 +4818,7 @@ model DescriptionTemplate {
   descriptions PhotoDescription[]
   photoActs    PhotoAct[]
   blocks       DescriptionBlock[]
+  favorites    DescriptionTemplateFavorite[]
 }
 
 // Person marks (scene-description, 2026-12-15): markers on a woman beside her mood — several at once (ass to mouth,
@@ -4878,4 +4881,17 @@ model DescriptionBlock {
 
   @@index([descriptionId])
   @@index([templateId])
+}
+
+/// A photo marked as a good example of a template (2026-12-16) — at most three per template, shown first in its preview
+model DescriptionTemplateFavorite {
+  templateId  String
+  template    DescriptionTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  mediaItemId String
+  mediaItem   MediaItem           @relation(fields: [mediaItemId], references: [id], onDelete: Cascade)
+  sortOrder   Int                 @default(0)
+  createdAt   DateTime            @default(now())
+
+  @@id([templateId, mediaItemId])
+  @@index([mediaItemId])
 }

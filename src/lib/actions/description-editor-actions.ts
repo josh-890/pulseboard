@@ -7,7 +7,7 @@ import {
   type DescriptionDraft, type TemplateTarget, type TransferParts,
 } from "@/lib/services/description-editor-service";
 import {
-  createTemplateFromPhoto, getTemplatePreviews, getTemplateReferences, previewTemplate, recomputeTemplateValues, saveTemplate, setTargetsToNow, setTemplateTarget,
+  createTemplateFromPhoto, getTemplatePreviews, getTemplateReferences, toggleTemplateFavorite, previewTemplate, recomputeTemplateValues, saveTemplate, setTargetsToNow, setTemplateTarget,
 } from "@/lib/services/description-template-service";
 
 // The description editor (scene-description S4a, 2026-12-14). No types are exported from here ("use server").
@@ -64,6 +64,11 @@ export async function saveTemplateAction(id: string, patch: { draft: Description
 
 export async function createTemplateFromPhotoAction(mediaItemId: string, draft: DescriptionDraft, name: string, blockKey?: string) {
   return attempt("save as template", () => createTemplateFromPhoto(mediaItemId, draft, name, blockKey));
+}
+
+/** A photo marked or unmarked as a good example of a template (2026-12-16) */
+export async function toggleTemplateFavoriteAction(templateId: string, mediaItemId: string) {
+  return attempt("mark the favourite", () => toggleTemplateFavorite(templateId, mediaItemId));
 }
 
 /** Up to three photos a template is linked to (the search's hover, 2026-12-16) */

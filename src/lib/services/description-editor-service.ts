@@ -85,7 +85,9 @@ export type TemplateTarget = { person: string; strand: string; value: number };
 /** A description template (2026-12-15): its placeholder draft, how many women / men it asks for, the style tags it sets */
 export type EditorTemplate = { id: string; name: string; aliases: string[]; description: string | null; draft: DescriptionDraft; women: string[]; men: number; tagIds: string[]; tagNames: string[];
   /** photos it is linked to — blocks from it or saved as it, and the presets' old links (2026-12-16) */
-  uses: number };
+  uses: number;
+  /** the photos marked as its good examples (at most three) */
+  favorites: string[] };
 /** A pose name (2026-12-15): the tags it asks for */
 export type EditorPose = { id: string; name: string; aliases: string[]; tags: { id: string; group: string }[] };
 /** A posture tag on this photo: its group, and the women it is marked on (null = the photo, everyone) */
@@ -212,14 +214,17 @@ async function buildEditorData(mediaItemId: string | null, forSession?: string):
       gradeStepIds: n.gradeStepIds,
     })),
     templates: await (async () => {
-      const [rows, uses] = await Promise.all([prisma.descriptionTemplate.findMany({ where: { sameAsNameId: null }, orderBy: { sortOrder: "asc" } }), (await import("@/lib/services/description-template-service")).getTemplateUses()]);
+      const [rows, uses] = await Promise.all([
+        prisma.descriptionTemplate.findMany({ where: { sameAsNameId: null }, orderBy: { sortOrder: "asc" }, include: { favorites: { orderBy: { sortOrder: "asc" }, select: { mediaItemId: true } } } }),
+        (await import("@/lib/services/description-template-service")).getTemplateUses(),
+      ]);
       const tagIds = [...new Set(rows.flatMap((r) => r.tagIds))];
       const tagName = new Map((tagIds.length ? await prisma.tagDefinition.findMany({ where: { id: { in: tagIds } }, select: { id: true, name: true } }) : []).map((t) => [t.id, t.name]));
       return rows.flatMap((r) => {
         const draft = r.draft as unknown as DescriptionDraft;
         if (!draft?.sentences?.length && !r.tagIds.length) return [];
         const { women, men } = peopleOfDraft(draft);
-        return [{ id: r.id, name: r.name, aliases: r.aliases, description: r.description, draft, women, men, tagIds: r.tagIds, tagNames: r.tagIds.map((t) => tagName.get(t) ?? "?"), uses: uses.get(r.id) ?? 0 }];
+        return [{ id: r.id, name: r.name, aliases: r.aliases, description: r.description, draft, women, men, tagIds: r.tagIds, tagNames: r.tagIds.map((t) => tagName.get(t) ?? "?"), uses: uses.get(r.id) ?? 0, favorites: r.favorites.map((f) => f.mediaItemId) }];
       });
     })(),
     poses: poses.map((p) => ({ id: p.id, name: p.name, aliases: p.aliases, tags: p.tagIds.flatMap((id) => { const g = groupOfTag.get(id); return g ? [{ id, group: g }] : []; }) })),

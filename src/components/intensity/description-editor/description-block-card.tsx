@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { ChevronDown, ChevronRight, Save, Ungroup, X } from "lucide-react";
+import { ChevronDown, ChevronRight, Save, Star, Ungroup, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export type DescriptionBlockCardProps = {
@@ -18,13 +18,15 @@ export type DescriptionBlockCardProps = {
   children: ReactNode;
   /** collapsed: the details that vary, editable in place (2026-12-16) */
   params?: ReactNode;
+  /** linked to a template: this photo as one of its favourites (good examples) */
+  favorite?: { on: boolean; onToggle: () => void };
 };
 
 const ICON = "rounded p-0.5 text-white/45 transition-colors duration-150 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60";
 
 // A block (decided 2026-12-16 — Simulink subsystems, Blender node groups): a named group of sentences on this photo,
 // open or collapsed to one line with its key parameters. It counts nothing of its own — the sentences do.
-export function DescriptionBlockCard({ name, summary, open, onToggle, onRename, onDissolve, onRemove, onSaveTemplate, children, params }: DescriptionBlockCardProps) {
+export function DescriptionBlockCard({ name, summary, open, onToggle, onRename, onDissolve, onRemove, onSaveTemplate, children, params, favorite }: DescriptionBlockCardProps) {
   return (
     <div className="rounded-md border border-sky-300/25 bg-sky-300/[0.04]" data-testid="description-block">
       <div className="flex items-center gap-1 px-1 py-0.5">
@@ -35,6 +37,13 @@ export function DescriptionBlockCard({ name, summary, open, onToggle, onRename, 
           className="h-6 w-36 min-w-0 rounded border border-transparent bg-transparent px-1 text-[12px] font-semibold text-white hover:border-white/15 focus:border-white/30 focus:outline-none" />
         {!open && !params && <span className="min-w-0 flex-1 truncate text-[11px] text-white/55" data-testid="description-block-summary">{summary}</span>}
         <span className={cn("ml-auto flex items-center gap-0.5", !open && "ml-0")}>
+          {favorite && (
+            <button type="button" onClick={favorite.onToggle} aria-pressed={favorite.on} aria-label={favorite.on ? `This photo is a favourite of ${name} — take it off` : `Mark this photo as a favourite of ${name}`}
+              title={favorite.on ? "A favourite of the template — shown first in its preview (click: take off)" : "Mark as a favourite of the template — a good example (at most three)"}
+              className={cn(ICON, favorite.on && "text-amber-300 hover:text-amber-200")}>
+              <Star size={12} fill={favorite.on ? "currentColor" : "none"} />
+            </button>
+          )}
           {onSaveTemplate && <button type="button" onClick={onSaveTemplate} aria-label={`Save ${name} as a template`} title="Save as a template" className={ICON}><Save size={12} /></button>}
           <button type="button" onClick={onDissolve} aria-label={`Dissolve ${name}`} title="Dissolve — the sentences stay" className={ICON}><Ungroup size={12} /></button>
           <button type="button" onClick={onRemove} aria-label={`Remove ${name}`} title="Remove the block with its sentences" className={ICON}><X size={12} /></button>

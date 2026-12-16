@@ -248,25 +248,82 @@ export async function getTemplateUses(): Promise<Map<string, number>> {
   return new Map(rows.map((r) => [r.t, r.n]));
 }
 
-export type TemplatePreview = { total: number; photos: { mediaItemId: string; url: string; fileName: string }[] };
+export type TemplatePhoto = { mediaItemId: string; url: string; fileName: string; favorite: boolean };
+export type TemplatePreview = { total: number; photos: TemplatePhoto[] };
 
-/** Up to `take` of the photos a template is linked to, the newest first */
-export async function getTemplatePreviews(templateId: string, take = 3): Promise<TemplatePreview> {
-  const rows = await prisma.$queryRaw<{ m: string; at: Date }[]>`
-    SELECT m, max(at) at FROM (
-      SELECT d."mediaItemId" m, b."createdAt" at FROM "DescriptionBlock" b JOIN "PhotoDescription" d ON d.id = b."descriptionId"
-       WHERE b."templateId" = ${templateId} AND d."mediaItemId" IS NOT NULL
+/** every linked photo per template, the newest first */
+async function linkedPhotos(templateId?: string): Promise<Map<string, string[]>> {
+  const rows = await prisma.$queryRaw<{ t: string; m: string }[]>`
+    SELECT t, m FROM (
+      SELECT b."templateId" t, d."mediaItemId" m, b."createdAt" at FROM "DescriptionBlock" b JOIN "PhotoDescription" d ON d.id = b."descriptionId"
+       WHERE b."templateId" IS NOT NULL AND d."mediaItemId" IS NOT NULL
       UNION ALL
-      SELECT d."mediaItemId" m, d."updatedAt" at FROM "PhotoDescription" d WHERE d."templateId" = ${templateId} AND d."mediaItemId" IS NOT NULL
-    ) x GROUP BY m ORDER BY max(at) DESC`;
-  const media = await prisma.mediaItem.findMany({ where: { id: { in: rows.slice(0, take).map((r) => r.m) } }, select: { id: true, filename: true, fileRef: true, variants: true } });
-  const byId = new Map(media.map((m) => [m.id, m]));
-  return {
-    total: rows.length,
-    photos: rows.slice(0, take).flatMap((r) => {
-      const m = byId.get(r.m);
-      const key = (m?.variants as PhotoVariants | null)?.gallery_512 ?? m?.fileRef;
-      return m && key ? [{ mediaItemId: m.id, url: buildUrl(key), fileName: m.filename }] : [];
-    }),
-  };
+      SELECT d."templateId" t, d."mediaItemId" m, d."updatedAt" at FROM "PhotoDescription" d WHERE d."templateId" IS NOT NULL AND d."mediaItemId" IS NOT NULL
+    ) x WHERE ${templateId ?? null}::text IS NULL OR t = ${templateId ?? null}::text
+    GROUP BY t, m ORDER BY max(at) DESC`;
+  const out = new Map<string, string[]>();
+  for (const r of rows) out.set(r.t, [...(out.get(r.t) ?? []), r.m]);
+  return out;
+}
+
+/** thumbnails for media ids */
+async function thumbs(ids: string[]): Promise<Map<string, { url: string; fileName: string }>> {
+  if (!ids.length) return new Map();
+  const media = await prisma.mediaItem.findMany({ where: { id: { in: [...new Set(ids)] } }, select: { id: true, filename: true, fileRef: true, variants: true } });
+  return new Map(media.flatMap((m) => { const key = (m.variants as PhotoVariants | null)?.gallery_512 ?? m.fileRef; return key ? [[m.id, { url: buildUrl(key), fileName: m.filename }] as const] : []; }));
+}
+
+/** Up to `take` photos of a template: its favourites first, then the newest linked ones */
+export async function getTemplatePreviews(templateId: string, take = 3): Promise<TemplatePreview> {
+  const [linked, favs] = await Promise.all([
+    linkedPhotos(templateId),
+    prisma.descriptionTemplateFavorite.findMany({ where: { templateId }, orderBy: { sortOrder: "asc" }, select: { mediaItemId: true } }),
+  ]);
+  const favIds = favs.map((f) => f.mediaItemId);
+  const all = [...favIds, ...(linked.get(templateId) ?? []).filter((m) => !favIds.includes(m))];
+  const t = await thumbs(all.slice(0, take));
+  return { total: all.length, photos: all.slice(0, take).flatMap((m) => { const x = t.get(m); return x ? [{ mediaItemId: m, ...x, favorite: favIds.includes(m) }] : []; }) };
+}
+
+/** A photo marked (or unmarked) as a good example of a template — at most three */
+export async function toggleTemplateFavorite(templateId: string, mediaItemId: string): Promise<{ favorite: boolean }> {
+  const k = { templateId_mediaItemId: { templateId, mediaItemId } };
+  if (await prisma.descriptionTemplateFavorite.findUnique({ where: k })) {
+    await prisma.descriptionTemplateFavorite.delete({ where: k });
+    return { favorite: false };
+  }
+  const n = await prisma.descriptionTemplateFavorite.count({ where: { templateId } });
+  if (n >= 3) throw new Error("This template already has three favourites — take one off first");
+  await prisma.descriptionTemplateFavorite.create({ data: { templateId, mediaItemId, sortOrder: n } });
+  return { favorite: true };
+}
+
+export type TemplateGalleryRow = {
+  id: string; name: string; strand: string | null; now: number | null; target: number | null;
+  favorites: TemplatePhoto[]; linked: TemplatePhoto[]; total: number;
+};
+
+/** The templates overview (2026-12-16): every template with its favourites and its newest linked photos */
+export async function getTemplateGallery(linkedTake = 12): Promise<TemplateGalleryRow[]> {
+  const [templates, linked, favs, stored, strands] = await Promise.all([
+    prisma.descriptionTemplate.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, name: true, strandId: true, targets: true } }),
+    linkedPhotos(),
+    prisma.descriptionTemplateFavorite.findMany({ orderBy: { sortOrder: "asc" }, select: { templateId: true, mediaItemId: true } }),
+    storedValues(),
+    prisma.intensityStrand.findMany({ select: { id: true, name: true } }),
+  ]);
+  const favOf = new Map<string, string[]>();
+  for (const f of favs) favOf.set(f.templateId, [...(favOf.get(f.templateId) ?? []), f.mediaItemId]);
+  const strandName = new Map(strands.map((s) => [s.id, s.name]));
+  const t = await thumbs([...favs.map((f) => f.mediaItemId), ...[...linked.values()].flatMap((ids) => ids.slice(0, linkedTake))]);
+  const photo = (m: string, favorite: boolean): TemplatePhoto[] => { const x = t.get(m); return x ? [{ mediaItemId: m, ...x, favorite }] : []; };
+  return templates.map((tp) => {
+    const target = ((tp.targets ?? []) as TemplateTarget[])[0] ?? null;
+    const now = target ? (stored?.values[tp.id] ?? []).find((v) => v.person === target.person && v.strand === target.strand)?.value ?? null : null;
+    const f = favOf.get(tp.id) ?? [], l = linked.get(tp.id) ?? [];
+    return {
+      id: tp.id, name: tp.name, strand: target?.strand ?? strandName.get(tp.strandId ?? "") ?? null, now, target: target?.value ?? null,
+      favorites: f.flatMap((m) => photo(m, true)), linked: l.slice(0, linkedTake).flatMap((m) => photo(m, f.includes(m))), total: new Set([...f, ...l]).size,
+    };
+  });
 }

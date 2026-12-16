@@ -62,7 +62,8 @@ export function SpheresTemplateReferencesTab({ strands }: SpheresTemplateReferen
       <p className="text-xs text-muted-foreground">
         The templates are the references of the calibration: each is a description with W1 … / M1 …, valued by the real derivation. <em>Now</em> is her
         highest act, the <em>target</em> what it should be; a drift of {DRIFT} or more is marked. Values are computed on <em>Recompute</em> — after catalogue
-        changes, recompute to see the drift move.
+        changes, recompute to see the drift move. With their photos and favourites:{" "}
+        <Link href="/settings/catalogs/intensity/templates" className="underline hover:text-foreground">Templates overview</Link>.
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" onClick={recompute} disabled={busy}

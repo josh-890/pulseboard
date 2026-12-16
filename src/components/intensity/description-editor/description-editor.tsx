@@ -6,7 +6,7 @@ import { Check, Loader2, RotateCcw } from "lucide-react";
 import { DETAILS_HINTS, DETAILS_SIZES, EXPOSURE_GRADES } from "@/lib/intensity-presentation";
 import type { DerivedView, DescriptionDraft, DescriptionSuggestion, EditorData, EditorPerson, TemplateTarget } from "@/lib/services/description-editor-service";
 import {
-  createTemplateFromPhotoAction, getDescriptionEditorAction, getSceneEditorAction, getTemplateEditorAction, previewDescriptionAction, previewSceneDescriptionAction,
+  createTemplateFromPhotoAction, toggleTemplateFavoriteAction, getDescriptionEditorAction, getSceneEditorAction, getTemplateEditorAction, previewDescriptionAction, previewSceneDescriptionAction,
   previewTemplateAction, saveDescriptionAction, saveSceneDescriptionAction, saveTemplateAction, suggestDescriptionAction,
 } from "@/lib/actions/description-editor-actions";
 import { DescriptionTransfer } from "./description-transfer";
@@ -88,6 +88,21 @@ export function DescriptionEditor({ mediaItemId, templateId, scene, onSaved, onP
   // blocks collapsed by key (2026-12-16) — a view state, not stored
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
   const toggleBlock = (key: string) => setCollapsed((c) => { const n = new Set(c); if (n.has(key)) n.delete(key); else n.add(key); return n; });
+  // a block linked to a template: this photo as one of its favourites (photo mode, 2026-12-16)
+  const favoriteOf = isTemplate || isScene || !data ? undefined : (templateId: string) => {
+    const t = data.templates.find((x) => x.id === templateId);
+    if (!t) return undefined;
+    const on = t.favorites.includes(mediaItemId);
+    return {
+      on,
+      onToggle: async () => {
+        const r = await toggleTemplateFavoriteAction(templateId, mediaItemId);
+        if (!r.success) { toast.error(r.error); return; }
+        setData((d) => d && { ...d, templates: d.templates.map((x) => (x.id === templateId ? { ...x, favorites: r.data.favorite ? [...x.favorites, mediaItemId] : x.favorites.filter((m) => m !== mediaItemId) } : x)) });
+        toast.success(r.data.favorite ? `A favourite of “${t.name}”` : `No longer a favourite of “${t.name}”`);
+      },
+    };
+  };
   // a block kept as a template (photo mode): its sentences, the people they name, the block itself
   const saveBlockTemplate = isTemplate || isScene ? undefined : async (key: string) => {
     const block = (draft.blocks ?? []).find((b) => b.key === key);
@@ -98,7 +113,12 @@ export function DescriptionEditor({ mediaItemId, templateId, scene, onSaved, onP
     const sub: DescriptionDraft = { ...emptyDraft(), sentences, blocks: block ? [block] : [], persons: draft.persons.filter((p) => refs.has(JSON.stringify(p.ref))) };
     const r = await createTemplateFromPhotoAction(mediaItemId, sub, name, key);
     // the origin block is linked to the new template (stored right away when the block is saved; the draft too)
-    if (r.success) setDraft((d) => ({ ...d, blocks: (d.blocks ?? []).map((b) => (b.key === key ? { ...b, templateId: r.data.id } : b)) }));
+    if (r.success) {
+      setDraft((d) => ({ ...d, blocks: (d.blocks ?? []).map((b) => (b.key === key ? { ...b, templateId: r.data.id } : b)) }));
+      // the new template joins the editor's list (its star, the search) — the draft stays as it is
+      const fresh = await getDescriptionEditorAction(mediaItemId);
+      if (fresh.success) setData((d) => (d ? { ...d, templates: fresh.data.templates } : d));
+    }
     if (r.success) toast.success(`Template “${name}” saved`, { action: { label: "Open", onClick: () => window.open(`/settings/catalogs/intensity/templates/${r.data.id}`, "_blank") } });
     else toast.error(r.error);
   };
@@ -301,7 +321,7 @@ export function DescriptionEditor({ mediaItemId, templateId, scene, onSaved, onP
                   })()}
                   {/* her subsystem (2026-12-16): what she shows, her inner arrows, what sits on her — and her blocks */}
                   <DescriptionScope data={data} draft={draft} setDraft={setDraft} home={ref.w} sitsToggle={isScene}
-                    collapsed={collapsed} onToggle={toggleBlock} onSaveTemplate={saveBlockTemplate} />
+                    collapsed={collapsed} onToggle={toggleBlock} onSaveTemplate={saveBlockTemplate} favoriteOf={favoriteOf} />
                 </li>
               );
             })}
@@ -310,7 +330,7 @@ export function DescriptionEditor({ mediaItemId, templateId, scene, onSaved, onP
 
         <Zone title="Between people" hint="what connects two people: who · with · does ──▶ whom · where">
           <DescriptionScope data={data} draft={draft} setDraft={setDraft} home={null} sitsToggle={isScene}
-            collapsed={collapsed} onToggle={toggleBlock} onSaveTemplate={saveBlockTemplate} />
+            collapsed={collapsed} onToggle={toggleBlock} onSaveTemplate={saveBlockTemplate} favoriteOf={favoriteOf} />
           {data.inherited.sits.map((x) => {
             const off = draft.sitsOff.includes(x.id);
             return (
