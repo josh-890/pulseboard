@@ -34,6 +34,7 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   await db.query(`DELETE FROM "PhotoAct" WHERE "sessionId" = $1`, [SESSION]);
   await db.query(`DELETE FROM "DescriptionTemplate" WHERE name = $1`, [`Spread ${RUN}`]);
+  await db.query(`DELETE FROM "DescriptionTemplate" WHERE name LIKE $1`, [`New ${RUN}%`]);
   await db.query(`DELETE FROM "DescriptionBlock" WHERE "descriptionId" IN (SELECT id FROM "PhotoDescription" WHERE "sessionId" = $1)`, [SESSION]);
   await db.query(`DELETE FROM "PhotoDescription" WHERE "sessionId" = $1`, [SESSION]);
   await db.query(`DELETE FROM "SessionScene" WHERE "sessionId" = $1`, [SESSION]);
@@ -158,8 +159,51 @@ test("a block saved as a template links its photo; a star makes it a favourite, 
   await expect.poll(async () => (await db.query(`SELECT count(*)::int n FROM "DescriptionBlock" b JOIN "DescriptionTemplate" t ON t.id = b."templateId" WHERE t.name = $1`, [`Spread ${RUN}`])).rows[0].n, { timeout: 20_000 }).toBe(1);
   await star.click();
   await expect.poll(async () => (await db.query(`SELECT count(*)::int n FROM "DescriptionTemplateFavorite" f JOIN "DescriptionTemplate" t ON t.id = f."templateId" WHERE t.name = $1`, [`Spread ${RUN}`])).rows[0].n, { timeout: 20_000 }).toBe(1);
-  // the overview shows it with its favourite
+  // the overview shows it as a card with its favourite; the card opens its page with the favourite large
   await page.goto("/settings/catalogs/intensity/templates");
-  const row = page.getByTestId(`template-row-Spread ${RUN}`);
-  await expect(row.getByRole("button", { name: /Take .* off the favourites/ })).toBeVisible({ timeout: 20_000 });
+  const card2 = page.getByTestId(`template-card-Spread ${RUN}`);
+  await expect(card2.getByLabel("has favourites")).toBeVisible({ timeout: 20_000 });
+  await card2.getByRole("link").click();
+  await expect(page.getByTestId("template-detail")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("button", { name: /Take .* off the favourites/ })).toBeVisible();
+});
+
+test("two templates side by side: definitions on top, the photo large below (2026-12-16)", async ({ page }) => {
+  await page.goto("/settings/catalogs/intensity/templates");
+  const mine = page.getByTestId(`template-card-Spread ${RUN}`);
+  await expect(mine).toBeVisible({ timeout: 20_000 });
+  await mine.hover();
+  await mine.getByRole("button", { name: `Compare Spread ${RUN}` }).click();
+  await expect(page.getByTestId("template-compare-bar")).toContainText(`Spread ${RUN}`);
+  const other = page.locator("[data-testid^='template-card-']").filter({ hasNot: page.getByText(`Spread ${RUN}`) }).first();
+  await other.hover();
+  await other.getByRole("button", { name: /^Compare / }).click();
+  await expect(page).toHaveURL(/templates\/compare\?a=/, { timeout: 20_000 });
+  const left = page.getByTestId("template-compare-a");
+  await expect(left.getByLabel("Definition")).toContainText("show");
+  // the photo comes in the medium size — not the thumbnail
+  await expect(page.getByTestId("template-compare-photo-a")).toHaveAttribute("src", /./);
+  expect(await page.getByTestId("template-compare-photo-a").getAttribute("src")).not.toMatch(/gallery_512|_512/);
+});
+
+test("a template is created, duplicated and deleted from its page (2026-12-16)", async ({ page }) => {
+  await page.goto("/settings/catalogs/intensity/templates");
+  await page.getByRole("button", { name: "New template" }).click();
+  await page.getByLabel("Name of the new template").fill(`New ${RUN}`);
+  await page.getByRole("button", { name: "Create" }).click();
+  await expect(page.getByTestId("template-detail")).toContainText(`New ${RUN}`, { timeout: 20_000 });
+  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "Duplicate" }).click();
+  await expect(page.getByRole("heading", { name: `New ${RUN} copy` })).toBeVisible({ timeout: 20_000 });
+  for (const name of [`New ${RUN} copy`, `New ${RUN}`]) {
+    if (name === `New ${RUN}`) {
+      const id = (await db.query(`SELECT id FROM "DescriptionTemplate" WHERE name = $1`, [name])).rows[0].id;
+      await page.goto(`/settings/catalogs/intensity/templates/${id}`);
+    }
+    await page.getByRole("button", { name: "More" }).click();
+    await page.getByRole("menuitem", { name: /Delete/ }).click();
+    await page.getByRole("button", { name: "Delete", exact: true }).click();
+    await expect(page).toHaveURL(/intensity\/templates$/, { timeout: 20_000 });
+  }
+  expect((await db.query(`SELECT count(*)::int n FROM "DescriptionTemplate" WHERE name LIKE $1`, [`New ${RUN}%`])).rows[0].n).toBe(0);
 });

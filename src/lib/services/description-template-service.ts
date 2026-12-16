@@ -3,6 +3,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { writeDraftInTx, type DerivedView, type DescriptionDraft, type Ref, type TemplateTarget } from "@/lib/services/description-editor-service";
 import { getSphereValues } from "@/lib/services/photo-act-value-service";
 import { buildUrl } from "@/lib/media-url";
+import { SPHERES } from "@/lib/intensity-spheres";
 import type { PhotoVariants } from "@/lib/types";
 import { loadSceneCatalogue, writeDescriptionCacheInTx } from "@/lib/services/scene-description-service";
 
@@ -248,7 +249,13 @@ export async function getTemplateUses(): Promise<Map<string, number>> {
   return new Map(rows.map((r) => [r.t, r.n]));
 }
 
-export type TemplatePhoto = { mediaItemId: string; url: string; fileName: string; favorite: boolean };
+export type TemplatePhoto = {
+  mediaItemId: string; url: string; fileName: string; favorite: boolean;
+  /** the medium size (1200 px) — for comparing photos large, not in full resolution (2026-12-16) */
+  viewUrl: string;
+  /** the session it lives in — "open in session" */
+  sessionId: string | null;
+};
 export type TemplatePreview = { total: number; photos: TemplatePhoto[] };
 
 /** every linked photo per template, the newest first */
@@ -267,10 +274,15 @@ async function linkedPhotos(templateId?: string): Promise<Map<string, string[]>>
 }
 
 /** thumbnails for media ids */
-async function thumbs(ids: string[]): Promise<Map<string, { url: string; fileName: string }>> {
+async function thumbs(ids: string[]): Promise<Map<string, Omit<TemplatePhoto, "mediaItemId" | "favorite">>> {
   if (!ids.length) return new Map();
-  const media = await prisma.mediaItem.findMany({ where: { id: { in: [...new Set(ids)] } }, select: { id: true, filename: true, fileRef: true, variants: true } });
-  return new Map(media.flatMap((m) => { const key = (m.variants as PhotoVariants | null)?.gallery_512 ?? m.fileRef; return key ? [[m.id, { url: buildUrl(key), fileName: m.filename }] as const] : []; }));
+  const media = await prisma.mediaItem.findMany({ where: { id: { in: [...new Set(ids)] } }, select: { id: true, filename: true, fileRef: true, variants: true, sessionId: true } });
+  return new Map(media.flatMap((m) => {
+    const v = m.variants as PhotoVariants | null;
+    const key = v?.gallery_512 ?? m.fileRef;
+    const view = v?.view_1200 ?? v?.full_2400 ?? key;
+    return key && view ? [[m.id, { url: buildUrl(key), viewUrl: buildUrl(view), fileName: m.filename, sessionId: m.sessionId }] as const] : [];
+  }));
 }
 
 /** Up to `take` photos of a template: its favourites first, then the newest linked ones */
@@ -299,31 +311,158 @@ export async function toggleTemplateFavorite(templateId: string, mediaItemId: st
 }
 
 export type TemplateGalleryRow = {
-  id: string; name: string; strand: string | null; now: number | null; target: number | null;
+  id: string; name: string; description: string | null;
+  /** the strand it is listed under, and its place in the catalogue's order */
+  strand: string | null; strandOrder: number;
+  /** the first target's value now and the target (the card's badge) */
+  now: number | null; target: number | null;
+  /** every placeholder woman's value now (last recompute) and target */
+  values: TemplateTarget[]; targets: TemplateTarget[];
+  /** the definition as readable lines — persons, sentences, the photo */
+  lines: string[];
   favorites: TemplatePhoto[]; linked: TemplatePhoto[]; total: number;
+  createdAt: string;
 };
 
-/** The templates overview (2026-12-16): every template with its favourites and its newest linked photos */
-export async function getTemplateGallery(linkedTake = 12): Promise<TemplateGalleryRow[]> {
-  const [templates, linked, favs, stored, strands] = await Promise.all([
-    prisma.descriptionTemplate.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, name: true, strandId: true, targets: true } }),
-    linkedPhotos(),
-    prisma.descriptionTemplateFavorite.findMany({ orderBy: { sortOrder: "asc" }, select: { templateId: true, mediaItemId: true } }),
+type Names = { site: Map<string, string>; action: Map<string, string>; step: Map<string, string>; object: Map<string, string>; option: Map<string, string>; mood: Map<string, string>; mark: Map<string, string> };
+
+async function loadNames(): Promise<Names> {
+  const [site, action, step, object, option, mood, mark] = await Promise.all([
+    prisma.intensitySite.findMany({ select: { id: true, name: true } }),
+    prisma.intensityAction.findMany({ select: { id: true, name: true } }),
+    prisma.intensityStep.findMany({ select: { id: true, code: true, name: true } }),
+    prisma.intensityObject.findMany({ select: { id: true, name: true } }),
+    prisma.intensityActionExtraOption.findMany({ select: { id: true, name: true } }),
+    prisma.intensityMood.findMany({ select: { id: true, name: true } }),
+    prisma.intensityMark.findMany({ select: { id: true, name: true } }),
+  ]);
+  const m = (rows: { id: string; name: string }[]) => new Map(rows.map((r) => [r.id, r.name]));
+  return { site: m(site), action: m(action), step: new Map(step.map((r) => [r.id, `${r.code} ${r.name}`])), object: m(object), option: m(option), mood: m(mood), mark: m(mark) };
+}
+
+const who = (r: Ref | null) => (!r ? "" : "w" in r ? r.w : "m" in r ? `M${r.m}` : "someone");
+
+/** A template's definition as readable lines (2026-12-16 — the overview's text cards and the comparison) */
+export function definitionLines(d: DescriptionDraft, n: Names): string[] {
+  const lines: string[] = [];
+  for (const p of d.persons ?? []) {
+    const parts = [p.aroused ? "aroused" : null, p.moodId ? n.mood.get(p.moodId) : null, p.abuseStepId ? n.step.get(p.abuseStepId) : null, ...(p.markIds ?? []).map((x) => n.mark.get(x))].filter(Boolean);
+    if (parts.length) lines.push(`${who(p.ref)} · ${parts.join(" · ")}`);
+  }
+  for (const s of d.sentences ?? []) {
+    const from = [who(s.from), s.fromSiteId ? n.site.get(s.fromSiteId) : null].filter(Boolean).join(" ");
+    const head = `${from ? `${from} ` : ""}─${n.action.get(s.actionId) ?? "?"}→ ${who(s.to)} ${n.site.get(s.toSiteId) ?? "?"}`;
+    const details = [s.gradeStepId ? n.step.get(s.gradeStepId) : null, s.size, s.depth, s.objectId ? n.object.get(s.objectId) : null, s.fluid, s.result, ...(s.manners ?? []),
+      ...(s.extraOptionIds ?? []).map((x) => n.option.get(x)), s.sits ? "sits" : null].filter(Boolean);
+    lines.push(details.length ? `${head} · ${details.join(" · ")}` : head);
+  }
+  if (d.focus) lines.push(`focus ${d.focus.w} ${n.site.get(d.focus.siteId) ?? "?"}`);
+  return lines;
+}
+
+/** The templates overview (2026-12-16): every template with its definition, values, favourites and linked photos */
+export async function getTemplateGallery(linkedTake = 4, onlyIds?: string[]): Promise<TemplateGalleryRow[]> {
+  const where = onlyIds ? { id: { in: onlyIds } } : {};
+  const [templates, linked, favs, stored, strands, names] = await Promise.all([
+    prisma.descriptionTemplate.findMany({ where, orderBy: { sortOrder: "asc" }, select: { id: true, name: true, description: true, strandId: true, targets: true, draft: true, createdAt: true } }),
+    linkedPhotos(onlyIds?.length === 1 ? onlyIds[0] : undefined),
+    prisma.descriptionTemplateFavorite.findMany({ where: onlyIds ? { templateId: { in: onlyIds } } : {}, orderBy: { sortOrder: "asc" }, select: { templateId: true, mediaItemId: true } }),
     storedValues(),
-    prisma.intensityStrand.findMany({ select: { id: true, name: true } }),
+    prisma.intensityStrand.findMany({ select: { id: true, name: true, sphere: true, sortOrder: true } }),
+    loadNames(),
   ]);
   const favOf = new Map<string, string[]>();
   for (const f of favs) favOf.set(f.templateId, [...(favOf.get(f.templateId) ?? []), f.mediaItemId]);
   const strandName = new Map(strands.map((s) => [s.id, s.name]));
-  const t = await thumbs([...favs.map((f) => f.mediaItemId), ...[...linked.values()].flatMap((ids) => ids.slice(0, linkedTake))]);
+  const order = new Map(strands.map((s) => [s.name, SPHERES.indexOf(s.sphere as (typeof SPHERES)[number]) * 1000 + s.sortOrder]));
+  const ids = new Set(templates.map((t) => t.id));
+  const t = await thumbs([...favs.map((f) => f.mediaItemId), ...[...linked].filter(([k]) => ids.has(k)).flatMap(([, l]) => l.slice(0, linkedTake))]);
   const photo = (m: string, favorite: boolean): TemplatePhoto[] => { const x = t.get(m); return x ? [{ mediaItemId: m, ...x, favorite }] : []; };
   return templates.map((tp) => {
-    const target = ((tp.targets ?? []) as TemplateTarget[])[0] ?? null;
-    const now = target ? (stored?.values[tp.id] ?? []).find((v) => v.person === target.person && v.strand === target.strand)?.value ?? null : null;
-    const f = favOf.get(tp.id) ?? [], l = linked.get(tp.id) ?? [];
+    const targets = ((tp.targets ?? []) as unknown as TemplateTarget[]);
+    const values = stored?.values[tp.id] ?? [];
+    const target = targets[0] ?? null;
+    const now = target ? values.find((v) => v.person === target.person && v.strand === target.strand)?.value ?? null : values[0]?.value ?? null;
+    const f = favOf.get(tp.id) ?? [], l = (linked.get(tp.id) ?? []).filter((m) => !f.includes(m));
+    const strand = target?.strand ?? strandName.get(tp.strandId ?? "") ?? values[0]?.strand ?? null;
     return {
-      id: tp.id, name: tp.name, strand: target?.strand ?? strandName.get(tp.strandId ?? "") ?? null, now, target: target?.value ?? null,
-      favorites: f.flatMap((m) => photo(m, true)), linked: l.slice(0, linkedTake).flatMap((m) => photo(m, f.includes(m))), total: new Set([...f, ...l]).size,
+      id: tp.id, name: tp.name, description: tp.description, strand, strandOrder: strand ? order.get(strand) ?? 99_999 : 99_999,
+      now, target: target?.value ?? null, values, targets, lines: definitionLines(tp.draft as unknown as DescriptionDraft, names),
+      favorites: f.flatMap((m) => photo(m, true)), linked: l.slice(0, linkedTake).flatMap((m) => photo(m, false)), total: f.length + l.length,
+      createdAt: tp.createdAt.toISOString(),
     };
   });
+}
+
+/** One template with all its photos (the detail page and the comparison) */
+export async function getTemplateDetail(id: string): Promise<TemplateGalleryRow | null> {
+  return (await getTemplateGallery(10_000, [id]))[0] ?? null;
+}
+
+/** Names and strands of every template — the comparison's pickers */
+export async function getTemplateIndex(): Promise<{ id: string; name: string; strand: string | null }[]> {
+  return (await getTemplateGallery(0)).map((r) => ({ id: r.id, name: r.name, strand: r.strand }));
+}
+
+// ── managing templates (2026-12-16) ──
+
+/** Rename / describe a template */
+export async function updateTemplateMeta(id: string, patch: { name?: string; description?: string | null }): Promise<void> {
+  const data: { name?: string; description?: string | null } = {};
+  if (patch.name !== undefined) { const n = patch.name.trim(); if (!n) throw new Error("A template needs a name"); data.name = n; }
+  if (patch.description !== undefined) data.description = patch.description?.trim() || null;
+  await prisma.descriptionTemplate.update({ where: { id }, data });
+}
+
+/** How many photos lose the link when a template goes */
+export async function templateUseCount(id: string): Promise<number> {
+  return (await linkedPhotos(id)).get(id)?.length ?? 0;
+}
+
+/** Deletes a template: the blocks inserted from it stay (only their link goes — the database sets it null); values unchanged */
+export async function deleteTemplate(id: string): Promise<void> {
+  await prisma.descriptionTemplate.delete({ where: { id } });
+}
+
+async function freeName(base: string): Promise<string> {
+  const taken = new Set((await prisma.descriptionTemplate.findMany({ where: { name: { startsWith: base } }, select: { name: true } })).map((t) => t.name));
+  if (!taken.has(base)) return base;
+  for (let i = 2; ; i++) if (!taken.has(`${base} ${i}`)) return `${base} ${i}`;
+}
+
+/** A copy to build a variant from — no photos, no favourites */
+export async function duplicateTemplate(id: string): Promise<{ id: string }> {
+  const t = await prisma.descriptionTemplate.findUniqueOrThrow({ where: { id } });
+  const last = await prisma.descriptionTemplate.aggregate({ _max: { sortOrder: true } });
+  return prisma.descriptionTemplate.create({
+    data: { name: await freeName(`${t.name} copy`), description: t.description, strandId: t.strandId, draft: t.draft as never, targets: t.targets as never, tagIds: t.tagIds, sortOrder: (last._max.sortOrder ?? -1) + 1 },
+    select: { id: true },
+  });
+}
+
+/** A new, empty template (one woman W1) in a strand */
+export async function createTemplate(name: string, strandId: string | null): Promise<{ id: string }> {
+  const draft: DescriptionDraft = {
+    persons: [{ ref: { w: "W1" }, aroused: false, visibleSigns: false, moodId: null, abuseStepId: null }],
+    sentences: [], focus: null, exposure: null, details: null, exposureChecked: false, publicId: null, sitsOff: [],
+  };
+  const last = await prisma.descriptionTemplate.aggregate({ _max: { sortOrder: true } });
+  return prisma.descriptionTemplate.create({
+    data: { name: await freeName(name.trim() || "New template"), strandId, draft: draft as never, sortOrder: (last._max.sortOrder ?? -1) + 1 },
+    select: { id: true },
+  });
+}
+
+/** The cover = the first favourite: this one moves to the front */
+export async function setTemplateCover(templateId: string, mediaItemId: string): Promise<void> {
+  const favs = await prisma.descriptionTemplateFavorite.findMany({ where: { templateId }, orderBy: { sortOrder: "asc" }, select: { mediaItemId: true } });
+  if (!favs.some((f) => f.mediaItemId === mediaItemId)) throw new Error("Only a favourite can be the cover");
+  const next = [mediaItemId, ...favs.map((f) => f.mediaItemId).filter((m) => m !== mediaItemId)];
+  await prisma.$transaction(next.map((m, i) => prisma.descriptionTemplateFavorite.update({ where: { templateId_mediaItemId: { templateId, mediaItemId: m } }, data: { sortOrder: i } })));
+}
+
+/** The strands a new template can go under */
+export async function getTemplateStrands(): Promise<{ id: string; name: string }[]> {
+  const strands = await prisma.intensityStrand.findMany({ select: { id: true, name: true, sphere: true, sortOrder: true } });
+  return strands.sort((a, b) => SPHERES.indexOf(a.sphere as (typeof SPHERES)[number]) - SPHERES.indexOf(b.sphere as (typeof SPHERES)[number]) || a.sortOrder - b.sortOrder).map(({ id, name }) => ({ id, name }));
 }

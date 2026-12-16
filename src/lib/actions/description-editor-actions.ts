@@ -7,7 +7,7 @@ import {
   type DescriptionDraft, type TemplateTarget, type TransferParts,
 } from "@/lib/services/description-editor-service";
 import {
-  createTemplateFromPhoto, getTemplatePreviews, getTemplateReferences, toggleTemplateFavorite, previewTemplate, recomputeTemplateValues, saveTemplate, setTargetsToNow, setTemplateTarget,
+  createTemplateFromPhoto, createTemplate, deleteTemplate, duplicateTemplate, getTemplateDetail, getTemplateIndex, getTemplatePreviews, setTemplateCover, templateUseCount, updateTemplateMeta, getTemplateReferences, toggleTemplateFavorite, previewTemplate, recomputeTemplateValues, saveTemplate, setTargetsToNow, setTemplateTarget,
 } from "@/lib/services/description-template-service";
 
 // The description editor (scene-description S4a, 2026-12-14). No types are exported from here ("use server").
@@ -109,4 +109,37 @@ export async function previewSceneDescriptionAction(sessionId: string, sceneId: 
 
 export async function saveSceneDescriptionAction(sessionId: string, sceneId: string, draft: DescriptionDraft) {
   return attempt("save Szene", () => saveSceneDescription(sessionId, sceneId, draft));
+}
+
+// ── the templates overview, detail and comparison (2026-12-16) ──
+export async function getTemplateDetailAction(id: string) {
+  return attempt("load the template", () => getTemplateDetail(id));
+}
+
+export async function getTemplateIndexAction() {
+  return attempt("list the templates", () => getTemplateIndex());
+}
+
+export async function updateTemplateMetaAction(id: string, patch: { name?: string; description?: string | null }) {
+  return attempt("rename the template", () => updateTemplateMeta(id, patch));
+}
+
+export async function templateUseCountAction(id: string) {
+  return attempt("count the template's photos", () => templateUseCount(id));
+}
+
+export async function deleteTemplateAction(id: string) {
+  return attempt("delete the template", () => deleteTemplate(id));
+}
+
+export async function duplicateTemplateAction(id: string) {
+  return attempt("duplicate the template", () => duplicateTemplate(id));
+}
+
+export async function createTemplateAction(name: string, strandId: string | null) {
+  return attempt("create a template", () => createTemplate(name, strandId));
+}
+
+export async function setTemplateCoverAction(templateId: string, mediaItemId: string) {
+  return attempt("make it the cover", () => setTemplateCover(templateId, mediaItemId));
 }
