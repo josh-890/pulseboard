@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { EditorData } from "@/lib/services/description-editor-service";
-import { actionsFor, applyTemplate, blockHome, canonical, dissolveBlock, groupAsBlock, meansPortsOf, nameOf, parseSentence, personalOf, portsOf, poseOf, targetsFor, viewOf, withPerson, emptyDraft } from "../description-model";
+import { actionsFor, applyTemplate, blockHome, canonical, dissolveBlock, extrasFor, groupAsBlock, meansPortsOf, nameOf, parseSentence, personalOf, portsOf, poseOf, targetsFor, viewOf, withPerson, emptyDraft } from "../description-model";
 
 // The description editor's rules (S4a, 2026-12-14): each step of the chain offers only what the previous allows; the
 // search completes a whole sentence from words.
@@ -135,5 +135,24 @@ describe("scopes and blocks", () => {
     expect(r.draft.blocks).toHaveLength(1);
     expect(r.draft.blocks![0]!.name).toBe("Ass spread pose");
     expect(r.draft.sentences.every((s) => s.block === r.draft.blocks![0]!.key)).toBe(true);
+  });
+});
+
+// Labia in three axes (2026-12-16): the inner labia's own state is hidden — and cleared — while their position is hidden
+describe("a group hidden by another's choice", () => {
+  const show = data.actions.find((a) => a.id === "show")!;
+  const groups = [
+    { id: "gp", name: "Inner labia position", hint: null, siteIds: [], stepIds: [], options: [{ id: "hidden", name: "hidden", points: 0, hint: null }, { id: "gap", name: "in the gap", points: 0, hint: null }] },
+    { id: "gi", name: "Inner labia", hint: null, siteIds: [], stepIds: [], options: [{ id: "sep", name: "separated", points: 0.1, hint: null }] },
+  ];
+  const d = { ...data, actions: data.actions.map((a) => (a.id === "show" ? { ...show, extras: groups } : a)) } as never as typeof data;
+  const s = { from: { w: "anna" }, fromSiteId: null, objectId: null, size: null, fluid: null, to: { w: "anna" }, toSiteId: "Anus", actionId: "show", leads: null, depth: null, manners: [], result: null, gradeStepId: null, extraOptionIds: ["gap", "sep"] };
+  it("offers the inner labia while their position is not hidden", () => {
+    expect(extrasFor(d, s).map((g) => g.name)).toEqual(["Inner labia position", "Inner labia"]);
+  });
+  it("hides them, and clears their choice, at a hidden position", () => {
+    const h = canonical(d, { ...s, extraOptionIds: ["hidden", "sep"] });
+    expect(h.extraOptionIds).toEqual(["hidden"]);
+    expect(extrasFor(d, h).map((g) => g.name)).toEqual(["Inner labia position"]);
   });
 });

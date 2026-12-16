@@ -80,7 +80,27 @@ export const actionName = (data: EditorData, id: string) => data.actions.find((a
  * A sentence told from the other side ("Anna · Mouth ─suck→ M1 · Penis") in its canonical form: when the verb is an
  * inverse at this target port, the ends swap, the verb becomes the canonical one and the side that acted leads.
  */
-export function canonical(data: EditorData, s: SentenceDraft): SentenceDraft {
+/** Extra groups that only make sense while another group's option is not chosen (2026-12-16): the inner labia's own
+ * state is invisible while their position is "hidden" */
+const HIDDEN_WHEN: { group: string; option: string; hides: string }[] = [{ group: "Inner labia position", option: "hidden", hides: "Inner labia" }];
+
+/** The groups a sentence's chosen options hide */
+function hiddenGroups(data: EditorData, s: SentenceDraft): Set<string> {
+  const a = data.actions.find((x) => x.id === s.actionId);
+  const out = new Set<string>();
+  for (const r of HIDDEN_WHEN) {
+    const g = a?.extras.find((x) => x.name === r.group);
+    const o = g?.options.find((x) => x.name === r.option);
+    if (o && s.extraOptionIds.includes(o.id)) out.add(r.hides);
+  }
+  return out;
+}
+
+export function canonical(data: EditorData, s0: SentenceDraft): SentenceDraft {
+  // a hidden group's choice goes (the inner labia at a hidden position)
+  const hidden = hiddenGroups(data, s0);
+  const gone = hidden.size ? new Set((data.actions.find((x) => x.id === s0.actionId)?.extras ?? []).filter((g) => hidden.has(g.name)).flatMap((g) => g.options.map((o) => o.id))) : null;
+  const s = gone ? { ...s0, extraOptionIds: s0.extraOptionIds.filter((x) => !gone.has(x)) } : s0;
   const a = data.actions.find((x) => x.id === s.actionId);
   if (!a?.inverseOfId || !a.inverseAtSiteIds.includes(s.toSiteId) || !s.from || !s.fromSiteId) return s;
   return {
@@ -164,7 +184,8 @@ export function gradesFor(data: EditorData, actionId: string) {
 export function extrasFor(data: EditorData, s: SentenceDraft) {
   const a = data.actions.find((x) => x.id === s.actionId);
   // the Depth extras retire (2026-12-15): depth is the port's grade under the receiving end
-  return (a?.extras ?? []).filter((g) => !/^Depth\b/.test(g.name)).filter((g) => (!g.siteIds.length || g.siteIds.includes(s.toSiteId)) && (!g.stepIds.length || (!!s.gradeStepId && g.stepIds.includes(s.gradeStepId))));
+  const hidden = hiddenGroups(data, s);
+  return (a?.extras ?? []).filter((g) => !/^Depth\b/.test(g.name) && !hidden.has(g.name)).filter((g) => (!g.siteIds.length || g.siteIds.includes(s.toSiteId)) && (!g.stepIds.length || (!!s.gradeStepId && g.stepIds.includes(s.gradeStepId))));
 }
 
 /** A depth grade with what it means here and its points: "maxed out — throat (+1)" */
