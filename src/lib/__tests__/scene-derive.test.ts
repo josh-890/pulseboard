@@ -267,3 +267,18 @@ describe("a group of nameless men — men × n (2026-12-16)", () => {
     expect(acts.find((x) => x.strand === "Penetration")!.men).toEqual([1]);
   });
 });
+
+describe("how much of a fluid — Amount (2026-12-16)", () => {
+  const withAmount = { ...cat, extras: { cov: { group: "Amount", name: "covered" }, dre: { group: "Amount", name: "drenched" } } } as DeriveCatalogue;
+  it("the strongest Amount on its fluid sentences becomes the Finish modifier", () => {
+    const acts = deriveActs(desc([
+      s({ men: 3 } as PersonRef, "Penis", "ejaculates", W1, "Face", { fluid: "cum", extraOptionIds: ["cov"] }),
+      s(M1, "Penis", "ejaculates", W1, "Breasts", { fluid: "cum", extraOptionIds: ["dre"] }),
+    ]), withAmount);
+    expect(acts.find((a) => a.strand === "Finish")?.options ?? []).toContain("Amount|drenched");
+  });
+  it("nothing chosen: no Amount", () => {
+    const acts = deriveActs(desc([s(M1, "Penis", "ejaculates", W1, "Face", { fluid: "cum" })]), withAmount);
+    expect((acts.find((a) => a.strand === "Finish")?.options ?? []).some((o) => o.startsWith("Amount"))).toBe(false);
+  });
+});

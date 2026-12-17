@@ -48,6 +48,8 @@ export async function loadSceneCatalogue(db: Db = prisma): Promise<SceneCatalogu
     db.intensityMark.findMany({ select: { id: true, bringsAbuseStepId: true } }),
   ]);
   const modifiers = await db.intensityModifier.findMany({ select: { name: true, strand: { select: { name: true } }, options: { select: { id: true, name: true } } } });
+  // the verbs' options by name (2026-12-16 — the derivation reads "Amount" off a sentence into the Finish modifier)
+  const extraOptions = await db.intensityActionExtraOption.findMany({ select: { id: true, name: true, group: { select: { name: true } } } });
   const steps: DeriveCatalogue["steps"] = {};
   const stepId = new Map<string, string>(), stepSort = new Map<string, number>();
   for (const s0 of strands) for (const t of s0.steps) {
@@ -61,6 +63,7 @@ export async function loadSceneCatalogue(db: Db = prisma): Promise<SceneCatalogu
     actions: Object.fromEntries(actions.map((a) => [a.id, { name: a.name, rule: (a.family?.rule ?? null) as RuleKind | null, brings: a.bringsAbuseStepId }])),
     loads: new Set(loads.map((l) => `${l.siteId}|${l.actionId}`)),
     marks: Object.fromEntries(marks.map((m) => [m.id, { brings: m.bringsAbuseStepId }])),
+    extras: Object.fromEntries(extraOptions.map((o) => [o.id, { group: o.group.name, name: o.name }])),
     // a sentence's result "marks" (welts, discolouring) brings B2 Marks
     resultFrames: Object.fromEntries(strands.flatMap((st) => st.steps.filter((t) => t.code === "B2").map((t) => ["marks", t.id] as const))),
     objects: Object.fromEntries(objects.map((o) => [o.id, { name: o.name }])),

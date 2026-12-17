@@ -25,6 +25,8 @@ export type DeriveCatalogue = {
   marks?: Record<string, { brings: string | null }>;
   /** a sentence's result that brings an abuse frame (2026-12-15: "marks" → B2) */
   resultFrames?: Record<string, string>;
+  /** the verbs' options by id: their group and name (2026-12-16 — Amount at ejaculates → Finish · Amount) */
+  extras?: Record<string, { group: string; name: string }>;
   objects: Record<string, { name: string }>;
   /** the steps by id: their strand and code, and whether the step has a receive value */
   steps: Record<string, { strand: string; code: string; sortOrder: number; canReceive: boolean; value?: number | null }>;
@@ -300,6 +302,9 @@ function highestGrade(cat: DeriveCatalogue, strand: string, sentences: Sentence[
 }
 
 /** The acts a resolved description yields: one per strand present */
+/** How much of a fluid, weakest first (2026-12-16) — nothing chosen: a few drops */
+const AMOUNTS = ["covered", "drenched"];
+
 /** The first position of a group's men (2026-12-16): M-positions from here on stand for "men × n" */
 export const GROUP_BASE = 1000;
 
@@ -403,6 +408,12 @@ export function deriveActs(d0: ResolvedDescription, cat: DeriveCatalogue): Deriv
     if (strand === STRAND.finish && sentences.some((s) => cat.actions[s.actionId]?.rule === "FLUID" && (s.result === "passed on" || (s.fluid === "cum" && isW(s.from) && !isPenis(cat, s) && !sameRef(s.from, s.to))))) options.push("Passed on|Passed on");
     // cum inside her anus (an anal creampie) → Finish · Region · Anus (the modifier's steps say where it counts)
     if (strand === STRAND.finish && sentences.some((s) => cat.actions[s.actionId]?.rule === "FLUID" && port(cat, s.toSiteId)?.opening === "ANUS")) options.push("Region|Anus");
+    // how much (2026-12-16): the strongest Amount on its fluid sentences → Finish · Amount (covered · drenched)
+    if (strand === STRAND.finish) {
+      const amounts = sentences.filter((s) => cat.actions[s.actionId]?.rule === "FLUID").flatMap((s) => s.extraOptionIds.map((x) => cat.extras?.[x]).filter((e): e is { group: string; name: string } => e?.group === "Amount").map((e) => e.name));
+      const best = AMOUNTS.filter((a) => amounts.includes(a)).at(-1);
+      if (best) options.push(`Amount|${best}`);
+    }
     const personOptions: Record<string, string[]> = {};
     if (strand === STRAND.penetration) {
       const everyone = new Set(d.sentences.flatMap((s) => [s.from, s.to]).filter((r): r is { w: string } | { m: number } => isW(r) || isM(r)).map(refKey));
