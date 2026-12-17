@@ -367,7 +367,7 @@ async function loadNames(): Promise<Names> {
   return { site: m(site), action: m(action), step: new Map(step.map((r) => [r.id, `${r.code} ${r.name}`])), object: m(object), option: m(option), mood: m(mood), mark: m(mark) };
 }
 
-const who = (r: Ref | null) => (!r ? "" : "w" in r ? r.w : "m" in r ? `M${r.m}` : "someone");
+const who = (r: Ref | null) => (!r ? "" : "w" in r ? r.w : "m" in r ? `M${r.m}` : "men" in r ? `men ×${r.men}` : "someone");
 
 /** A template's definition as readable lines (2026-12-16 — the overview's text cards and the comparison) */
 export function definitionLines(d: DescriptionDraft, n: Names): string[] {

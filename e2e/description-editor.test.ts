@@ -392,3 +392,16 @@ test("moves the photo to another Szene from the panel (2026-12-16)", async ({ pa
   const after = (await chip.innerText()).match(/Szene (\d+)/)?.[1];
   expect(Number(after)).toBeGreaterThan(Number(before));
 });
+
+test("a group of nameless men: men × 5 come on her face — one sentence, one block, saved as five (2026-12-16)", async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 950 });
+  const search = await openEditor(page);
+  await search.pressSequentially("men 5 ejaculates dora face");
+  await search.press("Enter");
+  await expect(page.getByTestId("description-sentence").filter({ hasText: "men ×5" }).first()).toBeVisible({ timeout: 20_000 });
+  const toggle = page.getByTestId("description-canvas-toggle");
+  if ((await toggle.getAttribute("aria-pressed")) !== "true") await toggle.click();
+  await expect(page.getByTestId("description-canvas").getByTestId("graph-person-men:5")).toBeVisible({ timeout: 20_000 });
+  await page.keyboard.press("Control+s");
+  await expect.poll(async () => (await db.query(`SELECT count(*)::int n FROM "DescriptionSentence" s JOIN "PhotoDescription" d ON d.id = s."descriptionId" WHERE d."sessionId" = $1 AND s."fromMenCount" = 5`, [SESSION])).rows[0].n, { timeout: 20_000 }).toBe(1);
+});

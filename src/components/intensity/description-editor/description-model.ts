@@ -7,7 +7,9 @@ export const emptyDraft = (): DescriptionDraft => ({ persons: [], sentences: [],
 
 export const isW = (r: Ref | null): r is { w: string } => !!r && "w" in r;
 export const isM = (r: Ref | null): r is { m: number } => !!r && "m" in r;
-export const sameRef = (a: Ref | null, b: Ref | null) => (isW(a) && isW(b) && a.w === b.w) || (isM(a) && isM(b) && a.m === b.m) || (!!a && !!b && "someone" in a && "someone" in b);
+/** A group of nameless men — "men × n" (2026-12-16) */
+export const isGroup = (r: Ref | null): r is { men: number } => !!r && "men" in r;
+export const sameRef = (a: Ref | null, b: Ref | null) => (isW(a) && isW(b) && a.w === b.w) || (isM(a) && isM(b) && a.m === b.m) || (!!a && !!b && "someone" in a && "someone" in b) || (isGroup(a) && isGroup(b) && a.men === b.men);
 
 /** A person's colour (layout L4, 2026-12-15 — identity by colour, as Kumu / ComfyUI): the same in every sentence and in
  * the People zone. Full class strings so Tailwind keeps them. */
@@ -23,6 +25,7 @@ const PERSON_TONES = [
 const NOBODY = { head: "bg-white/10 border-white/20", dot: "bg-white/40" };
 export function personTone(data: EditorData, r: Ref | null) {
   if (!r || "someone" in r) return NOBODY;
+  if (isGroup(r)) return PERSON_TONES[PERSON_TONES.length - 1]!;
   const i = data.people.findIndex((p) => sameRef(p.ref, r));
   if (i < 0) return NOBODY;
   // women from the start of the palette, men from its end — a man never takes a woman's colour in a small session
@@ -33,7 +36,7 @@ export function personTone(data: EditorData, r: Ref | null) {
 
 /** The second line of a person's header: a woman's family name and ICG-ID, a man's note */
 export function personSub(data: EditorData, r: Ref | null): string | null {
-  if (!r || "someone" in r) return null;
+  if (!r || "someone" in r || isGroup(r)) return null;
   const p = data.people.find((x) => sameRef(x.ref, r));
   if (!p) return null;
   const rest = p.label.split(" ").slice(1).join(" ");
@@ -44,6 +47,7 @@ export function personSub(data: EditorData, r: Ref | null): string | null {
 export function personLabel(data: EditorData, r: Ref | null, short = false): string {
   if (!r) return "—";
   if ("someone" in r) return "someone";
+  if (isGroup(r)) return `men ×${r.men}`;
   const p = data.people.find((x) => sameRef(x.ref, r));
   if (!p) return "?";
   // short: a woman's first name, a man's M-number — the full label is the pill's tooltip
@@ -54,7 +58,7 @@ export function personLabel(data: EditorData, r: Ref | null, short = false): str
 /** The ports of whom: a woman's (WOMAN / BOTH), a man's (MAN / BOTH), anyone's for someone unseen */
 export function portsOf(data: EditorData, r: Ref | null): EditorPort[] {
   if (!r || "someone" in r) return data.ports;
-  return data.ports.filter((p) => p.owner === "BOTH" || p.owner === (isW(r) ? "WOMAN" : "MAN"));
+  return data.ports.filter((p) => p.owner === "BOTH" || p.owner === (isW(r) ? "WOMAN" : "MAN")); // a group of men: a man's ports
 }
 
 /** The means ports of whom: what they can do something with */
@@ -297,13 +301,16 @@ const hits = (word: string, name: string) => norm(name).split(/\s+/).some((x) =>
  * found and allowed, else what is missing.
  */
 export function parseSentence(data: EditorData, text: string): { sentence: SentenceDraft | null; missing: string[]; label: string } {
-  const words = norm(text).split(/\s+/).filter((w) => w.length >= 2);
+  // a group of men (2026-12-16): "men 5", "men×5", "5 men" → one word "men5"
+  const words = norm(text).replace(/\bmen\s*[x×]?\s*(\d+)\b/g, "men$1").replace(/\b(\d+)\s*men\b/g, "men$1").split(/\s+/).filter((w) => w.length >= 2);
   const people: Ref[] = [];
   let actionId: string | null = null, size: string | null = null;
   const portWords: string[] = [];
   for (const w of words) {
     const man = /^m(\d)$/.exec(w);
     if (man) { people.push({ m: Number(man[1]) }); continue; }
+    const group = /^men(\d+)$/.exec(w);
+    if (group) { people.push({ men: Math.max(2, Number(group[1])) }); continue; }
     const person = data.people.find((p) => p.kind === "woman" && hits(w, p.label));
     if (person) { people.push(person.ref); continue; }
     const action = data.actions.find((a) => a.rule && norm(a.name).startsWith(w));

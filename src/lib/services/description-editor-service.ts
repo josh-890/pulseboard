@@ -17,7 +17,8 @@ import { descriptionsTouchedBy, loadSceneCatalogue, writeDescriptionCacheInTx, w
 // description replaces the photo's acts, the values are recomputed).
 
 type Tx = Prisma.TransactionClient;
-export type Ref = { w: string } | { m: number } | { someone: true };
+/** A sentence's end: a woman, a man (M-position), someone unseen, or a group of nameless men of size n (2026-12-16) */
+export type Ref = { w: string } | { m: number } | { someone: true } | { men: number };
 
 export type SentenceDraft = {
   from: Ref | null;
@@ -156,8 +157,8 @@ function draftOf(description: StoredDescription): DescriptionDraft {
   return {
     persons: description.persons.flatMap((p) => { const r = refOf(p.contributionId, p.manPosition); return r ? [{ ref: r, aroused: p.aroused, visibleSigns: p.visibleSigns, moodId: p.moodId, abuseStepId: p.abuseStepId, markIds: p.markIds, marksOff: p.marksOff }] : []; }),
     sentences: [...description.sentences].sort((a, b) => a.sortOrder - b.sortOrder).map((s) => ({
-      from: s.fromSomeone ? { someone: true as const } : refOf(s.fromContributionId, s.fromManPosition), fromSiteId: s.fromSiteId, objectId: s.objectId, size: s.size, fluid: s.fluid,
-      to: refOf(s.toContributionId, s.toManPosition) ?? { someone: true as const }, toSiteId: s.toSiteId, actionId: s.actionId, leads: s.leads, depth: s.depth, manners: s.manners,
+      from: s.fromMenCount != null ? { men: s.fromMenCount } : s.fromSomeone ? { someone: true as const } : refOf(s.fromContributionId, s.fromManPosition), fromSiteId: s.fromSiteId, objectId: s.objectId, size: s.size, fluid: s.fluid,
+      to: s.toMenCount != null ? { men: s.toMenCount } : refOf(s.toContributionId, s.toManPosition) ?? { someone: true as const }, toSiteId: s.toSiteId, actionId: s.actionId, leads: s.leads, depth: s.depth, manners: s.manners,
       result: s.result, gradeStepId: s.gradeStepId, extraOptionIds: s.extraOptionIds, ...(s.sits && { sits: true }), ...(s.blockId && { block: s.blockId }),
     })),
     blocks: [...description.blocks].sort((a, b) => a.sortOrder - b.sortOrder).map((b) => ({ key: b.id, name: b.name, templateId: b.templateId })),
@@ -313,6 +314,7 @@ export async function writeDraftInTx(tx: Tx, sessionId: string, target: string |
     data: d.sentences.map((s, i) => ({
       descriptionId: row.id, sortOrder: i,
       fromContributionId: s.from && "w" in s.from ? s.from.w : null, fromManPosition: s.from && "m" in s.from ? s.from.m : null, fromSomeone: !!s.from && "someone" in s.from,
+      fromMenCount: s.from && "men" in s.from ? s.from.men : null, toMenCount: "men" in s.to ? s.to.men : null,
       fromSiteId: s.fromSiteId, objectId: s.objectId, size: s.size, fluid: s.fluid,
       toContributionId: "w" in s.to ? s.to.w : null, toManPosition: "m" in s.to ? s.to.m : null, toSiteId: s.toSiteId, actionId: s.actionId,
       leads: s.leads, depth: s.depth, manners: s.manners, result: s.result, gradeStepId: s.gradeStepId, extraOptionIds: s.extraOptionIds, sits: !!s.sits,

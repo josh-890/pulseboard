@@ -9,7 +9,7 @@
 // (a fluid's step).
 
 /** A person in a sentence: a woman by contribution id, a man by M-position, someone not in the picture */
-export type PersonRef = { w: string } | { m: number } | { someone: true };
+export type PersonRef = { w: string } | { m: number } | { someone: true } | { men: number };
 export type Role = "SELF" | "RECEIVES" | "GIVES" | "BOTH";
 export type Lead = "SOURCE" | "TARGET" | "BOTH";
 export type RuleKind = "SHOW" | "CONTACT" | "INSERT" | "MANIPULATE" | "FLUID" | "AUDIENCE" | "CONTROL" | "NONE";
@@ -300,7 +300,37 @@ function highestGrade(cat: DeriveCatalogue, strand: string, sentences: Sentence[
 }
 
 /** The acts a resolved description yields: one per strand present */
-export function deriveActs(d: ResolvedDescription, cat: DeriveCatalogue): DerivedAct[] {
+/** The first position of a group's men (2026-12-16): M-positions from here on stand for "men × n" */
+export const GROUP_BASE = 1000;
+
+/** A group of nameless men ("men × n", 2026-12-16) fanned out into n men at positions GROUP_BASE + 1 …, so the
+ * derivation counts them as any men (several, In a group, who watches). An insert by the group is one man in, the others
+ * waiting their turn ("waits") — not n at once in one opening; every other verb (ejaculates …) each of them. A group as
+ * the target: each of them takes it. */
+export function expandGroups(d: ResolvedDescription, cat: DeriveCatalogue): ResolvedDescription {
+  if (!d.sentences.some((s) => (s.from && "men" in s.from) || "men" in s.to)) return d;
+  const actions = Object.entries(cat.actions);
+  const waits = actions.find(([, a]) => a.name === "waits")?.[0] ?? actions.find(([, a]) => a.rule === "AUDIENCE")?.[0] ?? null;
+  const sentences: Sentence[] = [];
+  for (const s of d.sentences) {
+    const group = s.from && "men" in s.from ? s.from.men : null;
+    const target = "men" in s.to ? s.to.men : null;
+    if (group == null && target == null) { sentences.push(s); continue; }
+    const n = Math.max(1, group ?? target ?? 1);
+    const insert = cat.actions[s.actionId]?.rule === "INSERT";
+    for (let k = 1; k <= n; k++) {
+      const m = { m: GROUP_BASE + k };
+      const id = `${s.id}#${k}`;
+      if (group == null) sentences.push({ ...s, id, to: m });
+      else if (k === 1 || !insert) sentences.push({ ...s, id, from: m });
+      else if (waits) sentences.push({ ...s, id, from: m, fromSiteId: null, objectId: null, actionId: waits, extraOptionIds: [], manners: [] });
+    }
+  }
+  return { ...d, sentences };
+}
+
+export function deriveActs(d0: ResolvedDescription, cat: DeriveCatalogue): DerivedAct[] {
+  const d = expandGroups(d0, cat);
   const byStrand = new Map<string, Sentence[]>();
   const gaps: string[] = [];
   const watchers = new Map<string, number[]>();

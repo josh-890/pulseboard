@@ -578,7 +578,7 @@ export function DescriptionEditor({ mediaItemId, templateId, scene, onSaved, onP
           {view?.acts.map((a, i) => (
             <li key={i} className="text-[12px]">
               <span className="text-white/85">{a.strand}{a.step ? ` ${a.step}` : ""}</span>
-              {a.men.length > 0 && <span className="text-white/45"> · {a.men.map((m) => `M${m}`).join(" ")}</span>}
+              {a.men.length > 0 && <span className="text-white/45"> · {[...a.men.filter((m) => m < 1000).map((m) => `M${m}`), ...(a.men.some((m) => m > 1000) ? [`men ×${a.men.filter((m) => m > 1000).length}`] : [])].join(" ")}</span>}
               <ul className="pl-3">
                 {a.women.map((w) => (
                   <li key={w.w} className="flex items-center gap-2" title={w.parts.join("\n")}>

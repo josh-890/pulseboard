@@ -106,7 +106,7 @@ export function contactValue(
   let points = 0;
   const label = (c: ContactLike) => {
     const site = cat.sites.get(c.siteId)?.name ?? "?", action = cat.actions.get(c.actionId)?.name ?? "?";
-    const by = "woman" in c.actor ? (c.actor.woman === woman ? "herself" : "a woman") : `M${c.actor.man}`;
+    const by = "woman" in c.actor ? (c.actor.woman === woman ? "herself" : "a woman") : c.actor.man > 1000 ? "a man of the group" : `M${c.actor.man}`;
     const what = c.objectId ? cat.objectName(c.objectId) : (c.instrument ?? "");
     return `${site} ${action} · ${by}${what ? ` · ${what}` : ""}`;
   };

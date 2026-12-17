@@ -81,7 +81,7 @@ export async function loadSceneCatalogue(db: Db = prisma): Promise<SceneCatalogu
 const ref = (w: string | null, m: number | null, someone = false): PersonRef | null => (w ? { w } : m != null ? { m } : someone ? { someone: true } : null);
 
 const SENTENCE_SELECT = {
-  id: true, fromContributionId: true, fromManPosition: true, fromSomeone: true, fromSiteId: true, objectId: true, size: true, fluid: true,
+  id: true, fromContributionId: true, fromManPosition: true, fromSomeone: true, fromMenCount: true, toMenCount: true, fromSiteId: true, objectId: true, size: true, fluid: true,
   toContributionId: true, toManPosition: true, toSiteId: true, actionId: true, leads: true, depth: true, manners: true, result: true,
   gradeStepId: true, extraOptionIds: true, sits: true,
 } as const;
@@ -89,8 +89,8 @@ type SentenceRow = Prisma.DescriptionSentenceGetPayload<{ select: typeof SENTENC
 
 function sentenceOf(r: SentenceRow): Sentence {
   return {
-    id: r.id, from: ref(r.fromContributionId, r.fromManPosition, r.fromSomeone), fromSiteId: r.fromSiteId, objectId: r.objectId, size: r.size, fluid: r.fluid,
-    to: ref(r.toContributionId, r.toManPosition) ?? { someone: true }, toSiteId: r.toSiteId, actionId: r.actionId, leads: r.leads, depth: r.depth,
+    id: r.id, from: r.fromMenCount != null ? { men: r.fromMenCount } : ref(r.fromContributionId, r.fromManPosition, r.fromSomeone), fromSiteId: r.fromSiteId, objectId: r.objectId, size: r.size, fluid: r.fluid,
+    to: r.toMenCount != null ? { men: r.toMenCount } : ref(r.toContributionId, r.toManPosition) ?? { someone: true }, toSiteId: r.toSiteId, actionId: r.actionId, leads: r.leads, depth: r.depth,
     manners: r.manners, result: r.result, gradeStepId: r.gradeStepId, extraOptionIds: r.extraOptionIds, sits: r.sits,
   };
 }

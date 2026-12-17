@@ -174,3 +174,11 @@ describe("edit state and changes", () => {
     expect(changedSentences(saved, saved).size).toBe(0);
   });
 });
+
+describe("a group of men in the search line (2026-12-16)", () => {
+  it("reads men 5 / men×5 / 5 men as one group", () => {
+    for (const q of ["men 5 penis anna mouth", "men×5 penis anna mouth", "5 men penis anna mouth"]) {
+      expect(parseSentence(data, q).sentence).toMatchObject({ from: { men: 5 }, fromSiteId: "Penis", to: { w: "anna" }, toSiteId: "Mouth" });
+    }
+  });
+});

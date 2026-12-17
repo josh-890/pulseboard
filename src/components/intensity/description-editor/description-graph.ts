@@ -13,7 +13,7 @@ import { actionName, blockHome, extrasFor, gradesFor, isShowState, isW, nameOf, 
 export type PortSide = EditorPort["side"];
 
 /** A person's key on the canvas: "w:<id>", "m:<n>", "someone" */
-export const personKey = (r: Ref): string => (isW(r) ? `w:${r.w}` : "m" in r ? `m:${r.m}` : "someone");
+export const personKey = (r: Ref): string => (isW(r) ? `w:${r.w}` : "m" in r ? `m:${r.m}` : "men" in r ? `men:${r.men}` : "someone");
 
 export type GraphPort = {
   id: string; name: string; side: PortSide;
@@ -285,6 +285,7 @@ export type CanvasSelection =
 export function refOfKey(key: string): Ref {
   if (key.startsWith("w:")) return { w: key.slice(2) };
   if (key.startsWith("m:")) return { m: Number(key.slice(2)) };
+  if (key.startsWith("men:")) return { men: Number(key.slice(4)) };
   return { someone: true };
 }
 

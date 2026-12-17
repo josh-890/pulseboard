@@ -4726,6 +4726,8 @@ model DescriptionSentence {
   fromContributionId String?
   fromContribution   SessionContribution? @relation("SentenceFrom", fields: [fromContributionId], references: [id], onDelete: Cascade)
   fromManPosition    Int?
+  /// a group of nameless men, its size (2026-12-16 — "men × n"): the end is the group, not one man
+  fromMenCount       Int?
   /// Someone not in the picture
   fromSomeone        Boolean              @default(false)
   fromSiteId         String?
@@ -4739,6 +4741,8 @@ model DescriptionSentence {
   toContributionId   String?
   toContribution     SessionContribution? @relation("SentenceTo", fields: [toContributionId], references: [id], onDelete: Cascade)
   toManPosition      Int?
+  /// a group of nameless men as the target, its size (2026-12-16)
+  toMenCount         Int?
   toSiteId           String
   toSite             IntensitySite        @relation("SentenceToPort", fields: [toSiteId], references: [id], onDelete: Restrict)
   actionId           String

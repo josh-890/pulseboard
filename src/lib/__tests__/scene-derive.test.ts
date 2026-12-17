@@ -22,7 +22,7 @@ const PORTS = {
 } as const;
 const RULES = {
   show: "SHOW", spread: "SHOW", touch: "CONTACT", stroke: "CONTACT", kiss: "CONTACT", lick: "CONTACT", insert: "INSERT", expel: "INSERT",
-  twist: "MANIPULATE", clamp: "MANIPULATE", ejaculates: "FLUID", "lets go": "FLUID", watches: "AUDIENCE", slap: "NONE", hug: null,
+  twist: "MANIPULATE", clamp: "MANIPULATE", ejaculates: "FLUID", "lets go": "FLUID", watches: "AUDIENCE", waits: "AUDIENCE", slap: "NONE", hug: null,
 } as const;
 const STEPS = [
   ...["D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9"].map((c, i) => ({ strand: "Showing herself", code: c, sortOrder: i, canReceive: c !== "D4" })),
@@ -246,5 +246,24 @@ describe("fluids passed on, in a group, marks", () => {
   it("bind brings B1; with the result marks (discoloured) B2", () => {
     expect(deriveActs(desc([s(M1, "Hand", "bind", W1, "Breasts")]), c)[0]).toMatchObject({ strand: "On the body", abuse: { w1: "B1" } });
     expect(deriveActs(desc([s(M1, "Hand", "bind", W1, "Breasts", { result: "marks" })]), c)[0]).toMatchObject({ abuse: { w1: "B2" } });
+  });
+});
+
+describe("a group of nameless men — men × n (2026-12-16)", () => {
+  const G = (n: number) => ({ men: n }) as PersonRef;
+  it("a bukkake by men × 5: each of them comes — the act has five men (several counts them)", () => {
+    const a = one([s(G(5), "Penis", "ejaculates", W1, "Face", { fluid: "cum" })]);
+    expect(a).toMatchObject({ strand: "Finish", roles: { w1: "RECEIVES" } });
+    expect(a!.men).toEqual([1001, 1002, 1003, 1004, 1005]);
+  });
+  it("an insert by men × 4 is one man in her, the others waiting their turn — not four in one opening", () => {
+    const acts = deriveActs(desc([s(G(4), "Penis", "insert", W1, "Pussy")]), cat);
+    const pen = acts.find((x) => x.strand === "Penetration")!;
+    expect(pen.men).toEqual([1001]);
+    expect(pen.sentences).toHaveLength(1);
+  });
+  it("named men and a group side by side: M1 in her, men × 3 waiting", () => {
+    const acts = deriveActs(desc([s(M1, "Penis", "insert", W1, "Pussy"), s(G(3), null, "waits", W1, "Trunk")]), cat);
+    expect(acts.find((x) => x.strand === "Penetration")!.men).toEqual([1]);
   });
 });
