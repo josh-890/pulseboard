@@ -6,7 +6,7 @@
  *   strongest Amount on the photo's fluid sentences.
  * - Verb "waits" (Audience, like watches): waiting his turn.
  * - Templates with a group of men ("men × n", 2026-12-16): Train (new — M1 in her pussy, men × 5 waiting), Blowbang (one
- *   penis in her mouth, she leads; her hand on men × 2), Bukkake (men × 5 on her face, covered), Cum drenched (new — men
+ *   penis in her mouth, she leads; her hand on men × 2, who wait their turn), Bukkake (men × 5 on her face, covered), Cum drenched (new — men
  *   × 5 on face and breasts, drenched). New templates' targets = their value now; changed ones keep theirs (the drift
  *   shows).
  * - Person mark "used" (used as an object, spent, put aside) — brings at least P1 Humiliation (not a mood: a mood is
@@ -102,7 +102,7 @@ async function main() {
         const draftOf = (sentences: S[]) => ({ persons: [], sentences, focus: null, exposure: null, details: null, exposureChecked: true, publicId: null, sitsOff: [] });
         const plans: { name: string; strand: string; draft: ReturnType<typeof draftOf>; keepTarget: boolean }[] = [
           { name: "Train", strand: "Penetration", keepTarget: false, draft: draftOf([sent({ m: 1 }, penis, W, pussy, insert), sent(men(5), null, W, trunk, waits)]) },
-          { name: "Blowbang", strand: "Oral", keepTarget: true, draft: draftOf([sent({ m: 1 }, penis, W, mouth, insert, { leads: "TARGET" }), sent(W, hand, men(2), penis, touch, { manners: ["stroke"] })]) },
+          { name: "Blowbang", strand: "Oral", keepTarget: true, draft: draftOf([sent({ m: 1 }, penis, W, mouth, insert, { leads: "TARGET" }), sent(W, hand, men(2), penis, touch, { manners: ["stroke"] }), sent(men(2), null, W, trunk, waits)]) },
           { name: "Bukkake", strand: "Finish", keepTarget: true, draft: draftOf([cum(men(5), face, covered)]) },
           { name: "Cum drenched", strand: "Finish", keepTarget: false, draft: draftOf([cum(men(5), face, drenched), cum(men(5), breasts, drenched)]) },
         ];

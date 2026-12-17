@@ -282,3 +282,15 @@ describe("how much of a fluid — Amount (2026-12-16)", () => {
     expect((acts.find((a) => a.strand === "Finish")?.options ?? []).some((o) => o.startsWith("Amount"))).toBe(false);
   });
 });
+
+describe("men waiting their turn — in turn (2026-12-16)", () => {
+  const G = (n: number) => ({ men: n }) as PersonRef;
+  it("a train: M1 in her, men × 5 waiting → the penetration is in turn for six", () => {
+    const acts = deriveActs(desc([s(M1, "Penis", "insert", W1, "Pussy"), s(G(5), null, "waits", W1, "Trunk")]), cat);
+    expect(acts.find((a) => a.strand === "Penetration")!.inTurn).toBe(6);
+  });
+  it("men who only watch are not in turn", () => {
+    const acts = deriveActs(desc([s(M1, "Penis", "insert", W1, "Pussy"), s(G(5), null, "watches", W1, "Trunk")]), cat);
+    expect(acts.find((a) => a.strand === "Penetration")!.inTurn ?? null).toBeNull();
+  });
+});

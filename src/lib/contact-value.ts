@@ -178,14 +178,15 @@ export function contactValue(
   const partnersAtOnce = conn && conn !== "none" ? conn.partners : new Set(contacts.filter((c) => isHer(c.target, woman) && !isHer(c.actor, woman)).map((c) => refKey(c.actor))).size;
   const openings = conn === "none" ? 0 : tableValue(cat.bonus.openings, openingsAtOnce);
   const several = conn === "none" ? 0 : tableValue(cat.bonus.several, partnersAtOnce);
-  // openings at once and several at once never stack: the higher counts
-  if (openings || several) {
-    const p = Math.max(openings, several);
+  // in turn (2026-12-16 — men waiting their turn): the several ladder for everyone who takes her one after another
+  const turn = inTurn != null && inTurn >= 2 ? tableValue(cat.bonus.several, inTurn) : 0;
+  // openings at once, several at once and in turn never stack: the highest counts (the same count, three ways)
+  if (openings || several || turn) {
+    const p = Math.max(openings, several, turn);
     points += p;
     const where = conn && conn !== "none" ? " on the photo" : "";
-    parts.push(openings >= several ? `${openingsAtOnce} openings at once${where} ${sgn(p)}` : `several (${partnersAtOnce})${where} ${sgn(p)}`);
+    parts.push(turn >= openings && turn >= several ? `in turn (${inTurn}) ${sgn(p)}` : openings >= several ? `${openingsAtOnce} openings at once${where} ${sgn(p)}` : `several (${partnersAtOnce})${where} ${sgn(p)}`);
   }
-  if (inTurn != null && inTurn >= 2 && cat.bonus.inTurn) { points += cat.bonus.inTurn; parts.push(`in turn (${inTurn}) ${sgn(cat.bonus.inTurn)}`); }
 
   return { points: Math.round(points * 10) / 10, parts };
 }

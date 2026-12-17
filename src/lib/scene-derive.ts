@@ -119,6 +119,8 @@ export type DerivedAct = {
   options?: string[];
   /** per woman, the options that are hers (2026-12-15: Penetration · In a group) */
   personOptions?: Record<string, string[]>;
+  /** men waiting their turn at her (2026-12-16 — "waits"): with the act's own men, how many take her one after another */
+  inTurn?: number | null;
   /** the focus port, when this act's sentences touch it */
   focus: { w: string; siteId: string } | null;
   exposure: number | null;
@@ -339,12 +341,15 @@ export function deriveActs(d0: ResolvedDescription, cat: DeriveCatalogue): Deriv
   const byStrand = new Map<string, Sentence[]>();
   const gaps: string[] = [];
   const watchers = new Map<string, number[]>();
+  const waiting = new Map<string, Set<number>>();
   const frameOnly: Sentence[] = [];
   for (const s of d.sentences) {
     const r = strandOf(cat, s);
     if ("frame" in r) { frameOnly.push(s); continue; }
     if ("audience" in r) {
       if (isW(s.to)) watchers.set(s.to.w, [...(watchers.get(s.to.w) ?? []), ...(isM(s.from) ? [s.from.m] : [])]);
+      // waiting his turn (2026-12-16): he counts for the act that has one of them in her — in turn
+      if (isW(s.to) && isM(s.from) && cat.actions[s.actionId]?.name === "waits") waiting.set(s.to.w, new Set([...(waiting.get(s.to.w) ?? []), s.from.m]));
       continue;
     }
     if ("gap" in r) { gaps.push(r.gap); continue; }
@@ -422,8 +427,18 @@ export function deriveActs(d0: ResolvedDescription, cat: DeriveCatalogue): Deriv
         if ([...everyone].filter((k) => !near.has(k) && k !== `w:${w}`).length >= 2) personOptions[w] = ["In a group|In a group"];
       }
     }
+    // in turn: the act that has a man in her, with the men waiting at her (Penetration, Oral, Openings)
+    let inTurn: number | null = null;
+    if (strand === STRAND.penetration || strand === STRAND.oral || strand === STRAND.openings) {
+      for (const w of Object.keys(roles)) {
+        const wait = waiting.get(w);
+        if (!wait?.size || !men.size) continue;
+        const all = new Set([...men, ...wait]);
+        if (all.size >= 2) inTurn = Math.max(inTurn ?? 0, all.size);
+      }
+    }
     out.push({
-      strand, stepCode, roles, men: [...men].sort((a, b) => a - b), sentences, options, personOptions,
+      strand, stepCode, roles, men: [...men].sort((a, b) => a - b), sentences, options, personOptions, inTurn,
       arousal: AROUSAL_STRANDS.has(strand) ? women.filter((w) => personOf(w)?.aroused) : [],
       moods, abuse, marks,
       // the focus counts on her acts that touch the port, and on her Show act always — the picture centres on it (2026-12-14)

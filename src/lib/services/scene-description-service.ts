@@ -208,7 +208,7 @@ export async function writeDescriptionCacheInTx(tx: Prisma.TransactionClient, de
       data: {
         sessionId: row.sessionId, mediaItemId: row.mediaItemId, strandId, stepId: stepId ?? null, descriptionId,
         exposure: a.exposure, details: a.details, exposureChecked: row.exposureChecked,
-        abuseStepId: abuse, templateId: row.templateId, isAnchor: row.anchors.includes(`${a.strand} · ${a.stepCode ?? ""}`.trim()),
+        abuseStepId: abuse, templateId: row.templateId, inTurn: a.inTurn ?? null, isAnchor: row.anchors.includes(`${a.strand} · ${a.stepCode ?? ""}`.trim()),
         focusContributionId: a.focus?.w ?? null, focusSiteId: a.focus?.siteId ?? null, publicId: a.publicId,
         participants: { create: women.map(([w, role]) => ({
           contributionId: w, role, aroused: aroused.has(w), moodId: a.moods[w] ?? null, markIds: a.marks?.[w] ?? [],

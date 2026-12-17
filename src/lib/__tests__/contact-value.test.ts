@@ -77,8 +77,9 @@ describe("contact value", () => {
     expect(v([c(W1, M1, "hisanus", "lick")]).points).toBe(1);
   });
 
-  it("in turn adds its bonus; a site the action is not possible at counts nothing", () => {
-    expect(v([c(M1, W1, "pussy", "insert", "penis")], "w1", 4).points).toBe(0.5);
+  it("in turn counts on the several ladder (2026-12-16: men waiting their turn); a site the action is not possible at counts nothing", () => {
+    expect(v([c(M1, W1, "pussy", "insert", "penis")], "w1", 4).points).toBe(1.5);
+    expect(v([c(M1, W1, "pussy", "insert", "penis")], "w1", 6).points).toBe(2);
     expect(v([c(M1, W1, "nipples", "insert", "penis")]).points).toBe(0);
   });
 
