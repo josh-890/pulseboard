@@ -85,7 +85,8 @@ async function main() {
         }
 
         // the mark "used"
-        const p1 = await tx.intensityStep.findFirst({ where: { code: "P1", strand: { sphere: "ABUSE" } }, select: { id: true } });
+        // "used" brings Objectified since the psychological ladder (2026-12-17); before it, the one P1 Humiliation
+        const p1 = await tx.intensityStep.findFirst({ where: { strand: { sphere: "ABUSE" }, OR: [{ name: "Objectified" }, { code: "P1", name: { contains: "Humiliat" } }] }, orderBy: { valueReceives: "asc" }, select: { id: true } });
         if (!(await tx.intensityMark.findUnique({ where: { name: "used" } }))) {
           const last = await tx.intensityMark.aggregate({ _max: { sortOrder: true } });
           await tx.intensityMark.create({ data: { name: "used", description: "Used as an object — spent, put aside (how she is treated, not her mood)", bringsAbuseStepId: p1?.id ?? null, sortOrder: (last._max.sortOrder ?? 0) + 1 } });

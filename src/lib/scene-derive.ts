@@ -451,7 +451,7 @@ export function deriveActs(d0: ResolvedDescription, cat: DeriveCatalogue): Deriv
   return out;
 }
 
-/** An abuse step's rank: its frame value (C0 6 < B1 8 < B2 8.5 < P1 9 < C2 9.5) — the steps live in three strands */
+/** An abuse step's rank: its frame value (P1 Embarrassed 4 … C0 6 · P3 Objectified 7 · B1 8 · B2 8.5 · P5 Humiliated 9 · C2 9.5 · P6 Degraded 9.5) — the steps live in three strands */
 export const abuseRank = (cat: Pick<DeriveCatalogue, "steps">, id: string) => cat.steps[id]?.value ?? cat.steps[id]?.sortOrder ?? -1;
 
 /**
