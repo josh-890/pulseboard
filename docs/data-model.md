@@ -406,10 +406,12 @@ model, and how much") give the weights of the attributes' levels (Bradley-Terry)
   `ScaleLevel` (`ordinal` 0…n unique per attribute, `name`).
 - `ScaleProfile` (`kind` BOUNDARY / ANCHOR / SYNTHETIC; `boundaryId` → `IntensitySphereBoundary` (SetNull) — a boundary
   may have several, Body protection: O2 and K2; `referenceTemplateId` → `DescriptionTemplate` (SetNull), `label`,
-  `vignette`) → `ScaleProfileLevel` (profile × attribute → level; a missing attribute = "–", counts as 0; the level must
+  `vignette`, `priorValue` / `priorRationale` — the literature-based prior behind the recommendation, 2026-12-20) →
+  `ScaleProfileLevel` (profile × attribute → level; a missing attribute = "–", counts as 0; the level must
   belong to the attribute — checked in code).
 - `ScaleJudgment` (`round` 1 boundaries · 2 partial profiles · 3 anchors and repeats; left / right profile, `choice`
-  −1 / 0 / 1, `strength` 0 barely · 1 clearly · 2 much, `ms`, `repeatOfId` for test-retest).
+  −1 / 0 / 1, `strength` 0 barely · 1 clearly · 2 much, `ms`, `repeatOfId` for test-retest, `recommendedChoice` /
+  `recommendedStrength` — the recommendation shown when answering).
 - `ScaleFit` (`method`, `judgmentCount`, `result` Json — values, level weights, consistency, rarity check); immutable,
   taking values into the catalogue names the fit.
 - `ScaleJudgmentRevision` (2026-12-20: an answer changed to resolve a contradiction — `oldChoice` / `oldStrength`,

@@ -6,10 +6,11 @@ import { CalibrationAnswerBar } from "@/components/atlas/calibration-answer-bar"
 import { CalibrationCard } from "@/components/atlas/calibration-card";
 import { CalibrationIssueDialog } from "@/components/atlas/calibration-issue-dialog";
 import { CalibrationIssueList } from "@/components/atlas/calibration-issue-list";
+import { CalibrationRecommendation } from "@/components/atlas/calibration-recommendation";
 import { deleteJudgmentAction, recordJudgmentAction, reviseJudgmentAction, setIssueAcceptedAction } from "@/lib/actions/scale-calibration-actions";
 import { useStoredValue } from "@/lib/hooks/use-stored-value";
 import {
-  ANSWERS, nextRound1, nextRound2, nextRound3, round1Plan, round3Plan, sideOf, tradeItemsOf, tradeRelations,
+  ANSWERS, nextRound1, nextRound2, nextRound3, recommend, round1Plan, round3Plan, sideOf, tradeItemsOf, tradeRelations,
   type ScaleJudgmentView, type ScalePair,
 } from "@/lib/scale-calibration";
 import { findIssues, issueSummary, newIssues, openIssues, type ScaleIssue } from "@/lib/scale-issues";
@@ -74,12 +75,16 @@ export function CalibrationStage({ data }: CalibrationStageProps) {
 
   useEffect(() => { shownAt.current = Date.now(); }, [pair?.leftId, pair?.rightId, round]);
 
+  const recommended = useMemo(() => (pair ? recommend(byId.get(pair.leftId)?.priorValue, byId.get(pair.rightId)?.priorValue) : null), [pair, byId]);
+
   const answer = useCallback(async (index: number) => {
     if (!pair || busy) return;
     const a = ANSWERS[index]!;
+    const rec = recommended != null ? ANSWERS[recommended]! : null;
     setBusy(true);
     setError(null);
-    const input = { round: pair.round, leftProfileId: pair.leftId, rightProfileId: pair.rightId, choice: a.choice, strength: a.strength, ms: Date.now() - shownAt.current, repeatOfId: pair.repeatOfId ?? null };
+    const input = { round: pair.round, leftProfileId: pair.leftId, rightProfileId: pair.rightId, choice: a.choice, strength: a.strength, ms: Date.now() - shownAt.current, repeatOfId: pair.repeatOfId ?? null,
+      recommendedChoice: rec?.choice ?? null, recommendedStrength: rec ? rec.strength : null };
     const r = await recordJudgmentAction(input);
     setBusy(false);
     if (!r.success) { setError(r.error); return; }
@@ -89,7 +94,7 @@ export function CalibrationStage({ data }: CalibrationStageProps) {
     setNotice(made.find((i) => i.kind !== "STRENGTH") ?? made[0] ?? null);
     setJudgments(next);
     setMine((m) => [...m, r.id]);
-  }, [pair, busy, judgments, open, direct, accepted]);
+  }, [pair, busy, judgments, open, direct, accepted, recommended]);
 
   const revise = useCallback(async (judgmentId: string, index: number) => {
     const a = ANSWERS[index]!;
@@ -222,7 +227,8 @@ export function CalibrationStage({ data }: CalibrationStageProps) {
             <CalibrationCard profile={left} attributes={data.attributes} focusKeys={focusKeys} side="left" />
             <CalibrationCard profile={right} attributes={data.attributes} focusKeys={focusKeys} side="right" />
           </div>
-          <CalibrationAnswerBar disabled={busy} onAnswer={(i) => void answer(i)} />
+          <CalibrationAnswerBar disabled={busy} recommended={recommended} onAnswer={(i) => void answer(i)} />
+          {recommended != null && <CalibrationRecommendation left={left} right={right} recommended={recommended} />}
           {pair.repeatOfId && <p className="text-muted-foreground text-xs">A repeat — answer it fresh, as if for the first time.</p>}
         </div>
       ) : (

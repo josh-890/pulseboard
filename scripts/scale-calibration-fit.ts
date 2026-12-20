@@ -40,7 +40,7 @@ async function main() {
       prisma.scaleProfile.findMany({ where: { versionId: version.id }, orderBy: { sortOrder: "asc" }, select: { id: true, kind: true, label: true, vignette: true, sortOrder: true,
         boundary: { select: { value: true, title: true, steps: { select: { id: true, code: true, strandId: true, sortOrder: true } } } },
         levels: { select: { attribute: { select: { key: true } }, level: { select: { ordinal: true } } } } } }),
-      prisma.scaleJudgment.findMany({ where: { versionId: version.id }, orderBy: { createdAt: "asc" }, select: { id: true, round: true, leftProfileId: true, rightProfileId: true, choice: true, strength: true, repeatOfId: true } }),
+      prisma.scaleJudgment.findMany({ where: { versionId: version.id }, orderBy: { createdAt: "asc" }, select: { id: true, round: true, leftProfileId: true, rightProfileId: true, choice: true, strength: true, repeatOfId: true, recommendedChoice: true, recommendedStrength: true } }),
       prisma.scaleJudgmentRevision.findMany({ where: { judgment: { versionId: version.id } }, orderBy: { createdAt: "asc" }, select: { judgmentId: true, oldChoice: true, oldStrength: true, reason: true } }),
       prisma.scaleIssueAccepted.findMany({ where: { versionId: version.id }, select: { kind: true, key: true } }),
     ]);
@@ -131,12 +131,18 @@ async function main() {
     console.log(`- repeats: ${rep.pairs ? `${rep.sameDirection} of ${rep.pairs} in the same direction · mean difference ${rep.meanAbsDiff.toFixed(2)} answer steps` : "none yet"}`);
     console.log(`- contradictions: ${issues.length} (circles ${count(issues, "CYCLE")} · repeats ${count(issues, "REPEAT")} · distances ${count(issues, "STRENGTH")}) — open ${open.length}, kept as intended ${issues.length - open.length}`);
     console.log(`- answers changed to resolve one: ${firstOf.size} (${revisions.length} changes)`);
+    // the recommendation's pull (shown before answering): first answers against the recommendation shown
+    const withRec = rawJudgments.filter((j) => j.recommendedChoice != null).map((j) => ({ j, first: firstOf.get(j.id) ?? j }));
+    const same = withRec.filter(({ j, first }) => first.choice === j.recommendedChoice && first.strength === j.recommendedStrength).length;
+    const sameDir = withRec.filter(({ j, first }) => Math.sign(first.choice) === Math.sign(j.recommendedChoice!)).length;
+    const pull = withRec.length ? withRec.reduce((s2, { j, first }) => s2 + (fit.scoreOf(first) - fit.scoreOf({ choice: j.recommendedChoice!, strength: j.recommendedStrength })), 0) / withRec.length : 0;
+    console.log(`- recommendation shown on ${withRec.length}: the same answer ${same} · the same direction ${sameDir} · mean difference ${pull.toFixed(2)} answer steps (your answer − the recommendation, from the left)`);
     console.log(`- profile model residual (RMS, answer steps): ${m ? Math.sqrt(sq / m).toFixed(2) : "—"}`);
     console.log(`- direct vs profile (rank): ${rhoDirect.length > 2 ? fit.spearman(rhoDirect.map((r) => r.direct!), rhoDirect.map((r) => r.profile)).toFixed(2) : "—"}`);
     console.log(`- profile vs rarity (rank, ${ranked.length} boundaries, ${people} people): ${Number.isFinite(rho) ? rho.toFixed(2) : "—"}`);
 
     if (save) {
-      const result = { rows, weights: Object.fromEntries(scaled), consistency: { triads: tri, repeats: rep, issues: { all: issues.length, open: open.length }, revised: firstOf.size, rms: m ? Math.sqrt(sq / m) : null, rhoRarity: rho }, people };
+      const result = { rows, weights: Object.fromEntries(scaled), consistency: { triads: tri, repeats: rep, issues: { all: issues.length, open: open.length }, revised: firstOf.size, recommendation: { shown: withRec.length, same, sameDirection: sameDir, meanDiff: pull }, rms: m ? Math.sqrt(sq / m) : null, rhoRarity: rho }, people };
       const saved = await prisma.scaleFit.create({ data: { versionId: version.id, method: METHOD, judgmentCount: rawJudgments.length, result: JSON.parse(JSON.stringify(result)) } });
       console.log(`\nSaved as ScaleFit ${saved.id}.`);
     } else console.log("\n(not saved — --save stores this result as a ScaleFit)");

@@ -451,6 +451,10 @@ takes back your last answer of this visit. Every answer is saved at once; leave 
 - **Round 3 · Anchor and repeats** — the zero anchor (nothing given up) against the lowest boundaries, then a few
   earlier pairs again with the sides swapped, to see how stable the judgments are.
 
+**Recommendation.** A small **▼** above one answer of the bar shows what follows from the scientific background, and
+below the bar the reasons for both sides. It is a suggestion: answer as you judge it — where you differ is exactly what
+the calibration learns from (each answer keeps which recommendation was shown).
+
 **Contradictions.** If an answer does not agree with earlier ones — a circle (A heavier than B, B than C, C than A), a
 repeat that points the other way, or distances that do not fit (much, much, but barely) — a notice appears at once; go
 on judging or click **Resolve**. **Contradictions n** next to the rounds lists them all. The dialog shows the answers

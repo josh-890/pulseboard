@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ANSWERS, itemKey, nextRound1, nextRound2, nextRound3, round1Plan, round3Plan, tradeItemsOf, tradeRelations,
+  ANSWERS, itemKey, recommend, nextRound1, nextRound2, nextRound3, round1Plan, round3Plan, tradeItemsOf, tradeRelations,
   type ScaleJudgmentView, type ScaleProfileView,
 } from "@/lib/scale-calibration";
 
@@ -77,6 +77,14 @@ describe("scale calibration — the pairs", () => {
     const answered = [...js, j("x", 3, "b2", "b1", 1, "r1")];
     expect(plan.filter((p) => p !== nextRound3(plan, answered) && p.repeatOfId === "r1")).toHaveLength(1);
     expect(nextRound3(plan, answered)?.repeatOfId).not.toBe("r1");
+  });
+
+  it("recommends from the two priors: equal · barely · clearly · much, towards the heavier side", () => {
+    expect(recommend(3, 3.2)).toBe(3);
+    expect(ANSWERS[recommend(4, 3.2)!]).toMatchObject({ choice: -1, strength: 0 });
+    expect(ANSWERS[recommend(3.9, 6.1)!]).toMatchObject({ choice: 1, strength: 1 });
+    expect(ANSWERS[recommend(10, 1)!]).toMatchObject({ choice: -1, strength: 2 });
+    expect(recommend(null, 2)).toBeNull();
   });
 
   it("the bar's seven answers are symmetric", () => {

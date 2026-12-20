@@ -12,6 +12,7 @@ study https://claude.ai/artifact/Jo3rnfB91qxS4cn9cZNvk9.
 | 2026-12-17 | Comparative study (this document, sections 2–6) | done |
 | 2026-12-20 | S1 tables · S2 version v1 · S3 page `/atlas/intensity/calibration` · round-2 items | deployed; v1 open on xpulse and pulse |
 | 2026-12-20 | Contradictions: notice at once, list, resolve dialog with revision history, "keep as intended" (migration 20261220180000_scale_issues) | built on dev |
+| 2026-12-20 | Recommendation on the bar from literature-based priors, shown before answering (migration 20261220190000_scale_priors, scripts/scale-calibration-v1-priors-2026-12.ts) | built on dev |
 | — | Judging on xpulse (~160 judgments) | running |
 | 2026-12-20 | S4 fit script `scripts/scale-calibration-fit.ts` (reads only; `--save` stores a `ScaleFit`) | built, checked on a simulation |
 | — | S5 values into the catalogue | only on explicit decision |
@@ -173,6 +174,39 @@ mouth · swallowed. Dominance orders items within an attribute or combination wi
    consistency (circular triads, test-retest agreement); rarity check (Rasch over crossings). Result stored as an
    immutable `ScaleFit`.
 6. **Take-over (S5)** — only on the user's decision: dry run showing which values would move, backups, apply.
+
+### Recommendation on the bar (decided 2026-12-20)
+
+The user asked to see a recommendation founded on the scientific background: a **▼ above an answer of the bar** and
+**the reasons below** the bar. It is shown **before** answering (the user's choice). Caveat recorded: a recommendation
+seen before answering anchors the judgment (Tversky & Kahneman) — the judgments then measure partly the literature
+priors. Therefore every judgment stores the recommendation it was given (`recommendedChoice` / `recommendedStrength`),
+and the fit reports how often the first answer equals the recommendation, how often it points the same way, and the
+mean difference — where the user consciously differs is the information the calibration adds.
+
+**Priors** (agreed as a starting point, 2026-12-20; `ScaleProfile.priorValue` / `priorRationale`, set by
+`scripts/scale-calibration-v1-priors-2026-12.ts`, refused once a version is frozen): a value on 0 … 10 for each level
+alone; a profile's prior = the sum of its levels (G × X: the heaviest combination it dominates), its rationale = their
+reasons — one consistent scale, so the recommendations cannot form circles of their own. The recommended answer
+follows from the difference left − right: under 0.4 equal · under 1.0 barely · under 2.5 clearly · else much
+(`recommend()` in `src/lib/scale-calibration.ts`). The numbers themselves are not shown.
+
+| Attribute | Level priors (this level alone) | Reason (shown) |
+|---|---|---|
+| E Exposure | naked 1.0 · intimate shown 1.8 · inside shown 3.0 | body shame (Fredrickson 1998); the inside = body-envelope violation (Haidt, Rozin 1997) |
+| M Her own part | poses 0.5 · helps 0.9 · handles 1.4 | her own intent, Display ladder D4–D6 |
+| I Intimacy | watches 1.0 · another in her 3.0 · several 4.5 | first partner milestone (de Graaf 2009) |
+| S Pain | light 2.0 · clear 5.5 · strong 7.0 | pain NRS bands (Serlin 1995); slapping and choking frequent "no" items |
+| U Integrity | changed 1.0 · at the limit 2.2 · harmed 3.0 | reversibility → harm |
+| W Dignity | shamed 3.0 · objectified 6.0 · humiliated 8.5 | shame (Fredrickson & Roberts 1997); Humiliation Inventory (Hartling & Luchetta 1999) |
+| A Self-determination | restricted 3.5 · forced 6.5 · stop overridden 10 | the top anchor |
+| D Lasting | days 0.5 · lasting 2.0 | |
+| O Publicity | could be seen 1.0 · strangers 2.5 | |
+| G × X | saliva contact 0.3 · semen on her 1.5 / in mouth 2.5 / swallowed 3.5 · urine 3.0 / 5.0 / 6.5 · faeces 6.0 / 8.5 / 9.5 | core disgust is oral (Rozin & Fallon 1987); body products (Tybur 2009) |
+
+Boundary priors (present → prior): Nudity 1 → 1.0 · Intentional display 2 → 2.3 · Active assistance 2.5 → 2.7 · Hands
+at the region 3 → 3.2 · Opening 4 → 3.9 · Stretching 5 → 4.9 · Interpersonal sexual 5 → 5.1 · Body limit 6 → 6.1 · Body
+protection O2 6 → 6.0 · K2 6 → 8.0 · Pain 8 → 6.5 · Integrity 8.5 → 9.0 · Dignity 9 → 8.5 · Control 10 → 10.
 
 ### Contradictions (decided 2026-12-20)
 

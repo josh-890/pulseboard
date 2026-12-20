@@ -4983,6 +4983,10 @@ model ScaleProfile {
   label               String
   /// What she gives up here — the text shown in the comparison
   vignette            String?
+  /// The literature-based prior on 0 … 10 (2026-12-20): the recommendation shown on the bar comes from the two priors
+  priorValue          Float?
+  /// Why — one line per level, with its source
+  priorRationale      String?
   sortOrder           Int                  @default(0)
   createdAt           DateTime             @default(now())
   /// A missing attribute = "–" (not applicable), counts as level 0
@@ -5022,6 +5026,9 @@ model ScaleJudgment {
   strength       Int?
   /// Time to answer
   ms             Int?
+  /// The recommendation shown on the bar when answering (2026-12-20; null: none shown)
+  recommendedChoice   Int?
+  recommendedStrength Int?
   /// The judgment this one repeats (test-retest)
   repeatOfId     String?
   repeatOf       ScaleJudgment?  @relation("ScaleJudgmentRepeat", fields: [repeatOfId], references: [id], onDelete: SetNull)

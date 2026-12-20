@@ -8,7 +8,7 @@ import { deleteJudgment, recordJudgment, reviseJudgment, setIssueAccepted, setPr
 
 const PATH = "/atlas/intensity/calibration";
 
-export async function recordJudgmentAction(input: { round: number; leftProfileId: string; rightProfileId: string; choice: number; strength: number | null; ms: number | null; repeatOfId: string | null }) {
+export async function recordJudgmentAction(input: { round: number; leftProfileId: string; rightProfileId: string; choice: number; strength: number | null; ms: number | null; repeatOfId: string | null; recommendedChoice: number | null; recommendedStrength: number | null }) {
   return withTenantFromHeaders(async () => {
     try {
       const { id } = await recordJudgment(input);

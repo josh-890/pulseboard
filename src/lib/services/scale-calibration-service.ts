@@ -13,6 +13,9 @@ export type CalibrationProfile = ScaleProfileView & {
   referenceTemplateId: string | null;
   referenceName: string | null;
   photos: CalibrationPhoto[];
+  /** the literature-based prior (0 … 10) and why — one reason per line */
+  priorValue: number | null;
+  priorRationale: string | null;
 };
 export type CalibrationData = {
   version: { id: string; name: string; frozenAt: string | null } | null;
@@ -36,7 +39,7 @@ export async function getCalibration(): Promise<CalibrationData> {
     prisma.scaleAttribute.findMany({ where: { versionId: version.id }, orderBy: { sortOrder: "asc" }, select: { id: true, key: true, name: true, levels: { orderBy: { ordinal: "asc" }, select: { id: true, ordinal: true, name: true } } } }),
     prisma.scaleProfile.findMany({
       where: { versionId: version.id }, orderBy: [{ kind: "asc" }, { sortOrder: "asc" }],
-      select: { id: true, kind: true, label: true, vignette: true, sortOrder: true, referenceTemplateId: true, referenceTemplate: { select: { name: true } },
+      select: { id: true, kind: true, label: true, vignette: true, sortOrder: true, referenceTemplateId: true, priorValue: true, priorRationale: true, referenceTemplate: { select: { name: true } },
         boundary: { select: { title: true, value: true } }, levels: { select: { attribute: { select: { key: true } }, level: { select: { ordinal: true } } } } },
     }),
     prisma.scaleJudgment.findMany({ where: { versionId: version.id }, orderBy: { createdAt: "asc" }, select: { id: true, round: true, leftProfileId: true, rightProfileId: true, choice: true, strength: true, repeatOfId: true } }),
@@ -54,13 +57,14 @@ export async function getCalibration(): Promise<CalibrationData> {
       boundaryTitle: p.boundary?.title ?? null, boundaryValue: p.boundary?.value ?? null,
       referenceTemplateId: p.referenceTemplateId, referenceName: p.referenceTemplate?.name ?? null,
       photos: p.referenceTemplateId ? withPhotos.get(p.referenceTemplateId) ?? [] : [],
+      priorValue: p.priorValue, priorRationale: p.priorRationale,
     };
   });
   return { version: { ...version, frozenAt: version.frozenAt?.toISOString() ?? null }, attributes, profiles: out, itemOf, judgments, accepted: accepted.map((a) => `${a.kind}:${a.key}`), templates };
 }
 
 /** Records one judgment; the first one freezes the version */
-export async function recordJudgment(input: { round: number; leftProfileId: string; rightProfileId: string; choice: number; strength: number | null; ms: number | null; repeatOfId: string | null }): Promise<{ id: string }> {
+export async function recordJudgment(input: { round: number; leftProfileId: string; rightProfileId: string; choice: number; strength: number | null; ms: number | null; repeatOfId: string | null; recommendedChoice?: number | null; recommendedStrength?: number | null }): Promise<{ id: string }> {
   if (![1, 2, 3].includes(input.round)) throw new Error("Unknown round");
   if (![-1, 0, 1].includes(input.choice)) throw new Error("Unknown answer");
   if (input.choice === 0 ? input.strength !== null : ![0, 1, 2].includes(input.strength ?? -1)) throw new Error("Unknown strength");

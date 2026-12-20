@@ -37,6 +37,18 @@ export const ANSWERS = [
   { key: "7", label: "much", choice: 1, strength: 2 },
 ] as const;
 
+/** The recommendation shown on the bar (2026-12-20): from the two literature-based priors — the difference of the left
+ * over the right mapped onto the seven answers: under 0.4 equal · under 1.0 barely · under 2.5 clearly · else much.
+ * Returns the index into ANSWERS, or null when a prior is missing */
+export const RECOMMEND_STEPS = [0.4, 1.0, 2.5] as const;
+export function recommend(priorLeft: number | null | undefined, priorRight: number | null | undefined): number | null {
+  if (priorLeft == null || priorRight == null) return null;
+  const d = priorLeft - priorRight, a = Math.abs(d);
+  if (a < RECOMMEND_STEPS[0]) return 3;
+  const strength = a < RECOMMEND_STEPS[1] ? 0 : a < RECOMMEND_STEPS[2] ? 1 : 2;
+  return ANSWERS.findIndex((x) => x.choice === (d > 0 ? -1 : 1) && x.strength === strength);
+}
+
 /** A stable 32-bit hash — the same plan and sides on every load */
 export function hash(s: string): number {
   let h = 2166136261;
