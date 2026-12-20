@@ -13,7 +13,8 @@ study https://claude.ai/artifact/Jo3rnfB91qxS4cn9cZNvk9.
 | 2026-12-20 | S1 tables · S2 version v1 · S3 page `/atlas/intensity/calibration` · round-2 items | deployed; v1 open on xpulse and pulse |
 | 2026-12-20 | Contradictions: notice at once, list, resolve dialog with revision history, "keep as intended" (migration 20261220180000_scale_issues) | live |
 | 2026-12-20 | Contradictions + recommendation deployed; migrations on pulse and xpulse; v1 priors applied on xpulse and pulse | live |
-| — | Judging on xpulse (~160 judgments) | running |
+| 2026-12-20 | Judging on xpulse: all three rounds (130 judgments: 45 · 70 · 15) | done |
+| 2026-12-20 | First anchored fit saved on xpulse (`ScaleFit` cmxw6epxj0000rr9ynphwe1xy) — section 10 | saved; Dignity / Integrity range to discuss next |
 | 2026-12-20 | S4 fit script `scripts/scale-calibration-fit.ts` (reads only; `--save` stores a `ScaleFit`) | built, checked on a simulation |
 | — | S5 values into the catalogue | only on explicit decision |
 
@@ -262,6 +263,46 @@ Intentional display 45, Active assistance 31, Hands at the region 23, Opening an
 K2 2, Body limit 1, O2 / Pain / Integrity / Dignity 0.
 
 Each saved fit is listed here with date, judgment count, values, weights and consistency.
+
+**Fit 1 — 2026-12-20, xpulse, saved (`ScaleFit` cmxw6epxj0000rr9ynphwe1xy):** 130 judgments (round 1: 45 · round 2: 70
+· round 3: 15); 23 of them without a recommendation (the control), 107 with one.
+
+| Boundary | present | direct | profile | crossed by (of 59) | rarity logit |
+|---|---|---|---|---|---|
+| Nudity | 1.0 | 2.1 | 1.0 | 50 | −1.7 |
+| Intentional display | 2.0 | 2.8 | 2.1 | 45 | −1.2 |
+| Active assistance | 2.5 | 3.9 | 2.8 | 31 | −0.1 |
+| Hands at the region | 3.0 | 4.1 | 3.1 | 23 | 0.4 |
+| Opening | 4.0 | 5.2 | 3.9 | 11 | 1.5 |
+| Interpersonal sexual | 5.0 | 5.5 | 4.7 | 11 | 1.5 |
+| Stretching | 5.0 | 6.1 | 5.5 | 3 | 2.9 |
+| Body limit | 6.0 | 6.5 | 6.2 | 1 | 4.1 |
+| Pain | 8.0 | 7.8 | 7.0 | 0 | 4.8 |
+| Body protection · O2 | 6.0 | 8.2 | 7.2 | 0 | 4.8 |
+| Body protection · K2 | 6.0 | 7.8 | 7.4 | 2 | 3.3 |
+| Dignity | 9.0 | 8.7 | 8.3 | 0 | 4.8 |
+| Integrity | 8.5 | 9.7 | 9.6 | 0 | 4.8 |
+| Control | 10 | 10 | 10 | — | — |
+
+Level weights (increment over the level below): E +1.0 / +1.1 / +1.1 · M +0.0 / +0.7 / +0.3 · I +0.3 / +1.9 / +1.4 ·
+S +2.7 / +2.6 / +0.9 · U +1.6 / +0.7 / +1.1 · W +3.4 / +2.8 / +2.1 · A +2.0 / +2.6 / +5.4 · D +0.7 / +1.2 · O +0.9 / +1.0 ·
+G × X: saliva·contact 0.4 · semen on 2.1 / in 2.5 / swallowed 2.6 · urine on 2.7 / in 5.1 / swallowed 6.1 · faeces on 6.6
+/ in 9.0 / swallowed 9.4.
+
+Consistency: 0 circular triads of 27 fully judged triples · repeats 8 of 12 the same direction, mean difference 0.75
+answer steps · 0 open contradictions, 2 answers changed in the resolve dialog · profile residual RMS 0.87 answer steps ·
+rank direct ↔ profile 1.00 · rank profile ↔ rarity 0.96.
+
+Recommendation pull: the control (no ▼) gave the answer the priors would have recommended 8 of 23 times (35 %), the same
+direction 18 (78 %); with the ▼ shown 65 of 107 (61 %), the same direction 88 (82 %), mean difference −0.07 steps. The
+recommendation pulled mainly the *strength* of the answers, hardly their direction — read the distances with that caveat.
+
+Reading: up to Body limit the judgments confirm the present values within ±0.5 (Profile). Above 6 it moves: Pain −1.0,
+Body protection +1.2 / +1.4 (now above Pain), Integrity +1.1, Dignity −0.7 — Integrity now above Dignity (present:
+the other way round). Stretching now above Interpersonal sexual (present: equal). The direct values sit higher at the
+low end — the zero anchor was judged only against the three lowest, and the seven-step cap compresses large distances
+(see the simulation check); the profile values use all rounds and are the ones to read. The user wants to discuss the
+Dignity / Integrity range next before anything else (2026-12-20).
 
 ## Sources
 
