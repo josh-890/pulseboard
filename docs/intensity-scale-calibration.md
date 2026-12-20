@@ -12,7 +12,7 @@ study https://claude.ai/artifact/Jo3rnfB91qxS4cn9cZNvk9.
 | 2026-12-17 | Comparative study (this document, sections 2–6) | done |
 | 2026-12-20 | S1 tables · S2 version v1 · S3 page `/atlas/intensity/calibration` · round-2 items | deployed; v1 open on xpulse and pulse |
 | — | Judging on xpulse (~160 judgments) | running |
-| — | S4 fit script (writes only `ScaleFit`) | building |
+| 2026-12-20 | S4 fit script `scripts/scale-calibration-fit.ts` (reads only; `--save` stores a `ScaleFit`) | built, checked on a simulation |
 | — | S5 values into the catalogue | only on explicit decision |
 
 ## 1. The task
@@ -173,10 +173,32 @@ mouth · swallowed. Dominance orders items within an attribute or combination wi
    immutable `ScaleFit`.
 6. **Take-over (S5)** — only on the user's decision: dry run showing which values would move, backups, apply.
 
-## 10. Fit results
+## 10. The fit (S4) and its results
 
-None yet — the first fit follows once round 1 is judged. Each fit is listed here with its date, judgment count,
-values, weights and consistency.
+**Run:** `npx tsx scripts/scale-calibration-fit.ts xpulse` (prints only) · `… --save` (stores an immutable `ScaleFit`).
+It can run at any time during judging — after round 1 the direct values are already there.
+
+**Method** (`src/lib/scale-fit.ts`):
+- **Answer score** from the left side: much 3 · clearly 2 · barely 1 · equal 0 (negative when the right weighs heavier).
+- **Direct** — Scheffé's paired comparisons on a graded scale: least squares θ_left − θ_right ≈ score over the
+  boundary and anchor judgments (rounds 1 and 3), anchored Anchor 0 = 0, Control = 10.
+- **Profiles** — a profile's value = the sum of its levels' weights; each level adds a non-negative increment over the
+  level below (monotone); a G × X combination is one weight, a profile's (G, X) takes the heaviest combination it
+  dominates. Non-negative least squares over all judgments; anchored 0 (all levels 0) and Control = 10.
+- **Consistency** — circular triads among the boundaries; mirrored repeats (same direction, mean difference); RMS
+  residual of the profile model; rank agreement direct ↔ profile.
+- **Rarity check** — per boundary, how many of the tenant's people have an act at one of its steps or higher in that
+  strand (abuse frames included); logit ln((N − n) / n); rank correlation with the profile values.
+
+**Check on a simulation (dev, 2026-12-20):** a full run (45 + 56 + 15 = 116 judgments, answers from known true values
+plus noise) recovered the order exactly; values mostly within ±0.5 (e.g. Pain 5.7 → 5.6, Integrity 12.4 → 12.6), larger
+deviations at the ends (Nudity 0.9 → 1.5, Body limit 8.7 → 9.6) because the seven-step answer caps large differences
+("much" = 3) — a known limit of linear scoring of a graded scale. If it matters on real data, an ordinal (Thurstonian)
+model of the answer steps is the next refinement. Values above 10 are possible: a boundary judged heavier than Control.
+
+### Results
+
+None yet on xpulse — each saved fit is listed here with date, judgment count, values, weights and consistency.
 
 ## Sources
 

@@ -1,0 +1,142 @@
+/**
+ * Scale calibration S4 — the fit (2026-12-20). Reads the current version's judgments and prints:
+ * - every boundary on 0 … 10 twice: as judged directly (Scheffé, rounds 1 and 3) and from its consequence profile
+ *   (the level weights fitted over all judgments), next to its present value;
+ * - the level weights (what one step up in each attribute adds, on the 0 … 10 scale);
+ * - consistency: circular triads among the boundaries, the mirrored repeats, the profile model's residual;
+ * - the rarity check: how many of the tenant's people crossed each boundary (Rasch-style logit) and the rank
+ *   correlation with the fitted values.
+ * Reads the live data only; writes nothing outside the calibration — with --save the result is stored as an immutable
+ * ScaleFit. Isolation (ADR-0045): no catalogue value changes here.
+ *
+ *     npx tsx scripts/scale-calibration-fit.ts <tenant|default> [--save]
+ */
+
+import dotenv from "dotenv";
+
+const args = process.argv.slice(2);
+const save = args.includes("--save");
+const TENANT = args.filter((a) => !a.startsWith("--"))[0] ?? "";
+if (!TENANT) {
+  console.error("usage: npx tsx scripts/scale-calibration-fit.ts <tenant|default> [--save]");
+  process.exit(1);
+}
+dotenv.config({ path: TENANT === "default" ? ".env" : ".env.production" });
+
+const METHOD = "scheffe-direct + nnls-profiles v1";
+const f1 = (v: number | null | undefined) => (v == null || !Number.isFinite(v) ? "—" : v.toFixed(1));
+
+async function main() {
+  const { prisma } = await import("../src/lib/db");
+  const { runWithTenant } = await import("../src/lib/tenant-context");
+  const fit = await import("../src/lib/scale-fit");
+
+  const run = async () => {
+    const version = await prisma.scaleVersion.findFirst({ where: { isCurrent: true }, select: { id: true, name: true, frozenAt: true } });
+    if (!version) { console.log("No current calibration version."); return; }
+    const [attributes, rawProfiles, rawJudgments] = await Promise.all([
+      prisma.scaleAttribute.findMany({ where: { versionId: version.id }, orderBy: { sortOrder: "asc" }, select: { key: true, name: true, levels: { orderBy: { ordinal: "asc" }, select: { ordinal: true, name: true } } } }),
+      prisma.scaleProfile.findMany({ where: { versionId: version.id }, orderBy: { sortOrder: "asc" }, select: { id: true, kind: true, label: true, vignette: true, sortOrder: true,
+        boundary: { select: { value: true, title: true, steps: { select: { id: true, code: true, strandId: true, sortOrder: true } } } },
+        levels: { select: { attribute: { select: { key: true } }, level: { select: { ordinal: true } } } } } }),
+      prisma.scaleJudgment.findMany({ where: { versionId: version.id }, orderBy: { createdAt: "asc" }, select: { id: true, round: true, leftProfileId: true, rightProfileId: true, choice: true, strength: true, repeatOfId: true } }),
+    ]);
+    const profiles = rawProfiles.map((p) => ({ id: p.id, kind: p.kind, label: p.label, vignette: p.vignette, sortOrder: p.sortOrder, levels: Object.fromEntries(p.levels.map((l) => [l.attribute.key, l.level.ordinal])), boundary: p.boundary }));
+    const byId = new Map(profiles.map((p) => [p.id, p]));
+    const boundaries = profiles.filter((p) => p.kind === "BOUNDARY");
+    const zero = profiles.find((p) => p.kind === "ANCHOR");
+    const control = boundaries.find((p) => (p.levels.A ?? 0) === Math.max(...boundaries.map((b) => b.levels.A ?? 0)) && p.label.startsWith("Control"));
+    const rounds = [1, 2, 3].map((r) => rawJudgments.filter((j) => j.round === r).length);
+    console.log(`# Scale calibration fit — ${TENANT} — ${version.name}${version.frozenAt ? "" : " (open)"} — ${rawJudgments.length} judgments (round 1: ${rounds[0]} · 2: ${rounds[1]} · 3: ${rounds[2]})\n`);
+    if (!rawJudgments.length) { console.log("Nothing judged yet."); return; }
+
+    // direct: the boundaries and the anchor as judged (all rounds, synthetic profiles left out)
+    const isDirect = (id: string) => byId.get(id)?.kind !== "SYNTHETIC";
+    const direct = fit.fitDirect(rawJudgments, isDirect);
+    const dz = zero && direct.judged.has(zero.id) ? direct.position.get(zero.id)! : null;
+    const dt = control && direct.judged.has(control.id) ? direct.position.get(control.id)! : null;
+    const directMap = dz != null && dt != null ? fit.anchorMap(dz, dt) : null;
+
+    // profiles: every judgment
+    const levelsOf = new Map(attributes.map((a) => [a.key, Math.max(...a.levels.map((l) => l.ordinal))]));
+    const combos = profiles.filter((p) => p.kind === "SYNTHETIC" && "G" in p.levels && "X" in p.levels).map((p) => [p.levels.G!, p.levels.X!] as [number, number]);
+    const model = fit.profileModel(levelsOf, combos);
+    const weights = fit.fitProfiles(model, byId, rawJudgments);
+    const pv = (p: (typeof profiles)[number]) => fit.profileValue(model, weights, p);
+    const pTop = control ? pv(control) : NaN;
+    const profileMap = fit.anchorMap(0, pTop);
+
+    // rarity: who crossed each boundary — an act of hers at one of its steps or higher in that strand
+    const acts = await prisma.photoAct.findMany({ select: { strandId: true, step: { select: { sortOrder: true } }, abuseStep: { select: { strandId: true, sortOrder: true } }, participants: { select: { contribution: { select: { personId: true } } } } } });
+    const reached = new Map<string, Map<string, number>>(); // person → strand → highest step sortOrder
+    const mark = (person: string, strand: string, sort: number) => { const m = reached.get(person) ?? new Map<string, number>(); m.set(strand, Math.max(m.get(strand) ?? -1, sort)); reached.set(person, m); };
+    for (const a of acts) for (const pa of a.participants) {
+      const person = pa.contribution?.personId;
+      if (!person) continue;
+      if (a.step) mark(person, a.strandId, a.step.sortOrder);
+      if (a.abuseStep) mark(person, a.abuseStep.strandId, a.abuseStep.sortOrder);
+    }
+    const people = reached.size;
+    const crossedBy = (p: (typeof profiles)[number]) => {
+      const own = p.label.match(/· (\w+)$/)?.[1];
+      const steps = (p.boundary?.steps ?? []).filter((s) => !own || s.code === own);
+      if (!steps.length) return null;
+      let n = 0;
+      for (const m of reached.values()) if (steps.some((s) => (m.get(s.strandId) ?? -1) >= s.sortOrder)) n++;
+      return n;
+    };
+
+    const rows = boundaries.map((b) => {
+      const crossed = crossedBy(b);
+      return {
+        label: b.label, present: b.boundary?.value ?? null,
+        direct: directMap && direct.judged.has(b.id) ? directMap(direct.position.get(b.id)!) : null,
+        profile: profileMap(pv(b)), crossed, rarity: crossed == null || !people ? null : fit.rarityLogit(crossed, people),
+      };
+    });
+    console.log("## Boundaries (0 = nothing given up · 10 = Control)\n");
+    console.log("| Boundary | present | direct | profile | crossed by | rarity (logit) |");
+    console.log("|---|---|---|---|---|---|");
+    for (const r of rows) console.log(`| ${r.label} | ${f1(r.present)} | ${f1(r.direct)} | ${f1(r.profile)} | ${r.crossed == null ? "—" : `${r.crossed} / ${people}`} | ${f1(r.rarity)} |`);
+    if (!directMap) console.log(`\n(direct values unanchored until Anchor 0 and Control are both judged)`);
+
+    console.log("\n## Level weights (what one level up adds, on 0 … 10)\n");
+    const scaled = new Map([...weights].map(([k, w]) => [k, Number.isFinite(pTop) && pTop > 0 ? (w / pTop) * 10 : NaN]));
+    for (const a of attributes) {
+      if (a.key === "G" || a.key === "X") continue;
+      console.log(`- ${a.key} ${a.name}: ${a.levels.filter((l) => l.ordinal > 0).map((l) => `${l.name} +${f1(scaled.get(`${a.key}:${l.ordinal}`))}`).join(" · ")}`);
+    }
+    const gName = new Map(attributes.find((a) => a.key === "G")?.levels.map((l) => [l.ordinal, l.name]) ?? []);
+    const xName = new Map(attributes.find((a) => a.key === "X")?.levels.map((l) => [l.ordinal, l.name]) ?? []);
+    console.log(`- G × X: ${combos.map(([g, x]) => `${xName.get(x)} · ${gName.get(g)} ${f1(scaled.get(`G:${g}+X:${x}`))}`).join(" · ")}`);
+
+    const tri = fit.circularTriads(rawJudgments, (id) => byId.get(id)?.kind === "BOUNDARY");
+    const rep = fit.repeatAgreement(rawJudgments);
+    let sq = 0, m = 0;
+    for (const j of rawJudgments) { const l = byId.get(j.leftProfileId), r = byId.get(j.rightProfileId); if (!l || !r) continue; sq += (pv(l) - pv(r) - fit.scoreOf(j)) ** 2; m++; }
+    const ranked = rows.filter((r) => r.rarity != null && Number.isFinite(r.profile));
+    const rho = fit.spearman(ranked.map((r) => r.profile), ranked.map((r) => r.rarity!));
+    const rhoDirect = rows.filter((r) => r.direct != null);
+    console.log("\n## Consistency\n");
+    console.log(`- circular triads among the boundaries: ${tri.triads} of ${tri.triples} fully judged triples`);
+    console.log(`- repeats: ${rep.pairs ? `${rep.sameDirection} of ${rep.pairs} in the same direction · mean difference ${rep.meanAbsDiff.toFixed(2)} answer steps` : "none yet"}`);
+    console.log(`- profile model residual (RMS, answer steps): ${m ? Math.sqrt(sq / m).toFixed(2) : "—"}`);
+    console.log(`- direct vs profile (rank): ${rhoDirect.length > 2 ? fit.spearman(rhoDirect.map((r) => r.direct!), rhoDirect.map((r) => r.profile)).toFixed(2) : "—"}`);
+    console.log(`- profile vs rarity (rank, ${ranked.length} boundaries, ${people} people): ${Number.isFinite(rho) ? rho.toFixed(2) : "—"}`);
+
+    if (save) {
+      const result = { rows, weights: Object.fromEntries(scaled), consistency: { triads: tri, repeats: rep, rms: m ? Math.sqrt(sq / m) : null, rhoRarity: rho }, people };
+      const saved = await prisma.scaleFit.create({ data: { versionId: version.id, method: METHOD, judgmentCount: rawJudgments.length, result: JSON.parse(JSON.stringify(result)) } });
+      console.log(`\nSaved as ScaleFit ${saved.id}.`);
+    } else console.log("\n(not saved — --save stores this result as a ScaleFit)");
+  };
+
+  if (TENANT === "default") await run();
+  else await runWithTenant(TENANT, run);
+  process.exit(0);
+}
+
+main().catch((e) => {
+  console.error(e instanceof Error ? e.message : e);
+  process.exit(1);
+});

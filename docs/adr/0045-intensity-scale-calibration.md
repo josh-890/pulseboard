@@ -51,5 +51,6 @@ On the body: strength; Finish / Body function: place of the fluid). The intended
 - The attributes are candidates for the framework's load dimensions (decision 1); that mapping is decided later.
 - Cost: ~160 judgments by one rater (about four sessions of 15 minutes) per version; one rater means the scale is that
   rater's — the repeats and the rarity check keep it honest.
-- Steps S4 (fit, writes only `ScaleFit`) and S5 (taking values into the catalogue, dry run first) follow; S5 needs the
+- S4 (fit, `scripts/scale-calibration-fit.ts`: Scheffé direct + non-negative profile model, writes only `ScaleFit`)
+  is built; S5 (taking values into the catalogue, dry run first) follow; S5 needs the
   user's explicit decision.
