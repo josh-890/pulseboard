@@ -394,6 +394,26 @@ written by `recomputeSphereValues` from the TS value; read by filters, set cards
 `intensity-model` is `spheres`.
 
 
+## Scale calibration (2026-12-20, building)
+
+The intensity scale's boundaries placed by perceived load instead of by feel (study: the Intensitätsskala-Studie artifact).
+Each boundary is described by a **profile** over consequence attributes; paired comparisons ("which weighs heavier for a
+model, and how much") give the weights of the attributes' levels (Bradley-Terry) and the boundaries' values, anchored at
+0 and Control 10. Distances come from the fit, never from the level ordinal.
+
+- `ScaleVersion` (`name` unique, `isCurrent`, `frozenAt` — set at the first judgment; afterwards the version is
+  immutable, a change is a new version) → `ScaleAttribute` (`key` E M I S U G X W A D O, `name`, unique per version) →
+  `ScaleLevel` (`ordinal` 0…n unique per attribute, `name`).
+- `ScaleProfile` (`kind` BOUNDARY / ANCHOR / SYNTHETIC; `boundaryId` → `IntensitySphereBoundary` (SetNull) — a boundary
+  may have several, Body protection: O2 and K2; `referenceTemplateId` → `DescriptionTemplate` (SetNull), `label`,
+  `vignette`) → `ScaleProfileLevel` (profile × attribute → level; a missing attribute = "–", counts as 0; the level must
+  belong to the attribute — checked in code).
+- `ScaleJudgment` (`round` 1 boundaries · 2 partial profiles · 3 anchors and repeats; left / right profile, `choice`
+  −1 / 0 / 1, `strength` 0 barely · 1 clearly · 2 much, `ms`, `repeatOfId` for test-retest).
+- `ScaleFit` (`method`, `judgmentCount`, `result` Json — values, level weights, consistency, rarity check); immutable,
+  taking values into the catalogue names the fit.
+- Everything inside the calibration cascades with its version.
+
 ## Scene description (ADR-0044, 2026-12-14/15)
 
 - **Source:** `PhotoDescription` (session, photo? or Szene, focus, exposure, details, exposureChecked, public, `templateId` → `DescriptionTemplate`, anchors, sitsOff, stale) → `DescriptionPerson` (woman / man: aroused, visibleSigns, mood, abuse step, markIds, marksOff) and `DescriptionSentence` (from person / someone / nobody, means port, object, size, fluid, to person, port, action, leads, depth, manners, result, grade step, extra options, sits).

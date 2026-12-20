@@ -2737,6 +2737,8 @@ model IntensitySphereBoundary {
   description String?
   steps       IntensityStep[]
   createdAt   DateTime        @default(now())
+  /// Its profiles on the scale calibration (2026-12-20) — Body protection has two (O2, K2)
+  scaleProfiles ScaleProfile[]
 
   @@unique([sphere, value])
 }
@@ -4833,6 +4835,8 @@ model DescriptionTemplate {
   photoActs    PhotoAct[]
   blocks       DescriptionBlock[]
   favorites    DescriptionTemplateFavorite[]
+  /// Scale-calibration profiles it is the reference picture of (2026-12-20)
+  scaleProfiles ScaleProfile[]
 }
 
 // Person marks (scene-description, 2026-12-15): markers on a woman beside her mood — several at once (ass to mouth,
@@ -4908,4 +4912,132 @@ model DescriptionTemplateFavorite {
 
   @@id([templateId, mediaItemId])
   @@index([mediaItemId])
+}
+
+// ─── Scale calibration (2026-12-20) ─────────────────────────────────────────────────────────────────────────────
+// The intensity scale's boundaries placed by perceived load: each boundary has a profile over consequence attributes
+// (E M I S U G X W A D O); paired comparisons give the weights of the attributes' levels (Bradley-Terry) and the
+// boundaries' values, anchored at 0 and Control 10. A version is frozen at its first judgment — a change is a new
+// version, so judgments and fits always mean the set they were made on.
+
+enum ScaleProfileKind {
+  BOUNDARY
+  ANCHOR
+  SYNTHETIC
+}
+
+/// A set of attributes and profiles; judgments and fits belong to one
+model ScaleVersion {
+  id         String           @id @default(cuid())
+  name       String           @unique
+  isCurrent  Boolean          @default(false)
+  /// Set at the first judgment — afterwards nothing in this version changes
+  frozenAt   DateTime?
+  createdAt  DateTime         @default(now())
+  attributes ScaleAttribute[]
+  profiles   ScaleProfile[]
+  judgments  ScaleJudgment[]
+  fits       ScaleFit[]
+}
+
+/// A consequence attribute (E Entblößung … O Öffentlichkeit)
+model ScaleAttribute {
+  id          String              @id @default(cuid())
+  versionId   String
+  version     ScaleVersion        @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  key         String
+  name        String
+  description String?
+  sortOrder   Int                 @default(0)
+  levels      ScaleLevel[]
+  profiles    ScaleProfileLevel[]
+
+  @@unique([versionId, key])
+}
+
+/// A level of an attribute, 0 … n — the distances between levels come from the fit, not from the ordinal
+model ScaleLevel {
+  id          String              @id @default(cuid())
+  attributeId String
+  attribute   ScaleAttribute      @relation(fields: [attributeId], references: [id], onDelete: Cascade)
+  ordinal     Int
+  name        String
+  description String?
+  profiles    ScaleProfileLevel[]
+
+  @@unique([attributeId, ordinal])
+}
+
+/// What is compared: a boundary (one or more profiles), an anchor (0, 10) or a synthetic partial profile (round 2)
+model ScaleProfile {
+  id                  String               @id @default(cuid())
+  versionId           String
+  version             ScaleVersion         @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  kind                ScaleProfileKind
+  boundaryId          String?
+  boundary            IntensitySphereBoundary? @relation(fields: [boundaryId], references: [id], onDelete: SetNull)
+  /// The reference shown with it (round 1)
+  referenceTemplateId String?
+  referenceTemplate   DescriptionTemplate? @relation(fields: [referenceTemplateId], references: [id], onDelete: SetNull)
+  label               String
+  /// What she gives up here — the text shown in the comparison
+  vignette            String?
+  sortOrder           Int                  @default(0)
+  createdAt           DateTime             @default(now())
+  /// A missing attribute = "–" (not applicable), counts as level 0
+  levels              ScaleProfileLevel[]
+  judgedLeft          ScaleJudgment[]      @relation("ScaleJudgmentLeft")
+  judgedRight         ScaleJudgment[]      @relation("ScaleJudgmentRight")
+
+  @@index([versionId, kind])
+}
+
+/// A profile's level on one attribute (the level must belong to the attribute — checked in code)
+model ScaleProfileLevel {
+  profileId   String
+  profile     ScaleProfile   @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  attributeId String
+  attribute   ScaleAttribute @relation(fields: [attributeId], references: [id], onDelete: Cascade)
+  levelId     String
+  level       ScaleLevel     @relation(fields: [levelId], references: [id], onDelete: Cascade)
+
+  @@id([profileId, attributeId])
+}
+
+/// One paired judgment: which of two weighs heavier for a model, and how much
+model ScaleJudgment {
+  id             String          @id @default(cuid())
+  versionId      String
+  version        ScaleVersion    @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  /// 1 boundaries directly · 2 partial profiles · 3 anchors and repeats
+  round          Int
+  leftProfileId  String
+  leftProfile    ScaleProfile    @relation("ScaleJudgmentLeft", fields: [leftProfileId], references: [id], onDelete: Cascade)
+  rightProfileId String
+  rightProfile   ScaleProfile    @relation("ScaleJudgmentRight", fields: [rightProfileId], references: [id], onDelete: Cascade)
+  /// −1 the left weighs heavier · 0 equal · 1 the right
+  choice         Int
+  /// How much heavier: 0 barely · 1 clearly · 2 much; null with "equal"
+  strength       Int?
+  /// Time to answer
+  ms             Int?
+  /// The judgment this one repeats (test-retest)
+  repeatOfId     String?
+  repeatOf       ScaleJudgment?  @relation("ScaleJudgmentRepeat", fields: [repeatOfId], references: [id], onDelete: SetNull)
+  repeats        ScaleJudgment[] @relation("ScaleJudgmentRepeat")
+  createdAt      DateTime        @default(now())
+
+  @@index([versionId, round])
+}
+
+/// A fit of a version's judgments — immutable; taking values into the catalogue names the fit
+model ScaleFit {
+  id            String       @id @default(cuid())
+  versionId     String
+  version       ScaleVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  method        String
+  judgmentCount Int
+  /// Values of the boundaries, level weights, consistency (circular triads, test-retest), the rarity check
+  result        Json
+  createdAt     DateTime     @default(now())
 }
