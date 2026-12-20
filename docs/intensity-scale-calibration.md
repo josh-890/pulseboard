@@ -11,8 +11,8 @@ study https://claude.ai/artifact/Jo3rnfB91qxS4cn9cZNvk9.
 | 2026-12-17 | Audit of the rating framework; formula shape "dimensions, each once" decided | done |
 | 2026-12-17 | Comparative study (this document, sections 2–6) | done |
 | 2026-12-20 | S1 tables · S2 version v1 · S3 page `/atlas/intensity/calibration` · round-2 items | deployed; v1 open on xpulse and pulse |
-| 2026-12-20 | Contradictions: notice at once, list, resolve dialog with revision history, "keep as intended" (migration 20261220180000_scale_issues) | built on dev |
-| 2026-12-20 | Recommendation on the bar from literature-based priors, shown before answering (migration 20261220190000_scale_priors, scripts/scale-calibration-v1-priors-2026-12.ts) | built on dev |
+| 2026-12-20 | Contradictions: notice at once, list, resolve dialog with revision history, "keep as intended" (migration 20261220180000_scale_issues) | live |
+| 2026-12-20 | Contradictions + recommendation deployed; migrations on pulse and xpulse; v1 priors applied on xpulse and pulse | live |
 | — | Judging on xpulse (~160 judgments) | running |
 | 2026-12-20 | S4 fit script `scripts/scale-calibration-fit.ts` (reads only; `--save` stores a `ScaleFit`) | built, checked on a simulation |
 | — | S5 values into the catalogue | only on explicit decision |
@@ -191,6 +191,11 @@ reasons — one consistent scale, so the recommendations cannot form circles of 
 follows from the difference left − right: under 0.4 equal · under 1.0 barely · under 2.5 clearly · else much
 (`recommend()` in `src/lib/scale-calibration.ts`). The numbers themselves are not shown.
 
+**Control group (user, 2026-12-20):** on xpulse the first 23 round-1 judgments were made before the recommendation
+existed. The priors were added to the frozen v1 anyway — allowed while no judgment carries a shown recommendation; once
+one does, the priors are locked. Those 23 stay unchanged as an unbiased control: the fit compares them with what the
+priors would have recommended, separately from the judgments made with the recommendation shown.
+
 | Attribute | Level priors (this level alone) | Reason (shown) |
 |---|---|---|
 | E Exposure | naked 1.0 · intimate shown 1.8 · inside shown 3.0 | body shame (Fredrickson 1998); the inside = body-envelope violation (Haidt, Rozin 1997) |
@@ -250,7 +255,13 @@ model of the answer steps is the next refinement. Values above 10 are possible: 
 
 ### Results
 
-None yet on xpulse — each saved fit is listed here with date, judgment count, values, weights and consistency.
+**Interim, 2026-12-20 (xpulse, not saved):** 23 round-1 judgments, all without a recommendation; no circles (0 of 6
+fully judged triples); against the priors: 18 of 23 the same direction, 8 the same answer, mean difference 0.00
+answer steps. Not anchored yet (Anchor 0 and Control not judged). Rarity among 59 people: Nudity crossed by 50,
+Intentional display 45, Active assistance 31, Hands at the region 23, Opening and Interpersonal sexual 11, Stretching 3,
+K2 2, Body limit 1, O2 / Pain / Integrity / Dignity 0.
+
+Each saved fit is listed here with date, judgment count, values, weights and consistency.
 
 ## Sources
 

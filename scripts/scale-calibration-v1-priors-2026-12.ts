@@ -4,7 +4,9 @@
  * reason and its source. A profile's prior = the sum of its levels' priors, its rationale = their reasons — so every
  * recommendation shown on the bar follows from one consistent scale (no circles of its own). The recommendation is
  * shown before answering (decided with the user); each judgment stores the recommendation it was given.
- * Refused once the version is frozen (the priors shape what is shown). Only data. Dry run by default.
+ * Refused once a recommendation has been shown (a judgment stores one): the priors shape what is shown. A frozen version
+ * whose judgments were all made without a recommendation may still get them (user, 2026-12-20 — xpulse had 23 round-1
+ * judgments before the recommendation existed; they stay as the unbiased control). Only data. Dry run by default.
  *
  *     npx tsx scripts/scale-calibration-v1-priors-2026-12.ts <tenant|default> [--apply]
  */
@@ -93,7 +95,9 @@ async function main() {
       await prisma.$transaction(async (tx) => {
         const version = await tx.scaleVersion.findUnique({ where: { name: VERSION }, select: { id: true, frozenAt: true } });
         if (!version) { changes.push(`no version "${VERSION}"`); throw new DryRun(); }
-        if (version.frozenAt) { changes.push(`version "${VERSION}" is frozen — its priors stay as they were shown`); throw new DryRun(); }
+        const shown = await tx.scaleJudgment.count({ where: { versionId: version.id, recommendedChoice: { not: null } } });
+        if (shown) { changes.push(`version "${VERSION}" has ${shown} judgments made with a recommendation — its priors stay as they were shown`); throw new DryRun(); }
+        if (version.frozenAt) changes.push(`version "${VERSION}" is frozen, but no recommendation was shown yet — its ${await tx.scaleJudgment.count({ where: { versionId: version.id } })} judgments stay as the control without one`);
         const profiles = await tx.scaleProfile.findMany({ where: { versionId: version.id }, orderBy: [{ kind: "asc" }, { sortOrder: "asc" }],
           select: { id: true, kind: true, label: true, boundary: { select: { value: true } }, levels: { select: { attribute: { select: { key: true } }, level: { select: { ordinal: true } } } } } });
         for (const p of profiles) {

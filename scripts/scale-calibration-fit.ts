@@ -37,13 +37,14 @@ async function main() {
     if (!version) { console.log("No current calibration version."); return; }
     const [attributes, rawProfiles, rawJudgments, revisions, acceptedRows] = await Promise.all([
       prisma.scaleAttribute.findMany({ where: { versionId: version.id }, orderBy: { sortOrder: "asc" }, select: { key: true, name: true, levels: { orderBy: { ordinal: "asc" }, select: { ordinal: true, name: true } } } }),
-      prisma.scaleProfile.findMany({ where: { versionId: version.id }, orderBy: { sortOrder: "asc" }, select: { id: true, kind: true, label: true, vignette: true, sortOrder: true,
+      prisma.scaleProfile.findMany({ where: { versionId: version.id }, orderBy: { sortOrder: "asc" }, select: { id: true, kind: true, label: true, vignette: true, sortOrder: true, priorValue: true,
         boundary: { select: { value: true, title: true, steps: { select: { id: true, code: true, strandId: true, sortOrder: true } } } },
         levels: { select: { attribute: { select: { key: true } }, level: { select: { ordinal: true } } } } } }),
       prisma.scaleJudgment.findMany({ where: { versionId: version.id }, orderBy: { createdAt: "asc" }, select: { id: true, round: true, leftProfileId: true, rightProfileId: true, choice: true, strength: true, repeatOfId: true, recommendedChoice: true, recommendedStrength: true } }),
       prisma.scaleJudgmentRevision.findMany({ where: { judgment: { versionId: version.id } }, orderBy: { createdAt: "asc" }, select: { judgmentId: true, oldChoice: true, oldStrength: true, reason: true } }),
       prisma.scaleIssueAccepted.findMany({ where: { versionId: version.id }, select: { kind: true, key: true } }),
     ]);
+    const priorOf = new Map(rawProfiles.map((p) => [p.id, p.priorValue]));
     const profiles = rawProfiles.map((p) => ({ id: p.id, kind: p.kind, label: p.label, vignette: p.vignette, sortOrder: p.sortOrder, levels: Object.fromEntries(p.levels.map((l) => [l.attribute.key, l.level.ordinal])), boundary: p.boundary }));
     const byId = new Map(profiles.map((p) => [p.id, p]));
     const boundaries = profiles.filter((p) => p.kind === "BOUNDARY");
@@ -94,14 +95,17 @@ async function main() {
       return {
         label: b.label, present: b.boundary?.value ?? null,
         direct: directMap && direct.judged.has(b.id) ? directMap(direct.position.get(b.id)!) : null,
-        profile: profileMap(pv(b)), crossed, rarity: crossed == null || !people ? null : fit.rarityLogit(crossed, people),
+        directRaw: direct.judged.has(b.id) ? direct.position.get(b.id)! : null,
+        profile: profileMap(pv(b)),
+        profileRaw: pv(b), crossed, rarity: crossed == null || !people ? null : fit.rarityLogit(crossed, people),
       };
     });
     console.log("## Boundaries (0 = nothing given up · 10 = Control)\n");
-    console.log("| Boundary | present | direct | profile | crossed by | rarity (logit) |");
+    const anchored = !!directMap && Number.isFinite(pTop) && pTop > 0;
+    console.log(`| Boundary | present | direct${anchored ? "" : " (raw)"} | profile${anchored ? "" : " (raw)"} | crossed by | rarity (logit) |`);
     console.log("|---|---|---|---|---|---|");
-    for (const r of rows) console.log(`| ${r.label} | ${f1(r.present)} | ${f1(r.direct)} | ${f1(r.profile)} | ${r.crossed == null ? "—" : `${r.crossed} / ${people}`} | ${f1(r.rarity)} |`);
-    if (!directMap) console.log(`\n(direct values unanchored until Anchor 0 and Control are both judged)`);
+    for (const r of rows) console.log(`| ${r.label} | ${f1(r.present)} | ${f1(anchored ? r.direct : r.directRaw)} | ${f1(anchored ? r.profile : r.profileRaw)} | ${r.crossed == null ? "—" : `${r.crossed} / ${people}`} | ${f1(r.rarity)} |`);
+    if (!anchored) console.log(`\n(raw = positions in answer steps, not yet on 0 … 10 — anchored once Anchor 0 and Control are judged)`);
 
     console.log("\n## Level weights (what one level up adds, on 0 … 10)\n");
     const scaled = new Map([...weights].map(([k, w]) => [k, Number.isFinite(pTop) && pTop > 0 ? (w / pTop) * 10 : NaN]));
@@ -136,13 +140,23 @@ async function main() {
     const same = withRec.filter(({ j, first }) => first.choice === j.recommendedChoice && first.strength === j.recommendedStrength).length;
     const sameDir = withRec.filter(({ j, first }) => Math.sign(first.choice) === Math.sign(j.recommendedChoice!)).length;
     const pull = withRec.length ? withRec.reduce((s2, { j, first }) => s2 + (fit.scoreOf(first) - fit.scoreOf({ choice: j.recommendedChoice!, strength: j.recommendedStrength })), 0) / withRec.length : 0;
+    // the control: answers made before a recommendation existed, against what the priors would have recommended
+    const { recommend, ANSWERS } = await import("../src/lib/scale-calibration");
+    const unprompted = rawJudgments.filter((j) => j.recommendedChoice == null).flatMap((j) => {
+      const r = recommend(priorOf.get(j.leftProfileId), priorOf.get(j.rightProfileId));
+      return r == null ? [] : [{ first: firstOf.get(j.id) ?? j, rec: ANSWERS[r]! }];
+    });
+    const cSame = unprompted.filter(({ first, rec }) => first.choice === rec.choice && first.strength === rec.strength).length;
+    const cDir = unprompted.filter(({ first, rec }) => Math.sign(first.choice) === Math.sign(rec.choice)).length;
+    const cPull = unprompted.length ? unprompted.reduce((s2, { first, rec }) => s2 + (fit.scoreOf(first) - fit.scoreOf(rec)), 0) / unprompted.length : 0;
+    console.log(`- without a recommendation (control) ${unprompted.length}: the same answer the priors would give ${cSame} · the same direction ${cDir} · mean difference ${cPull.toFixed(2)}`);
     console.log(`- recommendation shown on ${withRec.length}: the same answer ${same} · the same direction ${sameDir} · mean difference ${pull.toFixed(2)} answer steps (your answer − the recommendation, from the left)`);
     console.log(`- profile model residual (RMS, answer steps): ${m ? Math.sqrt(sq / m).toFixed(2) : "—"}`);
     console.log(`- direct vs profile (rank): ${rhoDirect.length > 2 ? fit.spearman(rhoDirect.map((r) => r.direct!), rhoDirect.map((r) => r.profile)).toFixed(2) : "—"}`);
     console.log(`- profile vs rarity (rank, ${ranked.length} boundaries, ${people} people): ${Number.isFinite(rho) ? rho.toFixed(2) : "—"}`);
 
     if (save) {
-      const result = { rows, weights: Object.fromEntries(scaled), consistency: { triads: tri, repeats: rep, issues: { all: issues.length, open: open.length }, revised: firstOf.size, recommendation: { shown: withRec.length, same, sameDirection: sameDir, meanDiff: pull }, rms: m ? Math.sqrt(sq / m) : null, rhoRarity: rho }, people };
+      const result = { rows, weights: Object.fromEntries(scaled), consistency: { triads: tri, repeats: rep, issues: { all: issues.length, open: open.length }, revised: firstOf.size, recommendation: { shown: withRec.length, same, sameDirection: sameDir, meanDiff: pull, control: { n: unprompted.length, same: cSame, sameDirection: cDir, meanDiff: cPull } }, rms: m ? Math.sqrt(sq / m) : null, rhoRarity: rho }, people };
       const saved = await prisma.scaleFit.create({ data: { versionId: version.id, method: METHOD, judgmentCount: rawJudgments.length, result: JSON.parse(JSON.stringify(result)) } });
       console.log(`\nSaved as ScaleFit ${saved.id}.`);
     } else console.log("\n(not saved — --save stores this result as a ScaleFit)");
