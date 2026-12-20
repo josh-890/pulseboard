@@ -14,7 +14,8 @@ study https://claude.ai/artifact/Jo3rnfB91qxS4cn9cZNvk9.
 | 2026-12-20 | Contradictions: notice at once, list, resolve dialog with revision history, "keep as intended" (migration 20261220180000_scale_issues) | live |
 | 2026-12-20 | Contradictions + recommendation deployed; migrations on pulse and xpulse; v1 priors applied on xpulse and pulse | live |
 | 2026-12-20 | Judging on xpulse: all three rounds (130 judgments: 45 · 70 · 15) | done |
-| 2026-12-20 | First anchored fit saved on xpulse (`ScaleFit` cmxw6epxj0000rr9ynphwe1xy) — section 10 | saved; Dignity / Integrity range to discuss next |
+| 2026-12-20 | First anchored fit saved on xpulse (`ScaleFit` cmxw6epxj0000rr9ynphwe1xy) — section 10 | saved |
+| 2026-12-20 | The upper range examined (Body limit … Control): four models, the recommendation's pull; Dignity's meaning settled; Fit 2 with the user's expert anchors saved (`ScaleFit` cmxw8jwwk0000ts9ynwmitzmx) — section 10 | saved; current reading |
 | 2026-12-20 | S4 fit script `scripts/scale-calibration-fit.ts` (reads only; `--save` stores a `ScaleFit`) | built, checked on a simulation |
 | — | S5 values into the catalogue | only on explicit decision |
 
@@ -301,8 +302,79 @@ Reading: up to Body limit the judgments confirm the present values within ±0.5 
 Body protection +1.2 / +1.4 (now above Pain), Integrity +1.1, Dignity −0.7 — Integrity now above Dignity (present:
 the other way round). Stretching now above Interpersonal sexual (present: equal). The direct values sit higher at the
 low end — the zero anchor was judged only against the three lowest, and the seven-step cap compresses large distances
-(see the simulation check); the profile values use all rounds and are the ones to read. The user wants to discuss the
-Dignity / Integrity range next before anything else (2026-12-20).
+(see the simulation check); the profile values use all rounds and are the ones to read.
+
+**The upper range examined (2026-12-20).** The user's direct judgments among Body limit, Pain, O2, K2, Dignity,
+Integrity and Control (first answers): Pain = O2, Pain = K2 (changed from "Pain barely" in the resolve dialog), O2
+barely > K2; Dignity barely > Pain, Integrity barely > Pain; Dignity clearly > K2, Integrity clearly > O2 and K2;
+**Dignity = Integrity**; Body limit clearly below Pain / O2 / K2; Control clearly above Pain, Dignity, Integrity.
+Three tiers: Body limit < Pain ≈ O2 ≈ K2 < Dignity ≈ Integrity < Control. Unstable in exactly one place, the step from
+the Pain group to Dignity / Integrity: Integrity vs Pain blind "barely", repeated under the ▼ "much"; Dignity vs K2
+blind "clearly", repeated under the ▼ "equal". Every comparison with Control was made under the ▼ (from the priors
+Integrity 9, Dignity 8.5 against 10).
+
+*Dignity — what it measures (decided with the user):* degradation through words **and acts** — done to her (spat on,
+led on a leash, written on, used as an object) or that she is brought to do herself (crawl, beg, eat from the floor),
+as long as the act carries no bodily load of its own (pain → S, harm → U / D, body products beyond saliva → G × X,
+restraint → A). The v1 vignette ("spat on, called names, made to crawl, on a leash") is therefore essentially a pure
+W3; it stays. No new version.
+
+*Models compared* on all 130 judgments (RMS in answer steps · AIC, lower = better):
+
+| Model | RMS | AIC | Pain | O2 | K2 | Dignity | Integrity |
+|---|---|---|---|---|---|---|---|
+| 1 additive (fit 1) | 0.87 | 32.6 | 7.0 | 7.2 | 7.4 | 8.3 | 9.6 |
+| 2 additive + overlap of S / U / D | 0.87 | 34.5 | 7.0 | 7.2 | 7.4 | 8.3 | 9.6 |
+| 3 saturation towards the top, v = c·(1 − e^(−Σw)) | 0.84 | 26.0 | 7.1 | 6.9 | 7.6 | 8.4 | 9.0 |
+| 1 without the two repeats made under the ▼ | — | — | 7.1 | 7.1 | 7.3 | 8.4 | 9.4 |
+
+The overlap term came out ≈ 0: no sign in the judgments that marks double-count pain (the first hypothesis — that
+Integrity's gap comes from adding S + U + D — does not hold). Saturation fits slightly better: near the top the user
+places two "clearly" steps (Pain group → Dignity / Integrity → Control) into ~3 points — the perceived steps are
+denser there. (A fourth model, the strongest dimension + λ · the rest, was stopped by a timeout; with no overlap found
+it was not pursued.)
+
+*The user's expert judgment:* the step Integrity → Control is too large — when her integrity is at stake, that is
+close to the loss of control, about 9.5; the groups below rise by about +0.5; Dignity a little below Integrity, ~9.2.
+Tested against the judgments (focus = pairs among Body limit … Control):
+
+| Variant | Pain | O2 | K2 | Dignity | Integrity | RMS all | focus without ▼ | focus with ▼ |
+|---|---|---|---|---|---|---|---|---|
+| Fit 1 (free) | 7.0 | 7.2 | 7.4 | 8.3 | 9.6 | 0.87 | 0.98 | 0.76 |
+| only Integrity 9.5 + Dignity 9.2 held | 7.1 | 7.3 | 7.7 | 9.2 | 9.5 | 0.88 | 0.89 | 0.91 |
+| **all five held (fit 2)** | **7.5** | **7.7** | **7.9** | **9.2** | **9.5** | 0.89 | **0.82** | 0.92 |
+| Dignity = Integrity 9.5 | 7.5 | 7.7 | 7.9 | 9.5 | 9.5 | 0.89 | 0.80 | 0.99 |
+
+The anchors cost almost nothing overall and fit the user's **unprompted** judgments better than fit 1 does; fit 1
+fits mainly the judgments made under the ▼. The anchors read as a correction of the recommendation's pull, not as a
+contradiction of the data.
+
+**Fit 2 — 2026-12-20, xpulse, saved (`ScaleFit` cmxw8jwwk0000ts9ynwmitzmx), method "scheffe-direct + nnls-profiles
+v1 + expert anchors"** (`--pin "Pain=7.5,Body protection · O2=7.7,Body protection · K2=7.9,Dignity=9.2,Integrity=9.5"`;
+each anchor is a weighted row row(p) − value/10 · row(Control) ≈ 0 in the least squares, `PIN_WEIGHT` 40). The current
+reading:
+
+| Boundary | present | fit 2 |
+|---|---|---|
+| Nudity | 1.0 | 1.2 |
+| Intentional display | 2.0 | 2.3 |
+| Active assistance | 2.5 | 3.0 |
+| Hands at the region | 3.0 | 3.4 |
+| Opening | 4.0 | 4.0 |
+| Interpersonal sexual | 5.0 | 5.2 |
+| Stretching | 5.0 | 6.0 |
+| Body limit | 6.0 | 6.5 |
+| Pain | 8.0 | 7.5 (anchor) |
+| Body protection · O2 | 6.0 | 7.7 (anchor) |
+| Body protection · K2 | 6.0 | 7.9 (anchor) |
+| Dignity | 9.0 | 9.2 (anchor) |
+| Integrity | 8.5 | 9.5 (anchor) |
+| Control | 10 | 10 |
+
+Level weights: E +1.2 / +1.2 / +1.0 · M +0.0 / +0.7 / +0.4 · I +0.4 / +1.9 / +1.4 · S +2.9 / +2.7 / +1.0 · U +1.9 / +0.6
+/ +1.1 · W +3.6 / +2.8 / +2.8 · A +1.7 / +3.2 / +5.2 · D +0.4 / +1.8 · O +1.0 / +1.0 · G × X: saliva·contact 0.5 · semen
+on 2.0 / in 2.6 / swallowed 2.7 · urine on 2.8 / in 5.2 / swallowed 6.3 · faeces on 6.8 / in 9.3 / swallowed 9.6.
+Profile residual RMS 0.89; consistency as fit 1. Not in the catalogue — S5 only on the user's explicit decision.
 
 ## Sources
 

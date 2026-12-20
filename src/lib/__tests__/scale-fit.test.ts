@@ -47,6 +47,19 @@ describe("scale fit", () => {
     expect([...w.values()].every((x) => x >= 0)).toBe(true);
   });
 
+  it("an expert anchor holds a profile at its value relative to the top, the rest follows the judgments", () => {
+    const model = profileModel(new Map([["S", 1], ["W", 1], ["A", 1]]), []);
+    const profiles = new Map([p("s", { S: 1 }), p("w", { W: 1 }), p("top", { A: 1 })].map((x) => [x.id, x]));
+    // judged: top much heavier than w, w clearly heavier than s
+    const js = [j("top", "w", -1, 2), j("w", "s", -1, 1)];
+    const free = fitProfiles(model, profiles, js);
+    const v = (w: Map<string, number>, id: string) => (profileValue(model, w, profiles.get(id)!) / profileValue(model, w, profiles.get("top")!)) * 10;
+    expect(v(free, "w")).toBeLessThan(8);
+    const pinned = fitProfiles(model, profiles, js, [{ profile: profiles.get("w")!, value: 9 }], profiles.get("top"));
+    expect(v(pinned, "w")).toBeCloseTo(9, 1);
+    expect(v(pinned, "s")).toBeLessThan(v(pinned, "w"));
+  });
+
   it("anchors 0 and 10", () => {
     const m = anchorMap(2, 6);
     expect([m(2), m(4), m(6)]).toEqual([0, 5, 10]);

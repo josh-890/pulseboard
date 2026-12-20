@@ -95,9 +95,24 @@ export function profileModel(levelsOf: Map<string, number>, combos: [number, num
   return { params, rowOf };
 }
 
-/** Least squares over all judgments: row(left) − row(right) ≈ score, every parameter ≥ 0 */
-export function fitProfiles(model: ProfileModel, profiles: Map<string, ScaleProfileView>, judgments: ScaleJudgmentView[]): Map<string, number> {
+/** An expert anchor (2026-12-20): this profile is held at `value` on the 0 … 10 scale whose 10 is `top` (Control) */
+export type ProfilePin = { profile: ScaleProfileView; value: number };
+/** How strongly a pin binds against one judgment — high enough to hold it within ~0.05 */
+export const PIN_WEIGHT = 40;
+
+/** Least squares over all judgments: row(left) − row(right) ≈ score, every parameter ≥ 0; with pins, each pinned
+ * profile is held at its value relative to `top` (row(p) − value / 10 · row(top) ≈ 0, weighted) — the judgments
+ * then place everything else around the anchors */
+export function fitProfiles(model: ProfileModel, profiles: Map<string, ScaleProfileView>, judgments: ScaleJudgmentView[], pins: ProfilePin[] = [], top?: ScaleProfileView): Map<string, number> {
   const rows: number[][] = [], y: number[] = [];
+  if (pins.length && top) {
+    const t = model.rowOf(top);
+    for (const { profile, value } of pins) {
+      const r = model.rowOf(profile);
+      rows.push(r.map((v, i) => PIN_WEIGHT * (v - (value / 10) * t[i]!)));
+      y.push(0);
+    }
+  }
   for (const j of judgments) {
     const l = profiles.get(j.leftProfileId), r = profiles.get(j.rightProfileId);
     if (!l || !r) continue;

@@ -8,22 +8,26 @@
  *   correlation with the fitted values.
  * Reads the live data only; writes nothing outside the calibration — with --save the result is stored as an immutable
  * ScaleFit. Isolation (ADR-0045): no catalogue value changes here.
+ * --pin "Integrity=9.5,Dignity=9.2" holds boundaries at values set by the user (expert anchors, 2026-12-20); the
+ * judgments place everything else around them, and the residual shows what the anchors cost.
  *
- *     npx tsx scripts/scale-calibration-fit.ts <tenant|default> [--save]
+ *     npx tsx scripts/scale-calibration-fit.ts <tenant|default> [--pin "Label=value,…"] [--save]
  */
 
 import dotenv from "dotenv";
 
 const args = process.argv.slice(2);
 const save = args.includes("--save");
-const TENANT = args.filter((a) => !a.startsWith("--"))[0] ?? "";
+const pinAt = args.indexOf("--pin");
+const PINS = pinAt >= 0 ? (args[pinAt + 1] ?? "").split(",").filter(Boolean).map((s) => { const [label, v] = s.split("="); return { label: label!.trim(), value: Number(v) }; }) : [];
+const TENANT = args.filter((a, i) => !a.startsWith("--") && i !== pinAt + 1)[0] ?? "";
 if (!TENANT) {
-  console.error("usage: npx tsx scripts/scale-calibration-fit.ts <tenant|default> [--save]");
+  console.error("usage: npx tsx scripts/scale-calibration-fit.ts <tenant|default> [--pin \"Label=value,…\"] [--save]");
   process.exit(1);
 }
 dotenv.config({ path: TENANT === "default" ? ".env" : ".env.production" });
 
-const METHOD = "scheffe-direct + nnls-profiles v1";
+const METHOD = PINS.length ? "scheffe-direct + nnls-profiles v1 + expert anchors" : "scheffe-direct + nnls-profiles v1";
 const f1 = (v: number | null | undefined) => (v == null || !Number.isFinite(v) ? "—" : v.toFixed(1));
 
 async function main() {
@@ -65,7 +69,14 @@ async function main() {
     const levelsOf = new Map(attributes.map((a) => [a.key, Math.max(...a.levels.map((l) => l.ordinal))]));
     const combos = profiles.filter((p) => p.kind === "SYNTHETIC" && "G" in p.levels && "X" in p.levels).map((p) => [p.levels.G!, p.levels.X!] as [number, number]);
     const model = fit.profileModel(levelsOf, combos);
-    const weights = fit.fitProfiles(model, byId, rawJudgments);
+    const pins = PINS.map(({ label, value }) => {
+      const p = boundaries.find((b) => b.label === label);
+      if (!p || !Number.isFinite(value)) throw new Error(`--pin: no boundary "${label}" or no value`);
+      return { profile: p, value };
+    });
+    if (pins.length && !control) throw new Error("--pin needs the Control boundary as the top");
+    const weights = fit.fitProfiles(model, byId, rawJudgments, pins, control);
+    if (pins.length) console.log(`Expert anchors: ${pins.map((p) => `${p.profile.label} = ${p.value}`).join(" · ")}\n`);
     const pv = (p: (typeof profiles)[number]) => fit.profileValue(model, weights, p);
     const pTop = control ? pv(control) : NaN;
     const profileMap = fit.anchorMap(0, pTop);
@@ -104,7 +115,7 @@ async function main() {
     const anchored = !!directMap && Number.isFinite(pTop) && pTop > 0;
     console.log(`| Boundary | present | direct${anchored ? "" : " (raw)"} | profile${anchored ? "" : " (raw)"} | crossed by | rarity (logit) |`);
     console.log("|---|---|---|---|---|---|");
-    for (const r of rows) console.log(`| ${r.label} | ${f1(r.present)} | ${f1(anchored ? r.direct : r.directRaw)} | ${f1(anchored ? r.profile : r.profileRaw)} | ${r.crossed == null ? "—" : `${r.crossed} / ${people}`} | ${f1(r.rarity)} |`);
+    for (const r of rows) console.log(`| ${r.label} | ${f1(r.present)} | ${f1(anchored ? r.direct : r.directRaw)} | ${f1(anchored ? r.profile : r.profileRaw)}${PINS.some((p) => p.label === r.label) ? " (anchor)" : ""} | ${r.crossed == null ? "—" : `${r.crossed} / ${people}`} | ${f1(r.rarity)} |`);
     if (!anchored) console.log(`\n(raw = positions in answer steps, not yet on 0 … 10 — anchored once Anchor 0 and Control are judged)`);
 
     console.log("\n## Level weights (what one level up adds, on 0 … 10)\n");
@@ -156,7 +167,7 @@ async function main() {
     console.log(`- profile vs rarity (rank, ${ranked.length} boundaries, ${people} people): ${Number.isFinite(rho) ? rho.toFixed(2) : "—"}`);
 
     if (save) {
-      const result = { rows, weights: Object.fromEntries(scaled), consistency: { triads: tri, repeats: rep, issues: { all: issues.length, open: open.length }, revised: firstOf.size, recommendation: { shown: withRec.length, same, sameDirection: sameDir, meanDiff: pull, control: { n: unprompted.length, same: cSame, sameDirection: cDir, meanDiff: cPull } }, rms: m ? Math.sqrt(sq / m) : null, rhoRarity: rho }, people };
+      const result = { pins: PINS, rows, weights: Object.fromEntries(scaled), consistency: { triads: tri, repeats: rep, issues: { all: issues.length, open: open.length }, revised: firstOf.size, recommendation: { shown: withRec.length, same, sameDirection: sameDir, meanDiff: pull, control: { n: unprompted.length, same: cSame, sameDirection: cDir, meanDiff: cPull } }, rms: m ? Math.sqrt(sq / m) : null, rhoRarity: rho }, people };
       const saved = await prisma.scaleFit.create({ data: { versionId: version.id, method: METHOD, judgmentCount: rawJudgments.length, result: JSON.parse(JSON.stringify(result)) } });
       console.log(`\nSaved as ScaleFit ${saved.id}.`);
     } else console.log("\n(not saved — --save stores this result as a ScaleFit)");
