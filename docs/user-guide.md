@@ -451,6 +451,12 @@ takes back your last answer of this visit. Every answer is saved at once; leave 
 - **Round 3 · Anchor and repeats** — the zero anchor (nothing given up) against the lowest boundaries, then a few
   earlier pairs again with the sides swapped, to see how stable the judgments are.
 
+**Contradictions.** If an answer does not agree with earlier ones — a circle (A heavier than B, B than C, C than A), a
+repeat that points the other way, or distances that do not fit (much, much, but barely) — a notice appears at once; go
+on judging or click **Resolve**. **Contradictions n** next to the rounds lists them all. The dialog shows the answers
+involved; change one and it says at once whether the contradiction is gone, or **Keep as intended**. Changed answers
+are kept in a history.
+
 The present value of a boundary is never shown while you judge. The first answer freezes the version: its consequences
 and profiles stay as they were judged. The values are worked out from all answers afterwards and only taken into the
 catalogue after a review.

@@ -11,6 +11,7 @@ study https://claude.ai/artifact/Jo3rnfB91qxS4cn9cZNvk9.
 | 2026-12-17 | Audit of the rating framework; formula shape "dimensions, each once" decided | done |
 | 2026-12-17 | Comparative study (this document, sections 2–6) | done |
 | 2026-12-20 | S1 tables · S2 version v1 · S3 page `/atlas/intensity/calibration` · round-2 items | deployed; v1 open on xpulse and pulse |
+| 2026-12-20 | Contradictions: notice at once, list, resolve dialog with revision history, "keep as intended" (migration 20261220180000_scale_issues) | built on dev |
 | — | Judging on xpulse (~160 judgments) | running |
 | 2026-12-20 | S4 fit script `scripts/scale-calibration-fit.ts` (reads only; `--save` stores a `ScaleFit`) | built, checked on a simulation |
 | — | S5 values into the catalogue | only on explicit decision |
@@ -172,6 +173,23 @@ mouth · swallowed. Dominance orders items within an attribute or combination wi
    consistency (circular triads, test-retest agreement); rarity check (Rasch over crossings). Result stored as an
    immutable `ScaleFit`.
 6. **Take-over (S5)** — only on the user's decision: dry run showing which values would move, backups, apply.
+
+### Contradictions (decided 2026-12-20)
+
+An answer that does not agree with earlier ones shows a notice at once (red: circle or repeat, amber: distances); the
+judging goes on. **Contradictions n** next to the rounds opens the list; the dialog shows the judgments involved, each
+on its own seven-step bar as it was shown — change one and the dialog says at once whether the contradiction is gone,
+or **Keep as intended** (no longer counted as open; can be opened again).
+
+| Kind | When | Rule |
+|---|---|---|
+| Circle | rounds 1 and 3 (boundaries, anchors) | A > B > … > A, up to 5 long (round 1 does not ask every pair); "equal" breaks a circle. Round 2 cannot make one: PAPRIKA never asks a pair whose order already follows |
+| Repeat | round 3 | the mirrored repeat points the other way than the first answer (reported after answering, so the repeat stays unbiased) |
+| Distances | rounds 1 and 3 | A > B > C and A > C, but the answer for (A, C) is at least 2 answer steps below what (A, B) and (B, C) add up to (capped at "much") — e.g. much, much, but barely |
+
+A changed answer is kept as a revision (`ScaleJudgmentRevision`: before, after, reason); the judgment holds the current
+answer. The fit's test-retest compares the **first** answers, so resolving does not flatter the stability; the fit
+reports contradictions (open / intended) and how many answers were changed. Pure detection in `src/lib/scale-issues.ts`.
 
 ## 10. The fit (S4) and its results
 

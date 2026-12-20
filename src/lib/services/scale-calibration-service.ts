@@ -21,6 +21,8 @@ export type CalibrationData = {
   /** synthetic profile id → trade item key "S:2", "G:3+X:3" */
   itemOf: Record<string, string>;
   judgments: ScaleJudgmentView[];
+  /** contradictions marked intended: "CYCLE:<key>" … */
+  accepted: string[];
   templates: { id: string; name: string; strand: string | null }[];
 };
 
@@ -28,9 +30,9 @@ export type CalibrationData = {
 export async function getCalibration(): Promise<CalibrationData> {
   const version = await prisma.scaleVersion.findFirst({ where: { isCurrent: true }, select: { id: true, name: true, frozenAt: true } });
   const templates = await getTemplateIndex();
-  if (!version) return { version: null, attributes: [], profiles: [], itemOf: {}, judgments: [], templates };
+  if (!version) return { version: null, attributes: [], profiles: [], itemOf: {}, judgments: [], accepted: [], templates };
 
-  const [attributes, profiles, judgments] = await Promise.all([
+  const [attributes, profiles, judgments, accepted] = await Promise.all([
     prisma.scaleAttribute.findMany({ where: { versionId: version.id }, orderBy: { sortOrder: "asc" }, select: { id: true, key: true, name: true, levels: { orderBy: { ordinal: "asc" }, select: { id: true, ordinal: true, name: true } } } }),
     prisma.scaleProfile.findMany({
       where: { versionId: version.id }, orderBy: [{ kind: "asc" }, { sortOrder: "asc" }],
@@ -38,6 +40,7 @@ export async function getCalibration(): Promise<CalibrationData> {
         boundary: { select: { title: true, value: true } }, levels: { select: { attribute: { select: { key: true } }, level: { select: { ordinal: true } } } } },
     }),
     prisma.scaleJudgment.findMany({ where: { versionId: version.id }, orderBy: { createdAt: "asc" }, select: { id: true, round: true, leftProfileId: true, rightProfileId: true, choice: true, strength: true, repeatOfId: true } }),
+    prisma.scaleIssueAccepted.findMany({ where: { versionId: version.id }, select: { kind: true, key: true } }),
   ]);
 
   const withPhotos = new Map(await Promise.all([...new Set(profiles.map((p) => p.referenceTemplateId).filter((x): x is string => !!x))]
@@ -53,7 +56,7 @@ export async function getCalibration(): Promise<CalibrationData> {
       photos: p.referenceTemplateId ? withPhotos.get(p.referenceTemplateId) ?? [] : [],
     };
   });
-  return { version: { ...version, frozenAt: version.frozenAt?.toISOString() ?? null }, attributes, profiles: out, itemOf, judgments, templates };
+  return { version: { ...version, frozenAt: version.frozenAt?.toISOString() ?? null }, attributes, profiles: out, itemOf, judgments, accepted: accepted.map((a) => `${a.kind}:${a.key}`), templates };
 }
 
 /** Records one judgment; the first one freezes the version */
@@ -69,6 +72,28 @@ export async function recordJudgment(input: { round: number; leftProfileId: stri
     const j = await tx.scaleJudgment.create({ data: { versionId, ...input }, select: { id: true } });
     return j;
   });
+}
+
+const REASONS = ["CYCLE", "REPEAT", "STRENGTH"] as const;
+
+/** Changes an answer to resolve a contradiction; the answer before is kept as a revision */
+export async function reviseJudgment(id: string, choice: number, strength: number | null, reason: string): Promise<void> {
+  if (![-1, 0, 1].includes(choice)) throw new Error("Unknown answer");
+  if (choice === 0 ? strength !== null : ![0, 1, 2].includes(strength ?? -1)) throw new Error("Unknown strength");
+  if (!(REASONS as readonly string[]).includes(reason)) throw new Error("Unknown reason");
+  await prisma.$transaction(async (tx) => {
+    const j = await tx.scaleJudgment.findUniqueOrThrow({ where: { id }, select: { choice: true, strength: true } });
+    if (j.choice === choice && j.strength === strength) return;
+    await tx.scaleJudgmentRevision.create({ data: { judgmentId: id, oldChoice: j.choice, oldStrength: j.strength, newChoice: choice, newStrength: strength, reason } });
+    await tx.scaleJudgment.update({ where: { id }, data: { choice, strength } });
+  });
+}
+
+/** Marks a contradiction intended (true) or open again (false) */
+export async function setIssueAccepted(versionId: string, kind: string, key: string, accepted: boolean): Promise<void> {
+  if (!(REASONS as readonly string[]).includes(kind)) throw new Error("Unknown kind");
+  if (accepted) await prisma.scaleIssueAccepted.upsert({ where: { versionId_kind_key: { versionId, kind, key } }, create: { versionId, kind, key }, update: {} });
+  else await prisma.scaleIssueAccepted.deleteMany({ where: { versionId, kind, key } });
 }
 
 /** Takes back a judgment (the stage's undo) — the version stays frozen */

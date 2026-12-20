@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { withTenantFromHeaders } from "@/lib/tenant-context";
-import { deleteJudgment, recordJudgment, setProfileReference } from "@/lib/services/scale-calibration-service";
+import { deleteJudgment, recordJudgment, reviseJudgment, setIssueAccepted, setProfileReference } from "@/lib/services/scale-calibration-service";
 
 // Scale calibration (2026-12-20): the stage's writes. No type exports from a "use server" file.
 
@@ -41,6 +41,30 @@ export async function setProfileReferenceAction(profileId: string, templateId: s
     } catch (err) {
       console.error("[scale-calibration] reference failed", err);
       return { success: false as const, error: err instanceof Error ? err.message : "Could not set the reference" };
+    }
+  });
+}
+
+export async function reviseJudgmentAction(id: string, choice: number, strength: number | null, reason: string) {
+  return withTenantFromHeaders(async () => {
+    try {
+      await reviseJudgment(id, choice, strength, reason);
+      return { success: true as const };
+    } catch (err) {
+      console.error("[scale-calibration] revise failed", err);
+      return { success: false as const, error: err instanceof Error ? err.message : "Could not change the answer" };
+    }
+  });
+}
+
+export async function setIssueAcceptedAction(versionId: string, kind: string, key: string, accepted: boolean) {
+  return withTenantFromHeaders(async () => {
+    try {
+      await setIssueAccepted(versionId, kind, key, accepted);
+      return { success: true as const };
+    } catch (err) {
+      console.error("[scale-calibration] accept failed", err);
+      return { success: false as const, error: err instanceof Error ? err.message : "Could not mark the contradiction" };
     }
   });
 }

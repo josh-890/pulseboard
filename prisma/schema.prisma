@@ -4938,6 +4938,7 @@ model ScaleVersion {
   profiles   ScaleProfile[]
   judgments  ScaleJudgment[]
   fits       ScaleFit[]
+  accepted   ScaleIssueAccepted[]
 }
 
 /// A consequence attribute (E Entblößung … O Öffentlichkeit)
@@ -5025,9 +5026,42 @@ model ScaleJudgment {
   repeatOfId     String?
   repeatOf       ScaleJudgment?  @relation("ScaleJudgmentRepeat", fields: [repeatOfId], references: [id], onDelete: SetNull)
   repeats        ScaleJudgment[] @relation("ScaleJudgmentRepeat")
+  /// Earlier answers, when it was changed to resolve a contradiction (2026-12-20)
+  revisions      ScaleJudgmentRevision[]
   createdAt      DateTime        @default(now())
 
   @@index([versionId, round])
+}
+
+/// A judgment changed to resolve a contradiction (2026-12-20): the answer before and after, and why — the judgment
+/// itself holds the current answer; the fit's test-retest uses the first answer
+model ScaleJudgmentRevision {
+  id          String        @id @default(cuid())
+  judgmentId  String
+  judgment    ScaleJudgment @relation(fields: [judgmentId], references: [id], onDelete: Cascade)
+  oldChoice   Int
+  oldStrength Int?
+  newChoice   Int
+  newStrength Int?
+  /// CYCLE · REPEAT · STRENGTH
+  reason      String
+  createdAt   DateTime      @default(now())
+
+  @@index([judgmentId])
+}
+
+/// A contradiction the user marked "intended" (2026-12-20) — known, no longer open
+model ScaleIssueAccepted {
+  id        String       @id @default(cuid())
+  versionId String
+  version   ScaleVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  /// CYCLE · REPEAT · STRENGTH
+  kind      String
+  /// The issue's identity (sorted profile ids, or the repeated judgment's id)
+  key       String
+  createdAt DateTime     @default(now())
+
+  @@unique([versionId, kind, key])
 }
 
 /// A fit of a version's judgments — immutable; taking values into the catalogue names the fit

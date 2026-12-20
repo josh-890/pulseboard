@@ -30,16 +30,19 @@ async function main() {
   const { prisma } = await import("../src/lib/db");
   const { runWithTenant } = await import("../src/lib/tenant-context");
   const fit = await import("../src/lib/scale-fit");
+  const { findIssues, openIssues } = await import("../src/lib/scale-issues");
 
   const run = async () => {
     const version = await prisma.scaleVersion.findFirst({ where: { isCurrent: true }, select: { id: true, name: true, frozenAt: true } });
     if (!version) { console.log("No current calibration version."); return; }
-    const [attributes, rawProfiles, rawJudgments] = await Promise.all([
+    const [attributes, rawProfiles, rawJudgments, revisions, acceptedRows] = await Promise.all([
       prisma.scaleAttribute.findMany({ where: { versionId: version.id }, orderBy: { sortOrder: "asc" }, select: { key: true, name: true, levels: { orderBy: { ordinal: "asc" }, select: { ordinal: true, name: true } } } }),
       prisma.scaleProfile.findMany({ where: { versionId: version.id }, orderBy: { sortOrder: "asc" }, select: { id: true, kind: true, label: true, vignette: true, sortOrder: true,
         boundary: { select: { value: true, title: true, steps: { select: { id: true, code: true, strandId: true, sortOrder: true } } } },
         levels: { select: { attribute: { select: { key: true } }, level: { select: { ordinal: true } } } } } }),
       prisma.scaleJudgment.findMany({ where: { versionId: version.id }, orderBy: { createdAt: "asc" }, select: { id: true, round: true, leftProfileId: true, rightProfileId: true, choice: true, strength: true, repeatOfId: true } }),
+      prisma.scaleJudgmentRevision.findMany({ where: { judgment: { versionId: version.id } }, orderBy: { createdAt: "asc" }, select: { judgmentId: true, oldChoice: true, oldStrength: true, reason: true } }),
+      prisma.scaleIssueAccepted.findMany({ where: { versionId: version.id }, select: { kind: true, key: true } }),
     ]);
     const profiles = rawProfiles.map((p) => ({ id: p.id, kind: p.kind, label: p.label, vignette: p.vignette, sortOrder: p.sortOrder, levels: Object.fromEntries(p.levels.map((l) => [l.attribute.key, l.level.ordinal])), boundary: p.boundary }));
     const byId = new Map(profiles.map((p) => [p.id, p]));
@@ -111,7 +114,13 @@ async function main() {
     console.log(`- G × X: ${combos.map(([g, x]) => `${xName.get(x)} · ${gName.get(g)} ${f1(scaled.get(`G:${g}+X:${x}`))}`).join(" · ")}`);
 
     const tri = fit.circularTriads(rawJudgments, (id) => byId.get(id)?.kind === "BOUNDARY");
-    const rep = fit.repeatAgreement(rawJudgments);
+    // test-retest on the first answers: a change made to resolve a contradiction must not flatter the stability
+    const firstOf = new Map<string, { choice: number; strength: number | null }>();
+    for (const r of revisions) if (!firstOf.has(r.judgmentId)) firstOf.set(r.judgmentId, { choice: r.oldChoice, strength: r.oldStrength });
+    const rep = fit.repeatAgreement(rawJudgments.map((j) => ({ ...j, ...(firstOf.get(j.id) ?? {}) })));
+    const issues = findIssues(rawJudgments, (id) => byId.get(id)?.kind !== "SYNTHETIC");
+    const open = openIssues(issues, new Set(acceptedRows.map((a) => `${a.kind}:${a.key}`)));
+    const count = (xs: { kind: string }[], k: string) => xs.filter((x) => x.kind === k).length;
     let sq = 0, m = 0;
     for (const j of rawJudgments) { const l = byId.get(j.leftProfileId), r = byId.get(j.rightProfileId); if (!l || !r) continue; sq += (pv(l) - pv(r) - fit.scoreOf(j)) ** 2; m++; }
     const ranked = rows.filter((r) => r.rarity != null && Number.isFinite(r.profile));
@@ -120,12 +129,14 @@ async function main() {
     console.log("\n## Consistency\n");
     console.log(`- circular triads among the boundaries: ${tri.triads} of ${tri.triples} fully judged triples`);
     console.log(`- repeats: ${rep.pairs ? `${rep.sameDirection} of ${rep.pairs} in the same direction · mean difference ${rep.meanAbsDiff.toFixed(2)} answer steps` : "none yet"}`);
+    console.log(`- contradictions: ${issues.length} (circles ${count(issues, "CYCLE")} · repeats ${count(issues, "REPEAT")} · distances ${count(issues, "STRENGTH")}) — open ${open.length}, kept as intended ${issues.length - open.length}`);
+    console.log(`- answers changed to resolve one: ${firstOf.size} (${revisions.length} changes)`);
     console.log(`- profile model residual (RMS, answer steps): ${m ? Math.sqrt(sq / m).toFixed(2) : "—"}`);
     console.log(`- direct vs profile (rank): ${rhoDirect.length > 2 ? fit.spearman(rhoDirect.map((r) => r.direct!), rhoDirect.map((r) => r.profile)).toFixed(2) : "—"}`);
     console.log(`- profile vs rarity (rank, ${ranked.length} boundaries, ${people} people): ${Number.isFinite(rho) ? rho.toFixed(2) : "—"}`);
 
     if (save) {
-      const result = { rows, weights: Object.fromEntries(scaled), consistency: { triads: tri, repeats: rep, rms: m ? Math.sqrt(sq / m) : null, rhoRarity: rho }, people };
+      const result = { rows, weights: Object.fromEntries(scaled), consistency: { triads: tri, repeats: rep, issues: { all: issues.length, open: open.length }, revised: firstOf.size, rms: m ? Math.sqrt(sq / m) : null, rhoRarity: rho }, people };
       const saved = await prisma.scaleFit.create({ data: { versionId: version.id, method: METHOD, judgmentCount: rawJudgments.length, result: JSON.parse(JSON.stringify(result)) } });
       console.log(`\nSaved as ScaleFit ${saved.id}.`);
     } else console.log("\n(not saved — --save stores this result as a ScaleFit)");

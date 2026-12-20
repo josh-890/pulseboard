@@ -1,15 +1,18 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Undo2 } from "lucide-react";
+import { AlertTriangle, Undo2 } from "lucide-react";
 import { CalibrationAnswerBar } from "@/components/atlas/calibration-answer-bar";
 import { CalibrationCard } from "@/components/atlas/calibration-card";
-import { deleteJudgmentAction, recordJudgmentAction } from "@/lib/actions/scale-calibration-actions";
+import { CalibrationIssueDialog } from "@/components/atlas/calibration-issue-dialog";
+import { CalibrationIssueList } from "@/components/atlas/calibration-issue-list";
+import { deleteJudgmentAction, recordJudgmentAction, reviseJudgmentAction, setIssueAcceptedAction } from "@/lib/actions/scale-calibration-actions";
 import { useStoredValue } from "@/lib/hooks/use-stored-value";
 import {
   ANSWERS, nextRound1, nextRound2, nextRound3, round1Plan, round3Plan, sideOf, tradeItemsOf, tradeRelations,
   type ScaleJudgmentView, type ScalePair,
 } from "@/lib/scale-calibration";
+import { findIssues, issueSummary, newIssues, openIssues, type ScaleIssue } from "@/lib/scale-issues";
 import type { CalibrationData } from "@/lib/services/scale-calibration-service";
 import { cn } from "@/lib/utils";
 
@@ -24,7 +27,8 @@ const ROUNDS: { id: Round; label: string; hint: string }[] = [
 
 // The scale calibration stage (2026-12-20): one pair at a time, answered on the seven-step bar (keys 1–7, Backspace
 // takes the last answer of this visit back). The next pair follows from the judgments so far; leaving the page pauses —
-// every answer is saved at once.
+// every answer is saved at once. An answer that makes a contradiction (a circle, a repeat the other way, distances that
+// do not fit) shows a notice at once; the counter opens the list, the dialog resolves one (2026-12-20).
 export function CalibrationStage({ data }: CalibrationStageProps) {
   const [round, setRound] = useStoredValue<Round>("atlas.calibration.round", "1");
   const [judgments, setJudgments] = useState<ScaleJudgmentView[]>(data.judgments);
@@ -32,6 +36,10 @@ export function CalibrationStage({ data }: CalibrationStageProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const shownAt = useRef<number>(0);
+  const [accepted, setAccepted] = useState<Set<string>>(() => new Set(data.accepted));
+  const [notice, setNotice] = useState<ScaleIssue | null>(null);
+  const [listOpen, setListOpen] = useState(false);
+  const [resolving, setResolving] = useState<ScaleIssue | null>(null);
   const salt = data.version?.id ?? "";
   const byId = useMemo(() => new Map(data.profiles.map((p) => [p.id, p])), [data.profiles]);
   const profileOfItem = useMemo(() => new Map(Object.entries(data.itemOf).map(([p, k]) => [k, p])), [data.itemOf]);
@@ -51,6 +59,13 @@ export function CalibrationStage({ data }: CalibrationStageProps) {
     return { round: 2, leftId, rightId };
   }, [round, plan1, plan3, judgments, r2, profileOfItem, salt]);
 
+  const direct = useCallback((id: string) => byId.get(id)?.kind !== "SYNTHETIC", [byId]);
+  const issues = useMemo(() => findIssues(judgments, direct), [judgments, direct]);
+  const open = useMemo(() => openIssues(issues, accepted), [issues, accepted]);
+  const labelOf = useCallback((id: string) => byId.get(id)?.label ?? "?", [byId]);
+  const judgmentById = useMemo(() => new Map(judgments.map((j) => [j.id, j])), [judgments]);
+  const stillThere = (i: ScaleIssue | null) => !!i && issues.some((x) => x.kind === i.kind && x.key === i.key);
+
   const counts = {
     "1": `${judgments.filter((j) => j.round === 1).length} / ${plan1.length}`,
     "2": `${judgments.filter((j) => j.round === 2).length} answered · ${r2.open} open`,
@@ -68,9 +83,34 @@ export function CalibrationStage({ data }: CalibrationStageProps) {
     const r = await recordJudgmentAction(input);
     setBusy(false);
     if (!r.success) { setError(r.error); return; }
-    setJudgments((js) => [...js, { id: r.id, round: input.round, leftProfileId: input.leftProfileId, rightProfileId: input.rightProfileId, choice: input.choice, strength: input.strength, repeatOfId: input.repeatOfId }]);
+    const next = [...judgments, { id: r.id, round: input.round, leftProfileId: input.leftProfileId, rightProfileId: input.rightProfileId, choice: input.choice, strength: input.strength, repeatOfId: input.repeatOfId }];
+    const made = newIssues(open, openIssues(findIssues(next, direct), accepted));
+    // a circle or a repeat first, then distances
+    setNotice(made.find((i) => i.kind !== "STRENGTH") ?? made[0] ?? null);
+    setJudgments(next);
     setMine((m) => [...m, r.id]);
-  }, [pair, busy]);
+  }, [pair, busy, judgments, open, direct, accepted]);
+
+  const revise = useCallback(async (judgmentId: string, index: number) => {
+    const a = ANSWERS[index]!;
+    if (!resolving || busy) return;
+    setBusy(true);
+    setError(null);
+    const r = await reviseJudgmentAction(judgmentId, a.choice, a.strength, resolving.kind);
+    setBusy(false);
+    if (!r.success) { setError(r.error); return; }
+    setJudgments((js) => js.map((j) => (j.id === judgmentId ? { ...j, choice: a.choice, strength: a.strength } : j)));
+  }, [resolving, busy]);
+
+  const accept = useCallback(async (on: boolean) => {
+    if (!resolving || !data.version || busy) return;
+    setBusy(true);
+    const r = await setIssueAcceptedAction(data.version.id, resolving.kind, resolving.key, on);
+    setBusy(false);
+    if (!r.success) { setError(r.error); return; }
+    const k = `${resolving.kind}:${resolving.key}`;
+    setAccepted((s) => { const n = new Set(s); if (on) n.add(k); else n.delete(k); return n; });
+  }, [resolving, data.version, busy]);
 
   const undo = useCallback(async () => {
     const last = mine[mine.length - 1];
@@ -88,6 +128,7 @@ export function CalibrationStage({ data }: CalibrationStageProps) {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === "INPUT" || t.tagName === "SELECT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+      if (resolving || listOpen) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const i = ANSWERS.findIndex((a) => a.key === e.key);
       if (i >= 0) { e.preventDefault(); void answer(i); }
@@ -95,7 +136,7 @@ export function CalibrationStage({ data }: CalibrationStageProps) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [answer, undo]);
+  }, [answer, undo, resolving, listOpen]);
 
   if (!data.version) {
     return <p className="text-muted-foreground rounded-xl border border-dashed border-white/15 p-6 text-sm">No calibration version yet — it is set up by the data script.</p>;
@@ -129,6 +170,19 @@ export function CalibrationStage({ data }: CalibrationStageProps) {
             <span className="text-muted-foreground block text-xs tabular-nums">{counts[r.id]}</span>
           </button>
         ))}
+        {issues.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setListOpen(true)}
+            data-testid="calibration-issues"
+            className={cn(
+              "ml-auto inline-flex items-center gap-1.5 self-center rounded-lg border px-3 py-1.5 text-sm transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:outline-none",
+              open.length ? "border-red-400/50 bg-red-500/10 hover:bg-red-500/20" : "border-white/15 hover:bg-white/10",
+            )}
+          >
+            <AlertTriangle size={14} aria-hidden="true" /> Contradictions <span className="tabular-nums">{open.length}</span>
+          </button>
+        )}
       </div>
 
       <div className="flex items-center justify-between gap-3">
@@ -143,6 +197,22 @@ export function CalibrationStage({ data }: CalibrationStageProps) {
           <Undo2 size={13} aria-hidden="true" /> Undo <span className="font-mono opacity-60">⌫</span>
         </button>
       </div>
+
+      {notice && stillThere(notice) && (
+        <div
+          role="alert"
+          data-testid="calibration-notice"
+          className={cn("flex flex-wrap items-center gap-3 rounded-xl border px-3 py-2 text-sm", notice.kind === "STRENGTH" ? "border-amber-400/40 bg-amber-500/10" : "border-red-400/40 bg-red-500/10")}
+        >
+          <AlertTriangle size={16} aria-hidden="true" className="shrink-0" />
+          <span className="min-w-0 flex-1">
+            <span className="font-medium">{notice.kind === "CYCLE" ? "Contradiction: " : notice.kind === "REPEAT" ? "The repeat points the other way: " : "The distances do not fit: "}</span>
+            {issueSummary(notice, labelOf)}
+          </span>
+          <button type="button" onClick={() => { setResolving(notice); setNotice(null); }} className="rounded-lg bg-rose-500/80 px-2.5 py-1 text-xs text-white hover:bg-rose-500" data-testid="calibration-notice-resolve">Resolve</button>
+          <button type="button" onClick={() => setNotice(null)} className="rounded-lg border border-white/20 px-2.5 py-1 text-xs hover:bg-white/10">Later</button>
+        </div>
+      )}
 
       {error && <p role="alert" className="rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">{error}</p>}
 
@@ -160,6 +230,19 @@ export function CalibrationStage({ data }: CalibrationStageProps) {
           {round === "2" ? "Round 2 is complete — the order of all consequences follows from your answers." : `Round ${round} is complete.`}
         </p>
       )}
+
+      <CalibrationIssueList open={listOpen} issues={issues} accepted={accepted} labelOf={labelOf} onPick={(i) => { setListOpen(false); setResolving(i); }} onClose={() => setListOpen(false)} />
+      <CalibrationIssueDialog
+        issue={resolving}
+        judgments={judgmentById}
+        labelOf={labelOf}
+        resolved={!!resolving && !stillThere(resolving)}
+        accepted={!!resolving && accepted.has(`${resolving.kind}:${resolving.key}`)}
+        busy={busy}
+        onRevise={(id, k) => void revise(id, k)}
+        onAccept={(on) => void accept(on)}
+        onClose={() => setResolving(null)}
+      />
     </div>
   );
 }

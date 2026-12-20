@@ -412,6 +412,9 @@ model, and how much") give the weights of the attributes' levels (Bradley-Terry)
   −1 / 0 / 1, `strength` 0 barely · 1 clearly · 2 much, `ms`, `repeatOfId` for test-retest).
 - `ScaleFit` (`method`, `judgmentCount`, `result` Json — values, level weights, consistency, rarity check); immutable,
   taking values into the catalogue names the fit.
+- `ScaleJudgmentRevision` (2026-12-20: an answer changed to resolve a contradiction — `oldChoice` / `oldStrength`,
+  `newChoice` / `newStrength`, `reason` CYCLE · REPEAT · STRENGTH; cascades with the judgment) · `ScaleIssueAccepted`
+  (a contradiction kept as intended: `kind`, `key`, unique per version).
 - Everything inside the calibration cascades with its version.
 
 ## Scene description (ADR-0044, 2026-12-14/15)
