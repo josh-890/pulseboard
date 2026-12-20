@@ -1,0 +1,207 @@
+# Intensity scale calibration
+
+Living document — **keep it current** with every decision, data change and fit. Decision record: ADR-0045.
+Related artifacts (with charts): rating-framework audit https://claude.ai/artifact/LCohFpSPQ74NXntdzGmcpG ·
+study https://claude.ai/artifact/Jo3rnfB91qxS4cn9cZNvk9.
+
+## Status
+
+| Date | Step | State |
+|---|---|---|
+| 2026-12-17 | Audit of the rating framework; formula shape "dimensions, each once" decided | done |
+| 2026-12-17 | Comparative study (this document, sections 2–6) | done |
+| 2026-12-20 | S1 tables · S2 version v1 · S3 page `/atlas/intensity/calibration` · round-2 items | deployed; v1 open on xpulse and pulse |
+| — | Judging on xpulse (~160 judgments) | running |
+| — | S4 fit script (writes only `ScaleFit`) | building |
+| — | S5 values into the catalogue | only on explicit decision |
+
+## 1. The task
+
+The boundaries are the physical and psychological lines a model crosses. Their values (1 … 10) were set by feel.
+Wanted: a procedure that answers reproducibly
+
+1. **order** — which boundary lies above which;
+2. **distance** — how far apart two boundaries lie, from evidence, not from a grid;
+3. **comparability across spheres** — the same value means the same load in Display, Use, Sexual and Abuse.
+
+The boundaries today (xpulse and pulse identical, Max 10):
+
+| Value | Boundary | Sphere | Steps | What is given up |
+|---|---|---|---|---|
+| 1 | Nudity | Display | D3 | nothing covered any more |
+| 2 | Intentional display | Display | D4 | the intimate shown on purpose |
+| 2.5 | Active assistance | Display | D5 | she helps the view without touching the region |
+| 3 | Hands at the region | Display | D6 | she handles the region herself |
+| 4 | Opening | Display | D7 | the inside becomes visible |
+| 5 | Stretching | Display | D8 | opened beyond rest |
+| 5 | Interpersonal sexual | Sexual | Pe · Or | another person in her intimacy |
+| 6 | Body limit | Display | D9 | the body at its natural limit |
+| 6 | Body protection | Use | O2 · K2 | the body's protective barrier (stretch limit, someone else's excretion) |
+| 8 | Pain | Abuse | B1 | pain and force accepted |
+| 8.5 | Integrity | Use · Abuse | O3 · B2 | the body visibly harmed or overwhelmed |
+| 9 | Dignity | Abuse | P5 | dignity given up |
+| 10 | Control | Abuse | — (session extra Max) | self-determination given up |
+
+## 2. How science scales heterogeneous loads
+
+| Family | Sources | Core finding | For us |
+|---|---|---|---|
+| Cumulative hierarchies (Guttman, Mokken, Rasch) | de Graaf et al. 2009; Shtarkshall et al. 2009; Indonesian premarital scale (CR .971) | Sexual behaviour forms a cumulative ladder (about three quarters progress step by step); Rasch puts the steps on a logit scale with uneven distances from frequencies | The boundaries are a cumulative ladder; who crossed which gives order and empirical distances (rarer = higher) |
+| Paired comparison (Thurstone, Bradley-Terry) | Thurstone 1927; GBD disability weights, Salomon et al. 2012 / 2015 | "Which of two is worse?" yields an interval scale; GBD placed 220 very different health states on 0–1 by probit, anchored with a few anchor questions; agreement across countries r ≥ .9; 26 % below 0.05 (dense at the bottom, wide at the top) | The strongest model: different spheres on one scale, distances from judgments |
+| Magnitude estimation (psychophysics) | Stevens; Sellin & Wolfgang 1964 and follow-ups | Severity can be judged as ratios; perceived seriousness of offences a power function (exponent ≈ .5 of prison term); strong consensus across groups | Equal perceived steps ≠ equal physical steps; a "how much heavier" question gives distances without a grid |
+| Category cutpoints on 0–10 (pain NRS) | Serlin et al. 1995; Paul et al. 2005; reviews | Mild / moderate / severe at 1–4 · 5–6 · 7–10 (others 1–4 · 5–7 · 8–10), derived from interference with function — bands of unequal width | A boundary marks a qualitative change; its value follows from that change |
+| Rating scale vs. choice | VAS ↔ standard gamble; Stevens, McCabe & Brazier 2006; comment 2007 | 0–10 ratings and choice-based values relate non-linearly (power curve, or cubic) | Directly set values are unreliable as distances; comparisons are more robust |
+| Anchoring vignettes | King, Murray, Salomon, Tandon 2004 | Fixed example descriptions rated by everyone make scales comparable across raters and time | One reference template per boundary as a fixed anchor |
+| Domain theories | Haidt, Rozin, McCauley, Imada 1997; Tybur et al. 2009 (TDDS); Fredrickson & Roberts 1997, Fredrickson et al. 1998; Hartling & Luchetta 1999 | Disgust centres on oral incorporation; body products = core disgust, body-envelope violations = animal-reminder disgust; pathogen / sexual / moral disgust are separate; exposure alone causes body shame (objectification); humiliation is a measurable construct | The inner order of a dimension (e.g. where a fluid lands: skin < face < mouth < swallowed) |
+
+## 3. Two reference worlds: population and genre
+
+| Practice | General population | In the genre (content analyses) |
+|---|---|---|
+| BDSM overall | 1.8 % last year (Australia, n = 19 307; Richters 2008) | — |
+| Anal (receptive, women) | 37 % ever (USA, Herbenick 2017) | — |
+| Spanking · tying · role play | ≥ 30 % · ≥ 20 % · ≥ 22 % ever (Herbenick 2017) | spanking the most common aggression |
+| "Rough sex" behaviours | 47.8 % of women did at least one to a partner (Herbenick 2025) | — |
+| Physical aggression in scenes | — | 88.2 % (best-selling DVDs, Bridges 2010) · 45 % Pornhub, 35 % Xvideos (Fritz 2020) · 37.2 % (Klaassen & Peter 2015) |
+| Most common forms | — | spanking, gagging, slapping, hair pulling, choking (Fritz 2020) |
+| Verbal aggression (name-calling) | — | 48.7 % of scenes (Bridges 2010) |
+| Non-consent | as fantasy 62 % of women (Bivona & Critelli 2009), rarely enacted | rare (Klaassen & Peter 2015) |
+
+For a model in front of the camera the genre is the reference world: spanking, gagging and name-calling are almost
+standard there — by rarity low — yet weigh heavily by morals and body. **Rarity and load are different measures.** The
+industry itself works with boundary lists: performers mark practices "yes", "no" or "needs discussion" (Kink.com forms;
+Pennington 2024; DeLacey on webcam models) — the same boundaries as a list instead of a scale.
+
+## 4. Foundation of the distances (decided 2026-12-20)
+
+| | Basis | Strength | Weakness | Role |
+|---|---|---|---|---|
+| A | Rarity (Rasch over the tenant's crossings) | objective, reproducible | measures spread, not load; tied to the genre | plausibility check |
+| B | Perceived load (paired comparison + ratio) | measures what the scale means | one rater | **basis** |
+| C | Consequences and risk (pain, injury, dignity, self-determination, …) | strong in the upper range | weak for Display | **built into B** as consequence profiles |
+
+## 5. The present boundaries in the light of the findings (hypotheses, not values)
+
+| Today | Boundary | Finding | Direction |
+|---|---|---|---|
+| 1 | Nudity | exposure causes measurable body shame; ubiquitous in the genre — the entry | = |
+| 2 · 2.5 · 3 | Intentional display · Active assistance · Hands at the region | fine distinctions at the low end are possible (psychophysics; GBD dense at the bottom); whether three boundaries are separable within one point the comparisons must show | ? |
+| 4 | Opening | the inside visible: first body-envelope violation — a qualitative change | = |
+| 5 | Stretching | same value as Interpersonal sexual, another sphere; continues the body-envelope line | ? |
+| 5 | Interpersonal sexual | near-universal in the population (rarity: low), yet the first scene with another person is a classic milestone — A and B disagree most here | ? |
+| 6 | Body limit | the bodily limit visible — continues Opening, Stretching | = |
+| 6 | Body protection | joins two domains disgust research separates: stretch limit (O2) and someone else's body products (K2, core disgust) | ↑ for body products |
+| — | gap 6 … 8 | a threshold for oral incorporation (in the mouth, swallowed) suggests itself | ? missing boundary |
+| 8 | Pain | the most common aggression in the genre (rarity: lower); consequences and consent to pain justify a high value; Pain lies above Restrained (C0 6) though spanking is more common than tying | ? (A ↓ · C =) |
+| 8.5 | Integrity | visible harm: highest bodily consequence, a clear anchor by C | = |
+| 9 | Dignity | name-calling in about every second scene — but the boundary means deliberate humiliation (P5); P1–P4 (4–8) lie below without a boundary of their own | ? missing boundary below P5 |
+| 10 | Control | non-consent common as fantasy, rare enacted; total control as the maximum is consistent; no step carries it | = |
+
+## 6. What a consistent scale looks like (criteria)
+
+1. **Cumulative** — who crossed a higher boundary has usually crossed the lower ones (Guttman reproducibility ≥ .90,
+   Mokken H ≥ .3), within a sphere.
+2. **Transitive** — few circular triads (A > B > C > A); Kendall's coefficient of consistence high.
+3. **Equal across spheres** — two boundaries of equal value are preferred about equally often (≈ 50 %).
+4. **Distances from judgments** — a distance is as large as the judgments separate it; no fixed grid.
+5. **Anchored** — 0 = nothing given up (dressed), 10 = Control (Max).
+6. **Stable** — a repeat weeks later gives the same order (test-retest).
+
+## 7. The consequence attributes (version v1 · 2026-12)
+
+Levels are ordinal labels, not values; their weights come from the fit. "–" on a profile = not applicable (counts 0).
+
+| Key | Attribute | 0 | 1 | 2 | 3 | 4 | Grounded in |
+|---|---|---|---|---|---|---|---|
+| E | Exposure of her body | covered | naked | intimate area shown | the inside shown | | objectification, body envelope |
+| M | Her own part | passive | poses for the region | helps without touching | handles the region herself | | Display ladder |
+| I | Intimacy with others | alone | someone watches | another person in her intimacy | several | | Interpersonal sexual |
+| S | Pain | none | light | clear | strong | | pain NRS |
+| U | Integrity of her body | intact | changed for a while (reddened, stretched) | at the limit (gaping, load limit) | harmed (marks, prolapse, injury) | | consequences |
+| G | Taking in — where | nothing | contact of mucous membranes | on her (skin, face) | in her, in the mouth | swallowed | disgust: oral incorporation (Rozin) |
+| X | Taking in — what | none, her own | saliva | semen | urine | faeces | body products, pathogen disgust (Tybur) |
+| W | Dignity | kept | embarrassed, shamed | objectified, demeaned | humiliated, degraded | | Humiliation Inventory |
+| A | Self-determination | full | restricted (tied, held) | a reaction forced | her stop overridden | | Control ladder |
+| D | Lasting | passing | days (marks, swelling) | lasting (piercing, scar) | | | reversibility |
+| O | Publicity | private | could be seen | strangers watch | | | social risk |
+
+Decisions: G was first "health risk" — changed to the place of taking in (medical risk lives in U and in the taking
+in); place and substance split into G and X; G and X are judged only as realistic combinations (round 2); D and O added
+(2026-12-20).
+
+## 8. Profiles of v1 (scripts/scale-calibration-v1-2026-12.ts)
+
+| Profile | Vignette | E | M | I | S | U | G | X | W | A | D | O |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Anchor 0 | Nothing given up: dressed | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Nudity | Naked, not posing for the intimate area | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Intentional display | Poses so the intimate area is clearly shown | 2 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Active assistance | A held pose or her hands improve the view, without touching | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Hands at the region | Spreads, unfolds, arranges it herself | 2 | 3 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Opening | One sees inside her | 3 | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Stretching | Opened beyond rest; one sees into the depth | 3 | 2 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Interpersonal sexual | Another person enters her intimacy | 2 | 0 | 2 | 0 | 0 | 1 | 1 | 0 | 0 | 0 | 0 |
+| Body limit | Shown at her natural limit, gaping | 3 | 2 | 0 | 0 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Body protection · O2 | Stretched to the limit: a fist, something very large, two in one opening | 2 | 0 | 0 | 1 | 2 | 1 | 0 | 0 | 0 | 0 | 0 |
+| Body protection · K2 | Someone's urine on her body | 1 | 0 | 1 | 0 | 0 | 2 | 3 | 1 | 0 | 0 | 0 |
+| Pain | Force with a visible reaction: slapped, hair pulled, choked | – | 0 | – | 2 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Integrity | Visibly harmed: welts, wax marks, a prolapse | – | 0 | – | 2 | 3 | 0 | 0 | 0 | 0 | 1 | 0 |
+| Dignity | Deliberately humiliated: spat on, called names, made to crawl, on a leash | – | 0 | – | 0 | 0 | 0 | 0 | 3 | 0 | 0 | 0 |
+| Control (anchor 10) | Her stop is overridden; total control | – | 0 | – | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 0 |
+
+Choices confirmed with the user: Opening, Stretching and Body limit M 2 (the boundary is the inside and its depth, not
+her hands); Interpersonal sexual X 1; Body protection O2 S 1; Integrity D 1. Abuse boundaries "–" on E and I (they lie
+as a frame over an act).
+
+**Round-2 items** (scripts/scale-calibration-v1-items-2026-12.ts): 25 single levels (E, M, I, S, U, W, A three each; D,
+O two each) and 10 G × X combinations — saliva · mucous contact; semen, urine and faeces each on her · in her or in the
+mouth · swallowed. Dominance orders items within an attribute or combination without asking.
+
+## 9. Procedure
+
+1. **Round 1** — the boundaries directly: each with its three nearest in the present order plus long ranges (i, i + 6)
+   and the ends — 45 pairs for 14 profiles; stable order and sides per version.
+2. **Round 2** — PAPRIKA: the next pair is an open one whose items stand closest in the order known so far; pairs
+   implied by dominance or by earlier answers are skipped (simulation: 91–105 questions for the 35 items).
+3. **Round 3** — the zero anchor against the three lowest boundaries; up to 6 judgments each of rounds 1 and 2 repeated
+   with the sides swapped.
+4. **Answer** — seven steps: much / clearly / barely heavier left · equal · barely / clearly / much heavier right. The
+   present value of a boundary is never shown. The first judgment freezes the version.
+5. **Fit (S4)** — Bradley-Terry with ties and strength; level weights from round 2 (and the profiles of round 1);
+   boundary values = sum of their profile's weights, compared with the direct round-1 positions; anchored 0 / 10;
+   consistency (circular triads, test-retest agreement); rarity check (Rasch over crossings). Result stored as an
+   immutable `ScaleFit`.
+6. **Take-over (S5)** — only on the user's decision: dry run showing which values would move, backups, apply.
+
+## 10. Fit results
+
+None yet — the first fit follows once round 1 is judged. Each fit is listed here with its date, judgment count,
+values, weights and consistency.
+
+## Sources
+
+- de Graaf et al. (2009), Sexual Trajectories during Adolescence, Arch Sex Behav — https://link.springer.com/doi/10.1007/s10508-007-9281-1
+- Shtarkshall et al. (2009), Sexual milestones and coitus initiation — https://cris.huji.ac.il/en/publications/sexual-milestones-and-factors-associated-with-coitus-initiation-a/
+- Guttman scale of premarital behaviour (CR .971) — https://jpsikologi.esaunggul.ac.id/index.php/JPSI/article/viewFile/80/59
+- Thurstone (1927), A Law of Comparative Judgment — https://brocku.ca/MeadProject/Thurstone/Thurstone_1927f.html
+- Salomon et al. (2012), Common values in assessing health outcomes (GBD 2010) — https://www.jefftk.com/gbdweights2010.pdf
+- Salomon et al. (2015), Disability weights for GBD 2013 — https://pubmed.ncbi.nlm.nih.gov/26475018/
+- Magnitude estimation of crime and punishment severity — https://link.springer.com/article/10.3758/BF03330256 · Sellin-Wolfgang index, critique — https://www.ojp.gov/ncjrs/virtual-library/abstracts/some-cautionary-notes-use-sellin-wolfgang-index-crime-seriousness
+- Serlin et al. (1995) and later pain cutpoints — https://apm.amegroups.org/article/view/7959/8893 · https://pmc.ncbi.nlm.nih.gov/articles/PMC2635012
+- VAS ↔ standard gamble — https://ideas.repec.org/a/wly/hlthec/v15y2006i5p527-533.html · https://ideas.repec.org/a/wly/hlthec/v16y2007i7p755-758.html
+- King, Murray, Salomon, Tandon (2004), anchoring vignettes — https://gking.harvard.edu/publication/comparing-incomparable-survey-responses-new-tools-for-anchoring-vignettes/ · https://pmc.ncbi.nlm.nih.gov/articles/PMC324453
+- Haidt, Rozin, McCauley, Imada (1997), Body, psyche and culture — https://foodethics.univie.ac.at/fileadmin/user_upload/p_foodethik/Haidt__J.1997._Body__psyche__and_culture._The_relationship_between_disgust_and_morality..pdf
+- Tybur, Lieberman, Griskevicius (2009), Three Domain Disgust Scale — https://pubmed.ncbi.nlm.nih.gov/19586243/
+- Fredrickson & Roberts (1997); Fredrickson et al. (1998) — https://pmc.ncbi.nlm.nih.gov/articles/PMC6099106 · https://pmc.ncbi.nlm.nih.gov/articles/PMC8373606
+- Hartling & Luchetta (1999), Humiliation Inventory — https://link.springer.com/article/10.1023/a:1022622422521
+- Richters et al. (2008), BDSM in Australia — https://pubmed.ncbi.nlm.nih.gov/18331257/
+- Herbenick et al. (2017), Sexual diversity in the United States — https://www.ncbi.nlm.nih.gov/pmc/articles/PMC5519052/
+- Herbenick et al. (2025), rough sex behaviours — https://www.ncbi.nlm.nih.gov/pmc/articles/PMC12675731/
+- Bridges et al. (2010), aggression in best-selling pornography — https://pubmed.ncbi.nlm.nih.gov/20980228/
+- Fritz et al. (2020), aggression in mainstream pornography — https://link.springer.com/article/10.1007/s10508-020-01773-0
+- Klaassen & Peter (2015), gender (in)equality in internet pornography — https://pubmed.ncbi.nlm.nih.gov/25420868/
+- Bivona & Critelli (2009), women's rape fantasies — https://pubmed.ncbi.nlm.nih.gov/19085605/
+- Performer boundary lists and consent work — https://jezebel.com/after-abuse-allegations-in-porn-kink-com-introduces-co-1835210624
+
+Many figures come from abstracts and summaries; full texts were partly not accessible. Herbenick 2017: spanking, tying
+and role play are minimums without a confirmed split by sex.
