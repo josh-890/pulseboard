@@ -434,6 +434,27 @@ A level is never typed — it follows from the act you pick. So the way to check
 - **Anchors** — your yardstick: the ★ on a tile (on hover) makes the photo a reference of its band, up to **three per band**. A band's anchors stand larger above it, so every new photo is measured against them. Click ★ again to take it off; taking the photo off the act takes the anchor too. When you rate a photo, **resting on an act in the picker** (the pointer, or ↑ ↓ from the search) shows its anchors beside the list — each with its actlets, level and who is on it — so you can measure the photo in hand against them; an act without anchors shows up to three recent photos as dashed samples.
 - From elsewhere: **Check in Atlas** in the catalog's act panel, or the grid icon on an act card of a person's Intensity tab (it opens at that combination).
 
+#### Scale calibration — placing the boundaries by how heavily they weigh
+
+**Atlas → Scale calibration** (button in the Atlas header) places the boundaries of the intensity scale by your
+judgments instead of by feel. Each boundary is described by its consequences (exposure, her own part, intimacy with
+others, pain, integrity, what she takes in and where, dignity, self-determination, how long it lasts, publicity) — see
+*Profiles and references* at the bottom. You judge two at a time: **which weighs heavier for a model, and how much** —
+the bar below the two cards, or the keys **1–7** (1 much heavier left … 4 equal … 7 much heavier right). **Backspace**
+takes back your last answer of this visit. Every answer is saved at once; leave whenever you like and go on later.
+
+- **Round 1 · Boundaries** — two boundaries with their description and reference photos (choose the reference template
+  per boundary under *Profiles and references*). 45 pairs.
+- **Round 2 · Trade-offs** — two consequences, all else equal (*pain clear* or *shamed*?); what follows from your
+  earlier answers is not asked again. Where something is taken in and what it is are only judged together (*urine in
+  the mouth*). About 100 pairs.
+- **Round 3 · Anchor and repeats** — the zero anchor (nothing given up) against the lowest boundaries, then a few
+  earlier pairs again with the sides swapped, to see how stable the judgments are.
+
+The present value of a boundary is never shown while you judge. The first answer freezes the version: its consequences
+and profiles stay as they were judged. The values are worked out from all answers afterwards and only taken into the
+catalogue after a review.
+
 #### The Spheres map — the whole catalogue at a glance
 
 **Atlas → Spheres map** (button in the Atlas header) draws the spheres catalogue on the one scale 0 … Max:
