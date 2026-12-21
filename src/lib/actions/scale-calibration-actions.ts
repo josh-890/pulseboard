@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { withTenantFromHeaders } from "@/lib/tenant-context";
-import { deleteJudgment, deleteRating, recordJudgment, recordRating, reviseJudgment, setIssueAccepted, setPlacedLevels, setProfileReference } from "@/lib/services/scale-calibration-service";
+import { deleteJudgment, deleteRating, importCalibrationCollection, recordJudgment, recordRating, reviseJudgment, setIssueAccepted, setPlacedLevels, setPlacedWoman, setProfileReference } from "@/lib/services/scale-calibration-service";
 
 // Scale calibration (2026-12-20): the stage's writes. No type exports from a "use server" file.
 
@@ -101,6 +101,31 @@ export async function setPlacedLevelsAction(profileId: string, levels: Record<st
     } catch (err) {
       console.error("[scale-calibration] levels failed", err);
       return { success: false as const, error: err instanceof Error ? err.message : "Could not correct the levels" };
+    }
+  });
+}
+
+export async function importCalibrationCollectionAction() {
+  return withTenantFromHeaders(async () => {
+    try {
+      const { added } = await importCalibrationCollection();
+      revalidatePath(PATH);
+      return { success: true as const, added };
+    } catch (err) {
+      console.error("[scale-calibration] import failed", err);
+      return { success: false as const, error: err instanceof Error ? err.message : "Could not take the photos" };
+    }
+  });
+}
+
+export async function setPlacedWomanAction(profileId: string, contributionId: string | null) {
+  return withTenantFromHeaders(async () => {
+    try {
+      await setPlacedWoman(profileId, contributionId);
+      return { success: true as const };
+    } catch (err) {
+      console.error("[scale-calibration] woman failed", err);
+      return { success: false as const, error: err instanceof Error ? err.message : "Could not set the woman" };
     }
   });
 }

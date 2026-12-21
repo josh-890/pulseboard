@@ -220,7 +220,7 @@ export function nextRound3(plan: ScalePair[], judgments: ScaleJudgmentView[]): S
 
 // ── round 4: placing on the ruler (v2, 2026-12-21) ──
 // Real photos (and a few vignettes) are placed directly on the 0 … 10 ruler, the boundaries as landmarks — the display
-// space E × M × Z × Ö × U is measured on the photos themselves, not on abstract single levels. Each placed profile once,
+// space E × M × Z × V × U is measured on the photos themselves, not on abstract single levels. Each placed profile once,
 // in a stable shuffled order; then up to 6 of them again (test-retest), a repeat once answered staying in the plan.
 
 export type ScaleRatingView = { id: string; profileId: string; value: number; repeatOfId: string | null };

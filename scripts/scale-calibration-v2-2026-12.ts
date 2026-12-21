@@ -1,15 +1,15 @@
 /**
  * Scale calibration — version "v2 · 2026-12" (decided with the user 2026-12-20/21, docs/intensity-scale-calibration.md):
- * the attribute set of the parallel rating framework. The display space re-cut by what is SEEN: Ö opening (closed …
+ * the attribute set of the parallel rating framework. The display space re-cut by what is SEEN: V opening (closed …
  * to the cervix, pussy and anus alike) replaces the inside levels of E, the labia matrix and View inside; M is her
  * COMMITMENT (effort for the picture, hands only a means); Z putting on display. New: T taboo zone, R real reaction,
- * H attitude (nominal); new levels E (partially uncovered, a body function shown), I (many), U (penetrated), G (on her
+ * H attitude (nominal); new levels E (partially uncovered), F body function, I (many), U (penetrated), G (on her
  * face), X (anal contact), O (secluded outdoors, passers-by in view). The closeness of the lens is no attribute — it is
  * a per-photo delta outside the calibration.
  *
  * v1 stays as it is (frozen, its fits kept). v2 is built from it:
  * - the boundaries and the anchor with their v2 profiles (BOUNDARIES — their vignettes as judged in v1);
- * - the v1 round-2 items renumbered to the v2 ladders (E "the inside shown" → Ö inside); the three old M items
+ * - the v1 round-2 items renumbered to the v2 ladders (E "the inside shown" → V inside); the three old M items
  *   (poses / helps / handles) mean something else now and stay in v1 with their judgments;
  * - every other v1 judgment copied (sides, answer, recommendation shown, repeats, revisions, contradictions kept as
  *   intended) — v2 continues where v1 ended.
@@ -36,10 +36,11 @@ const VERSION = "v2 · 2026-12";
 
 /** key, name, description, levels (ordinal = index), nominal */
 const ATTRIBUTES: [string, string, string, string[], boolean?][] = [
-  ["E", "Exposure of her body", "How much of her is uncovered", ["covered", "partially uncovered", "naked", "intimate area shown", "a body function shown"]],
+  ["E", "Exposure of her body", "How much of her is uncovered", ["covered", "partially uncovered", "naked", "intimate area shown"]],
+  ["F", "Body function", "A body function shown — always together with a level of E", ["none", "shown (she urinates, squirts)"]],
   ["M", "Commitment", "Her own effort for the picture — hands are only a means", ["passive (arranged, lets it happen)", "joins in (holds a simple pose)", "engaged (works the pose: arching, legs back, holds herself open)", "all in (demanding, acrobatic poses)"]],
   ["Z", "Putting on display", "How much she exposes herself — the photo's Exposure grade", ["lets it be seen", "shows", "exposes", "puts on maximal display"]],
-  ["Ö", "Opening — what is seen", "What one sees of her opening, however it comes about (pose, pull or hands); pussy · anus", ["closed", "parted: inner labia · the rosette visible", "pink: vestibule, introitus, glans, urethra · the rim stretched", "entrance open, a small opening · the ring open", "inside: the walls · the canal", "the depth: canal, vault · rectum", "to the cervix · the far end"]],
+  ["V", "Opening — what is seen", "What one sees of her opening, however it comes about (pose, pull or hands); pussy · anus", ["closed", "parted: inner labia · the rosette visible", "pink: vestibule, introitus, glans, urethra · the rim stretched", "entrance open, a small opening · the ring open", "inside: the walls · the canal", "the depth: canal, vault · rectum", "to the cervix · the far end"]],
   ["I", "Intimacy with others", "Who else is in it", ["alone", "someone watches", "another person in her intimacy", "several (2–3)", "many (4+)"]],
   ["S", "Pain", "Pain she bears", ["none", "light", "clear", "strong"]],
   ["U", "Integrity of her body", "What happens to her body — the mouth is an opening too", ["intact", "penetrated", "changed for a while (reddened, stretched)", "at the limit (gaping, load limit)", "harmed (marks, prolapse, injury)"]],
@@ -59,12 +60,12 @@ const BOUNDARIES: Record<string, Record<string, number>> = {
   "Anchor 0": {},
   Nudity: { E: 2 },
   "Intentional display": { E: 3, M: 1 },
-  "Active assistance": { E: 3, M: 2, "Ö": 1 },
-  "Hands at the region": { E: 3, M: 2, "Ö": 2 },
-  Opening: { E: 3, M: 2, "Ö": 3 },
-  Stretching: { E: 3, M: 2, "Ö": 5, U: 2 },
+  "Active assistance": { E: 3, M: 2, V: 1 },
+  "Hands at the region": { E: 3, M: 2, V: 2 },
+  Opening: { E: 3, M: 2, V: 3 },
+  Stretching: { E: 3, M: 2, V: 5, U: 2 },
   "Interpersonal sexual": { E: 3, I: 2, U: 1, G: 1, X: 1 },
-  "Body limit": { E: 3, M: 2, "Ö": 6, U: 3 },
+  "Body limit": { E: 3, M: 2, V: 6, U: 3 },
   "Body protection · O2": { E: 3, S: 1, U: 3, G: 1 },
   "Body protection · K2": { E: 2, I: 1, G: 2, X: 4, W: 1 },
   Pain: { S: 2, U: 2 },
@@ -74,7 +75,7 @@ const BOUNDARIES: Record<string, Record<string, number>> = {
 };
 /** v1 ordinal → v2 levels for the round-2 items (a missing key: same ordinal); null: the item stays in v1 */
 const ITEM_RECODE: Record<string, (o: number) => Record<string, number> | null> = {
-  E: (o) => (o === 3 ? { "Ö": 4 } : { E: ({ 1: 2, 2: 3 } as Record<number, number>)[o]! }),
+  E: (o) => (o === 3 ? { V: 4 } : { E: ({ 1: 2, 2: 3 } as Record<number, number>)[o]! }),
   M: () => null,
   U: (o) => ({ U: o + 1 }),
   G: (o) => ({ G: ({ 1: 1, 2: 2, 3: 4, 4: 5 } as Record<number, number>)[o]! }),

@@ -2,8 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Undo2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { CalibrationCoverage } from "@/components/atlas/calibration-coverage";
 import { CalibrationRuler } from "@/components/atlas/calibration-ruler";
-import { deleteRatingAction, recordRatingAction, setPlacedLevelsAction } from "@/lib/actions/scale-calibration-actions";
+import { deleteRatingAction, importCalibrationCollectionAction, recordRatingAction, setPlacedLevelsAction, setPlacedWomanAction } from "@/lib/actions/scale-calibration-actions";
 import { nextRound4, round4Plan, type ScaleRatingView } from "@/lib/scale-calibration";
 import type { CalibrationData, CalibrationProfile } from "@/lib/services/scale-calibration-service";
 
@@ -14,7 +16,7 @@ export type CalibrationPlacementProps = {
 };
 
 /** the display axes, always shown; other attributes only when set or opened */
-const ALWAYS = ["E", "M", "Z", "Ö", "U"];
+const ALWAYS = ["E", "F", "M", "Z", "V", "U", "T", "R"];
 
 // Round 4 (v2, 2026-12-21): a real photo (or a vignette) at a time, placed on the ruler with the boundaries as
 // landmarks. Its levels come prefilled from the description; a correction is saved at once — it is the user's own
@@ -28,6 +30,9 @@ export function CalibrationPlacement({ data, ratings, onRatings }: CalibrationPl
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [more, setMore] = useState(false);
+  const [women, setWomen] = useState<Record<string, string | null>>(() => Object.fromEntries(data.profiles.filter((p) => p.kind === "PLACED").map((p) => [p.id, p.contributionId])));
+  const router = useRouter();
+  const placedLevels = useMemo(() => data.profiles.filter((p) => p.kind === "PLACED" && p.mediaItemId).map((p) => levels[p.id] ?? {}), [data.profiles, levels]);
   const shownAt = useRef(0);
   const byId = useMemo(() => new Map(data.profiles.map((p) => [p.id, p])), [data.profiles]);
   const plan = useMemo(() => round4Plan(data.profiles, ratings, salt), [data.profiles, ratings, salt]);
@@ -86,8 +91,37 @@ export function CalibrationPlacement({ data, ratings, onRatings }: CalibrationPl
 
   const shown = data.attributes.filter((a) => ALWAYS.includes(a.key) || more || (lv[a.key] ?? 0) > 0);
 
+  const take = async () => {
+    setBusy(true);
+    setError(null);
+    const r = await importCalibrationCollectionAction();
+    setBusy(false);
+    if (!r.success) { setError(r.error); return; }
+    router.refresh();
+  };
+
+  const chooseWoman = async (id: string | null) => {
+    if (!profile) return;
+    setWomen((m) => ({ ...m, [profile.id]: id }));
+    const r = await setPlacedWomanAction(profile.id, id);
+    if (!r.success) setError(r.error);
+  };
+
   return (
     <div className="space-y-4">
+      <CalibrationCoverage placed={placedLevels} />
+      <div className="flex flex-wrap items-center gap-3 text-sm" data-testid="calibration-collection">
+        {data.collection.exists ? (
+          data.collection.pending > 0 ? (
+            <button type="button" onClick={() => void take()} disabled={busy} data-testid="calibration-collection-take"
+              className="rounded-lg bg-rose-500/80 px-3 py-1.5 text-white transition-colors hover:bg-rose-500 disabled:opacity-50">
+              Take {data.collection.pending} new photo{data.collection.pending === 1 ? "" : "s"} from “{data.collection.name}”
+            </button>
+          ) : <span className="text-muted-foreground">All photos of “{data.collection.name}” are taken.</span>
+        ) : (
+          <span className="text-muted-foreground">Collect the photos in a collection named “{data.collection.name}” (Collections) — they appear here to take.</span>
+        )}
+      </div>
       <div className="flex items-center justify-between gap-3">
         <p className="text-sm">
           Where does this photo lie on the scale? Check its levels, then set its value — <span className="text-muted-foreground">click the ruler or ←/→, Enter takes it.</span>
@@ -117,6 +151,16 @@ export function CalibrationPlacement({ data, ratings, onRatings }: CalibrationPl
             {step.repeatOfId && <p className="text-muted-foreground text-xs">A repeat — place it fresh, as if for the first time.</p>}
           </article>
           <aside className="space-y-2" aria-label="Levels of this photo">
+            {profile.women.length > 1 && (
+              <label className="flex items-center justify-between gap-2 text-sm">
+                <span className="text-muted-foreground">The woman meant</span>
+                <select value={women[profile.id] ?? ""} onChange={(e) => void chooseWoman(e.target.value || null)} data-testid="calibration-woman"
+                  className="bg-card max-w-[11rem] rounded-md border border-white/20 px-1.5 py-1 text-xs focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:outline-none">
+                  <option value="">— choose —</option>
+                  {profile.women.map((w) => <option key={w.id} value={w.id}>{w.label}</option>)}
+                </select>
+              </label>
+            )}
             {shown.map((a) => (
               <label key={a.key} className="flex items-center justify-between gap-2 text-sm">
                 <span className="text-muted-foreground min-w-0 truncate"><span className="font-mono text-xs">{a.key}</span> {a.name}</span>

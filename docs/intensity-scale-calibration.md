@@ -18,7 +18,7 @@ study https://claude.ai/artifact/Jo3rnfB91qxS4cn9cZNvk9.
 | 2026-12-20 | The upper range examined (Body limit … Control): four models, the recommendation's pull; Dignity's meaning settled; Fit 2 with the user's expert anchors saved (`ScaleFit` cmxw8jwwk0000ts9ynwmitzmx) — section 10 | saved; current reading |
 | 2026-12-20 | S4 fit script `scripts/scale-calibration-fit.ts` (reads only; `--save` stores a `ScaleFit`) | built, checked on a simulation |
 | 2026-12-20 | S5 "take the values into the catalogue" examined: a plain take-over makes no sense (boundaries are markers, the engine sums step values + surcharges) → **a parallel rating framework** (section 11) | decided |
-| 2026-12-21 | Version v2 built on dev: re-cut display (Ö opening, M commitment, Z), new attributes T R H, new levels; round 4 "Photos" (placing on the ruler); saturating fit; migrations 20261221090000_scale_nominal, 20261221120000_scale_placements | dev; xpulse after the user's OK |
+| 2026-12-21 | Version v2 built on dev: re-cut display (V opening, M commitment, Z), new attributes T R H, new levels; round 4 "Photos" (placing on the ruler); saturating fit; migrations 20261221090000_scale_nominal, 20261221120000_scale_placements | dev; xpulse after the user's OK |
 | — | Switch to the parallel framework | only on explicit decision |
 
 ## 1. The task
@@ -410,10 +410,11 @@ pull or the hands; hands can as well cover or pull lengthwise.
 
 | | v2 attribute | levels |
 |---|---|---|
-| E | Exposure of her body | covered · partially uncovered · naked · intimate area shown · a body function shown |
+| E | Exposure of her body | covered · partially uncovered · naked · intimate area shown |
+| F | Body function (always with a level of E) | none · shown (she urinates, squirts) |
 | M | **Commitment** — her effort for the picture | passive · joins in (holds a simple pose) · engaged (works the pose) · all in (demanding, acrobatic) |
 | Z | Putting on display — the photo's Exposure grade | lets it be seen · shows · exposes · puts on maximal display |
-| Ö | **Opening — what is seen** (pussy · anus) | closed · parted (inner labia · rosette) · pink: vestibule, introitus, glans, urethra (· rim stretched) · entrance open · inside: walls (· canal) · depth: canal, vault (· rectum) · to the cervix (· far end) |
+| V | **Opening — what is seen** (pussy · anus; key V, not V — no umlaut) | closed · parted (inner labia · rosette) · pink: vestibule, introitus, glans, urethra (· rim stretched) · entrance open · inside: walls (· canal) · depth: canal, vault (· rectum) · to the cervix (· far end) |
 | I | Intimacy with others | alone · someone watches · another person · several (2–3) · many (4+) |
 | S | Pain | none · light · clear · strong |
 | U | Integrity — the mouth is an opening too | intact · **penetrated** · changed for a while · at the limit · harmed |
@@ -428,9 +429,19 @@ Not valued (description and filter only): labia form, focus port, amount, condom
 relation and first time (later with the moral framework). The presentation matrix, the ass-to-mouth mark and all
 surcharges retire with the switch.
 
+**The calibration frame (2026-12-21).** The photos rated so far do not span the space — they were never chosen for
+it. The user collects them on purpose in a collection **"Kalibrierung"** (any photo of the library, one woman alone);
+round 4 takes them in on a click and shows **Wanted photos** (`src/lib/scale-coverage.ts`): the core grid V (0–6) × Z
+(low 0–1 · high 2–3), two photos per cell with commitment crossed (one M 0–1, one M 2–3 — the "unfitting" combinations,
+e.g. closed but fully staged, or deep open but restrained, separate the axes); E partial 2 · naked 2; F body function
+2; U stretched 2 · at the limit 2 · prolapse 1; at her anus 2 each at V 1 / 3 / 5 / 6; R aroused 3 · orgasm 2; optional
+partners, outdoors, G × X, a mood. The levels are set on the page (no description needed); whether the crosswalk from
+a description reaches the same levels is a separate check later. E is exclusive again: a body function is its own
+attribute **F** (always together with a level of E). The opening's key is **V** (no umlaut).
+
 **Calibrating v2.** Abstract single levels of very different kind proved hard to weigh against each other (the user,
 2026-12-21). So the new levels are measured on **real photos placed on the ruler** (round 4): about 40 described
-photos of the tenant, one woman each — Display D3–D9 by quota, varied in Z and Ö, different models preferred — plus
+photos of the tenant, one woman each — Display D3–D9 by quota, varied in Z and V, different models preferred — plus
 photos for anus, visibly aroused, a body function, penetrated, facial, urine, several partners, outdoors, a mood; a
 vignette on a familiar situation where no photo exists. Each photo's levels come prefilled from its description
 (`scripts/scale-calibration-v2-placements-2026-12.ts`, the first crosswalk) and are corrected by the user; the value is
@@ -438,10 +449,10 @@ set on the ruler with the boundaries as landmarks. The fit reads each value like
 (`PLACEMENT_WEIGHT` 2 — about two judgments) together with the carried paired judgments.
 
 Version v2 (`scripts/scale-calibration-v2-2026-12.ts`) carries the v1 judgments (120 of 130): the boundaries get v2
-profiles (Nudity E2 · Intentional display E3 M1 · Active assistance E3 M2 Ö1 · Hands at the region E3 M2 Ö2 · Opening
-E3 M2 Ö3 · Stretching E3 M2 Ö5 U2 · Interpersonal sexual E3 I2 U1 G1 X1 · Body limit E3 M2 Ö6 U3 · O2 E3 S1 U3 G1 · K2
+profiles (Nudity E2 · Intentional display E3 M1 · Active assistance E3 M2 V1 · Hands at the region E3 M2 V2 · Opening
+E3 M2 V3 · Stretching E3 M2 V5 U2 · Interpersonal sexual E3 I2 U1 G1 X1 · Body limit E3 M2 V6 U3 · O2 E3 S1 U3 G1 · K2
 E2 I1 G2 X4 W1 · Pain S2 U2 · Integrity S2 U4 D1 · Dignity W3 · Control A3); the round-2 items are renumbered (E "the
-inside shown" → Ö inside); the three old M items (poses / helps / handles) mean something else now and stay in v1 with
+inside shown" → V inside); the three old M items (poses / helps / handles) mean something else now and stay in v1 with
 their 10 judgments. Fit: `--model saturation` (on the v1 judgments with the user's anchors: RMS 0.86 vs 0.89 additive;
 with Control at 10 the asymptote lies at 12.7 — whether Control stays at 10 or the asymptote is 10 is decided at the
 fit). Round 3 now keeps a repeat once answered (judgments carried with new ids no longer move the plan).

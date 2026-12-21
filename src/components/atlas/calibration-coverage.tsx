@@ -1,0 +1,79 @@
+"use client";
+
+import { cellDone, coverage, V_NAMES } from "@/lib/scale-coverage";
+import { cn } from "@/lib/utils";
+
+export type CalibrationCoverageProps = {
+  /** the levels of every placed photo, as set so far */
+  placed: Record<string, number>[];
+};
+
+const tone = (have: number, want: number) =>
+  have >= want ? "border-emerald-400/40 bg-emerald-500/15" : have > 0 ? "border-amber-400/40 bg-amber-500/10" : "border-white/15 bg-white/5";
+
+// What round 4 asks for (2026-12-21): the core grid V × Z — two photos per cell, one of little and one of much
+// commitment — and the further targets, each with have / want, counted from the levels set on the page. Green done,
+// amber started, grey still missing.
+export function CalibrationCoverage({ placed }: CalibrationCoverageProps) {
+  const c = coverage(placed);
+  const groups = [...new Set(c.targets.map((t) => t.group))];
+  return (
+    <section aria-label="What the calibration asks for" className="bg-card/50 space-y-3 rounded-2xl border border-white/15 p-4" data-testid="calibration-coverage">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-sm font-semibold">Wanted photos</h2>
+        <p className="text-muted-foreground text-xs tabular-nums">{c.photos} photos · {c.withLevels} with levels set</p>
+      </div>
+      <div className="grid gap-4 lg:grid-cols-[auto_minmax(0,1fr)]">
+        <div className="overflow-x-auto">
+          <table className="text-xs tabular-nums">
+            <thead>
+              <tr className="text-muted-foreground">
+                <th className="pr-2 text-left font-normal">V opening</th>
+                <th className="px-1 font-normal">Z low (0–1)</th>
+                <th className="px-1 font-normal">Z high (2–3)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {V_NAMES.map((name, v) => (
+                <tr key={v}>
+                  <td className="text-muted-foreground py-0.5 pr-2 whitespace-nowrap"><span className="font-mono">{v}</span> {name}</td>
+                  {[false, true].map((high) => {
+                    const cell = c.core.find((x) => x.v === v && x.high === high)!;
+                    return (
+                      <td key={String(high)} className="px-1 py-0.5">
+                        <span
+                          data-testid={`coverage-V${v}-${high ? "high" : "low"}`}
+                          title={`${cell.n} of 2 · commitment low ${cell.mLow} · high ${cell.mHigh}`}
+                          className={cn("inline-flex min-w-[5.5rem] items-center justify-between gap-1 rounded-md border px-1.5 py-0.5", cellDone(cell) ? tone(2, 2) : tone(cell.n, 2))}
+                        >
+                          <span>{cell.n}/2</span>
+                          <span className="text-muted-foreground">M {cell.mLow}·{cell.mHigh}</span>
+                        </span>
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="text-muted-foreground mt-1 text-[11px]">Each cell: two photos with the intimate area shown, one of little (M 0–1) and one of much commitment (M 2–3). One woman alone.</p>
+        </div>
+        <div className="grid min-w-0 gap-2 sm:grid-cols-2">
+          {groups.map((g) => (
+            <div key={g} className="min-w-0 space-y-1">
+              <h3 className="text-muted-foreground text-[11px] tracking-wide uppercase">{g}</h3>
+              <ul className="space-y-1">
+                {c.targets.filter((t) => t.group === g).map((t) => (
+                  <li key={t.id} data-testid={`coverage-${t.id}`} className={cn("flex items-center justify-between gap-2 rounded-md border px-2 py-0.5 text-xs", tone(t.have, t.want))}>
+                    <span className="min-w-0 truncate">{t.label}</span>
+                    <span className="shrink-0 tabular-nums">{t.have}/{t.want}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}

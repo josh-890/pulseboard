@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import { getTemplateIndex, getTemplatePreviews, photoThumbs } from "@/lib/services/description-template-service";
+import { CALIBRATION_COLLECTION } from "@/lib/scale-coverage";
 import { itemKey, type ScaleRatingView, type ScaleAttributeView, type ScaleJudgmentView, type ScaleProfileView } from "@/lib/scale-calibration";
 
 // Scale calibration (2026-12-20): the current version with its attributes, profiles and judgments, and the writes of
@@ -13,6 +14,10 @@ export type CalibrationProfile = ScaleProfileView & {
   referenceTemplateId: string | null;
   referenceName: string | null;
   photos: CalibrationPhoto[];
+  /** a placed photo: its media item, the woman meant, and the women of its session to choose from */
+  mediaItemId: string | null;
+  contributionId: string | null;
+  women: { id: string; label: string }[];
   /** the literature-based prior (0 … 10) and why — one reason per line */
   priorValue: number | null;
   priorRationale: string | null;
@@ -28,6 +33,8 @@ export type CalibrationData = {
   ratings: ScaleRatingView[];
   /** the ruler's landmarks: each boundary at its value in the latest saved fit (else its present value) */
   landmarks: { label: string; value: number }[];
+  /** the collection round 4 takes its photos from, and how many of its photos are not taken yet */
+  collection: { name: string; exists: boolean; pending: number };
   /** contradictions marked intended: "CYCLE:<key>" … */
   accepted: string[];
   templates: { id: string; name: string; strand: string | null }[];
@@ -37,13 +44,15 @@ export type CalibrationData = {
 export async function getCalibration(): Promise<CalibrationData> {
   const version = await prisma.scaleVersion.findFirst({ where: { isCurrent: true }, select: { id: true, name: true, frozenAt: true } });
   const templates = await getTemplateIndex();
-  if (!version) return { version: null, attributes: [], profiles: [], itemOf: {}, judgments: [], ratings: [], landmarks: [], accepted: [], templates };
+  const noCollection = { name: CALIBRATION_COLLECTION, exists: false, pending: 0 };
+  if (!version) return { version: null, attributes: [], profiles: [], itemOf: {}, judgments: [], ratings: [], landmarks: [], collection: noCollection, accepted: [], templates };
 
   const [attributes, profiles, judgments, accepted, ratings, lastFit] = await Promise.all([
     prisma.scaleAttribute.findMany({ where: { versionId: version.id }, orderBy: { sortOrder: "asc" }, select: { id: true, key: true, name: true, nominal: true, levels: { orderBy: { ordinal: "asc" }, select: { id: true, ordinal: true, name: true } } } }),
     prisma.scaleProfile.findMany({
       where: { versionId: version.id }, orderBy: [{ kind: "asc" }, { sortOrder: "asc" }],
-      select: { id: true, kind: true, label: true, vignette: true, sortOrder: true, referenceTemplateId: true, priorValue: true, priorRationale: true, referenceTemplate: { select: { name: true } }, mediaItemId: true,
+      select: { id: true, kind: true, label: true, vignette: true, sortOrder: true, referenceTemplateId: true, priorValue: true, priorRationale: true, referenceTemplate: { select: { name: true } }, mediaItemId: true, contributionId: true,
+        mediaItem: { select: { session: { select: { contributions: { select: { id: true, person: { select: { icgId: true, aliases: { where: { isCommon: true }, select: { name: true }, take: 1 } } } } } } } } },
         boundary: { select: { title: true, value: true } }, levels: { select: { attribute: { select: { key: true } }, level: { select: { ordinal: true } } } } },
     }),
     prisma.scaleJudgment.findMany({ where: { versionId: version.id }, orderBy: { createdAt: "asc" }, select: { id: true, round: true, leftProfileId: true, rightProfileId: true, choice: true, strength: true, repeatOfId: true } }),
@@ -66,6 +75,9 @@ export async function getCalibration(): Promise<CalibrationData> {
       photos: p.referenceTemplateId ? withPhotos.get(p.referenceTemplateId) ?? []
         : p.mediaItemId && placedPhotos.has(p.mediaItemId) ? [{ mediaItemId: p.mediaItemId, ...placedPhotos.get(p.mediaItemId)! }] : [],
       priorValue: p.priorValue, priorRationale: p.priorRationale,
+      mediaItemId: p.mediaItemId,
+      contributionId: p.contributionId,
+      women: (p.mediaItem?.session.contributions ?? []).map((c) => ({ id: c.id, label: `${c.person.aliases[0]?.name ?? "?"} (${c.person.icgId ?? "?"})` })),
     };
   });
   // landmarks: the boundaries as the latest saved fit placed them (its rows carry label + profile value), else present
@@ -73,7 +85,10 @@ export async function getCalibration(): Promise<CalibrationData> {
   const landmarks = fitRows.length
     ? fitRows.map((r) => ({ label: r.label, value: Math.round(r.profile! * 10) / 10 }))
     : out.flatMap((p) => (p.kind === "BOUNDARY" && p.boundaryValue != null ? [{ label: p.label, value: p.boundaryValue }] : []));
-  return { version: { ...version, frozenAt: version.frozenAt?.toISOString() ?? null }, attributes, profiles: out, itemOf, judgments, ratings, landmarks, accepted: accepted.map((a) => `${a.kind}:${a.key}`), templates };
+  const coll = await prisma.mediaCollection.findFirst({ where: { name: CALIBRATION_COLLECTION }, select: { items: { select: { mediaItemId: true } } } });
+  const taken = new Set(profiles.flatMap((p) => (p.mediaItemId ? [p.mediaItemId] : [])));
+  const collection = { name: CALIBRATION_COLLECTION, exists: !!coll, pending: coll ? coll.items.filter((i) => !taken.has(i.mediaItemId)).length : 0 };
+  return { version: { ...version, frozenAt: version.frozenAt?.toISOString() ?? null }, attributes, profiles: out, itemOf, judgments, ratings, landmarks, collection, accepted: accepted.map((a) => `${a.kind}:${a.key}`), templates };
 }
 
 /** Records one judgment; the first one freezes the version */
@@ -151,4 +166,30 @@ export async function setPlacedLevels(profileId: string, levels: Record<string, 
     await tx.scaleProfileLevel.deleteMany({ where: { profileId } });
     if (rows.length) await tx.scaleProfileLevel.createMany({ data: rows });
   });
+}
+
+/** Takes the photos of the collection "Kalibrierung" not yet in the current version as placed profiles (round 4): no
+ * levels yet — the user sets them on the page; the woman is set when the photo's session has exactly one */
+export async function importCalibrationCollection(): Promise<{ added: number }> {
+  return prisma.$transaction(async (tx) => {
+    const version = await tx.scaleVersion.findFirst({ where: { isCurrent: true }, select: { id: true } });
+    if (!version) throw new Error("No calibration version");
+    const coll = await tx.mediaCollection.findFirst({ where: { name: CALIBRATION_COLLECTION }, select: { items: { orderBy: { sortOrder: "asc" }, select: { mediaItemId: true, mediaItem: { select: { session: { select: { contributions: { select: { id: true } } } } } } } } } });
+    if (!coll) throw new Error(`No collection "${CALIBRATION_COLLECTION}" yet`);
+    const have = new Set((await tx.scaleProfile.findMany({ where: { versionId: version.id, mediaItemId: { not: null } }, select: { mediaItemId: true } })).map((p) => p.mediaItemId));
+    const top = (await tx.scaleProfile.aggregate({ where: { versionId: version.id, kind: "PLACED" }, _max: { sortOrder: true } }))._max.sortOrder ?? 3000;
+    const fresh = coll.items.filter((i) => !have.has(i.mediaItemId));
+    for (const [n, i] of fresh.entries()) {
+      const women = i.mediaItem.session.contributions;
+      await tx.scaleProfile.create({ data: { versionId: version.id, kind: "PLACED", label: "Photo", sortOrder: top + 1 + n, mediaItemId: i.mediaItemId, contributionId: women.length === 1 ? women[0]!.id : null } });
+    }
+    return { added: fresh.length };
+  });
+}
+
+/** The woman a placed photo is about (null: not chosen) */
+export async function setPlacedWoman(profileId: string, contributionId: string | null): Promise<void> {
+  const p = await prisma.scaleProfile.findUniqueOrThrow({ where: { id: profileId }, select: { kind: true } });
+  if (p.kind !== "PLACED") throw new Error("Only a placed photo has a woman");
+  await prisma.scaleProfile.update({ where: { id: profileId }, data: { contributionId } });
 }
