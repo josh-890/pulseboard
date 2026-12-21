@@ -22,7 +22,15 @@ export type CalibrationProfile = ScaleProfileView & {
   /** the literature-based prior (0 … 10) and why — one reason per line */
   priorValue: number | null;
   priorRationale: string | null;
+  /** a boundary profile's live boundary (to match a category's boundary) */
+  boundaryId: string | null;
+  /** a placed photo as an example: its category, a note, Details 0 XXS … 6 XXL (null = not set) */
+  categoryId: string | null;
+  note: string | null;
+  details: number | null;
 };
+/** a category of example photos — tenant-wide; optionally the boundary it exemplifies */
+export type CalibrationCategory = { id: string; name: string; boundaryId: string | null };
 export type CalibrationData = {
   version: { id: string; name: string; frozenAt: string | null } | null;
   attributes: ScaleAttributeView[];
@@ -39,6 +47,7 @@ export type CalibrationData = {
   /** contradictions marked intended: "CYCLE:<key>" … */
   accepted: string[];
   templates: { id: string; name: string; strand: string | null }[];
+  categories: CalibrationCategory[];
 };
 
 /** The current version, ready for the stage (reads only) */
@@ -46,13 +55,14 @@ export async function getCalibration(): Promise<CalibrationData> {
   const version = await prisma.scaleVersion.findFirst({ where: { isCurrent: true }, select: { id: true, name: true, frozenAt: true } });
   const templates = await getTemplateIndex();
   const noCollection = { name: CALIBRATION_COLLECTION, exists: false, pending: 0 };
-  if (!version) return { version: null, attributes: [], profiles: [], itemOf: {}, judgments: [], ratings: [], landmarks: [], collection: noCollection, accepted: [], templates };
+  const categories = await prisma.scaleCategory.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, boundaryId: true } });
+  if (!version) return { version: null, attributes: [], profiles: [], itemOf: {}, judgments: [], ratings: [], landmarks: [], collection: noCollection, accepted: [], templates, categories };
 
   const [attributes, profiles, judgments, accepted, ratings, lastFit] = await Promise.all([
     prisma.scaleAttribute.findMany({ where: { versionId: version.id }, orderBy: { sortOrder: "asc" }, select: { id: true, key: true, name: true, nominal: true, levels: { orderBy: { ordinal: "asc" }, select: { id: true, ordinal: true, name: true } } } }),
     prisma.scaleProfile.findMany({
       where: { versionId: version.id }, orderBy: [{ kind: "asc" }, { sortOrder: "asc" }],
-      select: { id: true, kind: true, label: true, vignette: true, sortOrder: true, referenceTemplateId: true, priorValue: true, priorRationale: true, referenceTemplate: { select: { name: true } }, mediaItemId: true, contributionId: true,
+      select: { id: true, kind: true, label: true, vignette: true, sortOrder: true, referenceTemplateId: true, priorValue: true, priorRationale: true, referenceTemplate: { select: { name: true } }, mediaItemId: true, contributionId: true, boundaryId: true, categoryId: true, note: true, details: true,
         mediaItem: { select: { session: { select: { contributions: { select: { id: true, person: { select: { icgId: true, aliases: { where: { isCommon: true }, select: { name: true }, take: 1 } } } } } } } } },
         boundary: { select: { title: true, value: true } }, levels: { select: { attribute: { select: { key: true } }, level: { select: { ordinal: true } } } } },
     }),
@@ -78,6 +88,7 @@ export async function getCalibration(): Promise<CalibrationData> {
       priorValue: p.priorValue, priorRationale: p.priorRationale,
       mediaItemId: p.mediaItemId,
       contributionId: p.contributionId,
+      boundaryId: p.boundaryId, categoryId: p.categoryId, note: p.note, details: p.details,
       women: (p.mediaItem?.session.contributions ?? []).map((c) => ({ id: c.id, label: `${c.person.aliases[0]?.name ?? "?"} (${c.person.icgId ?? "?"})` })),
     };
   });
@@ -93,7 +104,7 @@ export async function getCalibration(): Promise<CalibrationData> {
   const coll = await prisma.mediaCollection.findFirst({ where: { name: CALIBRATION_COLLECTION }, select: { items: { select: { mediaItemId: true } } } });
   const taken = new Set(profiles.flatMap((p) => (p.mediaItemId ? [p.mediaItemId] : [])));
   const collection = { name: CALIBRATION_COLLECTION, exists: !!coll, pending: coll ? coll.items.filter((i) => !taken.has(i.mediaItemId)).length : 0 };
-  return { version: { ...version, frozenAt: version.frozenAt?.toISOString() ?? null }, attributes, profiles: out, itemOf, judgments, ratings, landmarks, collection, accepted: accepted.map((a) => `${a.kind}:${a.key}`), templates };
+  return { version: { ...version, frozenAt: version.frozenAt?.toISOString() ?? null }, attributes, profiles: out, itemOf, judgments, ratings, landmarks, collection, accepted: accepted.map((a) => `${a.kind}:${a.key}`), templates, categories };
 }
 
 /** Records one judgment; the first one freezes the version */
@@ -199,4 +210,46 @@ export async function setPlacedWoman(profileId: string, contributionId: string |
   const p = await prisma.scaleProfile.findUniqueOrThrow({ where: { id: profileId }, select: { kind: true } });
   if (p.kind !== "PLACED") throw new Error("Only a placed photo has a woman");
   await prisma.scaleProfile.update({ where: { id: profileId }, data: { contributionId } });
+}
+
+const placedOnly = async (profileId: string) => {
+  const p = await prisma.scaleProfile.findUniqueOrThrow({ where: { id: profileId }, select: { kind: true } });
+  if (p.kind !== "PLACED") throw new Error("Only a placed photo is an example");
+};
+
+/** A new category of example photos (2026-12-21) — the name is unique (case-insensitive); optionally its boundary */
+export async function createCategory(name: string, boundaryId: string | null): Promise<CalibrationCategory> {
+  const n = name.trim().replace(/\s+/g, " ");
+  if (!n) throw new Error("A category needs a name");
+  if (n.length > 80) throw new Error("The name is too long (80 characters)");
+  const same = await prisma.scaleCategory.findFirst({ where: { name: { equals: n, mode: "insensitive" } }, select: { id: true } });
+  if (same) throw new Error(`"${n}" exists already`);
+  return prisma.scaleCategory.create({ data: { name: n, boundaryId }, select: { id: true, name: true, boundaryId: true } });
+}
+
+/** Renames a category or changes its boundary */
+export async function updateCategory(id: string, input: { name?: string; boundaryId?: string | null }): Promise<void> {
+  const data: { name?: string; boundaryId?: string | null } = {};
+  if (input.name !== undefined) {
+    const n = input.name.trim().replace(/\s+/g, " ");
+    if (!n) throw new Error("A category needs a name");
+    const same = await prisma.scaleCategory.findFirst({ where: { name: { equals: n, mode: "insensitive" }, id: { not: id } }, select: { id: true } });
+    if (same) throw new Error(`"${n}" exists already`);
+    data.name = n;
+  }
+  if (input.boundaryId !== undefined) data.boundaryId = input.boundaryId;
+  await prisma.scaleCategory.update({ where: { id }, data });
+}
+
+/** A placed photo as an example: its category (one), a note, its Details 0 XXS … 6 XXL — each optional, null clears */
+export async function setPlacedExample(profileId: string, input: { categoryId?: string | null; note?: string | null; details?: number | null }): Promise<void> {
+  await placedOnly(profileId);
+  const data: { categoryId?: string | null; note?: string | null; details?: number | null } = {};
+  if (input.categoryId !== undefined) data.categoryId = input.categoryId;
+  if (input.note !== undefined) data.note = input.note?.trim() ? input.note.trim().slice(0, 500) : null;
+  if (input.details !== undefined) {
+    if (input.details !== null && !(Number.isInteger(input.details) && input.details >= 0 && input.details <= 6)) throw new Error("Details is XXS … XXL (0–6)");
+    data.details = input.details;
+  }
+  await prisma.scaleProfile.update({ where: { id: profileId }, data });
 }

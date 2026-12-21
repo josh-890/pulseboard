@@ -9,6 +9,10 @@
 // valued.)
 
 export const CALIBRATION_COLLECTION = "Kalibrierung";
+/** the Details sizes (closeness of the lens), index = stored value; not an axis — the fit normalises it */
+export const DETAILS = ["XXS", "XS", "S", "M", "L", "XL", "XXL"] as const;
+/** the key under which a photo's Details join its levels for the coverage only (never saved as a level) */
+export const DETAILS_KEY = "_details";
 
 type Levels = Record<string, number>;
 export type CoverageTarget = { id: string; group: string; label: string; want: number; test: (l: Levels) => boolean };
@@ -39,6 +43,12 @@ export const TARGETS: CoverageTarget[] = [
   ]),
   one("R1", "Arousal signs", "signs", 3, (l) => l.R === 1),
   one("R2", "Arousal signs", "unmistakable", 2, (l) => l.R === 2),
+  // the closeness of the lens, spread so the fit can measure its effect (pairs: same pose, far and near, show it best)
+  one("Dt-far", "Details", "XXS–S (far)", 3, (l) => l[DETAILS_KEY] != null && l[DETAILS_KEY]! <= 2),
+  one("Dt-M", "Details", "M", 3, (l) => l[DETAILS_KEY] === 3),
+  one("Dt-L", "Details", "L", 3, (l) => l[DETAILS_KEY] === 4),
+  one("Dt-XL", "Details", "XL", 3, (l) => l[DETAILS_KEY] === 5),
+  one("Dt-XXL", "Details", "XXL", 3, (l) => l[DETAILS_KEY] === 6),
   one("O1", "Publicity", "at the window", 1, (l) => l.O === 1),
   one("O2", "Publicity", "secluded", 1, (l) => l.O === 2),
   one("O3", "Publicity", "could be seen", 2, (l) => l.O === 3),
@@ -60,7 +70,7 @@ export function coverage(placed: Levels[]): Coverage {
     core,
     targets: TARGETS.map((t) => ({ ...t, have: placed.filter(t.test).length })),
     photos: placed.length,
-    withLevels: placed.filter((l) => Object.values(l).some((o) => o > 0)).length,
+    withLevels: placed.filter((l) => Object.entries(l).some(([k, o]) => k !== DETAILS_KEY && o > 0)).length,
   };
 }
 

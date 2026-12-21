@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { withTenantFromHeaders } from "@/lib/tenant-context";
-import { deleteJudgment, deleteRating, importCalibrationCollection, recordJudgment, recordRating, reviseJudgment, setIssueAccepted, setPlacedLevels, setPlacedWoman, setProfileReference } from "@/lib/services/scale-calibration-service";
+import { createCategory, setPlacedExample, updateCategory, deleteJudgment, deleteRating, importCalibrationCollection, recordJudgment, recordRating, reviseJudgment, setIssueAccepted, setPlacedLevels, setPlacedWoman, setProfileReference } from "@/lib/services/scale-calibration-service";
 
 // Scale calibration (2026-12-20): the stage's writes. No type exports from a "use server" file.
 
@@ -126,6 +126,42 @@ export async function setPlacedWomanAction(profileId: string, contributionId: st
     } catch (err) {
       console.error("[scale-calibration] woman failed", err);
       return { success: false as const, error: err instanceof Error ? err.message : "Could not set the woman" };
+    }
+  });
+}
+
+export async function createCategoryAction(name: string, boundaryId: string | null) {
+  return withTenantFromHeaders(async () => {
+    try {
+      const category = await createCategory(name, boundaryId);
+      return { success: true as const, category };
+    } catch (err) {
+      console.error("[scale-calibration] category failed", err);
+      return { success: false as const, error: err instanceof Error ? err.message : "Could not create the category" };
+    }
+  });
+}
+
+export async function updateCategoryAction(id: string, input: { name?: string; boundaryId?: string | null }) {
+  return withTenantFromHeaders(async () => {
+    try {
+      await updateCategory(id, input);
+      return { success: true as const };
+    } catch (err) {
+      console.error("[scale-calibration] category update failed", err);
+      return { success: false as const, error: err instanceof Error ? err.message : "Could not change the category" };
+    }
+  });
+}
+
+export async function setPlacedExampleAction(profileId: string, input: { categoryId?: string | null; note?: string | null; details?: number | null }) {
+  return withTenantFromHeaders(async () => {
+    try {
+      await setPlacedExample(profileId, input);
+      return { success: true as const };
+    } catch (err) {
+      console.error("[scale-calibration] example failed", err);
+      return { success: false as const, error: err instanceof Error ? err.message : "Could not save" };
     }
   });
 }

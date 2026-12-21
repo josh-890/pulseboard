@@ -4,10 +4,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Undo2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { CalibrationBucket, type BucketFilter, type BucketItem } from "@/components/atlas/calibration-bucket";
+import { CalibrationCategories } from "@/components/atlas/calibration-categories";
 import { CalibrationCoverage, type CoverageSelection } from "@/components/atlas/calibration-coverage";
+import { CalibrationExample, type ExampleValue } from "@/components/atlas/calibration-example";
 import { CalibrationRuler, type RulerMarker } from "@/components/atlas/calibration-ruler";
 import { ScaleAttributeHelp } from "@/components/atlas/scale-attribute-help";
-import { deleteRatingAction, importCalibrationCollectionAction, recordRatingAction, setPlacedLevelsAction, setPlacedWomanAction } from "@/lib/actions/scale-calibration-actions";
+import { createCategoryAction, deleteRatingAction, importCalibrationCollectionAction, recordRatingAction, setPlacedExampleAction, setPlacedLevelsAction, setPlacedWomanAction, updateCategoryAction } from "@/lib/actions/scale-calibration-actions";
+import { DETAILS_KEY } from "@/lib/scale-coverage";
 import { BOUNDARY_HELP } from "@/lib/scale-explanations";
 import { currentPlacements, nextRound4, round4Plan, type ScaleRatingView } from "@/lib/scale-calibration";
 import { STRAIN_PORT, strainAllowed, withLevel } from "@/lib/scale-strain";
@@ -37,8 +40,17 @@ export function CalibrationPlacement({ data, ratings, onRatings }: CalibrationPl
   const [error, setError] = useState<string | null>(null);
   const [more, setMore] = useState(false);
   const [women, setWomen] = useState<Record<string, string | null>>(() => Object.fromEntries(data.profiles.filter((p) => p.kind === "PLACED").map((p) => [p.id, p.contributionId])));
+  const [examples, setExamples] = useState<Record<string, ExampleValue>>(() => Object.fromEntries(data.profiles.filter((p) => p.kind === "PLACED").map((p) => [p.id, { categoryId: p.categoryId, note: p.note, details: p.details }])));
+  const [categories, setCategories] = useState(data.categories);
+  const [category, setCategory] = useState<string | null>(null);
   const router = useRouter();
-  const placedLevels = useMemo(() => data.profiles.filter((p) => p.kind === "PLACED" && p.mediaItemId).map((p) => levels[p.id] ?? {}), [data.profiles, levels]);
+  // the coverage counts the Details beside the levels (never saved as a level)
+  const placedLevels = useMemo(() => data.profiles.filter((p) => p.kind === "PLACED" && p.mediaItemId).map((p) => {
+    const d = examples[p.id]?.details;
+    return d == null ? levels[p.id] ?? {} : { ...levels[p.id], [DETAILS_KEY]: d };
+  }), [data.profiles, levels, examples]);
+  /** the boundaries a category may exemplify: live boundary id → its label in this version */
+  const boundaries = useMemo(() => data.profiles.flatMap((p) => (p.kind === "BOUNDARY" && p.boundaryId ? [{ id: p.boundaryId, label: p.label }] : [])), [data.profiles]);
   const shownAt = useRef(0);
   const byId = useMemo(() => new Map(data.profiles.map((p) => [p.id, p])), [data.profiles]);
   const plan = useMemo(() => round4Plan(data.profiles, ratings, salt), [data.profiles, ratings, salt]);
@@ -55,7 +67,7 @@ export function CalibrationPlacement({ data, ratings, onRatings }: CalibrationPl
   const bucket: BucketItem[] = plan.filter((x) => !x.repeatOfId).map((x) => {
     const l = levels[x.profileId] ?? {};
     const r = current.get(x.profileId);
-    return { profileId: x.profileId, thumb: thumbOf(x.profileId), status: r ? "placed" : Object.values(l).some((o) => o > 0) ? "levels" : "new", value: r?.value ?? null, short: short(l) };
+    return { profileId: x.profileId, thumb: thumbOf(x.profileId), status: r ? "placed" : Object.values(l).some((o) => o > 0) ? "levels" : "new", value: r?.value ?? null, short: short(l), categoryId: examples[x.profileId]?.categoryId ?? null };
   });
   const bucketShown = sel ? bucket.filter((b) => sel.test(levels[b.profileId] ?? {})) : bucket;
   // the placed values, grouped where they lie within 0.1 of each other; a repeat hides its own photo
@@ -121,6 +133,29 @@ export function CalibrationPlacement({ data, ratings, onRatings }: CalibrationPl
     if (!r.success) setError(r.error);
   };
 
+  const setExample = async (patch: Partial<ExampleValue>) => {
+    if (!profile) return;
+    const id = profile.id;
+    setExamples((m) => ({ ...m, [id]: { ...(m[id] ?? { categoryId: null, note: null, details: null }), ...patch } }));
+    const r = await setPlacedExampleAction(id, patch);
+    if (!r.success) setError(r.error);
+  };
+  const createCategory = async (name: string, boundaryId: string | null) => {
+    const r = await createCategoryAction(name, boundaryId);
+    if (!r.success) { setError(r.error); return null; }
+    setCategories((cs) => [...cs, r.category].sort((a, b) => a.name.localeCompare(b.name)));
+    return r.category.id;
+  };
+  const linkCategory = async (id: string, boundaryId: string | null) => {
+    setCategories((cs) => cs.map((c) => (c.id === id ? { ...c, boundaryId } : c)));
+    const r = await updateCategoryAction(id, { boundaryId });
+    if (!r.success) setError(r.error);
+  };
+  const categoryPhotos = data.profiles.filter((p) => p.kind === "PLACED").map((p) => ({
+    profileId: p.id, categoryId: examples[p.id]?.categoryId ?? null, value: current.get(p.id)?.value ?? null,
+    levels: levels[p.id] ?? {}, details: examples[p.id]?.details ?? null, short: short(levels[p.id] ?? {}),
+  }));
+
   const shown = data.attributes.filter((a) => ALWAYS.includes(a.key) || more || (lv[a.key] ?? 0) > 0);
 
   const take = async () => {
@@ -162,6 +197,9 @@ export function CalibrationPlacement({ data, ratings, onRatings }: CalibrationPl
           onFilter={setFilter}
           onPick={(id) => setPick(id)}
           cell={sel ? { label: sel.label, onClear: () => setSel(null) } : null}
+          categories={categories}
+          category={category}
+          onCategory={setCategory}
         />
       )}
       <div className="flex items-center justify-between gap-3">
@@ -194,6 +232,16 @@ export function CalibrationPlacement({ data, ratings, onRatings }: CalibrationPl
             {placedAt != null && <p className="text-muted-foreground text-xs" data-testid="calibration-placed-at">Placed at <span className="tabular-nums">{placedAt.toFixed(1)}</span> — a new value replaces it, the old one stays as history.</p>}
           </article>
           <aside className="space-y-2" aria-label="Levels of this photo">
+            {profile.kind === "PLACED" && (
+              <CalibrationExample
+                key={profile.id}
+                value={examples[profile.id] ?? { categoryId: null, note: null, details: null }}
+                categories={categories}
+                boundaries={boundaries}
+                onChange={(patch) => void setExample(patch)}
+                onCreate={createCategory}
+              />
+            )}
             {profile.women.length > 1 && (
               <label className="flex items-center justify-between gap-2 text-sm">
                 <span className="text-muted-foreground">The woman meant</span>
@@ -247,6 +295,11 @@ export function CalibrationPlacement({ data, ratings, onRatings }: CalibrationPl
           {placedCount ? `Round 4 is complete — ${done} placed.` : "No photos to place in this version yet."}
         </p>
       )}
+      <section className="space-y-2 border-t border-white/10 pt-4">
+        <h3 className="text-sm font-medium">Categories — the cross-check</h3>
+        <CalibrationCategories categories={categories} photos={categoryPhotos} landmarks={data.landmarks} boundaries={boundaries}
+          onPick={(id) => { setPick(id); window.scrollTo({ top: 0, behavior: "smooth" }); }} onLink={(id, b) => void linkCategory(id, b)} />
+      </section>
     </div>
   );
 }

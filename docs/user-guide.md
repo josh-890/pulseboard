@@ -464,8 +464,8 @@ are kept in a history.
 - **Round 4 · Photos** (version v2.1) — real photos you collect in a collection named **Kalibrierung** (Collections; set
   it as the quick-add target to add photos with one key). **Wanted photos** at the top shows what the calibration asks
   for and how many you have: two grids *pussy VP × display Z* and *anus VA × display Z* (two photos per cell, one with
-  little and one with much commitment) and the further targets (exposure, body function, strain, taboo, real reaction,
-  publicity, attitude).
+  little and one with much commitment) and the further targets (exposure, body function, strain at the pussy UP and at
+  the anus UA, arousal signs, Details, publicity). UP can only be set while VP > 0, UA while VA > 0.
   **Take n new photos** brings newly collected photos in; where a photo shows several women, choose the one meant. Then,
   photo by photo: check the levels on the right (prefilled from the photo's description — correct what is wrong, it is saved at
   once), then set the photo's value on the ruler, with your boundaries as landmarks: click the ruler or **←/→**
@@ -477,6 +477,14 @@ are kept in a history.
   again replaces its value (the old one is kept as history). During a repeat the photo's own marker is hidden.
   **Hover an axis name** (or focus it with Tab) for its explanation: what it measures, what it does not, every level —
   the photo's level marked. **Hover a boundary** on the ruler for the kind of action it marks and its levels.
+  **A photo as an example** (box above the levels): **Category** — type to find one, or *+ Create* a new one (optionally
+  with the boundary it exemplifies); one category per photo, × removes it. **Note** — why it is a good example (saved
+  when you leave the field or press Enter). **Details** XXS … XXL — the closeness of the lens; not an axis, the fit
+  measures its effect and normalises it (pairs of the same pose far and near show it best). The strip narrows by
+  category. **Categories — the cross-check** below the ruler lists every category sorted by the median of its placed
+  photos: the spread (amber above 1.5), which axes and Details differ inside it, the photos as dots on a 0–10 track
+  with all boundaries and ◆ the one it exemplifies (and how far the median lies from it); a dot opens its photo,
+  *exemplifies* changes the link.
 
 The present value of a boundary is never shown while you judge. The first answer freezes the version: its consequences
 and profiles stay as they were judged. The values are worked out from all answers afterwards and only taken into the

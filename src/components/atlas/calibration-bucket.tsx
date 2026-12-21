@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 
 export type BucketStatus = "new" | "levels" | "placed";
 export type BucketFilter = "all" | "open" | "levels" | "placed";
-export type BucketItem = { profileId: string; thumb: string | null; status: BucketStatus; value: number | null; short: string };
+export type BucketItem = { profileId: string; thumb: string | null; status: BucketStatus; value: number | null; short: string; categoryId?: string | null };
 
 export type CalibrationBucketProps = {
   items: BucketItem[];
@@ -14,6 +14,10 @@ export type CalibrationBucketProps = {
   onPick: (profileId: string) => void;
   /** a cell of the Wanted photos grid narrowing the strip, with its name */
   cell?: { label: string; onClear: () => void } | null;
+  /** the example categories to narrow the strip by ("none" = photos without one) */
+  categories?: { id: string; name: string }[];
+  category?: string | null;
+  onCategory?: (id: string | null) => void;
 };
 
 const FILTERS: { id: BucketFilter; label: string }[] = [
@@ -32,8 +36,10 @@ export const matchesFilter = (s: BucketStatus, f: BucketFilter) => f === "all" |
 
 // The bucket of round 4 (2026-12-21): every photo taken from "Kalibrierung", with its state — new, levels set, placed
 // (with its value). A click makes it the photo on the card; the chips and a grid cell narrow the strip.
-export function CalibrationBucket({ items, activeId, filter, onFilter, onPick, cell }: CalibrationBucketProps) {
-  const shown = items.filter((i) => matchesFilter(i.status, filter));
+export function CalibrationBucket({ items, activeId, filter, onFilter, onPick, cell, categories = [], category = null, onCategory }: CalibrationBucketProps) {
+  const inCategory = (i: BucketItem) => !category || (category === "none" ? !i.categoryId : i.categoryId === category);
+  const shown = items.filter((i) => matchesFilter(i.status, filter) && inCategory(i));
+  const nameOf = (id?: string | null) => categories.find((c) => c.id === id)?.name;
   const count = (f: BucketFilter) => items.filter((i) => matchesFilter(i.status, f)).length;
   return (
     <section aria-label="Photos of the calibration" className="space-y-2" data-testid="calibration-bucket">
@@ -56,6 +62,14 @@ export function CalibrationBucket({ items, activeId, filter, onFilter, onPick, c
             </button>
           ))}
         </div>
+        {onCategory && categories.length > 0 && (
+          <select value={category ?? ""} onChange={(e) => onCategory(e.target.value || null)} aria-label="Category" data-testid="calibration-bucket-category"
+            className="bg-card rounded-md border border-white/15 px-1.5 py-1 text-xs focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:outline-none">
+            <option value="">All categories</option>
+            <option value="none">Without category</option>
+            {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+        )}
         {cell && (
           <button type="button" onClick={cell.onClear} data-testid="calibration-bucket-cell"
             className="rounded-full border border-sky-400/40 bg-sky-500/15 px-2.5 py-0.5 text-xs transition-colors hover:bg-sky-500/25 focus-visible:ring-2 focus-visible:ring-sky-300 focus-visible:outline-none">
@@ -71,8 +85,8 @@ export function CalibrationBucket({ items, activeId, filter, onFilter, onPick, c
                 type="button"
                 onClick={() => onPick(i.profileId)}
                 aria-current={i.profileId === activeId ? "true" : undefined}
-                aria-label={`${MARK[i.status].label}${i.value != null ? ` at ${i.value.toFixed(1)}` : ""}${i.short ? ` · ${i.short}` : ""}`}
-                title={i.short || MARK[i.status].label}
+                aria-label={`${MARK[i.status].label}${i.value != null ? ` at ${i.value.toFixed(1)}` : ""}${i.short ? ` · ${i.short}` : ""}${nameOf(i.categoryId) ? ` · ${nameOf(i.categoryId)}` : ""}`}
+                title={[nameOf(i.categoryId), i.short || MARK[i.status].label].filter(Boolean).join(" · ")}
                 data-testid="calibration-bucket-item"
                 data-status={i.status}
                 className={cn(

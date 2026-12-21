@@ -22,6 +22,7 @@ study https://claude.ai/artifact/Jo3rnfB91qxS4cn9cZNvk9.
 | 2026-12-21 | Version v2.1 (on real calibration photos, solo first): E nudity only; Z display of the private parts 0–5; V split into VP pussy / VA anus as detail grades with "not in view" · natural · apart · gaping/spread below the old opening levels; U Strain (from inside or outside, "at the entrance"); O "at the window"; R "real feeling"; H innocent, sensual; T taboo bonus; "Hands at the region" → "Active revealing"; Wanted photos VP × Z and VA × Z (full grid) — `scripts/scale-calibration-v2-1-2026-12.ts`, `src/lib/scale-recode.ts`; only data | applied on dev + xpulse (current; 120 judgments, 16 placed photos carried); pulse stays on v1 |
 | 2026-12-21 | v2.1 U Strain re-cut: load on the tissue whatever causes it (fingers helping / pull from outside, something entering from inside); none · light · clear · stretched · at the limit (+ opened speculum) · harmed; ordinals unchanged, no recode — `scripts/scale-calibration-v2-1-strain-2026-12.ts`; only data (+ hover texts in code) | applied on dev + xpulse |
 | 2026-12-21 | v2.1 recut — only the visible is valued: T out; strain split UP / UA (only with VP / VA > 0) + U Body load; H out of the valuation; R Arousal signs (none · signs · unmistakable); boundaries recoded in place (Active revealing, Opening UP1) — `scripts/scale-calibration-v2-1-recut-2026-12.ts`; code + data | applied on dev + xpulse |
+| 2026-12-21 | Example categories (one per photo, optional boundary), note, Details per placed photo; cross-check view; Details in Wanted photos — migration `20261221160000_scale_categories`; code + migration | dev |
 | — | The user collects the calibration frame in "Kalibrierung" and places the photos; then fit 3 | running |
 | — | Switch to the parallel framework | only on explicit decision |
 
@@ -547,6 +548,25 @@ revealing E2 Z4 VP5 UP1 M2 · Opening E2 Z4 VP6 UP1 M2 · Stretching E2 Z4 VP8 U
 G1 X1 · Body limit E2 Z4 VP9 UP4 M2 · O2 E2 VP1 S1 UP4 G1 · Pain S2 U3 · Integrity S2 U5 D1 (the rest unchanged). On the
 page E Z VP UP VA UA M U F R O are always shown; Wanted photos: the core grid plus UP 1–5, UA 1–5, arousal signs, exposure,
 body function, publicity.
+
+### Example categories and Details (2026-12-21)
+
+The user rates many photos that strike him as "a perfect example for …". Each placed photo can carry **one category**
+(named on the card, created on the spot; tenant-wide, so it outlives a version; optionally linked to the boundary it
+exemplifies) and a **note**. One per photo, not several: the cross-check needs clear groups — a photo that seems an
+example of two things says the categories are cut too coarse or too fine (that goes into the note). The **cross-check**
+asks (a) whether photos of one category were placed alike (spread; which axes / Details differ inside it — different
+photos or a different judgment?) and (b) whether the categories keep their order among each other and against the
+boundaries; a category linked to a boundary is a direct test of that boundary's profile and vignette.
+
+**Details** (closeness of the lens, XXS … XXL) is recorded per photo by hand — the user cannot rule out that the zoom
+sways his placement. Not an axis (decided earlier: a per-photo delta, start values XXS −0.5 … XXL +1.0); now it is
+*measured*: the fit (next step, before fit 3) estimates value = f(profile) + δ(Details) with M = 0, giving the measured
+deltas against the start values, zoom-free axis weights, and every photo normalised to neutral zoom — only then is the
+comparison with the boundaries (vignettes, no zoom) fair. Wanted photos asks for a spread of Details (far · M · L · XL ·
+XXL, 3 each); pairs of the same pose far and near isolate the effect best. Not read from the live ratings (isolation;
+set by hand on the photo). Migration `20261221160000_scale_categories` (table `ScaleCategory`, profile columns
+`categoryId`, `note`, `details`).
 
 ## Sources
 

@@ -2742,6 +2742,7 @@ model IntensitySphereBoundary {
   steps       IntensityStep[]
   createdAt   DateTime        @default(now())
   /// Its profiles on the scale calibration (2026-12-20) — Body protection has two (O2, K2)
+  scaleCategories ScaleCategory[]
   scaleProfiles ScaleProfile[]
 
   @@unique([sphere, value])
@@ -5003,6 +5004,12 @@ model ScaleProfile {
   mediaItem           MediaItem?           @relation(fields: [mediaItemId], references: [id], onDelete: SetNull)
   contributionId      String?
   contribution        SessionContribution? @relation(fields: [contributionId], references: [id], onDelete: SetNull)
+  /// A placed photo as an example (2026-12-21): its category (one per photo), a note, and the closeness of the lens —
+  /// Details 0 XXS … 6 XXL, null = not set; not an axis, a per-photo term the fit estimates (zoom normalisation)
+  categoryId          String?
+  category            ScaleCategory?       @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  note                String?
+  details             Int?
   ratings             ScaleRating[]
   /// A missing attribute = "–" (not applicable), counts as level 0
   levels              ScaleProfileLevel[]
@@ -5010,6 +5017,19 @@ model ScaleProfile {
   judgedRight         ScaleJudgment[]      @relation("ScaleJudgmentRight")
 
   @@index([versionId, kind])
+  @@index([categoryId])
+}
+
+/// A category of example photos (2026-12-21) — "a perfect example for …", named by the user while placing; one per
+/// photo. Belongs to the tenant, not to a version, so it outlives a new version. Optionally the boundary it exemplifies:
+/// the cross-check sets the category's placements against that boundary's position.
+model ScaleCategory {
+  id         String                   @id @default(cuid())
+  name       String                   @unique
+  boundaryId String?
+  boundary   IntensitySphereBoundary? @relation(fields: [boundaryId], references: [id], onDelete: SetNull)
+  createdAt  DateTime                 @default(now())
+  profiles   ScaleProfile[]
 }
 
 /// A profile's level on one attribute (the level must belong to the attribute — checked in code)
