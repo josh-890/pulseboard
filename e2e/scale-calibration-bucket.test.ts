@@ -20,7 +20,7 @@ test.beforeAll(async () => {
   await db.query(`UPDATE "ScaleVersion" SET "isCurrent" = false WHERE "isCurrent"`);
   await db.query(`INSERT INTO "ScaleVersion" (id, name, "isCurrent", "frozenAt") VALUES ($1, $1, true, now())`, [V]);
   await db.query(`INSERT INTO "ScaleAttribute" (id, "versionId", key, name, "sortOrder") VALUES ($1, $2, 'U', 'Strain', 0)`, [id("U"), V]);
-  for (const [o, n] of ["none", "at the entrance", "penetrated"].entries()) await db.query(`INSERT INTO "ScaleLevel" (id, "attributeId", ordinal, name) VALUES ($1, $2, $3, $4)`, [id(`U${o}`), id("U"), o, n]);
+  for (const [o, n] of ["none", "light", "clear"].entries()) await db.query(`INSERT INTO "ScaleLevel" (id, "attributeId", ordinal, name) VALUES ($1, $2, $3, $4)`, [id(`U${o}`), id("U"), o, n]);
   for (const [i, v] of ["Vignette one", "Vignette two", "Vignette three"].entries()) {
     await db.query(`INSERT INTO "ScaleProfile" (id, "versionId", kind, label, vignette, "sortOrder") VALUES ($1, $2, 'PLACED', $3, $3, $4)`, [id(`p${i}`), V, v, i]);
   }
@@ -67,7 +67,7 @@ test("the bucket shows every photo's state, a marker shows its photos, and a pla
   // a target of the Wanted photos grid narrows the strip
   await page.getByTestId("coverage-U1").click();
   await expect(items).toHaveCount(1);
-  await expect(page.getByTestId("calibration-bucket-cell")).toContainText("at the entrance");
+  await expect(page.getByTestId("calibration-bucket-cell")).toContainText("light");
   await page.getByTestId("calibration-bucket-cell").click();
   await expect(items).toHaveCount(3);
 });

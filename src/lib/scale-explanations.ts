@@ -28,7 +28,7 @@ export const ATTRIBUTE_HELP: Record<string, AttributeHelp> = {
   },
   VP: {
     what: "Pussy — a detail grade: how much of its structure one sees, however it comes about (pose, pull or hands).",
-    not: "Levels 2–3 are judged by the outer labia, which the pose moves the same way for everyone — her anatomy (labia form) is not valued. Strain on the tissue is U.",
+    not: "Levels 2–3 are judged by the outer labia, which the pose moves the same way for everyone — her anatomy (labia form) is not valued. How the sight is reached (fingers helping, pull, something inside) is U.",
     levels: [
       "Not in view.",
       "Natural: as her anatomy shows it at rest — a closed slit, or long inner labia as they hang.",
@@ -44,7 +44,7 @@ export const ATTRIBUTE_HELP: Record<string, AttributeHelp> = {
   },
   VA: {
     what: "Anus — a detail grade: how much of it one sees, however it comes about (pose, pull or hands).",
-    not: "Levels 2–3 are judged by the cheeks. Merely seen is no taboo — T only when the anus is the theme or an act happens at it. Strain is U.",
+    not: "Levels 2–3 are judged by the cheeks. Merely seen is no taboo — T only when the anus is the theme or an act happens at it. How the sight is reached (fingers, pull) is U.",
     levels: [
       "Not in view.",
       "Natural: hinted in the cleft, the cheeks together.",
@@ -69,14 +69,14 @@ export const ATTRIBUTE_HELP: Record<string, AttributeHelp> = {
     ],
   },
   U: {
-    what: "Strain — the load on the tissue and its visible traces, from inside or from outside.",
-    not: "Spreading by pose or hands is no strain (that is VP / VA); gaping counts once, in VP / VA.",
+    what: "Strain — the load on the tissue, whatever causes it: from outside (fingers holding open, pull, clamps, weight) or from inside (something enters). VP / VA say what is seen; how it is reached is U.",
+    not: "The pose alone is no strain (legs wide, bent over: U 0). Her effort for it is M — holding herself open is M 2 and U 1–2 at once. Gaping as a sight counts once, in VP / VA.",
     levels: [
-      "None: nothing enters, nothing pulls taut.",
-      "At the entrance: a finger or toy at or just in the opening — playing.",
-      "Penetrated: something of normal size in her — finger, toy, penis; the mouth too.",
-      "Stretched: beyond normal — from inside (large, deep, several fingers, an instrument) or outside (strong pull, clamps, weight); visible tension, stretch marks, reddened, swollen, stays open briefly.",
-      "At the limit: a fist, something very large, two in one opening, deepthroat, pulled to the limit.",
+      "None: the pose alone — no hand pulls at the region, nothing enters.",
+      "Light: fingers hold open or help a little, a light pull, the tissue stays relaxed. Or a finger / toy at or just in the opening — playing.",
+      "Clear: pulled clearly, the skin around visibly taut. Or something of normal size in her — finger, toy, penis; the mouth too.",
+      "Stretched: strong pull, clamps, weight — stretch marks, reddened, swollen. Or from inside beyond normal: large, deep, several fingers, a closed instrument.",
+      "At the limit: pulled as far as it goes. Or a fist, something very large, two in one opening, deepthroat, an opened speculum (made to open to the limit).",
       "Harmed: prolapse, injury, lasting marks.",
     ],
   },

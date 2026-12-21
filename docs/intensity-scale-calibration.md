@@ -20,6 +20,7 @@ study https://claude.ai/artifact/Jo3rnfB91qxS4cn9cZNvk9.
 | 2026-12-20 | S5 "take the values into the catalogue" examined: a plain take-over makes no sense (boundaries are markers, the engine sums step values + surcharges) → **a parallel rating framework** (section 11) | decided |
 | 2026-12-21 | Version v2: re-cut display (V opening, M commitment, Z), F body function, new attributes T R H, new levels; round 4 "Photos" (placing on the ruler, photos from the collection "Kalibrierung", Wanted photos); saturating fit; migrations 20261221090000_scale_nominal, 20261221120000_scale_placements | live: migrations on pulse + xpulse, v2 current on xpulse (120 v1 judgments carried); pulse stays on v1 |
 | 2026-12-21 | Version v2.1 (on real calibration photos, solo first): E nudity only; Z display of the private parts 0–5; V split into VP pussy / VA anus as detail grades with "not in view" · natural · apart · gaping/spread below the old opening levels; U Strain (from inside or outside, "at the entrance"); O "at the window"; R "real feeling"; H innocent, sensual; T taboo bonus; "Hands at the region" → "Active revealing"; Wanted photos VP × Z and VA × Z (full grid) — `scripts/scale-calibration-v2-1-2026-12.ts`, `src/lib/scale-recode.ts`; only data | applied on dev + xpulse (current; 120 judgments, 16 placed photos carried); pulse stays on v1 |
+| 2026-12-21 | v2.1 U Strain re-cut: load on the tissue whatever causes it (fingers helping / pull from outside, something entering from inside); none · light · clear · stretched · at the limit (+ opened speculum) · harmed; ordinals unchanged, no recode — `scripts/scale-calibration-v2-1-strain-2026-12.ts`; only data (+ hover texts in code) | applied on dev + xpulse |
 | — | The user collects the calibration frame in "Kalibrierung" and places the photos; then fit 3 | running |
 | — | Switch to the parallel framework | only on explicit decision |
 
@@ -482,10 +483,19 @@ Placing the first solo photos of "Kalibrierung" showed where v2 did not fit, axi
 - **R** "posed" was wrong as the zero — a nervous model in a public scene is not posing, she acts as the scene asks:
   in role · **real feeling** (nervous, shy, embarrassed, giggling) · visibly aroused · orgasm. Real suffering stays in
   S / W / A; the highest counts; may turn nominal if the placements say so.
-- **U** "Integrity · intact" read as if anything above 0 broke her; it is load: **Strain** — none (spreading by hands or
-  pose is none) · at the entrance (playing) · penetrated · stretched (beyond normal from inside, or from outside: strong
-  pull, clamps, weight — visible tension, stretch marks, reddened, swollen) · at the limit · harmed. Gaping counts once,
-  in VP / VA.
+- **U** "Integrity · intact" read as if anything above 0 broke her; it is load: **Strain** — the load on the tissue,
+  whatever causes it. Re-cut the same day on real photos: VP / VA only say what is seen, so how the sight is reached —
+  fingers helping the opening, pull, something inside — must count somewhere, and that is U (the first cut, "spreading
+  by hands is no strain", left the common finger-assisted poses at U 0). Each level names both ways, from outside / from
+  inside: **none** (the pose alone) · **light** (fingers hold open or help, light pull, tissue relaxed / a finger or toy
+  at or just in) · **clear** (pulled clearly, skin taut / something of normal size in her, the mouth too) · **stretched**
+  (strong pull, clamps, weight, stretch marks / large, deep, several fingers, a closed instrument) · **at the limit**
+  (pulled to the limit / fist, very large, two in one opening, deepthroat, an **opened speculum** — made to open to the
+  limit) · harmed. Holding herself open is M 2 and U 1–2 at once (effort vs load, no double count). Gaping as a sight
+  counts once, in VP / VA. Trade-off taken: "something is in her" is no level of its own any more (it shares U 2 with a
+  clear pull); for partner acts I, G, T carry the difference. Ordinals unchanged → no recode; only names
+  (`scripts/scale-calibration-v2-1-strain-2026-12.ts`, levels in `src/lib/scale-strain.ts`); photos with fingers
+  helping are re-set by hand.
 - **O** is the risk of being seen × how fast she can withdraw: private · **at the window** (inside, one step back
   suffices) · secluded · could be seen (the place decides, not the crop) · people in view · seen on purpose; it counts
   only when something is exposed (E ≥ 1 or Z ≥ 1).

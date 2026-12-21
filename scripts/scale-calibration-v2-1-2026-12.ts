@@ -5,7 +5,8 @@
  * - Z is how freely the private parts are presented — the result, not her intent (her effort is M); new top Z5 maximal display.
  * - V splits into VP (pussy) and VA (anus), each a detail grade from "not in view" over natural · apart · gaping/spread
  *   (judged by the outer labia / the cheeks, so anatomy is not valued) to the old opening levels (one up by three).
- * - U is Strain: the load on the tissue and its visible traces, from inside or outside; new level "at the entrance".
+ * - U is Strain: the load on the tissue whatever causes it, from outside (fingers holding open, pull) or inside
+ *   (something enters) — re-cut the same day, see scripts/scale-calibration-v2-1-strain-2026-12.ts.
  * - O gets "at the window" (inside, can withdraw at once); counts only when something is exposed.
  * - R gets "real feeling" (nervous, shy) between in role and aroused. H gets innocent and sensual.
  * - T is the taboo bonus at her anus: the anus is the picture's theme, or an act at it.
@@ -20,6 +21,7 @@
 
 import dotenv from "dotenv";
 import { recodeV2to21 as recode } from "../src/lib/scale-recode";
+import { U_LEVELS } from "../src/lib/scale-strain";
 
 const args = process.argv.slice(2);
 const apply = args.includes("--apply");
@@ -44,7 +46,7 @@ const ATTRIBUTES: [string, string, string, string[], boolean?][] = [
   ["VP", "Pussy — what is seen", "A detail grade: how much of its structure is seen, however it comes about", VP],
   ["VA", "Anus — what is seen", "A detail grade: how much of it is seen, however it comes about", VA],
   ["M", "Commitment", "Her own effort for the picture — hands are only a means", ["passive (arranged, lets it happen)", "joins in (holds a simple pose)", "engaged (works the pose: arching, legs back, holds herself open)", "all in (demanding, acrobatic poses)"]],
-  ["U", "Strain", "The load on the tissue and its visible traces — from inside or outside; spreading by hands or pose is no strain", ["none", "at the entrance: finger or toy at or just in (playing)", "penetrated: something of normal size in her; the mouth too", "stretched: beyond normal, from inside (large, deep, several fingers, an instrument) or outside (strong pull, clamps, weight); visible tension, stretch marks, reddened, swollen", "at the limit: a fist, very large, two in one opening, deepthroat, pulled to the limit", "harmed: prolapse, injury, lasting marks"]],
+  ["U", "Strain", "The load on the tissue, whatever causes it — from outside (holding open, pull, clamps, weight) or inside (something enters); the pose alone is no strain", U_LEVELS],
   ["F", "Body function", "A body function shown — together with any level of E", ["none", "shown (she urinates, squirts)"]],
   ["T", "Taboo", "A taboo broken at her anus — the anus is the picture's theme, or an act at it; merely seen is VA", ["none", "at her anus"]],
   ["R", "Real reaction", "How much of her real inside shows through — real suffering is S, W, A", ["in role: the expression fits the scene or is played", "real feeling: nervous, shy, embarrassed, giggling", "visibly aroused", "orgasm"]],
