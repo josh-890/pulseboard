@@ -12,15 +12,21 @@ export type CalibrationRulerProps = {
   onChange: (value: number) => void;
   /** Enter on the ruler */
   onCommit: () => void;
+  /** the photos placed so far, grouped by value — hover or focus shows them, a click opens one */
+  markers?: RulerMarker[];
+  onPick?: (profileId: string) => void;
 };
+
+export type RulerMarker = { value: number; items: { profileId: string; thumb: string | null; short: string; value: number }[] };
 
 const clamp = (v: number) => Math.min(10, Math.max(0, Math.round(v * 10) / 10));
 const pct = (v: number) => `${v * 10}%`;
 
 // The ruler of round 4 (v2, 2026-12-21): 0 … 10 with the boundaries as landmarks; a click or the arrow keys set the
 // value (←/→ 0.1, Shift 0.5, Home/End the ends), Enter takes it. The labels stagger over three rows so neighbours stay
-// readable. Nothing is preset — the first arrow press starts in the middle.
-export function CalibrationRuler({ landmarks, value, disabled, onChange, onCommit }: CalibrationRulerProps) {
+// readable. Nothing is preset — the first arrow press starts in the middle. Below the track the photos placed so far
+// stay as markers; hovering one shows its photos (2026-12-21).
+export function CalibrationRuler({ landmarks, value, disabled, onChange, onCommit, markers, onPick }: CalibrationRulerProps) {
   const track = useRef<HTMLDivElement>(null);
   const sorted = [...landmarks].sort((a, b) => a.value - b.value);
   const set = (clientX: number) => {
@@ -80,6 +86,52 @@ export function CalibrationRuler({ landmarks, value, disabled, onChange, onCommi
           <span className="absolute top-1/2 h-6 w-6 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-rose-500 shadow-md transition-[left] duration-150 motion-reduce:transition-none" style={{ left: pct(value) }} />
         )}
       </div>
+      {!!markers?.length && (
+        <div className="relative h-5" data-testid="calibration-markers">
+          {markers.map((m) => (
+            <div
+              key={m.value}
+              className={cn("group absolute top-0 -translate-x-1/2 focus-within:z-20 hover:z-20")}
+              style={{ left: pct(m.value) }}
+            >
+              <button
+                type="button"
+                aria-label={`${m.items.length} photo${m.items.length === 1 ? "" : "s"} placed at ${m.value.toFixed(1)}`}
+                data-testid="calibration-marker"
+                className="flex h-4 min-w-4 items-center justify-center rounded-full border border-white/70 bg-sky-500/80 px-1 text-[9px] leading-none text-white tabular-nums shadow-sm transition-transform hover:scale-125 focus-visible:scale-125 focus-visible:ring-2 focus-visible:ring-sky-300 focus-visible:outline-none motion-reduce:transition-none"
+              >
+                {m.items.length > 1 ? m.items.length : ""}
+              </button>
+              <div
+                role="group"
+                aria-label={`Photos at ${m.value.toFixed(1)}`}
+                data-testid="calibration-marker-photos"
+                className={cn(
+                  "bg-card/95 absolute top-5 z-30 hidden w-max max-w-[22rem] flex-wrap gap-2 rounded-xl border border-white/20 p-2 shadow-xl backdrop-blur-md group-focus-within:flex group-hover:flex",
+                  m.value >= 7.5 ? "right-0" : m.value <= 2.5 ? "left-0" : "left-1/2 -translate-x-1/2",
+                )}
+              >
+                {m.items.map((it) => (
+                  <button
+                    key={it.profileId}
+                    type="button"
+                    onClick={() => onPick?.(it.profileId)}
+                    className="flex w-24 flex-col items-center gap-1 rounded-lg p-1 text-[10px] transition-colors hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-sky-300 focus-visible:outline-none"
+                    title="Open this photo"
+                  >
+                    {it.thumb ? (
+                      // eslint-disable-next-line @next/next/no-img-element -- local media, already sized variants
+                      <img src={it.thumb} alt="" className="h-20 w-full rounded object-cover" />
+                    ) : <span className="bg-muted flex h-20 w-full items-center justify-center rounded">vignette</span>}
+                    <span className="tabular-nums">{it.value.toFixed(1)}</span>
+                    <span className="text-muted-foreground w-full truncate text-center font-mono">{it.short}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
       <div className="text-muted-foreground flex justify-between text-[11px] tabular-nums" aria-hidden="true">
         {Array.from({ length: 11 }, (_, i) => <span key={i}>{i}</span>)}
       </div>

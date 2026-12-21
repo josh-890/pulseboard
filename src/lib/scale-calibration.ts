@@ -226,13 +226,22 @@ export function nextRound3(plan: ScalePair[], judgments: ScaleJudgmentView[]): S
 export type ScaleRatingView = { id: string; profileId: string; value: number; repeatOfId: string | null };
 export type PlacementStep = { profileId: string; repeatOfId: string | null };
 
+/** Each placed profile's current value: its latest first placement (a correction replaces the value for the fit, the
+ * earlier one stays as history) — ratings in the order they were made */
+export function currentPlacements(ratings: ScaleRatingView[]): Map<string, ScaleRatingView> {
+  const out = new Map<string, ScaleRatingView>();
+  for (const r of ratings) if (!r.repeatOfId) out.set(r.profileId, r);
+  return out;
+}
+
 export function round4Plan(profiles: ScaleProfileView[], ratings: ScaleRatingView[], salt: string): PlacementStep[] {
   const placed = profiles.filter((p) => p.kind === "PLACED").sort((a, b) => hash(`${salt}:p:${a.id}`) - hash(`${salt}:p:${b.id}`));
-  const firsts = ratings.filter((r) => !r.repeatOfId);
+  const current = currentPlacements(ratings);
   const repeated = new Set(ratings.filter((r) => r.repeatOfId).map((r) => r.repeatOfId!));
-  const kept = firsts.filter((r) => repeated.has(r.id));
-  const drawn = firsts.filter((r) => !repeated.has(r.id)).sort((a, b) => hash(`${salt}:pr:${a.id}`) - hash(`${salt}:pr:${b.id}`)).slice(0, Math.max(0, 6 - kept.length));
-  const repeats = firsts.length >= placed.length ? [...kept, ...drawn].map((r) => ({ profileId: r.profileId, repeatOfId: r.id })) : [];
+  const kept = ratings.filter((r) => !r.repeatOfId && repeated.has(r.id));
+  const keptProfiles = new Set(kept.map((r) => r.profileId));
+  const drawn = [...current.values()].filter((r) => !keptProfiles.has(r.profileId)).sort((a, b) => hash(`${salt}:pr:${a.id}`) - hash(`${salt}:pr:${b.id}`)).slice(0, Math.max(0, 6 - kept.length));
+  const repeats = current.size >= placed.length ? [...kept, ...drawn].map((r) => ({ profileId: r.profileId, repeatOfId: r.id })) : [];
   return [...placed.map((p) => ({ profileId: p.id, repeatOfId: null })), ...repeats];
 }
 

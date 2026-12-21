@@ -3,10 +3,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Undo2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { CalibrationCoverage } from "@/components/atlas/calibration-coverage";
-import { CalibrationRuler } from "@/components/atlas/calibration-ruler";
+import { CalibrationBucket, type BucketFilter, type BucketItem } from "@/components/atlas/calibration-bucket";
+import { CalibrationCoverage, type CoverageSelection } from "@/components/atlas/calibration-coverage";
+import { CalibrationRuler, type RulerMarker } from "@/components/atlas/calibration-ruler";
 import { deleteRatingAction, importCalibrationCollectionAction, recordRatingAction, setPlacedLevelsAction, setPlacedWomanAction } from "@/lib/actions/scale-calibration-actions";
-import { nextRound4, round4Plan, type ScaleRatingView } from "@/lib/scale-calibration";
+import { currentPlacements, nextRound4, round4Plan, type ScaleRatingView } from "@/lib/scale-calibration";
 import type { CalibrationData, CalibrationProfile } from "@/lib/services/scale-calibration-service";
 
 export type CalibrationPlacementProps = {
@@ -19,9 +20,11 @@ export type CalibrationPlacementProps = {
 const ALWAYS = ["E", "Z", "VP", "VA", "M", "U", "F", "T", "R", "O", "H"];
 
 // Round 4 (v2, 2026-12-21): a real photo (or a vignette) at a time, placed on the ruler with the boundaries as
-// landmarks. Its levels come prefilled from the description; a correction is saved at once — it is the user's own
-// description of the photo, the fit reads it with the value. Enter takes the value, Backspace takes the last one of
-// this visit back.
+// landmarks. Its levels are set on the page and saved at once — the user's own description of the photo, the fit reads
+// it with the value. Enter takes the value, Backspace takes the last one of this visit back. The bucket strip shows every
+// photo with its state and lets any be chosen (a grid cell narrows it); the placed values stay as markers on the ruler,
+// hovering one shows its photos. Placing a placed photo again replaces its value for the fit, the old one stays as
+// history. During a repeat the photo's own marker is hidden.
 export function CalibrationPlacement({ data, ratings, onRatings }: CalibrationPlacementProps) {
   const salt = data.version?.id ?? "";
   const [levels, setLevels] = useState<Record<string, Record<string, number>>>(() => Object.fromEntries(data.profiles.filter((p) => p.kind === "PLACED").map((p) => [p.id, p.levels])));
@@ -36,10 +39,32 @@ export function CalibrationPlacement({ data, ratings, onRatings }: CalibrationPl
   const shownAt = useRef(0);
   const byId = useMemo(() => new Map(data.profiles.map((p) => [p.id, p])), [data.profiles]);
   const plan = useMemo(() => round4Plan(data.profiles, ratings, salt), [data.profiles, ratings, salt]);
-  const step = useMemo(() => nextRound4(plan, ratings), [plan, ratings]);
+  const [pick, setPick] = useState<string | null>(null);
+  const [filter, setFilter] = useState<BucketFilter>("all");
+  const [sel, setSel] = useState<CoverageSelection | null>(null);
+  const current = useMemo(() => currentPlacements(ratings), [ratings]);
+  const step = useMemo(() => (pick ? { profileId: pick, repeatOfId: null } : nextRound4(plan, ratings)), [pick, plan, ratings]);
   const profile: CalibrationProfile | undefined = step ? byId.get(step.profileId) : undefined;
   const lv = profile ? levels[profile.id] ?? {} : {};
-  const done = ratings.filter((r) => !r.repeatOfId).length;
+  const done = current.size;
+  const short = useCallback((l: Record<string, number>) => data.attributes.filter((a) => (l[a.key] ?? 0) > 0).map((a) => `${a.key}${l[a.key]}`).join(" "), [data.attributes]);
+  const thumbOf = (id: string) => byId.get(id)?.photos[0]?.url ?? null;
+  const bucket: BucketItem[] = plan.filter((x) => !x.repeatOfId).map((x) => {
+    const l = levels[x.profileId] ?? {};
+    const r = current.get(x.profileId);
+    return { profileId: x.profileId, thumb: thumbOf(x.profileId), status: r ? "placed" : Object.values(l).some((o) => o > 0) ? "levels" : "new", value: r?.value ?? null, short: short(l) };
+  });
+  const bucketShown = sel ? bucket.filter((b) => sel.test(levels[b.profileId] ?? {})) : bucket;
+  // the placed values, grouped where they lie within 0.1 of each other; a repeat hides its own photo
+  const markers: RulerMarker[] = [];
+  for (const r of [...current.values()].filter((x) => !(step?.repeatOfId && x.profileId === step.profileId)).sort((a, b) => a.value - b.value)) {
+    const item = { profileId: r.profileId, thumb: thumbOf(r.profileId), short: short(levels[r.profileId] ?? {}), value: r.value };
+    const last = markers[markers.length - 1];
+    if (last && r.value - last.items[0]!.value <= 0.1) last.items.push(item);
+    else markers.push({ value: r.value, items: [item] });
+  }
+  for (const m of markers) m.value = Math.round((m.items.reduce((t, i) => t + i.value, 0) / m.items.length) * 100) / 100;
+  const placedAt = step && !step.repeatOfId ? current.get(step.profileId)?.value ?? null : null;
   const placedCount = data.profiles.filter((p) => p.kind === "PLACED").length;
   // the value belongs to the step it was set on — a new step starts empty
   const stepKey = step ? `${step.profileId}:${step.repeatOfId ?? ""}` : "";
@@ -57,6 +82,7 @@ export function CalibrationPlacement({ data, ratings, onRatings }: CalibrationPl
     if (!r.success) { setError(r.error); return; }
     onRatings([...ratings, { id: r.id, profileId: step.profileId, value, repeatOfId: step.repeatOfId }]);
     setMine((m) => [...m, r.id]);
+    setPick(null);
   }, [step, value, busy, ratings, onRatings]);
 
   const undo = useCallback(async () => {
@@ -109,7 +135,7 @@ export function CalibrationPlacement({ data, ratings, onRatings }: CalibrationPl
 
   return (
     <div className="space-y-4">
-      <CalibrationCoverage placed={placedLevels} />
+      <CalibrationCoverage placed={placedLevels} onSelect={(x) => { setSel(x); if (x && filter !== "all") setFilter("all"); }} selectedKey={sel?.key ?? null} />
       <div className="flex flex-wrap items-center gap-3 text-sm" data-testid="calibration-collection">
         {data.collection.exists ? (
           data.collection.pending > 0 ? (
@@ -122,6 +148,16 @@ export function CalibrationPlacement({ data, ratings, onRatings }: CalibrationPl
           <span className="text-muted-foreground">Collect the photos in a collection named “{data.collection.name}” (Collections) — they appear here to take.</span>
         )}
       </div>
+      {bucket.length > 0 && (
+        <CalibrationBucket
+          items={bucketShown}
+          activeId={step && !step.repeatOfId ? step.profileId : null}
+          filter={filter}
+          onFilter={setFilter}
+          onPick={(id) => setPick(id)}
+          cell={sel ? { label: sel.label, onClear: () => setSel(null) } : null}
+        />
+      )}
       <div className="flex items-center justify-between gap-3">
         <p className="text-sm">
           Where does this photo lie on the scale? Check its levels, then set its value — <span className="text-muted-foreground">click the ruler or ←/→, Enter takes it.</span>
@@ -149,6 +185,7 @@ export function CalibrationPlacement({ data, ratings, onRatings }: CalibrationPl
               <p className="max-w-prose px-4 py-10 text-center text-base">{profile.vignette ?? profile.label}</p>
             )}
             {step.repeatOfId && <p className="text-muted-foreground text-xs">A repeat — place it fresh, as if for the first time.</p>}
+            {placedAt != null && <p className="text-muted-foreground text-xs" data-testid="calibration-placed-at">Placed at <span className="tabular-nums">{placedAt.toFixed(1)}</span> — a new value replaces it, the old one stays as history.</p>}
           </article>
           <aside className="space-y-2" aria-label="Levels of this photo">
             {profile.women.length > 1 && (
@@ -179,7 +216,7 @@ export function CalibrationPlacement({ data, ratings, onRatings }: CalibrationPl
             </button>
           </aside>
           <div className="lg:col-span-2">
-            <CalibrationRuler landmarks={data.landmarks} value={value} disabled={busy} onChange={setValue} onCommit={() => void commit()} />
+            <CalibrationRuler landmarks={data.landmarks} value={value} disabled={busy} onChange={setValue} onCommit={() => void commit()} markers={markers} onPick={(id) => setPick(id)} />
             <div className="mt-2 flex items-center justify-end gap-3">
               <span className="text-sm tabular-nums" data-testid="calibration-placement-value">{value == null ? "—" : value.toFixed(1)}</span>
               <button

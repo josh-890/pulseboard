@@ -11,7 +11,7 @@ import { CalibrationRecommendation } from "@/components/atlas/calibration-recomm
 import { deleteJudgmentAction, recordJudgmentAction, reviseJudgmentAction, setIssueAcceptedAction } from "@/lib/actions/scale-calibration-actions";
 import { useStoredValue } from "@/lib/hooks/use-stored-value";
 import {
-  ANSWERS, nextRound1, nextRound2, nextRound3, recommend, round1Plan, round3Plan, round4Plan, sideOf, tradeItemsOf, tradeRelations,
+  ANSWERS, currentPlacements, nextRound1, nextRound2, nextRound3, recommend, round1Plan, round3Plan, round4Plan, sideOf, tradeItemsOf, tradeRelations,
   type ScaleJudgmentView, type ScalePair, type ScaleRatingView,
 } from "@/lib/scale-calibration";
 import { findIssues, issueSummary, newIssues, openIssues, type ScaleIssue } from "@/lib/scale-issues";
@@ -76,7 +76,7 @@ export function CalibrationStage({ data }: CalibrationStageProps) {
     "1": `${judgments.filter((j) => j.round === 1).length} / ${plan1.length}`,
     "2": `${judgments.filter((j) => j.round === 2).length} answered · ${r2.open} open`,
     "3": `${judgments.filter((j) => j.round === 3).length} / ${plan3.length}`,
-    "4": `${ratings.length} / ${round4Plan(data.profiles, ratings, salt).length}`,
+    "4": `${currentPlacements(ratings).size + ratings.filter((r) => r.repeatOfId).length} / ${round4Plan(data.profiles, ratings, salt).length}`,
   };
 
   useEffect(() => { shownAt.current = Date.now(); }, [pair?.leftId, pair?.rightId, round]);

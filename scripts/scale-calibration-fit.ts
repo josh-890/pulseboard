@@ -83,8 +83,11 @@ async function main() {
     });
     if (pins.length && !control) throw new Error("--pin needs the Control boundary as the top");
     // round 4 (v2): the values set on the ruler bind each placed profile like about two judgments
-    const ratings = await prisma.scaleRating.findMany({ where: { versionId: version.id }, select: { profileId: true, value: true, repeatOfId: true, id: true } });
-    const placements = ratings.flatMap((r) => { const p = byId.get(r.profileId); return p && control ? [{ profile: p, value: r.value, weight: fit.PLACEMENT_WEIGHT }] : []; });
+    const ratings = await prisma.scaleRating.findMany({ where: { versionId: version.id }, orderBy: { createdAt: "asc" }, select: { profileId: true, value: true, repeatOfId: true, id: true } });
+    // a correction replaces a photo's value (the latest first placement counts); repeats are measurements of their own
+    const latest = new Map(ratings.filter((r) => !r.repeatOfId).map((r) => [r.profileId, r.id]));
+    const counted = ratings.filter((r) => r.repeatOfId || latest.get(r.profileId) === r.id);
+    const placements = counted.flatMap((r) => { const p = byId.get(r.profileId); return p && control ? [{ profile: p, value: r.value, weight: fit.PLACEMENT_WEIGHT }] : []; });
     const anchors = [...pins, ...placements];
     const sat = MODEL === "saturation" ? fit.fitProfilesSaturating(model, byId, rawJudgments, anchors, control) : null;
     const weights = sat ? sat.weights : fit.fitProfiles(model, byId, rawJudgments, anchors, control);

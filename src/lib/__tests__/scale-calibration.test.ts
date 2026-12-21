@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ANSWERS, itemKey, recommend, nextRound1, nextRound2, nextRound3, nextRound4, round1Plan, round3Plan, round4Plan, tradeItemsOf, tradeRelations,
+  ANSWERS, currentPlacements, itemKey, recommend, nextRound1, nextRound2, nextRound3, nextRound4, round1Plan, round3Plan, round4Plan, tradeItemsOf, tradeRelations,
   type ScaleJudgmentView, type ScaleProfileView, type ScaleRatingView,
 } from "@/lib/scale-calibration";
 
@@ -112,6 +112,22 @@ describe("scale calibration — the pairs", () => {
     const after = [...rated, { id: "rep", profileId: first.profileId, value: 3, repeatOfId: first.repeatOfId }];
     expect(round4Plan([zero, ...placed], after, "v2").filter((s) => s.repeatOfId).map((s) => s.repeatOfId)).toContain(first.repeatOfId);
     expect(nextRound4(round4Plan([zero, ...placed], after, "v2"), after)!.repeatOfId).not.toBe(first.repeatOfId);
+  });
+
+  it("round 4: a correction replaces a photo's value — the latest first placement counts, repeats wait for every photo", () => {
+    const placed: ScaleProfileView[] = Array.from({ length: 3 }, (_, i) => ({ id: `ph${i}`, kind: "PLACED", label: `P${i}`, vignette: null, sortOrder: i, levels: {} }));
+    const r: ScaleRatingView[] = [
+      { id: "a", profileId: "ph0", value: 2, repeatOfId: null },
+      { id: "b", profileId: "ph1", value: 4, repeatOfId: null },
+      { id: "c", profileId: "ph0", value: 3, repeatOfId: null },
+    ];
+    expect([...currentPlacements(r).entries()].map(([p, x]) => `${p}=${x.value}`)).toEqual(["ph0=3", "ph1=4"]);
+    // two photos of three placed (one twice) — no repeats yet
+    expect(round4Plan([zero, ...placed], r, "v2").filter((s) => s.repeatOfId)).toHaveLength(0);
+    const all = [...r, { id: "d", profileId: "ph2", value: 5, repeatOfId: null }];
+    const reps = round4Plan([zero, ...placed], all, "v2").filter((s) => s.repeatOfId);
+    expect(reps).toHaveLength(3);
+    expect(reps.map((s) => s.repeatOfId)).not.toContain("a");
   });
 
   it("recommends from the two priors: equal · barely · clearly · much, towards the heavier side", () => {

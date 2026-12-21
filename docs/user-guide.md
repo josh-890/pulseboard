@@ -470,6 +470,11 @@ are kept in a history.
   photo by photo: check the levels on the right (prefilled from the photo's description — correct what is wrong, it is saved at
   once), then set the photo's value on the ruler, with your boundaries as landmarks: click the ruler or **←/→**
   (Shift: steps of 0.5), **Enter** takes it, **Backspace** takes it back. A few photos come again at the end.
+  The **photo strip** above the card shows every photo taken in: ○ new (no levels yet), ◐ levels set, ● placed with
+  its value; **All · Open · Levels only · Placed** filter it, and a click on a cell or target of *Wanted photos* shows
+  only the photos in it (× clears). Click any photo to work on it next. The values you have placed stay as **markers**
+  under the ruler — hover one to see its photos and their levels, click a photo to open it. Placing a placed photo
+  again replaces its value (the old one is kept as history). During a repeat the photo's own marker is hidden.
 
 The present value of a boundary is never shown while you judge. The first answer freezes the version: its consequences
 and profiles stay as they were judged. The values are worked out from all answers afterwards and only taken into the
