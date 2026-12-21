@@ -6,12 +6,13 @@ import { CalibrationAnswerBar } from "@/components/atlas/calibration-answer-bar"
 import { CalibrationCard } from "@/components/atlas/calibration-card";
 import { CalibrationIssueDialog } from "@/components/atlas/calibration-issue-dialog";
 import { CalibrationIssueList } from "@/components/atlas/calibration-issue-list";
+import { CalibrationPlacement } from "@/components/atlas/calibration-placement";
 import { CalibrationRecommendation } from "@/components/atlas/calibration-recommendation";
 import { deleteJudgmentAction, recordJudgmentAction, reviseJudgmentAction, setIssueAcceptedAction } from "@/lib/actions/scale-calibration-actions";
 import { useStoredValue } from "@/lib/hooks/use-stored-value";
 import {
-  ANSWERS, nextRound1, nextRound2, nextRound3, recommend, round1Plan, round3Plan, sideOf, tradeItemsOf, tradeRelations,
-  type ScaleJudgmentView, type ScalePair,
+  ANSWERS, nextRound1, nextRound2, nextRound3, recommend, round1Plan, round3Plan, round4Plan, sideOf, tradeItemsOf, tradeRelations,
+  type ScaleJudgmentView, type ScalePair, type ScaleRatingView,
 } from "@/lib/scale-calibration";
 import { findIssues, issueSummary, newIssues, openIssues, type ScaleIssue } from "@/lib/scale-issues";
 import type { CalibrationData } from "@/lib/services/scale-calibration-service";
@@ -19,11 +20,12 @@ import { cn } from "@/lib/utils";
 
 export type CalibrationStageProps = { data: CalibrationData };
 
-type Round = "1" | "2" | "3";
+type Round = "1" | "2" | "3" | "4";
 const ROUNDS: { id: Round; label: string; hint: string }[] = [
   { id: "1", label: "Round 1 · Boundaries", hint: "Two boundaries: which step weighs heavier for a model?" },
   { id: "2", label: "Round 2 · Trade-offs", hint: "Two consequences, all else equal: which weighs heavier?" },
   { id: "3", label: "Round 3 · Anchor and repeats", hint: "The zero anchor, then earlier pairs again with the sides swapped" },
+  { id: "4", label: "Round 4 · Photos", hint: "" },
 ];
 
 // The scale calibration stage (2026-12-20): one pair at a time, answered on the seven-step bar (keys 1–7, Backspace
@@ -33,6 +35,7 @@ const ROUNDS: { id: Round; label: string; hint: string }[] = [
 export function CalibrationStage({ data }: CalibrationStageProps) {
   const [round, setRound] = useStoredValue<Round>("atlas.calibration.round", "1");
   const [judgments, setJudgments] = useState<ScaleJudgmentView[]>(data.judgments);
+  const [ratings, setRatings] = useState<ScaleRatingView[]>(data.ratings);
   const [mine, setMine] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -49,10 +52,12 @@ export function CalibrationStage({ data }: CalibrationStageProps) {
   const plan1 = useMemo(() => round1Plan(data.profiles, salt), [data.profiles, salt]);
   const plan3 = useMemo(() => round3Plan(data.profiles, judgments, salt), [data.profiles, judgments, salt]);
 
-  const r2 = useMemo(() => nextRound2(items, tradeRelations(judgments, itemOf), salt), [items, judgments, itemOf, salt]);
+  const nominal = useMemo(() => new Set(data.attributes.filter((a) => a.nominal).map((a) => a.key)), [data.attributes]);
+  const r2 = useMemo(() => nextRound2(items, tradeRelations(judgments, itemOf), salt, nominal), [items, judgments, itemOf, salt, nominal]);
   const pair: ScalePair | null = useMemo(() => {
     if (round === "1") return nextRound1(plan1, judgments);
     if (round === "3") return nextRound3(plan3, judgments);
+    if (round === "4") return null;
     if (!r2.next) return null;
     const a = profileOfItem.get(r2.next.a.key), b = profileOfItem.get(r2.next.b.key);
     if (!a || !b) return null;
@@ -71,6 +76,7 @@ export function CalibrationStage({ data }: CalibrationStageProps) {
     "1": `${judgments.filter((j) => j.round === 1).length} / ${plan1.length}`,
     "2": `${judgments.filter((j) => j.round === 2).length} answered · ${r2.open} open`,
     "3": `${judgments.filter((j) => j.round === 3).length} / ${plan3.length}`,
+    "4": `${ratings.length} / ${round4Plan(data.profiles, ratings, salt).length}`,
   };
 
   useEffect(() => { shownAt.current = Date.now(); }, [pair?.leftId, pair?.rightId, round]);
@@ -133,7 +139,7 @@ export function CalibrationStage({ data }: CalibrationStageProps) {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === "INPUT" || t.tagName === "SELECT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
-      if (resolving || listOpen) return;
+      if (resolving || listOpen || round === "4") return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const i = ANSWERS.findIndex((a) => a.key === e.key);
       if (i >= 0) { e.preventDefault(); void answer(i); }
@@ -141,7 +147,7 @@ export function CalibrationStage({ data }: CalibrationStageProps) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [answer, undo, resolving, listOpen]);
+  }, [answer, undo, resolving, listOpen, round]);
 
   if (!data.version) {
     return <p className="text-muted-foreground rounded-xl border border-dashed border-white/15 p-6 text-sm">No calibration version yet — it is set up by the data script.</p>;
@@ -190,6 +196,7 @@ export function CalibrationStage({ data }: CalibrationStageProps) {
         )}
       </div>
 
+      {round === "4" ? <CalibrationPlacement data={data} ratings={ratings} onRatings={setRatings} /> : <>
       <div className="flex items-center justify-between gap-3">
         <p className="text-sm">{hint}</p>
         <button
@@ -236,6 +243,7 @@ export function CalibrationStage({ data }: CalibrationStageProps) {
           {round === "2" ? "Round 2 is complete — the order of all consequences follows from your answers." : `Round ${round} is complete.`}
         </p>
       )}
+      </>}
 
       <CalibrationIssueList open={listOpen} issues={issues} accepted={accepted} labelOf={labelOf} onPick={(i) => { setListOpen(false); setResolving(i); }} onClose={() => setListOpen(false)} />
       <CalibrationIssueDialog

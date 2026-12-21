@@ -1326,6 +1326,8 @@ model DismissedSetDuplicate {
 model MediaItem {
   /// a good example of these description templates (2026-12-16)
   templateFavorites DescriptionTemplateFavorite[]
+  /// placed on the scale calibration's ruler (v2, 2026-12-21)
+  scaleProfiles     ScaleProfile[]
   id                  String        @id @default(cuid())
   sessionId           String
   session             Session       @relation(fields: [sessionId], references: [id])
@@ -1490,6 +1492,8 @@ model SetMediaItem {
 
 model SessionContribution {
   id                 String                     @id @default(cuid())
+  /// placed on the scale calibration's ruler (v2, 2026-12-21)
+  scaleProfiles      ScaleProfile[]
   sessionId          String
   session            Session                    @relation(fields: [sessionId], references: [id])
   personId           String
@@ -4924,6 +4928,8 @@ enum ScaleProfileKind {
   BOUNDARY
   ANCHOR
   SYNTHETIC
+  /// Placed on the ruler by the user (v2, 2026-12-21): a real photo (one woman on it) or a vignette, with its levels
+  PLACED
 }
 
 /// A set of attributes and profiles; judgments and fits belong to one
@@ -4939,6 +4945,7 @@ model ScaleVersion {
   judgments  ScaleJudgment[]
   fits       ScaleFit[]
   accepted   ScaleIssueAccepted[]
+  ratings    ScaleRating[]
 }
 
 /// A consequence attribute (E Entblößung … O Öffentlichkeit)
@@ -4950,6 +4957,8 @@ model ScaleAttribute {
   name        String
   description String?
   sortOrder   Int                 @default(0)
+  /// Categories without an order (2026-12-21, H attitude): each level is its own weight, no level dominates another
+  nominal     Boolean             @default(false)
   levels      ScaleLevel[]
   profiles    ScaleProfileLevel[]
 
@@ -4989,6 +4998,12 @@ model ScaleProfile {
   priorRationale      String?
   sortOrder           Int                  @default(0)
   createdAt           DateTime             @default(now())
+  /// A placed profile's photo and the woman on it (v2, 2026-12-21); a vignette-only placement has neither
+  mediaItemId         String?
+  mediaItem           MediaItem?           @relation(fields: [mediaItemId], references: [id], onDelete: SetNull)
+  contributionId      String?
+  contribution        SessionContribution? @relation(fields: [contributionId], references: [id], onDelete: SetNull)
+  ratings             ScaleRating[]
   /// A missing attribute = "–" (not applicable), counts as level 0
   levels              ScaleProfileLevel[]
   judgedLeft          ScaleJudgment[]      @relation("ScaleJudgmentLeft")
@@ -5072,6 +5087,25 @@ model ScaleIssueAccepted {
 }
 
 /// A fit of a version's judgments — immutable; taking values into the catalogue names the fit
+/// A value the user set on the ruler for a placed profile (v2, 2026-12-21), on 0 … 10 with the boundaries as landmarks
+model ScaleRating {
+  id         String        @id @default(cuid())
+  versionId  String
+  version    ScaleVersion  @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  profileId  String
+  profile    ScaleProfile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  value      Float
+  /// The rating this one repeats (test-retest)
+  repeatOfId String?
+  repeatOf   ScaleRating?  @relation("ScaleRatingRepeat", fields: [repeatOfId], references: [id], onDelete: SetNull)
+  repeats    ScaleRating[] @relation("ScaleRatingRepeat")
+  ms         Int?
+  createdAt  DateTime      @default(now())
+
+  @@index([versionId])
+  @@index([profileId])
+}
+
 model ScaleFit {
   id            String       @id @default(cuid())
   versionId     String

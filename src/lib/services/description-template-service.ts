@@ -312,6 +312,11 @@ async function thumbs(ids: string[]): Promise<Map<string, Omit<TemplatePhoto, "m
   }));
 }
 
+/** Gallery and view URLs of photos by id (scale calibration examples, 2026-12-21) */
+export async function photoThumbs(ids: string[]): Promise<Map<string, { url: string; viewUrl: string }>> {
+  return new Map([...(await thumbs(ids))].map(([id, t]) => [id, { url: t.url, viewUrl: t.viewUrl }]));
+}
+
 /** Up to `take` photos of a template: its favourites first, then the newest linked ones */
 export async function getTemplatePreviews(templateId: string, take = 3): Promise<TemplatePreview> {
   const [linked, favs] = await Promise.all([

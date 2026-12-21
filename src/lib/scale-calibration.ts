@@ -4,10 +4,14 @@
 // at a level, or a combination judged only as a whole (where × what is taken in), all else equal — and skips a pair
 // whose order already follows from earlier answers or from dominance; round 3 places the zero anchor and repeats a sample of earlier judgments, mirrored, for test-retest.
 
-export type ScaleAttributeView = { id: string; key: string; name: string; levels: { id: string; ordinal: number; name: string }[] };
+export type ScaleAttributeView = {
+  id: string; key: string; name: string; levels: { id: string; ordinal: number; name: string }[];
+  /** categories without an order (H attitude, 2026-12-21): no level dominates another */
+  nominal?: boolean;
+};
 export type ScaleProfileView = {
   id: string;
-  kind: "BOUNDARY" | "ANCHOR" | "SYNTHETIC";
+  kind: "BOUNDARY" | "ANCHOR" | "SYNTHETIC" | "PLACED";
   label: string;
   vignette: string | null;
   sortOrder: number;
@@ -118,18 +122,20 @@ export function tradeItemsOf(profiles: ScaleProfileView[]): { items: TradeItem[]
   return { items: [...items.values()], itemOf };
 }
 
-/** a dominates b: the same attributes, every level at least as high, one higher — its order follows without asking */
-function dominates(a: TradeItem, b: TradeItem): boolean {
+/** a dominates b: the same attributes, every level at least as high, one higher — its order follows without asking;
+ * never across the categories of a nominal attribute (no order among them) */
+function dominates(a: TradeItem, b: TradeItem, nominal: ReadonlySet<string>): boolean {
   const ka = Object.keys(a.levels), kb = Object.keys(b.levels);
   if (ka.length !== kb.length || !ka.every((k) => k in b.levels)) return false;
+  if (ka.some((k) => nominal.has(k))) return false;
   return ka.every((k) => a.levels[k]! >= b.levels[k]!) && ka.some((k) => a.levels[k]! > b.levels[k]!);
 }
 
 /** "a weighs at least as much as b" edges: dominance within an attribute (or a combination), the judged trade-offs
  * (equal: both ways) */
-function atLeast(items: TradeItem[], judged: { heavier: string; lighter: string; equal: boolean }[]): Map<string, Set<string>> {
+function atLeast(items: TradeItem[], judged: { heavier: string; lighter: string; equal: boolean }[], nominal: ReadonlySet<string>): Map<string, Set<string>> {
   const g = new Map<string, Set<string>>(items.map((i) => [i.key, new Set<string>()]));
-  for (const i of items) for (const j of items) if (dominates(i, j)) g.get(i.key)!.add(j.key);
+  for (const i of items) for (const j of items) if (dominates(i, j, nominal)) g.get(i.key)!.add(j.key);
   for (const j of judged) {
     g.get(j.heavier)?.add(j.lighter);
     if (j.equal) g.get(j.lighter)?.add(j.heavier);
@@ -157,8 +163,8 @@ export type Round2State = { next: { a: TradeItem; b: TradeItem } | null; open: n
 
 /** The next trade-off whose order does not yet follow from earlier answers or from dominance: of the open pairs the
  * one whose items stand closest in the order known so far (it settles the most); `open` = pairs still open */
-export function nextRound2(items: TradeItem[], judged: { heavier: string; lighter: string; equal: boolean }[], salt: string): Round2State {
-  const r = reach(atLeast(items, judged));
+export function nextRound2(items: TradeItem[], judged: { heavier: string; lighter: string; equal: boolean }[], salt: string, nominal: ReadonlySet<string> = new Set()): Round2State {
+  const r = reach(atLeast(items, judged, nominal));
   const rank = new Map(items.map((i) => [i.key, (r.get(i.key)?.size ?? 0) - items.filter((j) => r.get(j.key)?.has(i.key)).length]));
   let best: { a: TradeItem; b: TradeItem; d: number; h: number } | null = null;
   let open = 0, resolved = 0;
@@ -188,14 +194,19 @@ export const sideOf = (a: string, b: string, salt: string): [string, string] => 
 // ── round 3 ──
 
 /** Round 3: the zero anchor against the three lowest boundaries, then up to 6 judgments of round 1 and 6 of round 2
- * repeated with the sides swapped */
+ * repeated with the sides swapped. A repeat once answered stays in the plan (2026-12-21) — the plan no longer moves when
+ * judgments are added later or carried into a new version with new ids; only free places are drawn */
 export function round3Plan(profiles: ScaleProfileView[], judgments: ScaleJudgmentView[], salt: string): ScalePair[] {
   const zero = profiles.find((p) => p.kind === "ANCHOR");
   const low = profiles.filter((p) => p.kind === "BOUNDARY").sort((x, y) => x.sortOrder - y.sortOrder).slice(0, 3);
   const anchors = zero ? low.map((b) => sided(3, zero.id, b.id, salt)) : [];
-  const pick = (round: number) =>
-    judgments.filter((j) => j.round === round && !j.repeatOfId).sort((a, b) => hash(`${salt}:r:${a.id}`) - hash(`${salt}:r:${b.id}`)).slice(0, 6)
-      .map((j): ScalePair => ({ round: 3, leftId: j.rightProfileId, rightId: j.leftProfileId, repeatOfId: j.id }));
+  const repeated = new Set(judgments.filter((j) => j.round === 3 && j.repeatOfId).map((j) => j.repeatOfId!));
+  const pick = (round: number) => {
+    const firsts = judgments.filter((j) => j.round === round && !j.repeatOfId);
+    const kept = firsts.filter((j) => repeated.has(j.id));
+    const drawn = firsts.filter((j) => !repeated.has(j.id)).sort((a, b) => hash(`${salt}:r:${a.id}`) - hash(`${salt}:r:${b.id}`)).slice(0, Math.max(0, 6 - kept.length));
+    return [...kept, ...drawn].map((j): ScalePair => ({ round: 3, leftId: j.rightProfileId, rightId: j.leftProfileId, repeatOfId: j.id }));
+  };
   return [...anchors, ...pick(1), ...pick(2)];
 }
 
@@ -205,4 +216,29 @@ export function nextRound3(plan: ScalePair[], judgments: ScaleJudgmentView[]): S
   const repeated = new Set(r3.map((j) => j.repeatOfId).filter(Boolean));
   const anchored = new Set(r3.filter((j) => !j.repeatOfId).map((j) => pairKey(j.leftProfileId, j.rightProfileId)));
   return plan.find((p) => (p.repeatOfId ? !repeated.has(p.repeatOfId) : !anchored.has(pairKey(p.leftId, p.rightId)))) ?? null;
+}
+
+// ── round 4: placing on the ruler (v2, 2026-12-21) ──
+// Real photos (and a few vignettes) are placed directly on the 0 … 10 ruler, the boundaries as landmarks — the display
+// space E × M × Z × Ö × U is measured on the photos themselves, not on abstract single levels. Each placed profile once,
+// in a stable shuffled order; then up to 6 of them again (test-retest), a repeat once answered staying in the plan.
+
+export type ScaleRatingView = { id: string; profileId: string; value: number; repeatOfId: string | null };
+export type PlacementStep = { profileId: string; repeatOfId: string | null };
+
+export function round4Plan(profiles: ScaleProfileView[], ratings: ScaleRatingView[], salt: string): PlacementStep[] {
+  const placed = profiles.filter((p) => p.kind === "PLACED").sort((a, b) => hash(`${salt}:p:${a.id}`) - hash(`${salt}:p:${b.id}`));
+  const firsts = ratings.filter((r) => !r.repeatOfId);
+  const repeated = new Set(ratings.filter((r) => r.repeatOfId).map((r) => r.repeatOfId!));
+  const kept = firsts.filter((r) => repeated.has(r.id));
+  const drawn = firsts.filter((r) => !repeated.has(r.id)).sort((a, b) => hash(`${salt}:pr:${a.id}`) - hash(`${salt}:pr:${b.id}`)).slice(0, Math.max(0, 6 - kept.length));
+  const repeats = firsts.length >= placed.length ? [...kept, ...drawn].map((r) => ({ profileId: r.profileId, repeatOfId: r.id })) : [];
+  return [...placed.map((p) => ({ profileId: p.id, repeatOfId: null })), ...repeats];
+}
+
+/** The next placement not yet made, or null */
+export function nextRound4(plan: PlacementStep[], ratings: ScaleRatingView[]): PlacementStep | null {
+  const placed = new Set(ratings.filter((r) => !r.repeatOfId).map((r) => r.profileId));
+  const repeated = new Set(ratings.filter((r) => r.repeatOfId).map((r) => r.repeatOfId!));
+  return plan.find((s) => (s.repeatOfId ? !repeated.has(s.repeatOfId) : !placed.has(s.profileId))) ?? null;
 }

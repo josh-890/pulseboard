@@ -461,6 +461,11 @@ on judging or click **Resolve**. **Contradictions n** next to the rounds lists t
 involved; change one and it says at once whether the contradiction is gone, or **Keep as intended**. Changed answers
 are kept in a history.
 
+- **Round 4 · Photos** (version v2) — real photos of yours, one woman each, and a few short descriptions where no photo
+  exists: check the levels on the right (prefilled from the photo's description — correct what is wrong, it is saved at
+  once), then set the photo's value on the ruler, with your boundaries as landmarks: click the ruler or **←/→**
+  (Shift: steps of 0.5), **Enter** takes it, **Backspace** takes it back. A few photos come again at the end.
+
 The present value of a boundary is never shown while you judge. The first answer freezes the version: its consequences
 and profiles stay as they were judged. The values are worked out from all answers afterwards and only taken into the
 catalogue after a review.

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { ScaleJudgmentView, ScaleProfileView } from "@/lib/scale-calibration";
 import {
-  anchorMap, boundedLeastSquares, circularTriads, fitDirect, fitProfiles, profileModel, profileValue, rarityLogit,
-  repeatAgreement, scoreOf, spearman,
+  anchorMap, boundedLeastSquares, circularTriads, fitDirect, fitProfiles, fitProfilesSaturating, profileModel, profileValue, rarityLogit,
+  repeatAgreement, saturatedValue, scoreOf, spearman,
 } from "@/lib/scale-fit";
 
 let n = 0;
@@ -58,6 +58,36 @@ describe("scale fit", () => {
     const pinned = fitProfiles(model, profiles, js, [{ profile: profiles.get("w")!, value: 9 }], profiles.get("top"));
     expect(v(pinned, "w")).toBeCloseTo(9, 1);
     expect(v(pinned, "s")).toBeLessThan(v(pinned, "w"));
+  });
+
+  it("a nominal attribute gets one weight per category, counted alone (2026-12-21)", () => {
+    const model = profileModel(new Map([["H", 3], ["S", 2]]), [], ["G", "X"], new Set(["H"]));
+    expect(model.params).toEqual(["H:1", "H:2", "H:3", "S:1", "S:2"]);
+    expect(model.rowOf(p("h3", { H: 3, S: 2 }))).toEqual([0, 0, 1, 1, 1]);
+  });
+
+  it("the saturating fit keeps the order and stays below its asymptote (2026-12-21)", () => {
+    // truth: v = 6 · (1 − e^(−s)); a 0.3, b 0.8, a+b 1.1, top 2.5
+    const truth = { a: 0.3, b: 0.8, ab: 1.1, top: 2.5, zero: 0 };
+    const v = (k: keyof typeof truth) => 6 * (1 - Math.exp(-truth[k]));
+    const model = profileModel(new Map([["A", 1], ["B", 1], ["T", 1]]), []);
+    const profiles = new Map([p("a", { A: 1 }), p("b", { B: 1 }), p("ab", { A: 1, B: 1 }), p("top", { T: 1 }), p("zero", {}, "ANCHOR")].map((x) => [x.id, x]));
+    const ids = ["a", "b", "ab", "top", "zero"] as const;
+    const js: ScaleJudgmentView[] = [];
+    for (const x of ids) for (const y of ids) if (x < y) {
+      const d = v(x) - v(y);
+      // a graded answer, as on the bar: rounded to a step, capped at much (3)
+      const s = Math.max(-3, Math.min(3, Math.round(d)));
+      js.push(j(x, y, s > 0 ? -1 : s < 0 ? 1 : 0, s ? Math.abs(s) - 1 : null));
+    }
+    const fit = fitProfilesSaturating(model, profiles, js);
+    const val = (id: string) => saturatedValue(model, fit, profiles.get(id)!);
+    expect(val("zero")).toBe(0);
+    expect(val("top")).toBeGreaterThan(val("ab"));
+    expect(val("ab")).toBeGreaterThan(val("b"));
+    expect(val("b")).toBeGreaterThan(val("a"));
+    expect(val("ab")).toBeLessThan(val("a") + val("b"));
+    expect(val("top")).toBeLessThan(fit.c);
   });
 
   it("anchors 0 and 10", () => {

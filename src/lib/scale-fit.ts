@@ -67,8 +67,9 @@ export type ProfileModel = {
   rowOf: (p: ScaleProfileView) => number[];
 };
 
-/** The parameters of a version: an increment per attribute level above 0, a weight per G × X combination */
-export function profileModel(levelsOf: Map<string, number>, combos: [number, number][], combined: [string, string] = ["G", "X"]): ProfileModel {
+/** The parameters of a version: an increment per attribute level above 0, a weight per G × X combination; a nominal
+ * attribute (2026-12-21, H attitude) has one weight per category, counted alone (no category builds on another) */
+export function profileModel(levelsOf: Map<string, number>, combos: [number, number][], combined: [string, string] = ["G", "X"], nominal: ReadonlySet<string> = new Set()): ProfileModel {
   const params: string[] = [];
   for (const [key, max] of levelsOf) {
     if (combined.includes(key)) continue;
@@ -80,6 +81,7 @@ export function profileModel(levelsOf: Map<string, number>, combos: [number, num
     const r = new Array<number>(params.length).fill(0);
     for (const [key, o] of Object.entries(p.levels)) {
       if (combined.includes(key)) continue;
+      if (nominal.has(key)) { const i = at.get(`${key}:${o}`); if (i != null) r[i] = 1; continue; }
       for (let k = 1; k <= o; k++) { const i = at.get(`${key}:${k}`); if (i != null) r[i] = 1; }
     }
     const g = p.levels[combined[0]] ?? 0, x = p.levels[combined[1]] ?? 0;
@@ -96,7 +98,9 @@ export function profileModel(levelsOf: Map<string, number>, combos: [number, num
 }
 
 /** An expert anchor (2026-12-20): this profile is held at `value` on the 0 … 10 scale whose 10 is `top` (Control) */
-export type ProfilePin = { profile: ScaleProfileView; value: number };
+export type ProfilePin = { profile: ScaleProfileView; value: number; /** default PIN_WEIGHT; a placement on the ruler counts less (PLACEMENT_WEIGHT) */ weight?: number };
+/** A value the user set on the ruler (v2, 2026-12-21) binds like about two judgments — a direct value, but one of many */
+export const PLACEMENT_WEIGHT = 2;
 /** How strongly a pin binds against one judgment — high enough to hold it within ~0.05 */
 export const PIN_WEIGHT = 40;
 
@@ -107,9 +111,9 @@ export function fitProfiles(model: ProfileModel, profiles: Map<string, ScaleProf
   const rows: number[][] = [], y: number[] = [];
   if (pins.length && top) {
     const t = model.rowOf(top);
-    for (const { profile, value } of pins) {
+    for (const { profile, value, weight } of pins) {
       const r = model.rowOf(profile);
-      rows.push(r.map((v, i) => PIN_WEIGHT * (v - (value / 10) * t[i]!)));
+      rows.push(r.map((v, i) => (weight ?? PIN_WEIGHT) * (v - (value / 10) * t[i]!)));
       y.push(0);
     }
   }
@@ -187,3 +191,61 @@ export function rarityLogit(crossed: number, people: number): number {
   const n = Math.min(Math.max(crossed, 0.5), people - 0.5);
   return Math.log((people - n) / n);
 }
+
+// ── saturation (2026-12-21) ──
+// The judgments placed the upper range denser than a sum allows (fit 2 study): two "clearly" steps between the Pain
+// group and Control within ~3 points. The saturating model keeps the profile as a sum of non-negative level weights s,
+// but its value is c · (1 − e^(−s)): small loads add almost linearly, heavy ones approach the asymptote c. Anchored as
+// before (0 → 0, Control → 10), so a combination above Control stays below 10 · c / v(Control).
+
+export type SaturationFit = { weights: Map<string, number>; c: number };
+
+/** Least squares on the answer scores: score ≈ v(left) − v(right), v = c · (1 − e^(−row · w)), w ≥ 0, c > 0; pins hold
+ * v(p) at value / 10 · v(top). Projected Adam on the analytic gradient, started from the additive fit */
+export function fitProfilesSaturating(model: ProfileModel, profiles: Map<string, ScaleProfileView>, judgments: ScaleJudgmentView[], pins: ProfilePin[] = [], top?: ScaleProfileView, iterations = 6000): SaturationFit {
+  const n = model.params.length;
+  const pairs: { a: number[]; b: number[]; y: number }[] = [];
+  for (const j of judgments) {
+    const l = profiles.get(j.leftProfileId), r = profiles.get(j.rightProfileId);
+    if (l && r) pairs.push({ a: model.rowOf(l), b: model.rowOf(r), y: scoreOf(j) });
+  }
+  const pinRows = pins.length && top ? pins.map((p) => ({ a: model.rowOf(p.profile), ratio: p.value / 10, k: p.weight ?? PIN_WEIGHT })) : [];
+  const t = top ? model.rowOf(top) : null;
+  // start: the additive weights scaled so that the heaviest profile sits at s ≈ 2
+  const add = fitProfiles(model, profiles, judgments, pins, top);
+  const w0 = model.params.map((p) => add.get(p) ?? 0);
+  const sums = pairs.flatMap((p) => [p.a, p.b]).map((row) => row.reduce((s, v, i) => s + v * w0[i]!, 0));
+  const big = Math.max(1e-6, ...sums);
+  const w = w0.map((x) => (x * 2) / big);
+  let c = big / (1 - Math.exp(-2));
+  const dot = (row: number[], x: number[]) => row.reduce((s, v, i) => s + v * x[i]!, 0);
+  const m = new Array<number>(n + 1).fill(0), v = new Array<number>(n + 1).fill(0);
+  const lr = 0.01, b1 = 0.9, b2 = 0.999;
+  for (let it = 1; it <= iterations; it++) {
+    const g = new Array<number>(n + 1).fill(0);
+    for (const p of pairs) {
+      const ea = Math.exp(-dot(p.a, w)), eb = Math.exp(-dot(p.b, w));
+      const res = p.y - c * (eb - ea);
+      for (let i = 0; i < n; i++) if (p.a[i] || p.b[i]) g[i]! += -2 * res * c * ((p.a[i] ?? 0) * ea - (p.b[i] ?? 0) * eb);
+      g[n]! += -2 * res * (eb - ea);
+    }
+    if (t) for (const p of pinRows) {
+      const ep = Math.exp(-dot(p.a, w)), et = Math.exp(-dot(t, w));
+      const q = p.k * c * ((1 - ep) - p.ratio * (1 - et));
+      for (let i = 0; i < n; i++) if (p.a[i] || t[i]) g[i]! += 2 * q * p.k * c * ((p.a[i] ?? 0) * ep - p.ratio * (t[i] ?? 0) * et);
+      g[n]! += 2 * q * p.k * ((1 - ep) - p.ratio * (1 - et));
+    }
+    for (let i = 0; i <= n; i++) {
+      m[i] = b1 * m[i]! + (1 - b1) * g[i]!;
+      v[i] = b2 * v[i]! + (1 - b2) * g[i]! ** 2;
+      const step = (lr * (m[i]! / (1 - b1 ** it))) / (Math.sqrt(v[i]! / (1 - b2 ** it)) + 1e-8);
+      if (i < n) w[i] = Math.max(0, w[i]! - step);
+      else c = Math.max(1e-3, c - step * Math.max(1, c));
+    }
+  }
+  return { weights: new Map(model.params.map((p, i) => [p, w[i]!])), c };
+}
+
+/** A profile's value under a saturating fit (raw, before anchoring) */
+export const saturatedValue = (model: ProfileModel, fit: SaturationFit, p: ScaleProfileView) =>
+  fit.c * (1 - Math.exp(-model.rowOf(p).reduce((s, v, i) => s + v * (fit.weights.get(model.params[i]!) ?? 0), 0)));

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  ANSWERS, itemKey, recommend, nextRound1, nextRound2, nextRound3, round1Plan, round3Plan, tradeItemsOf, tradeRelations,
-  type ScaleJudgmentView, type ScaleProfileView,
+  ANSWERS, itemKey, recommend, nextRound1, nextRound2, nextRound3, nextRound4, round1Plan, round3Plan, round4Plan, tradeItemsOf, tradeRelations,
+  type ScaleJudgmentView, type ScaleProfileView, type ScaleRatingView,
 } from "@/lib/scale-calibration";
 
 const boundaries: ScaleProfileView[] = Array.from({ length: 14 }, (_, i) => ({ id: `b${i}`, kind: "BOUNDARY", label: `B${i}`, vignette: null, sortOrder: i + 1, levels: {} }));
@@ -77,6 +77,41 @@ describe("scale calibration — the pairs", () => {
     const answered = [...js, j("x", 3, "b2", "b1", 1, "r1")];
     expect(plan.filter((p) => p !== nextRound3(plan, answered) && p.repeatOfId === "r1")).toHaveLength(1);
     expect(nextRound3(plan, answered)?.repeatOfId).not.toBe("r1");
+  });
+
+  it("round 2 never orders the categories of a nominal attribute by dominance (2026-12-21)", () => {
+    const { items } = tradeItemsOf(singles([["H", 4], ["S", 2]]));
+    // ordinal: H:3 ≥ H:2 ≥ H:1 follow → only H × S open; nominal: the H categories are asked among themselves too
+    expect(nextRound2(items, [], "v2").open).toBe(3);
+    expect(nextRound2(items, [], "v2", new Set(["H"])).open).toBe(3 + 3);
+  });
+
+  it("round 3 keeps a repeat once answered, even when the judgments carry new ids (2026-12-21)", () => {
+    const r1 = Array.from({ length: 10 }, (_, i) => j(`r1-${i}`, 1, `b${i}`, `b${i + 1}`, -1));
+    const plan = round3Plan([zero, ...boundaries], r1, "v2");
+    const repeats = plan.filter((p) => p.repeatOfId);
+    expect(repeats).toHaveLength(6);
+    // answer one repeat, then add more round-1 judgments: the answered one stays, 5 are drawn
+    const answered = repeats[0]!.repeatOfId!;
+    const more = [...r1, j("rep", 3, "x", "y", 1, answered), ...Array.from({ length: 20 }, (_, i) => j(`late-${i}`, 1, `b${i % 13}`, `b${(i % 13) + 1}`, 1))];
+    const again = round3Plan([zero, ...boundaries], more, "v2").filter((p) => p.repeatOfId);
+    expect(again).toHaveLength(6);
+    expect(again.map((p) => p.repeatOfId)).toContain(answered);
+  });
+
+  it("round 4 places every photo once, then repeats up to 6, an answered repeat staying (2026-12-21)", () => {
+    const placed: ScaleProfileView[] = Array.from({ length: 8 }, (_, i) => ({ id: `ph${i}`, kind: "PLACED", label: `P${i}`, vignette: null, sortOrder: i, levels: {} }));
+    const plan0 = round4Plan([zero, ...placed], [], "v2");
+    expect(plan0).toHaveLength(8);
+    expect(round4Plan([zero, ...placed], [], "v2")).toEqual(plan0);
+    const rated: ScaleRatingView[] = plan0.map((s, i) => ({ id: `r${i}`, profileId: s.profileId, value: i, repeatOfId: null }));
+    const plan = round4Plan([zero, ...placed], rated, "v2");
+    expect(plan.filter((s) => s.repeatOfId)).toHaveLength(6);
+    const first = nextRound4(plan, rated)!;
+    expect(first.repeatOfId).not.toBeNull();
+    const after = [...rated, { id: "rep", profileId: first.profileId, value: 3, repeatOfId: first.repeatOfId }];
+    expect(round4Plan([zero, ...placed], after, "v2").filter((s) => s.repeatOfId).map((s) => s.repeatOfId)).toContain(first.repeatOfId);
+    expect(nextRound4(round4Plan([zero, ...placed], after, "v2"), after)!.repeatOfId).not.toBe(first.repeatOfId);
   });
 
   it("recommends from the two priors: equal · barely · clearly · much, towards the heavier side", () => {

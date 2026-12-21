@@ -417,6 +417,11 @@ model, and how much") give the weights of the attributes' levels (Bradley-Terry)
 - `ScaleJudgmentRevision` (2026-12-20: an answer changed to resolve a contradiction — `oldChoice` / `oldStrength`,
   `newChoice` / `newStrength`, `reason` CYCLE · REPEAT · STRENGTH; cascades with the judgment) · `ScaleIssueAccepted`
   (a contradiction kept as intended: `kind`, `key`, unique per version).
+- v2 (2026-12-21): `ScaleAttribute.nominal` — categories without an order (H attitude): each level its own weight, no
+  level dominates another. `ScaleProfile.kind` **PLACED** — a profile the user places on the ruler: a real photo
+  (`mediaItemId`, `contributionId` = the woman on it; both SetNull) or a vignette; its levels are prefilled from the
+  description and corrected by the user. `ScaleRating` (`profileId`, `value` 0 … 10 in tenths, `repeatOfId` for
+  test-retest, `ms`) — the value set on the ruler; the fit reads it like a weighted anchor.
 - Everything inside the calibration cascades with its version.
 
 ## Scene description (ADR-0044, 2026-12-14/15)

@@ -40,6 +40,17 @@ export function CalibrationCard({ profile, attributes, focusKeys, side }: Calibr
               );
             })}
           </dl>
+          {profile.photos.length > 0 && (
+            <figure className="space-y-1">
+              <div className="grid grid-cols-2 gap-2">
+                {profile.photos.map((p) => (
+                  // eslint-disable-next-line @next/next/no-img-element -- local media, already sized variants
+                  <img key={p.mediaItemId} src={p.viewUrl} alt={`Example: ${profile.label}`} className="aspect-[3/4] w-full rounded-lg object-cover" loading="lazy" />
+                ))}
+              </div>
+              <figcaption className="text-muted-foreground text-xs">Examples from your photos at this grade</figcaption>
+            </figure>
+          )}
           <p className="text-muted-foreground border-t border-white/10 pt-2 text-xs">All else equal — nothing else happens to her.</p>
         </>
       ) : (

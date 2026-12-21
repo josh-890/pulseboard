@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { withTenantFromHeaders } from "@/lib/tenant-context";
-import { deleteJudgment, recordJudgment, reviseJudgment, setIssueAccepted, setProfileReference } from "@/lib/services/scale-calibration-service";
+import { deleteJudgment, deleteRating, recordJudgment, recordRating, reviseJudgment, setIssueAccepted, setPlacedLevels, setProfileReference } from "@/lib/services/scale-calibration-service";
 
 // Scale calibration (2026-12-20): the stage's writes. No type exports from a "use server" file.
 
@@ -65,6 +65,42 @@ export async function setIssueAcceptedAction(versionId: string, kind: string, ke
     } catch (err) {
       console.error("[scale-calibration] accept failed", err);
       return { success: false as const, error: err instanceof Error ? err.message : "Could not mark the contradiction" };
+    }
+  });
+}
+
+export async function recordRatingAction(input: { profileId: string; value: number; ms: number | null; repeatOfId: string | null }) {
+  return withTenantFromHeaders(async () => {
+    try {
+      const { id } = await recordRating(input);
+      return { success: true as const, id };
+    } catch (err) {
+      console.error("[scale-calibration] rating failed", err);
+      return { success: false as const, error: err instanceof Error ? err.message : "Could not save the value" };
+    }
+  });
+}
+
+export async function deleteRatingAction(id: string) {
+  return withTenantFromHeaders(async () => {
+    try {
+      await deleteRating(id);
+      return { success: true as const };
+    } catch (err) {
+      console.error("[scale-calibration] rating undo failed", err);
+      return { success: false as const, error: err instanceof Error ? err.message : "Could not take the value back" };
+    }
+  });
+}
+
+export async function setPlacedLevelsAction(profileId: string, levels: Record<string, number>) {
+  return withTenantFromHeaders(async () => {
+    try {
+      await setPlacedLevels(profileId, levels);
+      return { success: true as const };
+    } catch (err) {
+      console.error("[scale-calibration] levels failed", err);
+      return { success: false as const, error: err instanceof Error ? err.message : "Could not correct the levels" };
     }
   });
 }

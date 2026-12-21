@@ -17,7 +17,9 @@ study https://claude.ai/artifact/Jo3rnfB91qxS4cn9cZNvk9.
 | 2026-12-20 | First anchored fit saved on xpulse (`ScaleFit` cmxw6epxj0000rr9ynphwe1xy) — section 10 | saved |
 | 2026-12-20 | The upper range examined (Body limit … Control): four models, the recommendation's pull; Dignity's meaning settled; Fit 2 with the user's expert anchors saved (`ScaleFit` cmxw8jwwk0000ts9ynwmitzmx) — section 10 | saved; current reading |
 | 2026-12-20 | S4 fit script `scripts/scale-calibration-fit.ts` (reads only; `--save` stores a `ScaleFit`) | built, checked on a simulation |
-| — | S5 values into the catalogue | only on explicit decision |
+| 2026-12-20 | S5 "take the values into the catalogue" examined: a plain take-over makes no sense (boundaries are markers, the engine sums step values + surcharges) → **a parallel rating framework** (section 11) | decided |
+| 2026-12-21 | Version v2 built on dev: re-cut display (Ö opening, M commitment, Z), new attributes T R H, new levels; round 4 "Photos" (placing on the ruler); saturating fit; migrations 20261221090000_scale_nominal, 20261221120000_scale_placements | dev; xpulse after the user's OK |
+| — | Switch to the parallel framework | only on explicit decision |
 
 ## 1. The task
 
@@ -375,6 +377,74 @@ Level weights: E +1.2 / +1.2 / +1.0 · M +0.0 / +0.7 / +0.4 · I +0.4 / +1.9 / +
 / +1.1 · W +3.6 / +2.8 / +2.8 · A +1.7 / +3.2 / +5.2 · D +0.4 / +1.8 · O +1.0 / +1.0 · G × X: saliva·contact 0.5 · semen
 on 2.0 / in 2.6 / swallowed 2.7 · urine on 2.8 / in 5.2 / swallowed 6.3 · faeces on 6.8 / in 9.3 / swallowed 9.6.
 Profile residual RMS 0.89; consistency as fit 1. Not in the catalogue — S5 only on the user's explicit decision.
+
+## 11. The parallel rating framework and version v2 (2026-12-20/21)
+
+**Why.** Base + surcharges grew opaque: each surcharge was sound on its own, but nothing checked whether two of them pay
+for the same load (the audit found eight such cases). Taking the fitted boundary values into the step values would not
+fix that. Decided: build a **completely parallel framework**, leave the live one untouched, switch only after the final
+OK and then clean the data.
+
+**Three layers** — the pattern of every mature rating system found (IARC questionnaire → per-region matrix; EQ-5D
+descriptive system ↔ country value sets, with mapping from clinical instruments; CVSS v4 metric vector → expert-ranked
+equivalence classes, which replaced a formula; AIS dictionary → ISS with an explicit combination rule; MS-DRG ICD →
+grouper → relative weight; Azure AI Content Safety severity per category):
+1. **Description** — the scene description stays the recording tool, read only (ADR-0044).
+2. **Profile** — one profile per **woman × photo** (ratings are always made on single photos and stay traceable to
+   them; knowledge from several photos, e.g. ass to mouth, the user enters on the photo). Built from the **sentences**
+   (verb × port × means / object × size / depth × extras) through a crosswalk — not from the derived strands, so fluid
+   transitions (playing → penetrating, finger → toy) fall out of the levels; the Display grade, the frames and the
+   photo's Exposure grade are sources too. Within an attribute the highest level counts. Correctable per photo.
+3. **Value set** — the fit: level weights, a **saturating** combination towards 10 (the judgments place the upper range
+   denser than a sum allows), the user's anchors.
+
+**Uses** (all four): peak per person (the heaviest photo, plus the **envelope** — the highest level reached per attribute,
+shown, not valued), sort and filter, understanding a photo, course and comparison per dimension. Values are continuous;
+a boundary marks the kind of action on the ruler, not a floor. A per-photo **Details delta** (the closeness of the lens,
+XXS −0.5 · XS −0.3 · S 0 · M 0 · L +0.3 · XL +0.6 · XXL +1.0, set by the user) is added after the saturation — one of the
+very few per-photo levers; it is not judged.
+
+**The display space re-cut by what is seen** (most ratings lie on D4–D9 — the models' normal path; tracing a model's
+development there is a goal). The measure is the result, not the mechanism: the same opening can come from a pose, a
+pull or the hands; hands can as well cover or pull lengthwise.
+
+| | v2 attribute | levels |
+|---|---|---|
+| E | Exposure of her body | covered · partially uncovered · naked · intimate area shown · a body function shown |
+| M | **Commitment** — her effort for the picture | passive · joins in (holds a simple pose) · engaged (works the pose) · all in (demanding, acrobatic) |
+| Z | Putting on display — the photo's Exposure grade | lets it be seen · shows · exposes · puts on maximal display |
+| Ö | **Opening — what is seen** (pussy · anus) | closed · parted (inner labia · rosette) · pink: vestibule, introitus, glans, urethra (· rim stretched) · entrance open · inside: walls (· canal) · depth: canal, vault (· rectum) · to the cervix (· far end) |
+| I | Intimacy with others | alone · someone watches · another person · several (2–3) · many (4+) |
+| S | Pain | none · light · clear · strong |
+| U | Integrity — the mouth is an opening too | intact · **penetrated** · changed for a while · at the limit · harmed |
+| G × X | Taking in, judged as combinations | where: mucous contact · on her · **on her face** · in her / mouth · swallowed; what: saliva · **anal contact** · semen · urine · faeces |
+| W · A · D | Dignity (words **and** acts without own bodily load) · Self-determination (he leads → A1) · Lasting | as v1 |
+| O | Publicity | private · secluded outdoors · could be seen · passers-by in view · strangers watch on purpose |
+| T | Taboo zone | none · at her anus (once per photo) |
+| R | Real reaction | posed · visibly aroused · orgasm |
+| H | Attitude (per woman × scene, nominal) | neutral · seductive · playful · experimenting · naughty · nasty — order from the judgments |
+
+Not valued (description and filter only): labia form, focus port, amount, condom (no mucous contact → no G × X),
+relation and first time (later with the moral framework). The presentation matrix, the ass-to-mouth mark and all
+surcharges retire with the switch.
+
+**Calibrating v2.** Abstract single levels of very different kind proved hard to weigh against each other (the user,
+2026-12-21). So the new levels are measured on **real photos placed on the ruler** (round 4): about 40 described
+photos of the tenant, one woman each — Display D3–D9 by quota, varied in Z and Ö, different models preferred — plus
+photos for anus, visibly aroused, a body function, penetrated, facial, urine, several partners, outdoors, a mood; a
+vignette on a familiar situation where no photo exists. Each photo's levels come prefilled from its description
+(`scripts/scale-calibration-v2-placements-2026-12.ts`, the first crosswalk) and are corrected by the user; the value is
+set on the ruler with the boundaries as landmarks. The fit reads each value like a weighted anchor
+(`PLACEMENT_WEIGHT` 2 — about two judgments) together with the carried paired judgments.
+
+Version v2 (`scripts/scale-calibration-v2-2026-12.ts`) carries the v1 judgments (120 of 130): the boundaries get v2
+profiles (Nudity E2 · Intentional display E3 M1 · Active assistance E3 M2 Ö1 · Hands at the region E3 M2 Ö2 · Opening
+E3 M2 Ö3 · Stretching E3 M2 Ö5 U2 · Interpersonal sexual E3 I2 U1 G1 X1 · Body limit E3 M2 Ö6 U3 · O2 E3 S1 U3 G1 · K2
+E2 I1 G2 X4 W1 · Pain S2 U2 · Integrity S2 U4 D1 · Dignity W3 · Control A3); the round-2 items are renumbered (E "the
+inside shown" → Ö inside); the three old M items (poses / helps / handles) mean something else now and stay in v1 with
+their 10 judgments. Fit: `--model saturation` (on the v1 judgments with the user's anchors: RMS 0.86 vs 0.89 additive;
+with Control at 10 the asymptote lies at 12.7 — whether Control stays at 10 or the asymptote is 10 is decided at the
+fit). Round 3 now keeps a repeat once answered (judgments carried with new ids no longer move the plan).
 
 ## Sources
 

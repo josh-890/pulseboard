@@ -1,0 +1,160 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Undo2 } from "lucide-react";
+import { CalibrationRuler } from "@/components/atlas/calibration-ruler";
+import { deleteRatingAction, recordRatingAction, setPlacedLevelsAction } from "@/lib/actions/scale-calibration-actions";
+import { nextRound4, round4Plan, type ScaleRatingView } from "@/lib/scale-calibration";
+import type { CalibrationData, CalibrationProfile } from "@/lib/services/scale-calibration-service";
+
+export type CalibrationPlacementProps = {
+  data: CalibrationData;
+  ratings: ScaleRatingView[];
+  onRatings: (next: ScaleRatingView[]) => void;
+};
+
+/** the display axes, always shown; other attributes only when set or opened */
+const ALWAYS = ["E", "M", "Z", "Ö", "U"];
+
+// Round 4 (v2, 2026-12-21): a real photo (or a vignette) at a time, placed on the ruler with the boundaries as
+// landmarks. Its levels come prefilled from the description; a correction is saved at once — it is the user's own
+// description of the photo, the fit reads it with the value. Enter takes the value, Backspace takes the last one of
+// this visit back.
+export function CalibrationPlacement({ data, ratings, onRatings }: CalibrationPlacementProps) {
+  const salt = data.version?.id ?? "";
+  const [levels, setLevels] = useState<Record<string, Record<string, number>>>(() => Object.fromEntries(data.profiles.filter((p) => p.kind === "PLACED").map((p) => [p.id, p.levels])));
+  const [set, setSet] = useState<{ key: string; value: number | null }>({ key: "", value: null });
+  const [mine, setMine] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [more, setMore] = useState(false);
+  const shownAt = useRef(0);
+  const byId = useMemo(() => new Map(data.profiles.map((p) => [p.id, p])), [data.profiles]);
+  const plan = useMemo(() => round4Plan(data.profiles, ratings, salt), [data.profiles, ratings, salt]);
+  const step = useMemo(() => nextRound4(plan, ratings), [plan, ratings]);
+  const profile: CalibrationProfile | undefined = step ? byId.get(step.profileId) : undefined;
+  const lv = profile ? levels[profile.id] ?? {} : {};
+  const done = ratings.filter((r) => !r.repeatOfId).length;
+  const placedCount = data.profiles.filter((p) => p.kind === "PLACED").length;
+  // the value belongs to the step it was set on — a new step starts empty
+  const stepKey = step ? `${step.profileId}:${step.repeatOfId ?? ""}` : "";
+  const value = set.key === stepKey ? set.value : null;
+  const setValue = (v: number) => setSet({ key: stepKey, value: v });
+
+  useEffect(() => { shownAt.current = Date.now(); }, [stepKey]);
+
+  const commit = useCallback(async () => {
+    if (!step || value == null || busy) return;
+    setBusy(true);
+    setError(null);
+    const r = await recordRatingAction({ profileId: step.profileId, value, ms: Date.now() - shownAt.current, repeatOfId: step.repeatOfId });
+    setBusy(false);
+    if (!r.success) { setError(r.error); return; }
+    onRatings([...ratings, { id: r.id, profileId: step.profileId, value, repeatOfId: step.repeatOfId }]);
+    setMine((m) => [...m, r.id]);
+  }, [step, value, busy, ratings, onRatings]);
+
+  const undo = useCallback(async () => {
+    const last = mine[mine.length - 1];
+    if (!last || busy) return;
+    setBusy(true);
+    const r = await deleteRatingAction(last);
+    setBusy(false);
+    if (!r.success) { setError(r.error); return; }
+    setMine((m) => m.slice(0, -1));
+    onRatings(ratings.filter((x) => x.id !== last));
+  }, [mine, busy, ratings, onRatings]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === "INPUT" || t.tagName === "SELECT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+      if (e.key === "Backspace") { e.preventDefault(); void undo(); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [undo]);
+
+  const correct = async (key: string, ordinal: number) => {
+    if (!profile) return;
+    const next = { ...lv, [key]: ordinal };
+    if (!ordinal) delete next[key];
+    setLevels((m) => ({ ...m, [profile.id]: next }));
+    const r = await setPlacedLevelsAction(profile.id, next);
+    if (!r.success) setError(r.error);
+  };
+
+  const shown = data.attributes.filter((a) => ALWAYS.includes(a.key) || more || (lv[a.key] ?? 0) > 0);
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm">
+          Where does this photo lie on the scale? Check its levels, then set its value — <span className="text-muted-foreground">click the ruler or ←/→, Enter takes it.</span>
+        </p>
+        <button
+          type="button"
+          onClick={() => void undo()}
+          disabled={!mine.length || busy}
+          className="text-muted-foreground hover:text-foreground inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-white/15 px-2.5 py-1.5 text-xs transition-colors hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40"
+          data-testid="calibration-placement-undo"
+        >
+          <Undo2 size={13} aria-hidden="true" /> Undo <span className="font-mono opacity-60">⌫</span>
+        </button>
+      </div>
+
+      {error && <p role="alert" className="rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">{error}</p>}
+
+      {step && profile ? (
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]" aria-busy={busy}>
+          <article data-testid="calibration-placement-card" className="bg-card/70 flex min-w-0 flex-col items-center justify-center gap-2 rounded-2xl border border-white/20 p-3 shadow-md backdrop-blur-sm">
+            {profile.photos[0] ? (
+              // eslint-disable-next-line @next/next/no-img-element -- local media, already sized variants
+              <img src={profile.photos[0].viewUrl} alt="The photo to place" className="max-h-[60vh] w-auto max-w-full rounded-lg object-contain" />
+            ) : (
+              <p className="max-w-prose px-4 py-10 text-center text-base">{profile.vignette ?? profile.label}</p>
+            )}
+            {step.repeatOfId && <p className="text-muted-foreground text-xs">A repeat — place it fresh, as if for the first time.</p>}
+          </article>
+          <aside className="space-y-2" aria-label="Levels of this photo">
+            {shown.map((a) => (
+              <label key={a.key} className="flex items-center justify-between gap-2 text-sm">
+                <span className="text-muted-foreground min-w-0 truncate"><span className="font-mono text-xs">{a.key}</span> {a.name}</span>
+                <select
+                  value={lv[a.key] ?? 0}
+                  onChange={(e) => void correct(a.key, Number(e.target.value))}
+                  data-testid={`calibration-level-${a.key}`}
+                  className="bg-card max-w-[11rem] rounded-md border border-white/20 px-1.5 py-1 text-xs focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:outline-none"
+                >
+                  {a.levels.map((l) => <option key={l.id} value={l.ordinal}>{l.name}</option>)}
+                </select>
+              </label>
+            ))}
+            <button type="button" onClick={() => setMore((m) => !m)} className="text-muted-foreground hover:text-foreground text-xs underline-offset-2 hover:underline">
+              {more ? "Fewer levels" : "All levels"}
+            </button>
+          </aside>
+          <div className="lg:col-span-2">
+            <CalibrationRuler landmarks={data.landmarks} value={value} disabled={busy} onChange={setValue} onCommit={() => void commit()} />
+            <div className="mt-2 flex items-center justify-end gap-3">
+              <span className="text-sm tabular-nums" data-testid="calibration-placement-value">{value == null ? "—" : value.toFixed(1)}</span>
+              <button
+                type="button"
+                onClick={() => void commit()}
+                disabled={value == null || busy}
+                className="rounded-lg bg-rose-500/80 px-3 py-1.5 text-sm text-white transition-colors hover:bg-rose-500 disabled:cursor-not-allowed disabled:opacity-40"
+                data-testid="calibration-placement-take"
+              >
+                Take {value == null ? "" : value.toFixed(1)}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <p data-testid="calibration-round-done" className="rounded-xl border border-emerald-400/30 bg-emerald-500/10 p-6 text-center text-sm">
+          {placedCount ? `Round 4 is complete — ${done} placed.` : "No photos to place in this version yet."}
+        </p>
+      )}
+    </div>
+  );
+}

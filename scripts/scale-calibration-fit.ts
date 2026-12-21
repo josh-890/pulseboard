@@ -11,7 +11,10 @@
  * --pin "Integrity=9.5,Dignity=9.2" holds boundaries at values set by the user (expert anchors, 2026-12-20); the
  * judgments place everything else around them, and the residual shows what the anchors cost.
  *
- *     npx tsx scripts/scale-calibration-fit.ts <tenant|default> [--pin "Label=value,…"] [--save]
+ * --model saturation (2026-12-21) fits v = c · (1 − e^(−s)) instead of the plain sum (the level weights print as each
+ * level's value alone); nominal attributes (H) get one weight per category.
+ *
+ *     npx tsx scripts/scale-calibration-fit.ts <tenant|default> [--model additive|saturation] [--pin "Label=value,…"] [--save]
  */
 
 import dotenv from "dotenv";
@@ -19,15 +22,18 @@ import dotenv from "dotenv";
 const args = process.argv.slice(2);
 const save = args.includes("--save");
 const pinAt = args.indexOf("--pin");
+const modelAt = args.indexOf("--model");
+const MODEL = modelAt >= 0 ? args[modelAt + 1] ?? "" : "additive";
+if (!["additive", "saturation"].includes(MODEL)) { console.error("--model additive | saturation"); process.exit(1); }
 const PINS = pinAt >= 0 ? (args[pinAt + 1] ?? "").split(",").filter(Boolean).map((s) => { const [label, v] = s.split("="); return { label: label!.trim(), value: Number(v) }; }) : [];
-const TENANT = args.filter((a, i) => !a.startsWith("--") && i !== pinAt + 1)[0] ?? "";
+const TENANT = args.filter((a, i) => !a.startsWith("--") && (pinAt < 0 || i !== pinAt + 1) && (modelAt < 0 || i !== modelAt + 1))[0] ?? "";
 if (!TENANT) {
-  console.error("usage: npx tsx scripts/scale-calibration-fit.ts <tenant|default> [--pin \"Label=value,…\"] [--save]");
+  console.error("usage: npx tsx scripts/scale-calibration-fit.ts <tenant|default> [--model additive|saturation] [--pin \"Label=value,…\"] [--save]");
   process.exit(1);
 }
 dotenv.config({ path: TENANT === "default" ? ".env" : ".env.production" });
 
-const METHOD = PINS.length ? "scheffe-direct + nnls-profiles v1 + expert anchors" : "scheffe-direct + nnls-profiles v1";
+const METHOD = `scheffe-direct + ${MODEL === "saturation" ? "saturating profiles v2" : "nnls-profiles v1"}${PINS.length ? " + expert anchors" : ""}`;
 const f1 = (v: number | null | undefined) => (v == null || !Number.isFinite(v) ? "—" : v.toFixed(1));
 
 async function main() {
@@ -40,7 +46,7 @@ async function main() {
     const version = await prisma.scaleVersion.findFirst({ where: { isCurrent: true }, select: { id: true, name: true, frozenAt: true } });
     if (!version) { console.log("No current calibration version."); return; }
     const [attributes, rawProfiles, rawJudgments, revisions, acceptedRows] = await Promise.all([
-      prisma.scaleAttribute.findMany({ where: { versionId: version.id }, orderBy: { sortOrder: "asc" }, select: { key: true, name: true, levels: { orderBy: { ordinal: "asc" }, select: { ordinal: true, name: true } } } }),
+      prisma.scaleAttribute.findMany({ where: { versionId: version.id }, orderBy: { sortOrder: "asc" }, select: { key: true, name: true, nominal: true, levels: { orderBy: { ordinal: "asc" }, select: { ordinal: true, name: true } } } }),
       prisma.scaleProfile.findMany({ where: { versionId: version.id }, orderBy: { sortOrder: "asc" }, select: { id: true, kind: true, label: true, vignette: true, sortOrder: true, priorValue: true,
         boundary: { select: { value: true, title: true, steps: { select: { id: true, code: true, strandId: true, sortOrder: true } } } },
         levels: { select: { attribute: { select: { key: true } }, level: { select: { ordinal: true } } } } } }),
@@ -68,16 +74,22 @@ async function main() {
     // profiles: every judgment
     const levelsOf = new Map(attributes.map((a) => [a.key, Math.max(...a.levels.map((l) => l.ordinal))]));
     const combos = profiles.filter((p) => p.kind === "SYNTHETIC" && "G" in p.levels && "X" in p.levels).map((p) => [p.levels.G!, p.levels.X!] as [number, number]);
-    const model = fit.profileModel(levelsOf, combos);
+    const nominal = new Set(attributes.filter((a) => a.nominal).map((a) => a.key));
+    const model = fit.profileModel(levelsOf, combos, ["G", "X"], nominal);
     const pins = PINS.map(({ label, value }) => {
       const p = boundaries.find((b) => b.label === label);
       if (!p || !Number.isFinite(value)) throw new Error(`--pin: no boundary "${label}" or no value`);
       return { profile: p, value };
     });
     if (pins.length && !control) throw new Error("--pin needs the Control boundary as the top");
-    const weights = fit.fitProfiles(model, byId, rawJudgments, pins, control);
+    // round 4 (v2): the values set on the ruler bind each placed profile like about two judgments
+    const ratings = await prisma.scaleRating.findMany({ where: { versionId: version.id }, select: { profileId: true, value: true, repeatOfId: true, id: true } });
+    const placements = ratings.flatMap((r) => { const p = byId.get(r.profileId); return p && control ? [{ profile: p, value: r.value, weight: fit.PLACEMENT_WEIGHT }] : []; });
+    const anchors = [...pins, ...placements];
+    const sat = MODEL === "saturation" ? fit.fitProfilesSaturating(model, byId, rawJudgments, anchors, control) : null;
+    const weights = sat ? sat.weights : fit.fitProfiles(model, byId, rawJudgments, anchors, control);
     if (pins.length) console.log(`Expert anchors: ${pins.map((p) => `${p.profile.label} = ${p.value}`).join(" · ")}\n`);
-    const pv = (p: (typeof profiles)[number]) => fit.profileValue(model, weights, p);
+    const pv = (p: { levels: Record<string, number> }) => (sat ? fit.saturatedValue(model, sat, p as never) : fit.profileValue(model, weights, p as never));
     const pTop = control ? pv(control) : NaN;
     const profileMap = fit.anchorMap(0, pTop);
 
@@ -118,11 +130,19 @@ async function main() {
     for (const r of rows) console.log(`| ${r.label} | ${f1(r.present)} | ${f1(anchored ? r.direct : r.directRaw)} | ${f1(anchored ? r.profile : r.profileRaw)}${PINS.some((p) => p.label === r.label) ? " (anchor)" : ""} | ${r.crossed == null ? "—" : `${r.crossed} / ${people}`} | ${f1(r.rarity)} |`);
     if (!anchored) console.log(`\n(raw = positions in answer steps, not yet on 0 … 10 — anchored once Anchor 0 and Control are judged)`);
 
-    console.log("\n## Level weights (what one level up adds, on 0 … 10)\n");
+    console.log(sat ? "\n## Level values (each level alone, on 0 … 10)\n" : "\n## Level weights (what one level up adds, on 0 … 10)\n");
     const scaled = new Map([...weights].map(([k, w]) => [k, Number.isFinite(pTop) && pTop > 0 ? (w / pTop) * 10 : NaN]));
+    if (sat) {
+      // saturation: a level's own value (that level alone, on 0 … 10); the weights themselves live in the exponent
+      console.log(`(saturating: v = c · (1 − e^(−s)), asymptote ${f1(profileMap(sat.c))} on the scale; each level below = its value alone)\n`);
+      for (const k of [...scaled.keys()]) {
+        const lv = Object.fromEntries(k.split("+").map((x) => { const [kk, o] = x.split(":"); return [kk!, Number(o)]; }));
+        scaled.set(k, profileMap(pv({ levels: lv })));
+      }
+    }
     for (const a of attributes) {
       if (a.key === "G" || a.key === "X") continue;
-      console.log(`- ${a.key} ${a.name}: ${a.levels.filter((l) => l.ordinal > 0).map((l) => `${l.name} +${f1(scaled.get(`${a.key}:${l.ordinal}`))}`).join(" · ")}`);
+      console.log(`- ${a.key} ${a.name}: ${a.levels.filter((l) => l.ordinal > 0).map((l) => `${l.name} ${sat ? "" : "+"}${f1(scaled.get(`${a.key}:${l.ordinal}`))}`).join(" · ")}`);
     }
     const gName = new Map(attributes.find((a) => a.key === "G")?.levels.map((l) => [l.ordinal, l.name]) ?? []);
     const xName = new Map(attributes.find((a) => a.key === "X")?.levels.map((l) => [l.ordinal, l.name]) ?? []);
@@ -163,11 +183,19 @@ async function main() {
     console.log(`- without a recommendation (control) ${unprompted.length}: the same answer the priors would give ${cSame} · the same direction ${cDir} · mean difference ${cPull.toFixed(2)}`);
     console.log(`- recommendation shown on ${withRec.length}: the same answer ${same} · the same direction ${sameDir} · mean difference ${pull.toFixed(2)} answer steps (your answer − the recommendation, from the left)`);
     console.log(`- profile model residual (RMS, answer steps): ${m ? Math.sqrt(sq / m).toFixed(2) : "—"}`);
+    if (ratings.length) {
+      const pr = ratings.map((r) => { const p = byId.get(r.profileId)!; return { r, model: profileMap(pv(p)) }; });
+      const firsts = new Map(ratings.filter((r) => !r.repeatOfId).map((r) => [r.id, r.value]));
+      const reps = ratings.filter((r) => r.repeatOfId && firsts.has(r.repeatOfId)).map((r) => Math.abs(r.value - firsts.get(r.repeatOfId!)!));
+      const worst = [...pr].sort((a, b) => Math.abs(b.r.value - b.model) - Math.abs(a.r.value - a.model)).slice(0, 5);
+      console.log(`- placements: ${ratings.length} (${reps.length} repeats, mean difference ${reps.length ? (reps.reduce((s2, x) => s2 + x, 0) / reps.length).toFixed(2) : "—"} points) · model vs your value RMS ${Math.sqrt(pr.reduce((s2, x) => s2 + (x.r.value - x.model) ** 2, 0) / pr.length).toFixed(2)} points`);
+      for (const w of worst) console.log(`    furthest: ${byId.get(w.r.profileId)!.label} — yours ${w.r.value.toFixed(1)}, model ${w.model.toFixed(1)}`);
+    }
     console.log(`- direct vs profile (rank): ${rhoDirect.length > 2 ? fit.spearman(rhoDirect.map((r) => r.direct!), rhoDirect.map((r) => r.profile)).toFixed(2) : "—"}`);
     console.log(`- profile vs rarity (rank, ${ranked.length} boundaries, ${people} people): ${Number.isFinite(rho) ? rho.toFixed(2) : "—"}`);
 
     if (save) {
-      const result = { pins: PINS, rows, weights: Object.fromEntries(scaled), consistency: { triads: tri, repeats: rep, issues: { all: issues.length, open: open.length }, revised: firstOf.size, recommendation: { shown: withRec.length, same, sameDirection: sameDir, meanDiff: pull, control: { n: unprompted.length, same: cSame, sameDirection: cDir, meanDiff: cPull } }, rms: m ? Math.sqrt(sq / m) : null, rhoRarity: rho }, people };
+      const result = { model: MODEL, asymptote: sat ? profileMap(sat.c) : null, pins: PINS, rows, weights: Object.fromEntries(scaled), consistency: { triads: tri, repeats: rep, issues: { all: issues.length, open: open.length }, revised: firstOf.size, recommendation: { shown: withRec.length, same, sameDirection: sameDir, meanDiff: pull, control: { n: unprompted.length, same: cSame, sameDirection: cDir, meanDiff: cPull } }, rms: m ? Math.sqrt(sq / m) : null, rhoRarity: rho }, people };
       const saved = await prisma.scaleFit.create({ data: { versionId: version.id, method: METHOD, judgmentCount: rawJudgments.length, result: JSON.parse(JSON.stringify(result)) } });
       console.log(`\nSaved as ScaleFit ${saved.id}.`);
     } else console.log("\n(not saved — --save stores this result as a ScaleFit)");
