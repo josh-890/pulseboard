@@ -6,7 +6,9 @@ import { useRouter } from "next/navigation";
 import { CalibrationBucket, type BucketFilter, type BucketItem } from "@/components/atlas/calibration-bucket";
 import { CalibrationCoverage, type CoverageSelection } from "@/components/atlas/calibration-coverage";
 import { CalibrationRuler, type RulerMarker } from "@/components/atlas/calibration-ruler";
+import { ScaleAttributeHelp } from "@/components/atlas/scale-attribute-help";
 import { deleteRatingAction, importCalibrationCollectionAction, recordRatingAction, setPlacedLevelsAction, setPlacedWomanAction } from "@/lib/actions/scale-calibration-actions";
+import { BOUNDARY_HELP } from "@/lib/scale-explanations";
 import { currentPlacements, nextRound4, round4Plan, type ScaleRatingView } from "@/lib/scale-calibration";
 import type { CalibrationData, CalibrationProfile } from "@/lib/services/scale-calibration-service";
 
@@ -64,6 +66,10 @@ export function CalibrationPlacement({ data, ratings, onRatings }: CalibrationPl
     else markers.push({ value: r.value, items: [item] });
   }
   for (const m of markers) m.value = Math.round((m.items.reduce((t, i) => t + i.value, 0) / m.items.length) * 100) / 100;
+  const landmarks = data.landmarks.map((l) => {
+    const b = data.profiles.find((p) => (p.kind === "BOUNDARY" || p.kind === "ANCHOR") && p.label === l.label);
+    return { ...l, help: BOUNDARY_HELP[l.label], short: b ? short(b.levels) : undefined };
+  });
   const placedAt = step && !step.repeatOfId ? current.get(step.profileId)?.value ?? null : null;
   const placedCount = data.profiles.filter((p) => p.kind === "PLACED").length;
   // the value belongs to the step it was set on — a new step starts empty
@@ -199,24 +205,27 @@ export function CalibrationPlacement({ data, ratings, onRatings }: CalibrationPl
               </label>
             )}
             {shown.map((a) => (
-              <label key={a.key} className="flex items-center justify-between gap-2 text-sm">
-                <span className="text-muted-foreground min-w-0 truncate"><span className="font-mono text-xs">{a.key}</span> {a.name}</span>
+              <div key={a.key} className="flex items-center justify-between gap-2 text-sm">
+                <ScaleAttributeHelp attribute={a} current={lv[a.key] ?? 0}>
+                  <span className="text-muted-foreground"><span className="font-mono text-xs">{a.key}</span> {a.name}</span>
+                </ScaleAttributeHelp>
                 <select
                   value={lv[a.key] ?? 0}
                   onChange={(e) => void correct(a.key, Number(e.target.value))}
+                  aria-label={`${a.key} ${a.name}`}
                   data-testid={`calibration-level-${a.key}`}
                   className="bg-card max-w-[11rem] rounded-md border border-white/20 px-1.5 py-1 text-xs focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:outline-none"
                 >
                   {a.levels.map((l) => <option key={l.id} value={l.ordinal}>{l.name}</option>)}
                 </select>
-              </label>
+              </div>
             ))}
             <button type="button" onClick={() => setMore((m) => !m)} className="text-muted-foreground hover:text-foreground text-xs underline-offset-2 hover:underline">
               {more ? "Fewer levels" : "All levels"}
             </button>
           </aside>
           <div className="lg:col-span-2">
-            <CalibrationRuler landmarks={data.landmarks} value={value} disabled={busy} onChange={setValue} onCommit={() => void commit()} markers={markers} onPick={(id) => setPick(id)} />
+            <CalibrationRuler landmarks={landmarks} value={value} disabled={busy} onChange={setValue} onCommit={() => void commit()} markers={markers} onPick={(id) => setPick(id)} />
             <div className="mt-2 flex items-center justify-end gap-3">
               <span className="text-sm tabular-nums" data-testid="calibration-placement-value">{value == null ? "—" : value.toFixed(1)}</span>
               <button

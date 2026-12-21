@@ -502,7 +502,8 @@ VP9 M2 U4 · O2 E2 VP1 S1 U4 G1 · K2 E2 I1 G2 X4 W1 · Pain S2 U3 · Integrity 
 placed photos are recoded (`recodeV2to21`: E3 → E2 + natural at the opening, VA when T was the anus; V k → k + 3, closed
 → natural; U, O, R + 1; Z + 2); all judgments, ratings, revisions and accepted contradictions are carried. Wanted photos:
 VP 1–9 × Z low (0–2) / high (3–5) and VA alike, two per cell with M crossed (72), plus exposure, body function, strain,
-taboo, real reaction, publicity and the seven attitudes. On the page E Z VP VA M U F T R O H are always shown.
+taboo, real reaction, publicity and the seven attitudes. On the page E Z VP VA M U F T R O H are always shown. Each axis and each boundary explains itself on hover; the wording
+(what it measures, what not, every level; the kind of action per boundary) is kept in `src/lib/scale-explanations.ts`.
 
 ## Sources
 

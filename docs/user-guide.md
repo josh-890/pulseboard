@@ -475,6 +475,8 @@ are kept in a history.
   only the photos in it (× clears). Click any photo to work on it next. The values you have placed stay as **markers**
   under the ruler — hover one to see its photos and their levels, click a photo to open it. Placing a placed photo
   again replaces its value (the old one is kept as history). During a repeat the photo's own marker is hidden.
+  **Hover an axis name** (or focus it with Tab) for its explanation: what it measures, what it does not, every level —
+  the photo's level marked. **Hover a boundary** on the ruler for the kind of action it marks and its levels.
 
 The present value of a boundary is never shown while you judge. The first answer freezes the version: its consequences
 and profiles stay as they were judged. The values are worked out from all answers afterwards and only taken into the

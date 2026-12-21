@@ -1,11 +1,12 @@
 "use client";
 
 import { useRef } from "react";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
 export type CalibrationRulerProps = {
-  /** the boundaries as landmarks, on 0 … 10 */
-  landmarks: { label: string; value: number }[];
+  /** the boundaries as landmarks, on 0 … 10 — with what kind of action each marks and its levels, shown on hover */
+  landmarks: { label: string; value: number; help?: string; short?: string }[];
   /** the value set so far, or null (nothing set yet) */
   value: number | null;
   disabled?: boolean;
@@ -46,21 +47,34 @@ export function CalibrationRuler({ landmarks, value, disabled, onChange, onCommi
   };
   return (
     <div className="space-y-1 select-none">
-      <div className="relative h-14" aria-hidden="true">
-        {sorted.map((l, i) => (
-          <span
-            key={l.label}
-            className={cn(
-              "text-muted-foreground absolute max-w-[7.5rem] truncate text-[11px] leading-tight",
-              l.value >= 9.5 ? "-translate-x-full" : l.value <= 0.5 ? "" : "-translate-x-1/2",
-            )}
-            style={{ left: pct(l.value), top: `${(i % 3) * 1.05}rem` }}
-            title={`${l.label} ${l.value.toFixed(1)}`}
-          >
-            {l.label} <span className="tabular-nums opacity-70">{l.value.toFixed(1)}</span>
-          </span>
-        ))}
-      </div>
+      <TooltipProvider delayDuration={250}>
+        <div className="relative h-14">
+          {sorted.map((l, i) => (
+            <Tooltip key={l.label}>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  data-testid="calibration-landmark"
+                  className={cn(
+                    "text-muted-foreground hover:text-foreground absolute max-w-[7.5rem] cursor-help truncate text-[11px] leading-tight transition-colors",
+                    l.value >= 9.5 ? "-translate-x-full" : l.value <= 0.5 ? "" : "-translate-x-1/2",
+                  )}
+                  style={{ left: pct(l.value), top: `${(i % 3) * 1.05}rem` }}
+                >
+                  {l.label} <span className="tabular-nums opacity-70">{l.value.toFixed(1)}</span>
+                </button>
+              </TooltipTrigger>
+              <TooltipContent side="top" sideOffset={6} className="bg-card text-foreground max-w-xs space-y-1 border border-white/20 p-3 text-left text-xs shadow-xl" data-testid="calibration-landmark-help">
+                <p className="text-sm font-semibold">{l.label} <span className="text-muted-foreground font-normal tabular-nums">{l.value.toFixed(1)}</span></p>
+                {l.help && <p>{l.help}</p>}
+                {l.short && <p className="text-muted-foreground font-mono">{l.short}</p>}
+                <p className="text-muted-foreground">A landmark, not a floor — an act of this kind lands where its levels put it.</p>
+              </TooltipContent>
+            </Tooltip>
+          ))}
+        </div>
+      </TooltipProvider>
       <div
         ref={track}
         role="slider"
