@@ -223,7 +223,11 @@ export function nextRound3(plan: ScalePair[], judgments: ScaleJudgmentView[]): S
 // space E × M × Z × V × U is measured on the photos themselves, not on abstract single levels. Each placed profile once,
 // in a stable shuffled order; then up to 6 of them again (test-retest), a repeat once answered staying in the plan.
 
-export type ScaleRatingView = { id: string; profileId: string; value: number; repeatOfId: string | null };
+export type ScaleRatingView = {
+  id: string; profileId: string; value: number; repeatOfId: string | null;
+  /** the category this placement valued, seen through the photo (null = the photo alone; repeats null) — 2026-12-21 */
+  categoryId: string | null;
+};
 export type PlacementStep = { profileId: string; repeatOfId: string | null };
 
 /** Each placed profile's current value: its latest first placement (a correction replaces the value for the fit, the
@@ -234,20 +238,29 @@ export function currentPlacements(ratings: ScaleRatingView[]): Map<string, Scale
   return out;
 }
 
-export function round4Plan(profiles: ScaleProfileView[], ratings: ScaleRatingView[], salt: string): PlacementStep[] {
+/** What round 4 counts as placed (2026-12-21, the value belongs to the category): `placed` = the photos that have a
+ * value (their own or their category's); `units` = one current placement per placed category / single photo — the
+ * judgment a repeat takes up again. Default: every photo by its own latest placement. */
+export type Round4State = { placed: Set<string>; units: ScaleRatingView[] };
+const ownState = (ratings: ScaleRatingView[]): Round4State => {
+  const c = currentPlacements(ratings);
+  return { placed: new Set(c.keys()), units: [...c.values()] };
+};
+
+export function round4Plan(profiles: ScaleProfileView[], ratings: ScaleRatingView[], salt: string, state: Round4State = ownState(ratings)): PlacementStep[] {
   const placed = profiles.filter((p) => p.kind === "PLACED").sort((a, b) => hash(`${salt}:p:${a.id}`) - hash(`${salt}:p:${b.id}`));
-  const current = currentPlacements(ratings);
   const repeated = new Set(ratings.filter((r) => r.repeatOfId).map((r) => r.repeatOfId!));
   const kept = ratings.filter((r) => !r.repeatOfId && repeated.has(r.id));
+  const keptIds = new Set(kept.map((r) => r.id));
   const keptProfiles = new Set(kept.map((r) => r.profileId));
-  const drawn = [...current.values()].filter((r) => !keptProfiles.has(r.profileId)).sort((a, b) => hash(`${salt}:pr:${a.id}`) - hash(`${salt}:pr:${b.id}`)).slice(0, Math.max(0, 6 - kept.length));
-  const repeats = current.size >= placed.length ? [...kept, ...drawn].map((r) => ({ profileId: r.profileId, repeatOfId: r.id })) : [];
+  const drawn = state.units.filter((r) => !keptIds.has(r.id) && !keptProfiles.has(r.profileId)).sort((a, b) => hash(`${salt}:pr:${a.id}`) - hash(`${salt}:pr:${b.id}`)).slice(0, Math.max(0, 6 - kept.length));
+  const all = placed.every((p) => state.placed.has(p.id));
+  const repeats = all ? [...kept, ...drawn].map((r) => ({ profileId: r.profileId, repeatOfId: r.id })) : [];
   return [...placed.map((p) => ({ profileId: p.id, repeatOfId: null })), ...repeats];
 }
 
 /** The next placement not yet made, or null */
-export function nextRound4(plan: PlacementStep[], ratings: ScaleRatingView[]): PlacementStep | null {
-  const placed = new Set(ratings.filter((r) => !r.repeatOfId).map((r) => r.profileId));
+export function nextRound4(plan: PlacementStep[], ratings: ScaleRatingView[], placed: Set<string> = ownState(ratings).placed): PlacementStep | null {
   const repeated = new Set(ratings.filter((r) => r.repeatOfId).map((r) => r.repeatOfId!));
   return plan.find((s) => (s.repeatOfId ? !repeated.has(s.repeatOfId) : !placed.has(s.profileId))) ?? null;
 }

@@ -5030,6 +5030,7 @@ model ScaleCategory {
   boundary   IntensitySphereBoundary? @relation(fields: [boundaryId], references: [id], onDelete: SetNull)
   createdAt  DateTime                 @default(now())
   profiles   ScaleProfile[]
+  ratings    ScaleRating[]
 }
 
 /// A profile's level on one attribute (the level must belong to the attribute — checked in code)
@@ -5115,6 +5116,9 @@ model ScaleRating {
   profileId  String
   profile    ScaleProfile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
   value      Float
+  /// The category this placement valued, seen through the photo (null = the photo alone; repeats are null)
+  categoryId String?
+  category   ScaleCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   /// The rating this one repeats (test-retest)
   repeatOfId String?
   repeatOf   ScaleRating?  @relation("ScaleRatingRepeat", fields: [repeatOfId], references: [id], onDelete: SetNull)
@@ -5124,6 +5128,7 @@ model ScaleRating {
 
   @@index([versionId])
   @@index([profileId])
+  @@index([categoryId])
 }
 
 model ScaleFit {

@@ -1,55 +1,129 @@
-// Scale calibration — the cross-check of the example categories (2026-12-21). Pure: per category its photos, the
-// spread of their current placements, which axes and Details differ inside it; sorted by the median.
+// Scale calibration — the value belongs to the category (2026-12-21). Pure.
+//
+// A placement is a judgment about a category seen through one photo, its reference photo; a photo without a category is
+// its own single category (valued by its own placement). Every photo of a category takes the category's value, moved
+// by the difference of its Details from the reference photo's (start deltas until the fit measures them). Rules:
+// - a category's value = its latest placement; when that placement's photo has left the category, the category is to
+//   be placed again (the old value shown greyed) — the judgment went with the photo;
+// - a photo's own placement (its latest, whatever category it valued then) stays as evidence beside the category value;
+// - repeats (test-retest) never value a category.
+// The fit takes one data point per placed unit (the reference photo's profile + value); the other photos check it.
 
 import { DETAILS } from "@/lib/scale-coverage";
+import type { ScaleRatingView } from "@/lib/scale-calibration";
 
-export type CategoryPhoto = {
-  profileId: string;
+/** the start deltas of the Details grades XXS … XXL on the photo value (until the fit measures them) */
+export const DETAILS_DELTA = [-0.5, -0.3, 0, 0, 0.3, 0.6, 1.0] as const;
+const delta = (d: number | null) => (d == null ? 0 : DETAILS_DELTA[d] ?? 0);
+const round2 = (v: number) => Math.round(v * 100) / 100;
+
+export type UnitPhoto = { profileId: string; categoryId: string | null; details: number | null };
+/** a category, or a single photo without one ("p:<profileId>") */
+export type PlacementUnit = {
+  key: string;
   categoryId: string | null;
-  /** the current placement (latest first placement), null = not placed */
+  members: string[];
+  /** the current value and the placement it comes from (null = not placed, or to place again) */
   value: number | null;
-  levels: Record<string, number>;
-  details: number | null;
-  short: string;
+  ratingId: string | null;
+  referenceId: string | null;
+  /** the latest placement when its photo has left the category — to place again */
+  stale: { value: number; ratingId: string; referenceId: string } | null;
 };
-export type CategoryStats = {
-  id: string;
-  name: string;
-  boundaryId: string | null;
-  n: number;
-  placed: number;
-  median: number | null;
-  min: number | null;
-  max: number | null;
-  /** the axes whose level is not the same on every photo of the category */
+export type PhotoPlacement = {
+  unitKey: string;
+  /** the photo's value: the unit's, moved by its Details against the reference photo's (null = not placed) */
+  value: number | null;
+  /** the photo's own latest placement — evidence beside the category value */
+  own: number | null;
+  isReference: boolean;
+};
+export type PlacementState = { units: Map<string, PlacementUnit>; photos: Map<string, PhotoPlacement> };
+
+export const unitKeyOf = (p: { profileId: string; categoryId: string | null }) => p.categoryId ?? `p:${p.profileId}`;
+
+export function placementState(photos: UnitPhoto[], ratings: ScaleRatingView[]): PlacementState {
+  const firsts = ratings.filter((r) => !r.repeatOfId);
+  const photoBy = new Map(photos.map((p) => [p.profileId, p]));
+  const own = new Map<string, ScaleRatingView>();
+  for (const r of firsts) own.set(r.profileId, r);
+  const latestFor = new Map<string, ScaleRatingView>();
+  for (const r of firsts) if (r.categoryId) latestFor.set(r.categoryId, r);
+
+  const units = new Map<string, PlacementUnit>();
+  for (const p of photos) {
+    const key = unitKeyOf(p);
+    const u = units.get(key);
+    if (u) { u.members.push(p.profileId); continue; }
+    units.set(key, { key, categoryId: p.categoryId, members: [p.profileId], value: null, ratingId: null, referenceId: null, stale: null });
+  }
+  for (const u of units.values()) {
+    const r = u.categoryId ? latestFor.get(u.categoryId) : own.get(u.members[0]!);
+    if (!r) continue;
+    if (!u.categoryId || photoBy.get(r.profileId)?.categoryId === u.categoryId) Object.assign(u, { value: r.value, ratingId: r.id, referenceId: r.profileId });
+    else u.stale = { value: r.value, ratingId: r.id, referenceId: r.profileId };
+  }
+  const out = new Map<string, PhotoPlacement>();
+  for (const p of photos) {
+    const u = units.get(unitKeyOf(p))!;
+    const ref = u.referenceId ? photoBy.get(u.referenceId) : undefined;
+    const value = u.value == null ? null : round2(Math.max(0, Math.min(10, u.value + delta(p.details) - delta(ref?.details ?? null))));
+    out.set(p.profileId, { unitKey: u.key, value, own: own.get(p.profileId)?.value ?? null, isReference: u.referenceId === p.profileId });
+  }
+  return { units, photos: out };
+}
+
+/** round 4's view of the state: the photos with a value, one current placement per placed unit */
+export function round4State(state: PlacementState, ratings: ScaleRatingView[]) {
+  const byId = new Map(ratings.map((r) => [r.id, r]));
+  return {
+    placed: new Set([...state.photos].flatMap(([id, p]) => (p.value != null ? [id] : []))),
+    units: [...state.units.values()].flatMap((u) => (u.ratingId && byId.has(u.ratingId) ? [byId.get(u.ratingId)!] : [])),
+  };
+}
+
+/** the fit's data points: one per placed unit — the reference photo with the unit's value */
+export function fitPoints(state: PlacementState): { profileId: string; value: number; ratingId: string }[] {
+  return [...state.units.values()].flatMap((u) => (u.value != null && u.referenceId && u.ratingId ? [{ profileId: u.referenceId, value: u.value, ratingId: u.ratingId }] : []));
+}
+
+/** Joining category X: when X has no valid value and the photo has its own placement, that value becomes X's (written
+ * as X's first placement through this photo) — null when nothing is to be written */
+export function adoptOnJoin(photos: UnitPhoto[], ratings: ScaleRatingView[], profileId: string, categoryId: string): number | null {
+  const next = photos.map((p) => (p.profileId === profileId ? { ...p, categoryId } : p));
+  const s = placementState(next, ratings);
+  if (s.units.get(categoryId)?.value != null) return null;
+  return s.photos.get(profileId)?.own ?? null;
+}
+
+// ── the ladder: every unit with its photos, sorted by value, the boundaries between ──
+
+export type LadderPhoto = UnitPhoto & { levels: Record<string, number>; short: string };
+export type LadderRow = {
+  unit: PlacementUnit;
+  /** the photos' own placements (evidence): range, when two or more */
+  evidence: { min: number; max: number } | null;
+  /** the axes whose level is not the same on every photo of the unit */
   differ: string[];
   /** "M–XL" when the photos' Details differ, else null */
   detailsSpread: string | null;
-  photos: CategoryPhoto[];
 };
 
-const median = (xs: number[]) => {
-  const s = [...xs].sort((a, b) => a - b);
-  const m = Math.floor(s.length / 2);
-  return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2;
-};
-
-/** the categories with at least one photo, sorted by median (unplaced last, then by name) */
-export function categoryStats(categories: { id: string; name: string; boundaryId: string | null }[], photos: CategoryPhoto[]): CategoryStats[] {
-  return categories.flatMap((c) => {
-    const ps = photos.filter((p) => p.categoryId === c.id);
-    if (!ps.length) return [];
-    const vs = ps.flatMap((p) => (p.value != null ? [p.value] : []));
+export function ladderRows(state: PlacementState, photos: LadderPhoto[]): { placed: LadderRow[]; again: LadderRow[]; open: LadderRow[] } {
+  const by = new Map(photos.map((p) => [p.profileId, p]));
+  const rows = [...state.units.values()].map((unit): LadderRow => {
+    const ps = unit.members.map((id) => by.get(id)!).filter(Boolean);
+    const owns = unit.members.flatMap((id) => { const o = state.photos.get(id)?.own; return o != null ? [o] : []; });
     const keys = [...new Set(ps.flatMap((p) => Object.keys(p.levels)))].sort();
     const differ = ps.length > 1 ? keys.filter((k) => new Set(ps.map((p) => p.levels[k] ?? 0)).size > 1) : [];
     const ds = ps.flatMap((p) => (p.details != null ? [p.details] : []));
     const detailsSpread = ds.length > 1 && Math.min(...ds) !== Math.max(...ds) ? `${DETAILS[Math.min(...ds)]}–${DETAILS[Math.max(...ds)]}` : null;
-    return [{
-      id: c.id, name: c.name, boundaryId: c.boundaryId, n: ps.length, placed: vs.length,
-      median: vs.length ? Math.round(median(vs) * 100) / 100 : null,
-      min: vs.length ? Math.min(...vs) : null,
-      max: vs.length ? Math.max(...vs) : null,
-      differ, detailsSpread, photos: ps,
-    }];
-  }).sort((a, b) => (a.median ?? Infinity) - (b.median ?? Infinity) || a.name.localeCompare(b.name));
+    return { unit, evidence: unit.categoryId && owns.length > 1 ? { min: Math.min(...owns), max: Math.max(...owns) } : null, differ, detailsSpread };
+  });
+  const byValue = (a: LadderRow, b: LadderRow) => (a.unit.value ?? a.unit.stale?.value ?? 0) - (b.unit.value ?? b.unit.stale?.value ?? 0) || a.unit.key.localeCompare(b.unit.key);
+  return {
+    placed: rows.filter((r) => r.unit.value != null).sort(byValue),
+    again: rows.filter((r) => r.unit.value == null && r.unit.stale).sort(byValue),
+    open: rows.filter((r) => r.unit.value == null && !r.unit.stale).sort((a, b) => Number(!a.unit.categoryId) - Number(!b.unit.categoryId) || a.unit.key.localeCompare(b.unit.key)),
+  };
 }

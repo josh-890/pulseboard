@@ -72,8 +72,8 @@ export async function setIssueAcceptedAction(versionId: string, kind: string, ke
 export async function recordRatingAction(input: { profileId: string; value: number; ms: number | null; repeatOfId: string | null }) {
   return withTenantFromHeaders(async () => {
     try {
-      const { id } = await recordRating(input);
-      return { success: true as const, id };
+      const { id, categoryId } = await recordRating(input);
+      return { success: true as const, id, categoryId };
     } catch (err) {
       console.error("[scale-calibration] rating failed", err);
       return { success: false as const, error: err instanceof Error ? err.message : "Could not save the value" };
@@ -157,8 +157,8 @@ export async function updateCategoryAction(id: string, input: { name?: string; b
 export async function setPlacedExampleAction(profileId: string, input: { categoryId?: string | null; note?: string | null; details?: number | null }) {
   return withTenantFromHeaders(async () => {
     try {
-      await setPlacedExample(profileId, input);
-      return { success: true as const };
+      const adopted = await setPlacedExample(profileId, input);
+      return { success: true as const, adopted };
     } catch (err) {
       console.error("[scale-calibration] example failed", err);
       return { success: false as const, error: err instanceof Error ? err.message : "Could not save" };

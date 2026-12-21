@@ -3,9 +3,11 @@ import { test, expect } from "@playwright/test";
 import { Client } from "pg";
 
 // Scale calibration round 4 (2026-12-21): a placed photo as an example — a category found or created on the card (with
-// the boundary it exemplifies), a note and its Details are saved at once; the strip narrows by category; the categories
-// cross-check lists the category with its placements and the boundary's position. Own version, two vignettes, one
-// boundary profile; the categories are tenant-wide and removed by their prefix.
+// the boundary it exemplifies), a note and its Details are saved at once; the strip narrows by category. The value
+// belongs to the category: creating it on a placed photo brings the photo's value along; a second photo joins and takes
+// it (moved by Details); placing the second photo places the category by it; its reference photo leaving → "place
+// again". The ladder lists it all. Own version, two vignettes, one boundary profile; the categories are tenant-wide and
+// removed by their prefix.
 
 const db = new Client({ connectionString: process.env.DATABASE_URL });
 const RUN = Date.now().toString(36);
@@ -75,8 +77,30 @@ test("a photo gets a category with its boundary, a note and Details; the strip n
   await page.getByTestId("calibration-category").press("Enter");
   await expect.poll(async () => (await db.query(`SELECT count(*)::int AS n FROM "ScaleProfile" p JOIN "ScaleCategory" c ON c.id = p."categoryId" WHERE c.name = $1`, [CAT])).rows[0].n).toBe(2);
 
-  // the cross-check
-  const row = page.getByTestId("calibration-category-row").filter({ hasText: CAT });
-  await expect(row).toContainText("1/2 placed");
-  await expect(row).toContainText("median 3.0");
+  // the value belongs to the category: p0's own 3 came along when the category was made on it
+  await expect.poll(async () => (await db.query(`SELECT r.value FROM "ScaleRating" r JOIN "ScaleCategory" c ON c.id = r."categoryId" WHERE c.name = $1`, [CAT])).rows).toEqual([{ value: 3 }]);
+  await expect(page.getByTestId("calibration-unit")).toContainText(`You place the category “${CAT}”`);
+  await expect(page.getByTestId("calibration-unit")).toContainText("placed by another photo");
+  // the ladder: one row, both photos, p0 the reference
+  const row = page.getByTestId("calibration-ladder-row").filter({ hasText: CAT });
+  await expect(row).toContainText("2 photos");
+  await expect(row).toContainText("3.0");
+  await expect(row.locator('[data-reference="true"]')).toHaveCount(1);
+
+  // placing the second photo places the category by it
+  await page.getByTestId("calibration-ruler").focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByTestId("calibration-placement-value")).toHaveText("5.0");
+  await page.keyboard.press("Enter");
+  await expect.poll(async () => (await db.query(`SELECT r."profileId", r.value FROM "ScaleRating" r JOIN "ScaleCategory" c ON c.id = r."categoryId" WHERE c.name = $1 ORDER BY r."createdAt"`, [CAT])).rows)
+    .toEqual([{ profileId: id("p0"), value: 3 }, { profileId: id("p1"), value: 5 }]);
+  await expect(row).toContainText("5.0");
+  await expect(row).toContainText("own placements 3.0–5.0");
+
+  // the reference photo leaves: the judgment goes with it, the category is to be placed again
+  await page.getByTestId("calibration-ladder-photo").and(page.locator('[data-reference="true"]')).click();
+  await expect(page.getByTestId("calibration-placement-card")).toContainText("Vignette two");
+  await page.getByTestId("calibration-category-clear").click();
+  await expect(page.getByTestId("calibration-ladder-again").filter({ hasText: CAT })).toContainText("5.0");
+  await expect(page.getByTestId("calibration-ladder-row").filter({ hasText: "single photo" })).toContainText("5.0");
 });

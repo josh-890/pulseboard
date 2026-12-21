@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db";
 import { getTemplateIndex, getTemplatePreviews, photoThumbs } from "@/lib/services/description-template-service";
 import { CALIBRATION_COLLECTION } from "@/lib/scale-coverage";
 import { STRAIN_PORT, strainAllowed } from "@/lib/scale-strain";
+import { adoptOnJoin } from "@/lib/scale-categories";
 import { itemKey, type ScaleRatingView, type ScaleAttributeView, type ScaleJudgmentView, type ScaleProfileView } from "@/lib/scale-calibration";
 
 // Scale calibration (2026-12-20): the current version with its attributes, profiles and judgments, and the writes of
@@ -68,7 +69,7 @@ export async function getCalibration(): Promise<CalibrationData> {
     }),
     prisma.scaleJudgment.findMany({ where: { versionId: version.id }, orderBy: { createdAt: "asc" }, select: { id: true, round: true, leftProfileId: true, rightProfileId: true, choice: true, strength: true, repeatOfId: true } }),
     prisma.scaleIssueAccepted.findMany({ where: { versionId: version.id }, select: { kind: true, key: true } }),
-    prisma.scaleRating.findMany({ where: { versionId: version.id }, orderBy: { createdAt: "asc" }, select: { id: true, profileId: true, value: true, repeatOfId: true } }),
+    prisma.scaleRating.findMany({ where: { versionId: version.id }, orderBy: { createdAt: "asc" }, select: { id: true, profileId: true, value: true, repeatOfId: true, categoryId: true } }),
     prisma.scaleFit.findFirst({ orderBy: { createdAt: "desc" }, select: { result: true } }),
   ]);
 
@@ -154,12 +155,14 @@ export async function setProfileReference(profileId: string, templateId: string 
   await prisma.scaleProfile.update({ where: { id: profileId }, data: { referenceTemplateId: templateId } });
 }
 
-/** A value set on the ruler for a placed profile (round 4, v2) */
-export async function recordRating(input: { profileId: string; value: number; ms: number | null; repeatOfId: string | null }): Promise<{ id: string }> {
+/** A value set on the ruler for a placed profile (round 4, v2). Since 2026-12-21 it values the photo's category (the
+ * photo becomes its reference photo); a photo without one is valued alone; a repeat values nothing (test-retest) */
+export async function recordRating(input: { profileId: string; value: number; ms: number | null; repeatOfId: string | null }): Promise<{ id: string; categoryId: string | null }> {
   if (!Number.isFinite(input.value) || input.value < 0 || input.value > 10) throw new Error("The value must lie on 0 … 10");
-  const p = await prisma.scaleProfile.findUniqueOrThrow({ where: { id: input.profileId }, select: { versionId: true, kind: true } });
+  const p = await prisma.scaleProfile.findUniqueOrThrow({ where: { id: input.profileId }, select: { versionId: true, kind: true, categoryId: true } });
   if (p.kind !== "PLACED") throw new Error("Only placed profiles take a value");
-  return prisma.scaleRating.create({ data: { versionId: p.versionId, profileId: input.profileId, value: Math.round(input.value * 10) / 10, ms: input.ms, repeatOfId: input.repeatOfId }, select: { id: true } });
+  const categoryId = input.repeatOfId ? null : p.categoryId;
+  return prisma.scaleRating.create({ data: { versionId: p.versionId, profileId: input.profileId, categoryId, value: Math.round(input.value * 10) / 10, ms: input.ms, repeatOfId: input.repeatOfId }, select: { id: true, categoryId: true } });
 }
 
 /** Takes a value back (the stage's undo) */
@@ -241,8 +244,9 @@ export async function updateCategory(id: string, input: { name?: string; boundar
   await prisma.scaleCategory.update({ where: { id }, data });
 }
 
-/** A placed photo as an example: its category (one), a note, its Details 0 XXS … 6 XXL — each optional, null clears */
-export async function setPlacedExample(profileId: string, input: { categoryId?: string | null; note?: string | null; details?: number | null }): Promise<void> {
+/** A placed photo as an example: its category (one), a note, its Details 0 XXS … 6 XXL — each optional, null clears.
+ * Joining a category that has no valid value brings the photo's own placement along as the category's first (returned) */
+export async function setPlacedExample(profileId: string, input: { categoryId?: string | null; note?: string | null; details?: number | null }): Promise<ScaleRatingView | null> {
   await placedOnly(profileId);
   const data: { categoryId?: string | null; note?: string | null; details?: number | null } = {};
   if (input.categoryId !== undefined) data.categoryId = input.categoryId;
@@ -251,5 +255,16 @@ export async function setPlacedExample(profileId: string, input: { categoryId?: 
     if (input.details !== null && !(Number.isInteger(input.details) && input.details >= 0 && input.details <= 6)) throw new Error("Details is XXS … XXL (0–6)");
     data.details = input.details;
   }
-  await prisma.scaleProfile.update({ where: { id: profileId }, data });
+  return prisma.$transaction(async (tx) => {
+    const p = await tx.scaleProfile.update({ where: { id: profileId }, data, select: { versionId: true } });
+    if (!input.categoryId) return null;
+    const [photos, ratings] = await Promise.all([
+      tx.scaleProfile.findMany({ where: { versionId: p.versionId, kind: "PLACED" }, select: { id: true, categoryId: true, details: true } }),
+      tx.scaleRating.findMany({ where: { versionId: p.versionId }, orderBy: { createdAt: "asc" }, select: { id: true, profileId: true, value: true, repeatOfId: true, categoryId: true } }),
+    ]);
+    // the photo is already in the category here: ask as if it were joining
+    const value = adoptOnJoin(photos.map((x) => ({ profileId: x.id, categoryId: x.id === profileId ? null : x.categoryId, details: x.details })), ratings, profileId, input.categoryId);
+    if (value == null) return null;
+    return tx.scaleRating.create({ data: { versionId: p.versionId, profileId, categoryId: input.categoryId, value, ms: null }, select: { id: true, profileId: true, value: true, repeatOfId: true, categoryId: true } });
+  });
 }

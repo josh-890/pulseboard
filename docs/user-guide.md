@@ -481,10 +481,20 @@ are kept in a history.
   with the boundary it exemplifies); one category per photo, × removes it. **Note** — why it is a good example (saved
   when you leave the field or press Enter). **Details** XXS … XXL — the closeness of the lens; not an axis, the fit
   measures its effect and normalises it (pairs of the same pose far and near show it best). The strip narrows by
-  category. **Categories — the cross-check** below the ruler lists every category sorted by the median of its placed
-  photos: the spread (amber above 1.5), which axes and Details differ inside it, the photos as dots on a 0–10 track
-  with all boundaries and ◆ the one it exemplifies (and how far the median lies from it); a dot opens its photo,
-  *exemplifies* changes the link.
+  category.
+  **The value belongs to the category** (since 2026-12-21): placing a photo that has a category places the whole
+  category by that photo (it becomes the reference photo, ★); every photo of the category takes that value, moved by
+  its Details against the reference photo's (XXS −0.5 … XXL +1.0 until the fit measures it). A photo without a category
+  is its own single category. The card says what you place ("You place the category … · placed by this / another
+  photo", and the photo's own earlier placement as evidence). Giving a placed photo a category that has no value yet
+  brings its value along; joining a placed category, the photo takes the category's value and its own stays as
+  evidence. When the reference photo leaves its category, its value goes with it and the category waits under *Place
+  again* (old value struck through). A repeat is blind (no category shown) and only checks the earlier placement.
+  **The ladder** below the ruler lists every category and single photo low to high with all its photos: the value, the
+  gap to the row before, the boundaries as blue divider lines at their value, ★ the reference photo, an amber ring when
+  a photo's own placement lies more than 1 away, what differs inside (axes, Details) and the range of the photos' own
+  placements; *exemplifies* links a category to a boundary (with how far it lies from it). At the bottom: *Place again*
+  and *Not placed yet*. A click on a photo opens it on the card.
 
 The present value of a boundary is never shown while you judge. The first answer freezes the version: its consequences
 and profiles stay as they were judged. The values are worked out from all answers afterwards and only taken into the

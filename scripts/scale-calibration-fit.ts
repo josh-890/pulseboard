@@ -40,6 +40,7 @@ async function main() {
   const { prisma } = await import("../src/lib/db");
   const { runWithTenant } = await import("../src/lib/tenant-context");
   const fit = await import("../src/lib/scale-fit");
+  const { fitPoints, placementState } = await import("../src/lib/scale-categories");
   const { findIssues, openIssues } = await import("../src/lib/scale-issues");
 
   const run = async () => {
@@ -83,10 +84,13 @@ async function main() {
     });
     if (pins.length && !control) throw new Error("--pin needs the Control boundary as the top");
     // round 4 (v2): the values set on the ruler bind each placed profile like about two judgments
-    const ratings = await prisma.scaleRating.findMany({ where: { versionId: version.id }, orderBy: { createdAt: "asc" }, select: { profileId: true, value: true, repeatOfId: true, id: true } });
-    // a correction replaces a photo's value (the latest first placement counts); repeats are measurements of their own
-    const latest = new Map(ratings.filter((r) => !r.repeatOfId).map((r) => [r.profileId, r.id]));
-    const counted = ratings.filter((r) => r.repeatOfId || latest.get(r.profileId) === r.id);
+    const ratings = await prisma.scaleRating.findMany({ where: { versionId: version.id }, orderBy: { createdAt: "asc" }, select: { profileId: true, value: true, repeatOfId: true, id: true, categoryId: true } });
+    // the value belongs to the category (2026-12-21): one data point per placed category / single photo — its reference
+    // photo with the current value (a correction replaces it); repeats are measurements of their own
+    const unitPhotos = (await prisma.scaleProfile.findMany({ where: { versionId: version.id, kind: "PLACED" }, select: { id: true, categoryId: true, details: true } })).map((p) => ({ profileId: p.id, categoryId: p.categoryId, details: p.details }));
+    const placedState = placementState(unitPhotos, ratings);
+    const points = fitPoints(placedState);
+    const counted = [...points.map((x) => ({ profileId: x.profileId, value: x.value })), ...ratings.filter((r) => r.repeatOfId)];
     const placements = counted.flatMap((r) => { const p = byId.get(r.profileId); return p && control ? [{ profile: p, value: r.value, weight: fit.PLACEMENT_WEIGHT }] : []; });
     const anchors = [...pins, ...placements];
     const sat = MODEL === "saturation" ? fit.fitProfilesSaturating(model, byId, rawJudgments, anchors, control) : null;
@@ -187,11 +191,12 @@ async function main() {
     console.log(`- recommendation shown on ${withRec.length}: the same answer ${same} · the same direction ${sameDir} · mean difference ${pull.toFixed(2)} answer steps (your answer − the recommendation, from the left)`);
     console.log(`- profile model residual (RMS, answer steps): ${m ? Math.sqrt(sq / m).toFixed(2) : "—"}`);
     if (ratings.length) {
-      const pr = ratings.map((r) => { const p = byId.get(r.profileId)!; return { r, model: profileMap(pv(p)) }; });
+      // model vs your value: every photo with a value (its category's, moved by its Details)
+      const pr = [...placedState.photos].flatMap(([profileId, x]) => (x.value != null ? [{ r: { profileId, value: x.value }, model: profileMap(pv(byId.get(profileId)!)) }] : []));
       const firsts = new Map(ratings.filter((r) => !r.repeatOfId).map((r) => [r.id, r.value]));
       const reps = ratings.filter((r) => r.repeatOfId && firsts.has(r.repeatOfId)).map((r) => Math.abs(r.value - firsts.get(r.repeatOfId!)!));
       const worst = [...pr].sort((a, b) => Math.abs(b.r.value - b.model) - Math.abs(a.r.value - a.model)).slice(0, 5);
-      console.log(`- placements: ${ratings.length} (${reps.length} repeats, mean difference ${reps.length ? (reps.reduce((s2, x) => s2 + x, 0) / reps.length).toFixed(2) : "—"} points) · model vs your value RMS ${Math.sqrt(pr.reduce((s2, x) => s2 + (x.r.value - x.model) ** 2, 0) / pr.length).toFixed(2)} points`);
+      console.log(`- placements: ${ratings.length} → ${points.length} data points (categories + single photos) (${reps.length} repeats, mean difference ${reps.length ? (reps.reduce((s2, x) => s2 + x, 0) / reps.length).toFixed(2) : "—"} points) · model vs your value RMS ${Math.sqrt(pr.reduce((s2, x) => s2 + (x.r.value - x.model) ** 2, 0) / pr.length).toFixed(2)} points`);
       for (const w of worst) console.log(`    furthest: ${byId.get(w.r.profileId)!.label} — yours ${w.r.value.toFixed(1)}, model ${w.model.toFixed(1)}`);
     }
     console.log(`- direct vs profile (rank): ${rhoDirect.length > 2 ? fit.spearman(rhoDirect.map((r) => r.direct!), rhoDirect.map((r) => r.profile)).toFixed(2) : "—"}`);

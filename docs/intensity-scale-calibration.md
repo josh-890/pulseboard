@@ -23,6 +23,7 @@ study https://claude.ai/artifact/Jo3rnfB91qxS4cn9cZNvk9.
 | 2026-12-21 | v2.1 U Strain re-cut: load on the tissue whatever causes it (fingers helping / pull from outside, something entering from inside); none · light · clear · stretched · at the limit (+ opened speculum) · harmed; ordinals unchanged, no recode — `scripts/scale-calibration-v2-1-strain-2026-12.ts`; only data (+ hover texts in code) | applied on dev + xpulse |
 | 2026-12-21 | v2.1 recut — only the visible is valued: T out; strain split UP / UA (only with VP / VA > 0) + U Body load; H out of the valuation; R Arousal signs (none · signs · unmistakable); boundaries recoded in place (Active revealing, Opening UP1) — `scripts/scale-calibration-v2-1-recut-2026-12.ts`; code + data | applied on dev + xpulse |
 | 2026-12-21 | Example categories (one per photo, optional boundary), note, Details per placed photo; cross-check view; Details in Wanted photos — migration `20261221160000_scale_categories`; code + migration | migrated on pulse + xpulse, pushed (7653580f) |
+| 2026-12-21 | The value belongs to the category: placement = judgment about a category seen through its reference photo; photos take it moved by Details; one fit point per category; the ladder replaces the cross-check — migration `20261221200000_scale_category_value`; code + migration | dev |
 | — | The user collects the calibration frame in "Kalibrierung" and places the photos; then fit 3 | running |
 | — | Switch to the parallel framework | only on explicit decision |
 
@@ -567,6 +568,37 @@ comparison with the boundaries (vignettes, no zoom) fair. Wanted photos asks for
 XXL, 3 each); pairs of the same pose far and near isolate the effect best. Not read from the live ratings (isolation;
 set by hand on the photo). Migration `20261221160000_scale_categories` (table `ScaleCategory`, profile columns
 `categoryId`, `note`, `details`).
+
+### The value belongs to the category (2026-12-21)
+
+The user: the level value should always be given to a category — a group of photos —, a photo without one being its
+own (still unnamed) category; where the calibration needs a value per photo, the photo takes its category's. This is
+the logic of a **grouper** (DRG: every case inherits its group's relative weight; whether a group is homogeneous is
+checked on a per-case signal measured independently of the weight, the cost). Decided, one question at a time:
+
+1. **Only the category carries the value** — no per-photo deviation (it would bring back the surcharges the v2 model
+   removes): a photo that does not fit belongs to another category. The consistency check, which a single value per
+   group would make empty, comes from signals per photo: the axes that differ inside a category; the fit's prediction
+   per photo against the category value; a photo's own earlier placement, kept as evidence; later optionally blind
+   spot checks.
+2. **Details:** a category is placed by a **reference photo** (the one on whose card it is placed). The other photos
+   take value + δ(own Details) − δ(reference Details) — start deltas XXS −0.5 · XS −0.3 · S 0 · M 0 · L +0.3 · XL +0.6
+   · XXL +1.0 until the fit measures them. The fit takes **one data point per category** (the reference photo's profile
+   and value): no circularity (δ is not learnt back from values computed with δ), no weighting of large categories.
+3. **Moves:** a placement is a judgment about category X seen through photo P (`ScaleRating.categoryId`; null = the
+   photo alone; repeats null). X's value = its latest placement; when that placement's photo has left X, the judgment
+   goes with the photo and X is to be **placed again** (an automatic new reference would let the value stand for a
+   photo never looked at for it). A photo with its own value joining an unplaced X brings it along (written as X's
+   first placement through P); joining a placed X it takes X's value, its own stays as evidence. Merging categories:
+   not built until needed.
+4. **Overview:** below the unchanged horizontal ruler, a vertical **ladder** (one row per category / single photo, low
+   to high, all photos as thumbnails, the boundaries as divider rows at their value, the gap to the row before)
+   replaces the cross-check — chosen over a true vertical axis (rows collide where values lie close) and a list with a
+   mini axis (more effort, little gain).
+
+On xpulse at the switch: 25 placed photos, 7 with a value (14 placements with repeats), 0 categories — the 7 become
+single categories with their own value, nothing to convert. Pure logic `src/lib/scale-categories.ts`
+(`placementState`, `fitPoints`, `adoptOnJoin`, `ladderRows`); migration `20261221200000_scale_category_value`.
 
 ## Sources
 

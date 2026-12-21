@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { cellDone, coverage, DETAILS_KEY } from "@/lib/scale-coverage";
 import { recodeV2to21 as recode } from "@/lib/scale-recode";
 import { strainAllowed, withLevel } from "@/lib/scale-strain";
-import { categoryStats } from "@/lib/scale-categories";
+import { adoptOnJoin, fitPoints, ladderRows, placementState, round4State, type LadderPhoto } from "@/lib/scale-categories";
+import type { ScaleRatingView } from "@/lib/scale-calibration";
 
 describe("scale calibration — what round 4 asks for (v2.1)", () => {
   it("counts the core cells VP × Z and VA × Z with the commitment split, and the further targets", () => {
@@ -48,19 +49,51 @@ describe("scale calibration — strain at an opening only when it is in view", (
   });
 });
 
-describe("scale calibration — example categories", () => {
-  it("sorts the categories by the median of their placements and names what differs inside", () => {
-    const s = categoryStats(
-      [{ id: "a", name: "Open by fingers", boundaryId: "b1" }, { id: "b", name: "Window", boundaryId: null }, { id: "c", name: "Empty", boundaryId: null }],
-      [
-        { profileId: "1", categoryId: "a", value: 5, levels: { VP: 5, UP: 1 }, details: 3, short: "" },
-        { profileId: "2", categoryId: "a", value: 6, levels: { VP: 6, UP: 1 }, details: 5, short: "" },
-        { profileId: "3", categoryId: "a", value: null, levels: { VP: 5, UP: 1 }, details: null, short: "" },
-        { profileId: "4", categoryId: "b", value: 2, levels: { E: 2, O: 1 }, details: 3, short: "" },
-      ],
-    );
-    expect(s.map((x) => x.name)).toEqual(["Window", "Open by fingers"]);
-    expect(s[1]).toMatchObject({ n: 3, placed: 2, median: 5.5, min: 5, max: 6, differ: ["VP"], detailsSpread: "M–XL" });
-    expect(s[0]).toMatchObject({ n: 1, differ: [], detailsSpread: null });
+describe("scale calibration — the value belongs to the category (2026-12-21)", () => {
+  const r = (id: string, profileId: string, value: number, categoryId: string | null = null, repeatOfId: string | null = null): ScaleRatingView => ({ id, profileId, value, categoryId, repeatOfId });
+
+  it("every photo of a placed category takes its value, moved by its Details against the reference photo's", () => {
+    const photos = [{ profileId: "1", categoryId: "X", details: 3 }, { profileId: "2", categoryId: "X", details: 5 }, { profileId: "3", categoryId: null, details: null }];
+    const s = placementState(photos, [r("a", "2", 5.2), r("b", "1", 6, "X"), r("c", "3", 2)]);
+    expect(s.units.get("X")).toMatchObject({ value: 6, referenceId: "1", members: ["1", "2"], stale: null });
+    // XL against M: +0.6; the photo's own earlier placement stays as evidence
+    expect(s.photos.get("2")).toMatchObject({ value: 6.6, own: 5.2, isReference: false });
+    expect(s.photos.get("1")).toMatchObject({ value: 6, own: 6, isReference: true });
+    expect(s.photos.get("3")).toMatchObject({ value: 2, unitKey: "p:3" });
+    // one fit point per unit; repeats wait for all, then take up the unit's placement
+    expect(fitPoints(s)).toEqual([{ profileId: "1", value: 6, ratingId: "b" }, { profileId: "3", value: 2, ratingId: "c" }]);
+    expect(round4State(s, [r("a", "2", 5.2), r("b", "1", 6, "X"), r("c", "3", 2)]).units.map((x) => x.id)).toEqual(["b", "c"]);
+  });
+
+  it("the reference photo leaving takes the judgment along: the category is to be placed again, the photo keeps its value", () => {
+    const ratings = [r("a", "1", 6, "X"), r("rep", "1", 5, null, "a")];
+    const s = placementState([{ profileId: "1", categoryId: null, details: null }, { profileId: "2", categoryId: "X", details: null }], ratings);
+    expect(s.units.get("X")).toMatchObject({ value: null, stale: { value: 6, referenceId: "1" } });
+    expect(s.photos.get("2")!.value).toBeNull();
+    expect(s.photos.get("1")).toMatchObject({ value: 6, unitKey: "p:1" });
+    const rows = ladderRows(s, [{ profileId: "1", categoryId: null, details: null, levels: {}, short: "" }, { profileId: "2", categoryId: "X", details: null, levels: {}, short: "" }]);
+    expect(rows.again.map((x) => x.unit.key)).toEqual(["X"]);
+    expect(rows.placed.map((x) => x.unit.key)).toEqual(["p:1"]);
+  });
+
+  it("joining an unplaced category brings the photo's own value; joining a placed one does not", () => {
+    const photos = [{ profileId: "1", categoryId: null, details: null }, { profileId: "2", categoryId: "Y", details: null }];
+    expect(adoptOnJoin(photos, [r("a", "1", 4.5)], "1", "X")).toBe(4.5);
+    expect(adoptOnJoin(photos, [r("a", "1", 4.5), r("b", "2", 7, "Y")], "1", "Y")).toBeNull();
+    expect(adoptOnJoin(photos, [], "1", "X")).toBeNull();
+  });
+
+  it("the ladder sorts by value and names what differs inside a category, with the evidence range", () => {
+    const photos: LadderPhoto[] = [
+      { profileId: "1", categoryId: "X", details: 3, levels: { VP: 5, UP: 1 }, short: "" },
+      { profileId: "2", categoryId: "X", details: 5, levels: { VP: 6, UP: 1 }, short: "" },
+      { profileId: "3", categoryId: null, details: null, levels: { E: 2 }, short: "" },
+      { profileId: "4", categoryId: "Z", details: null, levels: {}, short: "" },
+    ];
+    const s = placementState(photos, [r("a", "2", 5.2), r("b", "1", 6, "X"), r("c", "3", 2)]);
+    const rows = ladderRows(s, photos);
+    expect(rows.placed.map((x) => x.unit.key)).toEqual(["p:3", "X"]);
+    expect(rows.placed[1]).toMatchObject({ differ: ["VP"], detailsSpread: "M–XL", evidence: { min: 5.2, max: 6 } });
+    expect(rows.open.map((x) => x.unit.key)).toEqual(["Z"]);
   });
 });

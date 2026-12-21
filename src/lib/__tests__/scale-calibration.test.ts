@@ -104,12 +104,12 @@ describe("scale calibration — the pairs", () => {
     const plan0 = round4Plan([zero, ...placed], [], "v2");
     expect(plan0).toHaveLength(8);
     expect(round4Plan([zero, ...placed], [], "v2")).toEqual(plan0);
-    const rated: ScaleRatingView[] = plan0.map((s, i) => ({ id: `r${i}`, profileId: s.profileId, value: i, repeatOfId: null }));
+    const rated: ScaleRatingView[] = plan0.map((s, i) => ({ id: `r${i}`, profileId: s.profileId, value: i, repeatOfId: null, categoryId: null }));
     const plan = round4Plan([zero, ...placed], rated, "v2");
     expect(plan.filter((s) => s.repeatOfId)).toHaveLength(6);
     const first = nextRound4(plan, rated)!;
     expect(first.repeatOfId).not.toBeNull();
-    const after = [...rated, { id: "rep", profileId: first.profileId, value: 3, repeatOfId: first.repeatOfId }];
+    const after = [...rated, { id: "rep", profileId: first.profileId, value: 3, repeatOfId: first.repeatOfId, categoryId: null }];
     expect(round4Plan([zero, ...placed], after, "v2").filter((s) => s.repeatOfId).map((s) => s.repeatOfId)).toContain(first.repeatOfId);
     expect(nextRound4(round4Plan([zero, ...placed], after, "v2"), after)!.repeatOfId).not.toBe(first.repeatOfId);
   });
@@ -117,14 +117,14 @@ describe("scale calibration — the pairs", () => {
   it("round 4: a correction replaces a photo's value — the latest first placement counts, repeats wait for every photo", () => {
     const placed: ScaleProfileView[] = Array.from({ length: 3 }, (_, i) => ({ id: `ph${i}`, kind: "PLACED", label: `P${i}`, vignette: null, sortOrder: i, levels: {} }));
     const r: ScaleRatingView[] = [
-      { id: "a", profileId: "ph0", value: 2, repeatOfId: null },
-      { id: "b", profileId: "ph1", value: 4, repeatOfId: null },
-      { id: "c", profileId: "ph0", value: 3, repeatOfId: null },
+      { id: "a", profileId: "ph0", value: 2, repeatOfId: null, categoryId: null },
+      { id: "b", profileId: "ph1", value: 4, repeatOfId: null, categoryId: null },
+      { id: "c", profileId: "ph0", value: 3, repeatOfId: null, categoryId: null },
     ];
     expect([...currentPlacements(r).entries()].map(([p, x]) => `${p}=${x.value}`)).toEqual(["ph0=3", "ph1=4"]);
     // two photos of three placed (one twice) — no repeats yet
     expect(round4Plan([zero, ...placed], r, "v2").filter((s) => s.repeatOfId)).toHaveLength(0);
-    const all = [...r, { id: "d", profileId: "ph2", value: 5, repeatOfId: null }];
+    const all = [...r, { id: "d", profileId: "ph2", value: 5, repeatOfId: null, categoryId: null }];
     const reps = round4Plan([zero, ...placed], all, "v2").filter((s) => s.repeatOfId);
     expect(reps).toHaveLength(3);
     expect(reps.map((s) => s.repeatOfId)).not.toContain("a");

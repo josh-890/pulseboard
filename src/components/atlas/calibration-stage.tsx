@@ -7,11 +7,13 @@ import { CalibrationCard } from "@/components/atlas/calibration-card";
 import { CalibrationIssueDialog } from "@/components/atlas/calibration-issue-dialog";
 import { CalibrationIssueList } from "@/components/atlas/calibration-issue-list";
 import { CalibrationPlacement } from "@/components/atlas/calibration-placement";
+import type { ExampleValue } from "@/components/atlas/calibration-example";
+import { placementState, round4State } from "@/lib/scale-categories";
 import { CalibrationRecommendation } from "@/components/atlas/calibration-recommendation";
 import { deleteJudgmentAction, recordJudgmentAction, reviseJudgmentAction, setIssueAcceptedAction } from "@/lib/actions/scale-calibration-actions";
 import { useStoredValue } from "@/lib/hooks/use-stored-value";
 import {
-  ANSWERS, currentPlacements, nextRound1, nextRound2, nextRound3, recommend, round1Plan, round3Plan, round4Plan, sideOf, tradeItemsOf, tradeRelations,
+  ANSWERS, nextRound1, nextRound2, nextRound3, recommend, round1Plan, round3Plan, round4Plan, sideOf, tradeItemsOf, tradeRelations,
   type ScaleJudgmentView, type ScalePair, type ScaleRatingView,
 } from "@/lib/scale-calibration";
 import { findIssues, issueSummary, newIssues, openIssues, type ScaleIssue } from "@/lib/scale-issues";
@@ -36,6 +38,8 @@ export function CalibrationStage({ data }: CalibrationStageProps) {
   const [round, setRound] = useStoredValue<Round>("atlas.calibration.round", "1");
   const [judgments, setJudgments] = useState<ScaleJudgmentView[]>(data.judgments);
   const [ratings, setRatings] = useState<ScaleRatingView[]>(data.ratings);
+  // the placed photos as examples (category, note, Details) — here, since round 4's count follows the categories
+  const [examples, setExamples] = useState<Record<string, ExampleValue>>(() => Object.fromEntries(data.profiles.filter((p) => p.kind === "PLACED").map((p) => [p.id, { categoryId: p.categoryId, note: p.note, details: p.details }])));
   const [mine, setMine] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -72,11 +76,12 @@ export function CalibrationStage({ data }: CalibrationStageProps) {
   const judgmentById = useMemo(() => new Map(judgments.map((j) => [j.id, j])), [judgments]);
   const stillThere = (i: ScaleIssue | null) => !!i && issues.some((x) => x.kind === i.kind && x.key === i.key);
 
+  const r4 = useMemo(() => round4State(placementState(data.profiles.filter((p) => p.kind === "PLACED").map((p) => ({ profileId: p.id, categoryId: examples[p.id]?.categoryId ?? null, details: examples[p.id]?.details ?? null })), ratings), ratings), [data.profiles, examples, ratings]);
   const counts = {
     "1": `${judgments.filter((j) => j.round === 1).length} / ${plan1.length}`,
     "2": `${judgments.filter((j) => j.round === 2).length} answered · ${r2.open} open`,
     "3": `${judgments.filter((j) => j.round === 3).length} / ${plan3.length}`,
-    "4": `${currentPlacements(ratings).size + ratings.filter((r) => r.repeatOfId).length} / ${round4Plan(data.profiles, ratings, salt).length}`,
+    "4": `${r4.placed.size + ratings.filter((r) => r.repeatOfId).length} / ${round4Plan(data.profiles, ratings, salt, r4).length}`,
   };
 
   useEffect(() => { shownAt.current = Date.now(); }, [pair?.leftId, pair?.rightId, round]);
@@ -196,7 +201,7 @@ export function CalibrationStage({ data }: CalibrationStageProps) {
         )}
       </div>
 
-      {round === "4" ? <CalibrationPlacement data={data} ratings={ratings} onRatings={setRatings} /> : <>
+      {round === "4" ? <CalibrationPlacement data={data} ratings={ratings} onRatings={setRatings} examples={examples} onExamples={setExamples} /> : <>
       <div className="flex items-center justify-between gap-3">
         <p className="text-sm">{hint}</p>
         <button
