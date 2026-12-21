@@ -19,6 +19,7 @@ study https://claude.ai/artifact/Jo3rnfB91qxS4cn9cZNvk9.
 | 2026-12-20 | S4 fit script `scripts/scale-calibration-fit.ts` (reads only; `--save` stores a `ScaleFit`) | built, checked on a simulation |
 | 2026-12-20 | S5 "take the values into the catalogue" examined: a plain take-over makes no sense (boundaries are markers, the engine sums step values + surcharges) → **a parallel rating framework** (section 11) | decided |
 | 2026-12-21 | Version v2: re-cut display (V opening, M commitment, Z), F body function, new attributes T R H, new levels; round 4 "Photos" (placing on the ruler, photos from the collection "Kalibrierung", Wanted photos); saturating fit; migrations 20261221090000_scale_nominal, 20261221120000_scale_placements | live: migrations on pulse + xpulse, v2 current on xpulse (120 v1 judgments carried); pulse stays on v1 |
+| 2026-12-21 | Version v2.1 (on real calibration photos, solo first): E nudity only; Z display of the private parts 0–5; V split into VP pussy / VA anus as detail grades with "not in view" · natural · apart · gaping/spread below the old opening levels; U Strain (from inside or outside, "at the entrance"); O "at the window"; R "real feeling"; H innocent, sensual; T taboo bonus; "Hands at the region" → "Active revealing"; Wanted photos VP × Z and VA × Z (full grid) — `scripts/scale-calibration-v2-1-2026-12.ts`, `src/lib/scale-recode.ts`; only data | dev applied; xpulse after deploy |
 | — | The user collects the calibration frame in "Kalibrierung" and places the photos; then fit 3 | running |
 | — | Switch to the parallel framework | only on explicit decision |
 
@@ -457,6 +458,51 @@ inside shown" → V inside); the three old M items (poses / helps / handles) mea
 their 10 judgments. Fit: `--model saturation` (on the v1 judgments with the user's anchors: RMS 0.86 vs 0.89 additive;
 with Control at 10 the asymptote lies at 12.7 — whether Control stays at 10 or the asymptote is 10 is decided at the
 fit). Round 3 now keeps a repeat once answered (judgments carried with new ids no longer move the plan).
+
+### Version v2.1 — the display space on real photos (2026-12-21)
+
+Placing the first solo photos of "Kalibrierung" showed where v2 did not fit, axis by axis (the user):
+
+- **E** mixed the state of nudity with the intimate area: "intimate area shown" implied nothing about naked (a lifted
+  skirt shows it partially uncovered). E is now the state of nudity only: covered · partially uncovered · naked.
+- **V** was built for the *opening*, but most photos do not differ in an opening — they differ in how freely the
+  private parts are presented, while the opening is closed or only as open as the pose makes it. And one V for pussy
+  and anus could not say "pussy pink, anus closed"; the anus was only switched on through T.
+- **Z** therefore becomes the display of the private parts — the result, not her intent (her effort is M): not in view ·
+  hinted · incidental · shown · laid open · **maximal display** (the pose aims at it and is pushed to the limit; the
+  closeness of the lens stays the per-photo Details delta).
+- **VP / VA** are detail grades per opening: not in view · **natural** (as her anatomy shows it) · **apart** (the pose
+  opens the outer labia / the cheeks slightly) · **gaping / spread** (the pose opens them wide, the inner labia / the
+  rosette lie free, untouched) · then the v2 opening levels (VP parted · pink · entrance open · inside · depth · cervix;
+  VA rosette relaxed · rim stretched · ring open · canal · deep · far end). Levels 2–3 are judged by the outer labia /
+  the cheeks, which the pose moves the same way for everyone — the inner labia's own visibility would value anatomy
+  (labia form is not valued); the idea of the level counts where an anatomy fits the words less well.
+- **T** is the taboo bonus at her anus: the anus is the picture's theme (set by hand), or an act at it. Merely seen is
+  VA. May be reworded when other taboo breaks come up.
+- **R** "posed" was wrong as the zero — a nervous model in a public scene is not posing, she acts as the scene asks:
+  in role · **real feeling** (nervous, shy, embarrassed, giggling) · visibly aroused · orgasm. Real suffering stays in
+  S / W / A; the highest counts; may turn nominal if the placements say so.
+- **U** "Integrity · intact" read as if anything above 0 broke her; it is load: **Strain** — none (spreading by hands or
+  pose is none) · at the entrance (playing) · penetrated · stretched (beyond normal from inside, or from outside: strong
+  pull, clamps, weight — visible tension, stretch marks, reddened, swollen) · at the limit · harmed. Gaping counts once,
+  in VP / VA.
+- **O** is the risk of being seen × how fast she can withdraw: private · **at the window** (inside, one step back
+  suffices) · secluded · could be seen (the place decides, not the crop) · people in view · seen on purpose; it counts
+  only when something is exposed (E ≥ 1 or Z ≥ 1).
+- **H** gets **innocent** (the role of the good girl — real shyness is R) and **sensual** (tender, with herself, not
+  aimed at the viewer); "proud" goes into naughty or nasty.
+- F unchanged. I, S, G × X, W, A, D unchanged — later rounds (solo first).
+- The boundary "Hands at the region" is called **Active revealing** in v2.1 (she actively reveals more than the pose
+  gives; the series Intentional display → Active assistance → Active revealing → Opening). Only the calibration label;
+  the live boundary keeps its name. The ruler matches fits of earlier versions by the live boundary's title.
+
+Boundaries in v2.1: Nudity E2 · Intentional display E2 Z3 VP1 M1 · Active assistance E2 Z4 VP3 M2 · Active revealing E2
+Z4 VP5 M2 · Opening E2 Z4 VP6 M2 · Stretching E2 Z4 VP8 M2 U3 · Interpersonal sexual E2 VP1 I2 U2 G1 X1 · Body limit E2 Z4
+VP9 M2 U4 · O2 E2 VP1 S1 U4 G1 · K2 E2 I1 G2 X4 W1 · Pain S2 U3 · Integrity S2 U5 D1 · Dignity W3 · Control A3. Items and
+placed photos are recoded (`recodeV2to21`: E3 → E2 + natural at the opening, VA when T was the anus; V k → k + 3, closed
+→ natural; U, O, R + 1; Z + 2); all judgments, ratings, revisions and accepted contradictions are carried. Wanted photos:
+VP 1–9 × Z low (0–2) / high (3–5) and VA alike, two per cell with M crossed (72), plus exposure, body function, strain,
+taboo, real reaction, publicity and the seven attitudes. On the page E Z VP VA M U F T R O H are always shown.
 
 ## Sources
 

@@ -461,10 +461,11 @@ on judging or click **Resolve**. **Contradictions n** next to the rounds lists t
 involved; change one and it says at once whether the contradiction is gone, or **Keep as intended**. Changed answers
 are kept in a history.
 
-- **Round 4 · Photos** (version v2) — real photos you collect in a collection named **Kalibrierung** (Collections; set
+- **Round 4 · Photos** (version v2.1) — real photos you collect in a collection named **Kalibrierung** (Collections; set
   it as the quick-add target to add photos with one key). **Wanted photos** at the top shows what the calibration asks
-  for and how many you have: the grid *opening V × putting on display Z* (two photos per cell, one with little and one
-  with much commitment) and the further targets (exposure, body function, body, at her anus, real reaction, optional).
+  for and how many you have: two grids *pussy VP × display Z* and *anus VA × display Z* (two photos per cell, one with
+  little and one with much commitment) and the further targets (exposure, body function, strain, taboo, real reaction,
+  publicity, attitude).
   **Take n new photos** brings newly collected photos in; where a photo shows several women, choose the one meant. Then,
   photo by photo: check the levels on the right (prefilled from the photo's description — correct what is wrong, it is saved at
   once), then set the photo's value on the ruler, with your boundaries as landmarks: click the ruler or **←/→**

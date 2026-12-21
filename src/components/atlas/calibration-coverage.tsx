@@ -1,6 +1,6 @@
 "use client";
 
-import { cellDone, coverage, V_NAMES } from "@/lib/scale-coverage";
+import { cellDone, CORE_LEVELS, coverage, PORT_LABEL, PORT_NAMES, type Port } from "@/lib/scale-coverage";
 import { cn } from "@/lib/utils";
 
 export type CalibrationCoverageProps = {
@@ -11,8 +11,8 @@ export type CalibrationCoverageProps = {
 const tone = (have: number, want: number) =>
   have >= want ? "border-emerald-400/40 bg-emerald-500/15" : have > 0 ? "border-amber-400/40 bg-amber-500/10" : "border-white/15 bg-white/5";
 
-// What round 4 asks for (2026-12-21): the core grid V × Z — two photos per cell, one of little and one of much
-// commitment — and the further targets, each with have / want, counted from the levels set on the page. Green done,
+// What round 4 asks for (v2.1, 2026-12-21): the core grids VP × Z and VA × Z — two photos per cell, one of little and
+// one of much commitment — and the further targets, each with have / want, counted from the levels set on the page. Green done,
 // amber started, grey still missing.
 export function CalibrationCoverage({ placed }: CalibrationCoverageProps) {
   const c = coverage(placed);
@@ -23,40 +23,46 @@ export function CalibrationCoverage({ placed }: CalibrationCoverageProps) {
         <h2 className="text-sm font-semibold">Wanted photos</h2>
         <p className="text-muted-foreground text-xs tabular-nums">{c.photos} photos · {c.withLevels} with levels set</p>
       </div>
-      <div className="grid gap-4 lg:grid-cols-[auto_minmax(0,1fr)]">
-        <div className="overflow-x-auto">
-          <table className="text-xs tabular-nums">
-            <thead>
-              <tr className="text-muted-foreground">
-                <th className="pr-2 text-left font-normal">V opening</th>
-                <th className="px-1 font-normal">Z low (0–1)</th>
-                <th className="px-1 font-normal">Z high (2–3)</th>
-              </tr>
-            </thead>
-            <tbody>
-              {V_NAMES.map((name, v) => (
-                <tr key={v}>
-                  <td className="text-muted-foreground py-0.5 pr-2 whitespace-nowrap"><span className="font-mono">{v}</span> {name}</td>
-                  {[false, true].map((high) => {
-                    const cell = c.core.find((x) => x.v === v && x.high === high)!;
-                    return (
-                      <td key={String(high)} className="px-1 py-0.5">
-                        <span
-                          data-testid={`coverage-V${v}-${high ? "high" : "low"}`}
-                          title={`${cell.n} of 2 · commitment low ${cell.mLow} · high ${cell.mHigh}`}
-                          className={cn("inline-flex min-w-[5.5rem] items-center justify-between gap-1 rounded-md border px-1.5 py-0.5", cellDone(cell) ? tone(2, 2) : tone(cell.n, 2))}
-                        >
-                          <span>{cell.n}/2</span>
-                          <span className="text-muted-foreground">M {cell.mLow}·{cell.mHigh}</span>
-                        </span>
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <p className="text-muted-foreground mt-1 text-[11px]">Each cell: two photos with the intimate area shown, one of little (M 0–1) and one of much commitment (M 2–3). One woman alone.</p>
+      <div className="grid gap-4 xl:grid-cols-[auto_minmax(0,1fr)]">
+        <div className="space-y-3">
+          <div className="flex flex-wrap gap-4">
+            {(["VP", "VA"] as Port[]).map((port) => (
+              <div key={port} className="overflow-x-auto">
+                <table className="text-xs tabular-nums">
+                  <thead>
+                    <tr className="text-muted-foreground">
+                      <th className="pr-2 text-left font-normal">{port} {PORT_LABEL[port]}</th>
+                      <th className="px-1 font-normal">Z low (0–2)</th>
+                      <th className="px-1 font-normal">Z high (3–5)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {CORE_LEVELS.map((v) => (
+                      <tr key={v}>
+                        <td className="text-muted-foreground py-0.5 pr-2 whitespace-nowrap"><span className="font-mono">{v}</span> {PORT_NAMES[port][v]}</td>
+                        {[false, true].map((high) => {
+                          const cell = c.core.find((x) => x.port === port && x.v === v && x.high === high)!;
+                          return (
+                            <td key={String(high)} className="px-1 py-0.5">
+                              <span
+                                data-testid={`coverage-${port}${v}-${high ? "high" : "low"}`}
+                                title={`${cell.n} of 2 · commitment low ${cell.mLow} · high ${cell.mHigh}`}
+                                className={cn("inline-flex min-w-[5.5rem] items-center justify-between gap-1 rounded-md border px-1.5 py-0.5", cellDone(cell) ? tone(2, 2) : tone(cell.n, 2))}
+                              >
+                                <span>{cell.n}/2</span>
+                                <span className="text-muted-foreground">M {cell.mLow}·{cell.mHigh}</span>
+                              </span>
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ))}
+          </div>
+          <p className="text-muted-foreground text-[11px]">Each cell: two photos, one of little (M 0–1) and one of much commitment (M 2–3). One woman alone.</p>
         </div>
         <div className="grid min-w-0 gap-2 sm:grid-cols-2">
           {groups.map((g) => (

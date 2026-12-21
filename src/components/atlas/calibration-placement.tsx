@@ -16,7 +16,7 @@ export type CalibrationPlacementProps = {
 };
 
 /** the display axes, always shown; other attributes only when set or opened */
-const ALWAYS = ["E", "F", "M", "Z", "V", "U", "T", "R"];
+const ALWAYS = ["E", "Z", "VP", "VA", "M", "U", "F", "T", "R", "O", "H"];
 
 // Round 4 (v2, 2026-12-21): a real photo (or a vignette) at a time, placed on the ruler with the boundaries as
 // landmarks. Its levels come prefilled from the description; a correction is saved at once — it is the user's own

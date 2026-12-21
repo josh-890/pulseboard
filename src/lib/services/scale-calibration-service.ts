@@ -82,8 +82,12 @@ export async function getCalibration(): Promise<CalibrationData> {
   });
   // landmarks: the boundaries as the latest saved fit placed them (its rows carry label + profile value), else present
   const fitRows = ((lastFit?.result as { rows?: { label: string; profile: number | null }[] } | null)?.rows ?? []).filter((r) => typeof r.profile === "number" && Number.isFinite(r.profile));
+  // a fit of an earlier version may carry a boundary's old label (v2.1 renamed "Hands at the region") — matched by the
+  // live boundary's title when that title belongs to one profile only
+  const bounds = out.filter((p) => p.kind === "BOUNDARY");
+  const byTitle = new Map(bounds.filter((p) => p.boundaryTitle && bounds.filter((q) => q.boundaryTitle === p.boundaryTitle).length === 1).map((p) => [p.boundaryTitle!, p.label]));
   const landmarks = fitRows.length
-    ? fitRows.map((r) => ({ label: r.label, value: Math.round(r.profile! * 10) / 10 }))
+    ? fitRows.map((r) => ({ label: bounds.some((p) => p.label === r.label) ? r.label : byTitle.get(r.label) ?? r.label, value: Math.round(r.profile! * 10) / 10 }))
     : out.flatMap((p) => (p.kind === "BOUNDARY" && p.boundaryValue != null ? [{ label: p.label, value: p.boundaryValue }] : []));
   const coll = await prisma.mediaCollection.findFirst({ where: { name: CALIBRATION_COLLECTION }, select: { items: { select: { mediaItemId: true } } } });
   const taken = new Set(profiles.flatMap((p) => (p.mediaItemId ? [p.mediaItemId] : [])));
