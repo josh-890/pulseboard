@@ -18,7 +18,8 @@ study https://claude.ai/artifact/Jo3rnfB91qxS4cn9cZNvk9.
 | 2026-12-20 | The upper range examined (Body limit … Control): four models, the recommendation's pull; Dignity's meaning settled; Fit 2 with the user's expert anchors saved (`ScaleFit` cmxw8jwwk0000ts9ynwmitzmx) — section 10 | saved; current reading |
 | 2026-12-20 | S4 fit script `scripts/scale-calibration-fit.ts` (reads only; `--save` stores a `ScaleFit`) | built, checked on a simulation |
 | 2026-12-20 | S5 "take the values into the catalogue" examined: a plain take-over makes no sense (boundaries are markers, the engine sums step values + surcharges) → **a parallel rating framework** (section 11) | decided |
-| 2026-12-21 | Version v2 built on dev: re-cut display (V opening, M commitment, Z), new attributes T R H, new levels; round 4 "Photos" (placing on the ruler); saturating fit; migrations 20261221090000_scale_nominal, 20261221120000_scale_placements | dev; xpulse after the user's OK |
+| 2026-12-21 | Version v2: re-cut display (V opening, M commitment, Z), F body function, new attributes T R H, new levels; round 4 "Photos" (placing on the ruler, photos from the collection "Kalibrierung", Wanted photos); saturating fit; migrations 20261221090000_scale_nominal, 20261221120000_scale_placements | live: migrations on pulse + xpulse, v2 current on xpulse (120 v1 judgments carried); pulse stays on v1 |
+| — | The user collects the calibration frame in "Kalibrierung" and places the photos; then fit 3 | running |
 | — | Switch to the parallel framework | only on explicit decision |
 
 ## 1. The task
