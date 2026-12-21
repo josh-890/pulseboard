@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db";
 import { getTemplateIndex, getTemplatePreviews, photoThumbs } from "@/lib/services/description-template-service";
 import { CALIBRATION_COLLECTION } from "@/lib/scale-coverage";
+import { STRAIN_PORT, strainAllowed } from "@/lib/scale-strain";
 import { itemKey, type ScaleRatingView, type ScaleAttributeView, type ScaleJudgmentView, type ScaleProfileView } from "@/lib/scale-calibration";
 
 // Scale calibration (2026-12-20): the current version with its attributes, profiles and judgments, and the writes of
@@ -155,13 +156,15 @@ export async function deleteRating(id: string): Promise<void> {
   await prisma.scaleRating.delete({ where: { id } });
 }
 
-/** The levels of a placed profile, as the user corrects them (key → ordinal; 0 or a missing key = none) */
+/** The levels of a placed profile, as the user corrects them (key → ordinal; 0 or a missing key = none); a strain at an
+ * opening needs the opening in view */
 export async function setPlacedLevels(profileId: string, levels: Record<string, number>): Promise<void> {
   await prisma.$transaction(async (tx) => {
     const p = await tx.scaleProfile.findUniqueOrThrow({ where: { id: profileId }, select: { versionId: true, kind: true } });
     if (p.kind !== "PLACED") throw new Error("Only a placed profile's levels can be corrected");
     const attributes = await tx.scaleAttribute.findMany({ where: { versionId: p.versionId }, select: { id: true, key: true, levels: { select: { id: true, ordinal: true } } } });
     const rows = Object.entries(levels).flatMap(([k, o]) => {
+      if (o > 0 && !strainAllowed(k, levels)) throw new Error(`${k} needs ${STRAIN_PORT[k]} in view`);
       const a = attributes.find((x) => x.key === k);
       const l = a?.levels.find((x) => x.ordinal === o);
       if (!a || !l) throw new Error(`No level ${k}${o} in this version`);

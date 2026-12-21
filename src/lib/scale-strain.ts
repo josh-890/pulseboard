@@ -1,6 +1,10 @@
-// Scale calibration v2.1 — U Strain (re-cut 2026-12-21 with the user): the load on the tissue, whatever causes it.
-// VP / VA only say what is seen; how it is reached (fingers helping, pull, something inside) is the strain. Each level
-// names both ways — from outside and from inside. The ordinals did not move, only the meaning of 0–2 widened.
+// Scale calibration v2.1 — strain (2026-12-21 with the user). VP / VA only say what is seen; how the sight is reached
+// (fingers helping, pull, something inside) is the strain. Split like V: UP at the pussy, UA at the anus — the fit weighs
+// each opening on its own, so no taboo premium is needed — and U for the rest of the body (mouth, throat, nipples, skin:
+// a general load rather than stretching). Same ladder everywhere; each level names the way from outside and from inside.
+
+/** the port-neutral first cut of the same day (kept for scripts/scale-calibration-v2-1-2026-12.ts and
+ * scripts/scale-calibration-v2-1-strain-2026-12.ts; superseded by the split below) */
 export const U_LEVELS = [
   "none: the pose alone, no hand pulls, nothing enters",
   "light: fingers hold open or help, a light pull, the tissue stays relaxed — or a finger / toy at or just in the opening",
@@ -9,3 +13,47 @@ export const U_LEVELS = [
   "at the limit: pulled to the limit — or a fist, very large, two in one opening, deepthroat, an opened speculum",
   "harmed: prolapse, injury, lasting marks",
 ];
+
+export const UP_LEVELS = [
+  "none: the pose alone, no hand pulls, nothing in it",
+  "light: fingers hold the labia open or help, a light pull — or a finger / toy at or just in the entrance",
+  "clear: the labia pulled clearly, visibly taut — or something of normal size in her",
+  "stretched: strong pull, clamps, weight; stretch marks, swollen — or large, deep, several fingers, a closed speculum",
+  "at the limit: pulled as far as it goes — or a fist, very large, two at once, an opened speculum",
+  "harmed: prolapse, injury, lasting marks",
+];
+
+export const UA_LEVELS = [
+  "none: the pose alone, no hand pulls, nothing in it",
+  "light: hands spread the cheeks or fingers pull at the rim lightly — or a finger / toy at or just in the rosette",
+  "clear: the rim pulled clearly, visibly taut — or something of normal size in her anus",
+  "stretched: strong pull, hooks, clamps; stretch marks, swollen — or large, deep, several fingers, a closed instrument",
+  "at the limit: pulled as far as it goes — or a fist, very large, two at once, an opened speculum",
+  "harmed: prolapse, injury, lasting marks",
+];
+
+export const BODY_LOAD_LEVELS = [
+  "none: nothing loads her body beyond the pose",
+  "light: light clamps or pegs, something playfully in her mouth, a light slap",
+  "clear: something of normal size in her mouth, clamps that visibly pull, the skin reddened",
+  "stretched: heavy clamps or weight, deep in the throat, gagging, choked, slapped hard",
+  "at the limit: deepthroat to the limit, choked hard, weight to the limit",
+  "harmed: welts, wax burns, injury, lasting marks",
+];
+
+/** the strain at an opening only counts when the opening is in view */
+export const STRAIN_PORT: Record<string, "VP" | "VA"> = { UP: "VP", UA: "VA" };
+
+/** whether a level of `key` can be set with these levels — UP needs VP > 0, UA needs VA > 0 */
+export const strainAllowed = (key: string, levels: Record<string, number>) => {
+  const port = STRAIN_PORT[key];
+  return !port || (levels[port] ?? 0) > 0;
+};
+
+/** sets one level and clears a strain whose opening went out of view */
+export function withLevel(levels: Record<string, number>, key: string, ordinal: number): Record<string, number> {
+  const next = { ...levels, [key]: ordinal };
+  if (!ordinal) delete next[key];
+  for (const k of Object.keys(STRAIN_PORT)) if (next[k] && !strainAllowed(k, next)) delete next[k];
+  return next;
+}

@@ -28,7 +28,7 @@ export const ATTRIBUTE_HELP: Record<string, AttributeHelp> = {
   },
   VP: {
     what: "Pussy — a detail grade: how much of its structure one sees, however it comes about (pose, pull or hands).",
-    not: "Levels 2–3 are judged by the outer labia, which the pose moves the same way for everyone — her anatomy (labia form) is not valued. How the sight is reached (fingers helping, pull, something inside) is U.",
+    not: "Levels 2–3 are judged by the outer labia, which the pose moves the same way for everyone — her anatomy (labia form) is not valued. How the sight is reached (fingers helping, pull, something inside) is UP.",
     levels: [
       "Not in view.",
       "Natural: as her anatomy shows it at rest — a closed slit, or long inner labia as they hang.",
@@ -44,7 +44,7 @@ export const ATTRIBUTE_HELP: Record<string, AttributeHelp> = {
   },
   VA: {
     what: "Anus — a detail grade: how much of it one sees, however it comes about (pose, pull or hands).",
-    not: "Levels 2–3 are judged by the cheeks. Merely seen is no taboo — T only when the anus is the theme or an act happens at it. How the sight is reached (fingers, pull) is U.",
+    not: "Levels 2–3 are judged by the cheeks. How the sight is reached (hands, pull, something inside) is UA. No taboo premium: what the anus weighs comes from the placements.",
     levels: [
       "Not in view.",
       "Natural: hinted in the cleft, the cheeks together.",
@@ -68,16 +68,40 @@ export const ATTRIBUTE_HELP: Record<string, AttributeHelp> = {
       "All in: demanding or acrobatic poses, full body tension, at the limit of her effort.",
     ],
   },
-  U: {
-    what: "Strain — the load on the tissue, whatever causes it: from outside (fingers holding open, pull, clamps, weight) or from inside (something enters). VP / VA say what is seen; how it is reached is U.",
-    not: "The pose alone is no strain (legs wide, bent over: U 0). Her effort for it is M — holding herself open is M 2 and U 1–2 at once. Gaping as a sight counts once, in VP / VA.",
+  UP: {
+    what: "Strain at the pussy — the load on the tissue, whatever causes it: from outside (fingers holding the labia open, pull, clamps, weight) or from inside (something enters). VP says what is seen; how it is reached is UP. Only when VP > 0.",
+    not: "The pose alone is no strain (legs wide, bent over: UP 0). Her effort for it is M — holding herself open is M 2 and UP 1–2 at once. Gaping as a sight counts once, in VP.",
     levels: [
-      "None: the pose alone — no hand pulls at the region, nothing enters.",
-      "Light: fingers hold open or help a little, a light pull, the tissue stays relaxed. Or a finger / toy at or just in the opening — playing.",
-      "Clear: pulled clearly, the skin around visibly taut. Or something of normal size in her — finger, toy, penis; the mouth too.",
-      "Stretched: strong pull, clamps, weight — stretch marks, reddened, swollen. Or from inside beyond normal: large, deep, several fingers, a closed instrument.",
-      "At the limit: pulled as far as it goes. Or a fist, something very large, two in one opening, deepthroat, an opened speculum (made to open to the limit).",
+      "None: the pose alone — no hand pulls at it, nothing in it.",
+      "Light: fingers hold the labia open or help a little, a light pull, the tissue stays relaxed. Or a finger / toy at or just in the entrance — playing.",
+      "Clear: the labia pulled clearly, visibly taut. Or something of normal size in her — finger, toy, penis.",
+      "Stretched: strong pull, clamps, weight — stretch marks, reddened, swollen. Or from inside beyond normal: large, deep, several fingers, a closed speculum.",
+      "At the limit: pulled as far as it goes. Or a fist, something very large, two at once, an opened speculum (made to open to the limit).",
       "Harmed: prolapse, injury, lasting marks.",
+    ],
+  },
+  UA: {
+    what: "Strain at the anus — the load on the tissue, whatever causes it: from outside (hands spreading the cheeks, fingers pulling at the rim, hooks) or from inside (something enters). VA says what is seen; how it is reached is UA. Only when VA > 0. Whether the anus weighs more than the pussy comes from your placements, not from a premium.",
+    not: "The pose alone is no strain (bent over, cheeks open by the pose: UA 0). Her effort is M. Gaping as a sight counts once, in VA. Anal contact by mouth (ass to mouth) is X.",
+    levels: [
+      "None: the pose alone — no hand pulls at it, nothing in it.",
+      "Light: hands spread the cheeks or fingers pull at the rim lightly. Or a finger / toy at or just in the rosette — playing.",
+      "Clear: the rim pulled clearly, visibly taut. Or something of normal size in her anus.",
+      "Stretched: strong pull, hooks, clamps — stretch marks, reddened, swollen. Or from inside beyond normal: large, deep, several fingers, a closed instrument.",
+      "At the limit: pulled as far as it goes. Or a fist, something very large, two at once, an opened speculum.",
+      "Harmed: prolapse, injury, lasting marks.",
+    ],
+  },
+  U: {
+    what: "Body load — the load on the rest of her body: mouth and throat, nipples, skin. A general load rather than stretching.",
+    not: "The openings are UP / UA. Pain she bears is S, how long marks last is D.",
+    levels: [
+      "None: nothing loads her body beyond the pose.",
+      "Light: light clamps or pegs, something playfully in her mouth, a light slap.",
+      "Clear: something of normal size in her mouth, clamps that visibly pull, the skin reddened.",
+      "Stretched: heavy clamps or weight, deep in the throat, gagging, choked, slapped hard.",
+      "At the limit: deepthroat to the limit, choked hard, weight to the limit.",
+      "Harmed: welts, wax burns, injury, lasting marks.",
     ],
   },
   F: {
@@ -85,19 +109,13 @@ export const ATTRIBUTE_HELP: Record<string, AttributeHelp> = {
     not: "Goes with any level of E. Someone else's fluid on or in her is G × X.",
     levels: ["None.", "Shown: she urinates, squirts."],
   },
-  T: {
-    what: "Taboo — a taboo broken at her anus: the anus is the theme of the picture (your judgment), or an act happens at it (touched, licked, penetrated, anal sex).",
-    not: "Merely seen — a photo from behind where the anus is just in it — is VA only, no T.",
-    levels: ["None.", "At her anus."],
-  },
   R: {
-    what: "Real reaction — how much of her real inside shows through the role.",
-    not: "The played role or vibe is H; real suffering (fear, pain, unwillingness) is S, W, A. Nervous and aroused at once: the highest counts.",
+    what: "Arousal signs — only what is visible on her body: wet, hard nipples, swollen or reddened labia, flushed skin.",
+    not: "No interpretation: nervous, shy, played lust or her attitude are not valued (attitude may come back as an unvalued description). Squirting is F. Hard nipples alone can be cold — then 0.",
     levels: [
-      "In role: the expression fits the scene or is played — nothing real to read.",
-      "Real feeling: nervous, shy, embarrassed, giggling — she really experiences the situation.",
-      "Visibly aroused: real arousal shows — flushed skin, wetness, swelling.",
-      "Orgasm.",
+      "None: no visible sign.",
+      "Signs: one visible sign — wet, hard nipples, swollen or reddened labia, flushed skin.",
+      "Unmistakable: several signs at once, dripping wet, or a visible orgasm.",
     ],
   },
   O: {
@@ -110,20 +128,6 @@ export const ATTRIBUTE_HELP: Record<string, AttributeHelp> = {
       "Could be seen: a public or semi-public place, nobody in view (empty street, parking lot, stairwell).",
       "People in view: passers-by are there and could notice.",
       "Seen on purpose: strangers watch, or she shows herself to them.",
-    ],
-  },
-  H: {
-    what: "Attitude — the role or vibe of the scene, one per photo (the dominant one). No order: the weights come from your placements.",
-    not: "What is really felt is R (real shyness is R 1, not innocent).",
-    levels: [
-      "Neutral: no marked attitude — simply naked or posing.",
-      "Seductive: seduces, aims at the viewer.",
-      "Playful: plays, fools around, a light tone.",
-      "Experimenting: tries something new on herself, feels her way.",
-      "Naughty: cheeky, saucy, with a wink — also proud in a light way.",
-      "Nasty: crude, shameless, emphatically dirty — also proud and defiant.",
-      "Innocent: plays the good girl — a role.",
-      "Sensual: tender, dreamy, with herself — not aimed at the viewer.",
     ],
   },
   I: {

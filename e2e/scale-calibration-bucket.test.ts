@@ -19,12 +19,12 @@ test.beforeAll(async () => {
   previousCurrent = (await db.query<{ id: string }>(`SELECT id FROM "ScaleVersion" WHERE "isCurrent"`)).rows[0]?.id ?? null;
   await db.query(`UPDATE "ScaleVersion" SET "isCurrent" = false WHERE "isCurrent"`);
   await db.query(`INSERT INTO "ScaleVersion" (id, name, "isCurrent", "frozenAt") VALUES ($1, $1, true, now())`, [V]);
-  await db.query(`INSERT INTO "ScaleAttribute" (id, "versionId", key, name, "sortOrder") VALUES ($1, $2, 'U', 'Strain', 0)`, [id("U"), V]);
-  for (const [o, n] of ["none", "light", "clear"].entries()) await db.query(`INSERT INTO "ScaleLevel" (id, "attributeId", ordinal, name) VALUES ($1, $2, $3, $4)`, [id(`U${o}`), id("U"), o, n]);
+  await db.query(`INSERT INTO "ScaleAttribute" (id, "versionId", key, name, "sortOrder") VALUES ($1, $2, 'R', 'Arousal signs', 0)`, [id("U"), V]);
+  for (const [o, n] of ["none", "signs", "unmistakable"].entries()) await db.query(`INSERT INTO "ScaleLevel" (id, "attributeId", ordinal, name) VALUES ($1, $2, $3, $4)`, [id(`U${o}`), id("U"), o, n]);
   for (const [i, v] of ["Vignette one", "Vignette two", "Vignette three"].entries()) {
     await db.query(`INSERT INTO "ScaleProfile" (id, "versionId", kind, label, vignette, "sortOrder") VALUES ($1, $2, 'PLACED', $3, $3, $4)`, [id(`p${i}`), V, v, i]);
   }
-  // one placed at 4.0 (strain: penetrated), one with levels only, one new
+  // one placed at 4.0 (arousal: unmistakable), one with levels only, one new
   await db.query(`INSERT INTO "ScaleProfileLevel" ("profileId", "attributeId", "levelId") VALUES ($1, $2, $3), ($4, $2, $5)`, [id("p0"), id("U"), id("U2"), id("p1"), id("U1")]);
   await db.query(`INSERT INTO "ScaleRating" (id, "versionId", "profileId", value) VALUES ($1, $2, $3, 4)`, [id("r0"), V, id("p0")]);
 });
@@ -52,7 +52,7 @@ test("the bucket shows every photo's state, a marker shows its photos, and a pla
   await marker.hover();
   const photos = page.getByTestId("calibration-marker-photos");
   await expect(photos).toBeVisible();
-  await expect(photos).toContainText("U2");
+  await expect(photos).toContainText("R2");
   await photos.getByRole("button").first().click();
   await expect(page.getByTestId("calibration-placement-card")).toContainText("Vignette one");
   await expect(page.getByTestId("calibration-placed-at")).toContainText("4.0");
@@ -65,9 +65,9 @@ test("the bucket shows every photo's state, a marker shows its photos, and a pla
   await expect(page.locator('[data-testid="calibration-bucket-item"][data-status="placed"]')).toContainText("5.0");
 
   // a target of the Wanted photos grid narrows the strip
-  await page.getByTestId("coverage-U1").click();
+  await page.getByTestId("coverage-R1").click();
   await expect(items).toHaveCount(1);
-  await expect(page.getByTestId("calibration-bucket-cell")).toContainText("light");
+  await expect(page.getByTestId("calibration-bucket-cell")).toContainText("signs");
   await page.getByTestId("calibration-bucket-cell").click();
   await expect(items).toHaveCount(3);
 });

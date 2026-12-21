@@ -21,6 +21,7 @@ study https://claude.ai/artifact/Jo3rnfB91qxS4cn9cZNvk9.
 | 2026-12-21 | Version v2: re-cut display (V opening, M commitment, Z), F body function, new attributes T R H, new levels; round 4 "Photos" (placing on the ruler, photos from the collection "Kalibrierung", Wanted photos); saturating fit; migrations 20261221090000_scale_nominal, 20261221120000_scale_placements | live: migrations on pulse + xpulse, v2 current on xpulse (120 v1 judgments carried); pulse stays on v1 |
 | 2026-12-21 | Version v2.1 (on real calibration photos, solo first): E nudity only; Z display of the private parts 0–5; V split into VP pussy / VA anus as detail grades with "not in view" · natural · apart · gaping/spread below the old opening levels; U Strain (from inside or outside, "at the entrance"); O "at the window"; R "real feeling"; H innocent, sensual; T taboo bonus; "Hands at the region" → "Active revealing"; Wanted photos VP × Z and VA × Z (full grid) — `scripts/scale-calibration-v2-1-2026-12.ts`, `src/lib/scale-recode.ts`; only data | applied on dev + xpulse (current; 120 judgments, 16 placed photos carried); pulse stays on v1 |
 | 2026-12-21 | v2.1 U Strain re-cut: load on the tissue whatever causes it (fingers helping / pull from outside, something entering from inside); none · light · clear · stretched · at the limit (+ opened speculum) · harmed; ordinals unchanged, no recode — `scripts/scale-calibration-v2-1-strain-2026-12.ts`; only data (+ hover texts in code) | applied on dev + xpulse |
+| 2026-12-21 | v2.1 recut — only the visible is valued: T out; strain split UP / UA (only with VP / VA > 0) + U Body load; H out of the valuation; R Arousal signs (none · signs · unmistakable); boundaries recoded in place (Active revealing, Opening UP1) — `scripts/scale-calibration-v2-1-recut-2026-12.ts`; code + data | applied on dev + xpulse |
 | — | The user collects the calibration frame in "Kalibrierung" and places the photos; then fit 3 | running |
 | — | Switch to the parallel framework | only on explicit decision |
 
@@ -514,6 +515,38 @@ placed photos are recoded (`recodeV2to21`: E3 → E2 + natural at the opening, V
 VP 1–9 × Z low (0–2) / high (3–5) and VA alike, two per cell with M crossed (72), plus exposure, body function, strain,
 taboo, real reaction, publicity and the seven attitudes. On the page E Z VP VA M U F T R O H are always shown. Each axis and each boundary explains itself on hover; the wording
 (what it measures, what not, every level; the kind of action per boundary) is kept in `src/lib/scale-explanations.ts`.
+
+### v2.1 recut on real photos (2026-12-21, the same day)
+
+Rating the first photos showed the same pattern three times: an axis one has to *interpret* rather than *see* becomes a
+premium one sets one time and forgets the next — no measure. **Rule since: only what is visible on the photo is valued;
+interpretations stay description.**
+
+- **T leaves.** In solo photos everything "more" at the anus is seen in VA, and VA's weights come from the placements —
+  a taboo premium on top counts it twice (or is forgotten). In partner acts the higher load of anal penetration is in the
+  strain. T had no judgment and one placed photo.
+- **Strain splits like V** (the user: "it DOES make a difference"): U did not know the opening, so a finger in the anus
+  and in the pussy were the same U, and with an object in her VA often stays low. **UP** strain at the pussy, **UA**
+  strain at the anus — the ladder of the U re-cut, ways from outside / inside, the opened speculum at the limit, prolapse
+  as harmed; only meaningful when VP > 0 / VA > 0 (the page locks them otherwise, the service refuses them, setting the
+  opening to 0 clears its strain). Whether the anus weighs more comes from the fit, not from a premium. **U** stays for
+  the rest of the body as **Body load** (mouth and throat, nipples, skin — a general load rather than stretching), so
+  Pain (choked, slapped) and Integrity (welts, wax) keep their meaning. Recode in place: Stretching, Interpersonal
+  sexual, Body limit, O2 U → UP; Pain, Integrity and the single U items stay U; Active revealing and Opening get **UP 1**
+  (she holds the region open); placed photos U → UA where T was set, else UP.
+- **H leaves the valuation.** Attitude — natural or played — is the rater's interpretation. It may come back as an
+  unvalued description / filter (the scene description's moods). Two placed photos lose "naughty"; no judgment.
+- **R becomes Arousal signs**, only the visible: 0 none · 1 signs (one: wet, hard nipples, swollen / reddened labia,
+  flushed skin) · 2 unmistakable (several at once, dripping wet, a visible orgasm). Nervous, shy, giggling are
+  interpretation and leave; in public scenes O carries the load; squirting stays F. Three levels rather than a switch:
+  dripping and swollen shows more than hard nipples (which alone may be cold → 0). R had no profile.
+
+Changed in place in v2.1 (the user's decision; every judgment and rating stays) —
+`scripts/scale-calibration-v2-1-recut-2026-12.ts`, ladders in `src/lib/scale-strain.ts`. Boundaries now: Active
+revealing E2 Z4 VP5 UP1 M2 · Opening E2 Z4 VP6 UP1 M2 · Stretching E2 Z4 VP8 UP3 M2 · Interpersonal sexual E2 VP1 I2 UP2
+G1 X1 · Body limit E2 Z4 VP9 UP4 M2 · O2 E2 VP1 S1 UP4 G1 · Pain S2 U3 · Integrity S2 U5 D1 (the rest unchanged). On the
+page E Z VP UP VA UA M U F R O are always shown; Wanted photos: the core grid plus UP 1–5, UA 1–5, arousal signs, exposure,
+body function, publicity.
 
 ## Sources
 

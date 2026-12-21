@@ -10,6 +10,7 @@ import { ScaleAttributeHelp } from "@/components/atlas/scale-attribute-help";
 import { deleteRatingAction, importCalibrationCollectionAction, recordRatingAction, setPlacedLevelsAction, setPlacedWomanAction } from "@/lib/actions/scale-calibration-actions";
 import { BOUNDARY_HELP } from "@/lib/scale-explanations";
 import { currentPlacements, nextRound4, round4Plan, type ScaleRatingView } from "@/lib/scale-calibration";
+import { STRAIN_PORT, strainAllowed, withLevel } from "@/lib/scale-strain";
 import type { CalibrationData, CalibrationProfile } from "@/lib/services/scale-calibration-service";
 
 export type CalibrationPlacementProps = {
@@ -19,7 +20,7 @@ export type CalibrationPlacementProps = {
 };
 
 /** the display axes, always shown; other attributes only when set or opened */
-const ALWAYS = ["E", "Z", "VP", "VA", "M", "U", "F", "T", "R", "O", "H"];
+const ALWAYS = ["E", "Z", "VP", "UP", "VA", "UA", "M", "U", "F", "R", "O"];
 
 // Round 4 (v2, 2026-12-21): a real photo (or a vignette) at a time, placed on the ruler with the boundaries as
 // landmarks. Its levels are set on the page and saved at once — the user's own description of the photo, the fit reads
@@ -114,8 +115,7 @@ export function CalibrationPlacement({ data, ratings, onRatings }: CalibrationPl
 
   const correct = async (key: string, ordinal: number) => {
     if (!profile) return;
-    const next = { ...lv, [key]: ordinal };
-    if (!ordinal) delete next[key];
+    const next = withLevel(lv, key, ordinal);
     setLevels((m) => ({ ...m, [profile.id]: next }));
     const r = await setPlacedLevelsAction(profile.id, next);
     if (!r.success) setError(r.error);
@@ -211,10 +211,12 @@ export function CalibrationPlacement({ data, ratings, onRatings }: CalibrationPl
                 </ScaleAttributeHelp>
                 <select
                   value={lv[a.key] ?? 0}
+                  disabled={!strainAllowed(a.key, lv)}
+                  title={strainAllowed(a.key, lv) ? undefined : `Only when ${STRAIN_PORT[a.key]} is in view`}
                   onChange={(e) => void correct(a.key, Number(e.target.value))}
                   aria-label={`${a.key} ${a.name}`}
                   data-testid={`calibration-level-${a.key}`}
-                  className="bg-card max-w-[11rem] rounded-md border border-white/20 px-1.5 py-1 text-xs focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:outline-none"
+                  className="bg-card max-w-[11rem] rounded-md border border-white/20 px-1.5 py-1 text-xs focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   {a.levels.map((l) => <option key={l.id} value={l.ordinal}>{l.name}</option>)}
                 </select>
