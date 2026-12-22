@@ -1,5 +1,6 @@
 "use client";
 
+import { useOpenPhoto } from "@/components/atlas/calibration-photo-viewer";
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { Undo2 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -46,6 +47,7 @@ const HISTORY_KEY = "pulseboard.calibration.history";
 // its own single category. A repeat is blind (no category shown) and values nothing. The ladder below lists every
 // category and single photo by value with all its photos.
 export function CalibrationPlacement({ data, ratings, onRatings, examples, onExamples: setExamples }: CalibrationPlacementProps) {
+  const openPhoto = useOpenPhoto();
   const salt = data.version?.id ?? "";
   const [levels, setLevels] = useState<Record<string, Record<string, number>>>(() => Object.fromEntries(data.profiles.filter((p) => p.kind === "PLACED").map((p) => [p.id, p.levels])));
   const [set, setSet] = useState<{ key: string; value: number | null }>({ key: "", value: null });
@@ -314,7 +316,7 @@ export function CalibrationPlacement({ data, ratings, onRatings, examples, onExa
           <article data-testid="calibration-placement-card" className="bg-card/70 flex min-w-0 flex-col items-center justify-center gap-2 rounded-2xl border border-white/20 p-3 shadow-md backdrop-blur-sm">
             {profile.photos[0] ? (
               // eslint-disable-next-line @next/next/no-img-element -- local media, already sized variants
-              <img src={profile.photos[0].viewUrl} alt="The photo to place" className="max-h-[60vh] w-auto max-w-full rounded-lg object-contain" />
+              <img src={profile.photos[0].viewUrl} alt="The photo to place" title="Double-click to view full screen" onDoubleClick={() => openPhoto(profile.id)} data-testid="calibration-placement-photo" className="max-h-[60vh] w-auto max-w-full cursor-zoom-in rounded-lg object-contain" />
             ) : (
               <p className="max-w-prose px-4 py-10 text-center text-base">{profile.vignette ?? profile.label}</p>
             )}

@@ -1,5 +1,6 @@
 "use client";
 
+import { useOpenPhoto } from "@/components/atlas/calibration-photo-viewer";
 import { useMemo, useState } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog";
 import { mergeAdopt, type PlacementState } from "@/lib/scale-categories";
@@ -28,6 +29,7 @@ const BTN = "rounded-md border border-border px-2 py-0.5 text-xs transition-colo
 // (edited in place: Enter saves, Esc cancels), boundary, photos and value; Compare, Merge into … (the target keeps its
 // value; an unplaced target takes the source's), Delete (only when empty). Search and + New on top.
 export function CalibrationCategoryTable({ categories, state, boundaries, thumbOf, busy, onCreate, onUpdate, onDelete, onMerge, onCompare }: CalibrationCategoryTableProps) {
+  const openPhoto = useOpenPhoto();
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<{ id: string; field: "name" | "description"; text: string } | null>(null);
   const [adding, setAdding] = useState<{ name: string; boundaryId: string } | null>(null);
@@ -98,12 +100,13 @@ export function CalibrationCategoryTable({ categories, state, boundaries, thumbO
         <ul className="space-y-1.5">
           {rows.map(({ c, unit }) => {
             const n = unit?.members.length ?? 0;
-            const thumb = unit?.referenceId ? thumbOf(unit.referenceId) : unit?.members[0] ? thumbOf(unit.members[0]) : null;
+            const shown = unit?.referenceId ?? unit?.members[0] ?? null;
+            const thumb = shown ? thumbOf(shown) : null;
             const editName = editing?.id === c.id && editing.field === "name";
             const editDesc = editing?.id === c.id && editing.field === "description";
             return (
               <li key={c.id} className="bg-card/50 grid grid-cols-[3rem_minmax(0,1fr)] gap-2 rounded-xl border border-border p-2" data-testid="calibration-category-row" data-category={c.id}>
-                <span className="bg-muted/50 block h-12 w-12 overflow-hidden rounded-md">
+                <span className={cn("bg-muted/50 block h-12 w-12 overflow-hidden rounded-md", thumb && "cursor-zoom-in")} onDoubleClick={() => { if (shown && thumb) openPhoto(shown); }} title={thumb ? "Double-click to view full screen" : undefined}>
                   {/* eslint-disable-next-line @next/next/no-img-element -- local media thumbnails */}
                   {thumb && <img src={thumb} alt="" className="h-full w-full object-cover" loading="lazy" />}
                 </span>

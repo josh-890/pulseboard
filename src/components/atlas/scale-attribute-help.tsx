@@ -1,5 +1,6 @@
 "use client";
 
+import { useOpenPhoto } from "@/components/atlas/calibration-photo-viewer";
 import type { ReactNode } from "react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { anchorsAt, SIGNS, type LevelExample } from "@/lib/scale-anchors";
@@ -20,6 +21,7 @@ export type ScaleAttributeHelpProps = {
 // meaning — the level set on this photo marked. The wording lives in src/lib/scale-explanations.ts. VP / VA stages 1–3
 // list their anatomy anchors with sign and example photos (2026-12-22).
 export function ScaleAttributeHelp({ attribute, current, examples, thumbOf, children }: ScaleAttributeHelpProps) {
+  const openPhoto = useOpenPhoto();
   const help = ATTRIBUTE_HELP[attribute.key];
   return (
     <TooltipProvider delayDuration={250}>
@@ -49,7 +51,7 @@ export function ScaleAttributeHelp({ attribute, current, examples, thumbOf, chil
                             {of.map((e) => {
                               const t = thumbOf?.(e.profileId);
                               // eslint-disable-next-line @next/next/no-img-element -- local media thumbnails
-                              return t ? <img key={e.id} src={t} alt="" className="h-8 w-8 rounded object-cover" loading="lazy" /> : null;
+                              return t ? <img key={e.id} src={t} alt="" onDoubleClick={() => openPhoto(e.profileId)} className="h-8 w-8 cursor-zoom-in rounded object-cover" loading="lazy" /> : null;
                             })}
                           </span>
                         );

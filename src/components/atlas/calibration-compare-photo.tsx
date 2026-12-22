@@ -1,5 +1,6 @@
 "use client";
 
+import { useOpenPhoto } from "@/components/atlas/calibration-photo-viewer";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
@@ -19,6 +20,7 @@ export type CalibrationComparePhotoProps = {
 
 // One side of the compare view: the photo as large as the space allows, never cropped, its caption and value above.
 export function CalibrationComparePhoto({ photo, caption, value, own, reference, testId }: CalibrationComparePhotoProps) {
+  const openPhoto = useOpenPhoto();
   return (
     <figure className="flex min-h-0 min-w-0 flex-1 flex-col gap-1.5" data-testid={testId} data-photo={photo?.id}>
       <figcaption className="flex items-baseline justify-between gap-2 text-sm">
@@ -31,7 +33,7 @@ export function CalibrationComparePhoto({ photo, caption, value, own, reference,
       <div className={cn("bg-card/40 flex min-h-[12rem] flex-1 items-center justify-center overflow-hidden rounded-xl border", reference ? "border-amber-400/40" : "border-border")}>
         {photo?.viewUrl
           // eslint-disable-next-line @next/next/no-img-element -- local media, already sized variants
-          ? <img src={photo.viewUrl} alt={photo.label} className="max-h-full max-w-full object-contain" />
+          ? <img src={photo.viewUrl} alt={photo.label} title="Double-click to view full screen" onDoubleClick={() => openPhoto(photo.id)} className="max-h-full max-w-full cursor-zoom-in object-contain" />
           : <p className="max-w-prose px-4 py-10 text-center text-base">{photo?.label ?? "—"}</p>}
       </div>
     </figure>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useOpenPhoto } from "@/components/atlas/calibration-photo-viewer";
 import { useRef } from "react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
@@ -28,6 +29,7 @@ const pct = (v: number) => `${v * 10}%`;
 // readable. Nothing is preset — the first arrow press starts in the middle. Below the track the photos placed so far
 // stay as markers; hovering one shows its photos (2026-12-21).
 export function CalibrationRuler({ landmarks, value, disabled, onChange, onCommit, markers, onPick }: CalibrationRulerProps) {
+  const openPhoto = useOpenPhoto();
   const track = useRef<HTMLDivElement>(null);
   const sorted = [...landmarks].sort((a, b) => a.value - b.value);
   const set = (clientX: number) => {
@@ -130,6 +132,7 @@ export function CalibrationRuler({ landmarks, value, disabled, onChange, onCommi
                     key={it.profileId}
                     type="button"
                     onClick={() => onPick?.(it.profileId)}
+                    onDoubleClick={() => openPhoto(it.profileId)}
                     className="flex w-24 flex-col items-center gap-1 rounded-lg p-1 text-[10px] transition-colors hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-sky-300 focus-visible:outline-none"
                     title="Open this photo"
                   >

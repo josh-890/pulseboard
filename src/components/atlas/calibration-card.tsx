@@ -1,3 +1,6 @@
+"use client";
+
+import { useOpenPhoto } from "@/components/atlas/calibration-photo-viewer";
 import type { ScaleAttributeView } from "@/lib/scale-calibration";
 import type { CalibrationProfile } from "@/lib/services/scale-calibration-service";
 import { cn } from "@/lib/utils";
@@ -14,6 +17,7 @@ export type CalibrationCardProps = {
 // (round 2) shows only the attributes that differ between the two sides — everything else is equal by design. The
 // boundary's present value is never shown, so it does not steer the judgment.
 export function CalibrationCard({ profile, attributes, focusKeys, side }: CalibrationCardProps) {
+  const openPhoto = useOpenPhoto();
   const trade = profile.kind === "SYNTHETIC" || !!focusKeys?.length;
   const levelName = (key: string) => {
     const a = attributes.find((x) => x.key === key);
@@ -45,7 +49,7 @@ export function CalibrationCard({ profile, attributes, focusKeys, side }: Calibr
               <div className="grid grid-cols-2 gap-2">
                 {profile.photos.map((p) => (
                   // eslint-disable-next-line @next/next/no-img-element -- local media, already sized variants
-                  <img key={p.mediaItemId} src={p.viewUrl} alt={`Example: ${profile.label}`} className="aspect-[3/4] w-full rounded-lg object-cover" loading="lazy" />
+                  <img key={p.mediaItemId} src={p.viewUrl} alt={`Example: ${profile.label}`} title="Double-click to view full screen" onDoubleClick={() => openPhoto({ viewUrl: p.viewUrl, zoomUrl: p.zoomUrl, label: profile.label })} className="aspect-[3/4] w-full cursor-zoom-in rounded-lg object-cover" loading="lazy" />
                 ))}
               </div>
               <figcaption className="text-muted-foreground text-xs">Examples from your photos at this grade</figcaption>
@@ -63,7 +67,7 @@ export function CalibrationCard({ profile, attributes, focusKeys, side }: Calibr
             <div className="grid grid-cols-2 gap-2">
               {profile.photos.map((p) => (
                 // eslint-disable-next-line @next/next/no-img-element -- local media, already sized variants
-                <img key={p.mediaItemId} src={p.viewUrl} alt={`Reference for ${profile.label}`} className="aspect-[3/4] w-full rounded-lg object-cover" loading="lazy" />
+                <img key={p.mediaItemId} src={p.viewUrl} alt={`Reference for ${profile.label}`} title="Double-click to view full screen" onDoubleClick={() => openPhoto({ viewUrl: p.viewUrl, zoomUrl: p.zoomUrl, label: profile.label })} className="aspect-[3/4] w-full cursor-zoom-in rounded-lg object-cover" loading="lazy" />
               ))}
             </div>
           ) : (

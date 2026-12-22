@@ -10,7 +10,7 @@ import { itemKey, type ScaleRatingView, type ScaleAttributeView, type ScaleJudgm
 // the stage. A version is frozen at its first judgment: its attributes, levels and profiles (the synthetic trade-off
 // items of round 2 included — made by the version's data script) stay as they are; references may still be chosen.
 
-export type CalibrationPhoto = { mediaItemId: string; url: string; viewUrl: string };
+export type CalibrationPhoto = { mediaItemId: string; url: string; viewUrl: string; zoomUrl: string };
 export type CalibrationProfile = ScaleProfileView & {
   boundaryTitle: string | null;
   boundaryValue: number | null;
@@ -78,7 +78,7 @@ export async function getCalibration(): Promise<CalibrationData> {
   ]);
 
   const withPhotos = new Map(await Promise.all([...new Set(profiles.map((p) => p.referenceTemplateId).filter((x): x is string => !!x))]
-    .map(async (t) => [t, (await getTemplatePreviews(t, 2)).photos.map((p) => ({ mediaItemId: p.mediaItemId, url: p.url, viewUrl: p.viewUrl }))] as const)));
+    .map(async (t) => [t, (await getTemplatePreviews(t, 2)).photos.map((p) => ({ mediaItemId: p.mediaItemId, url: p.url, viewUrl: p.viewUrl, zoomUrl: p.zoomUrl }))] as const)));
   const placedPhotos = await photoThumbs(profiles.flatMap((p) => (p.kind === "PLACED" && p.mediaItemId ? [p.mediaItemId] : [])));
   const itemOf: Record<string, string> = {};
   const out: CalibrationProfile[] = profiles.map((p) => {

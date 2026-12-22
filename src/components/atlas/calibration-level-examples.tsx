@@ -1,5 +1,6 @@
 "use client";
 
+import { useOpenPhoto } from "@/components/atlas/calibration-photo-viewer";
 import { anchorsAt, MAX_EXAMPLES, SIGNS, type LevelExample, type OpeningKey } from "@/lib/scale-anchors";
 import { cn } from "@/lib/utils";
 
@@ -18,6 +19,7 @@ export type CalibrationLevelExamplesProps = {
 // example photos; "this photo" marks the photo as that anchor's example (one anchor per photo and axis, at most
 // MAX_EXAMPLES per stage and anchor). Only VP / VA stages 1–3 — from 4 the sight is the same for every anatomy.
 export function CalibrationLevelExamples({ attributeKey, ordinal, profileId, examples, thumbOf, busy, onMark }: CalibrationLevelExamplesProps) {
+  const openPhoto = useOpenPhoto();
   const anchors = anchorsAt(attributeKey, ordinal);
   if (!anchors.length) return null;
   const here = examples.filter((e) => e.attributeKey === attributeKey && e.ordinal === ordinal);
@@ -34,7 +36,7 @@ export function CalibrationLevelExamples({ attributeKey, ordinal, profileId, exa
               {of.map((e) => {
                 const t = thumbOf(e.profileId);
                 return (
-                  <span key={e.id} className={cn("bg-muted/50 block h-10 w-10 shrink-0 overflow-hidden rounded", e.profileId === profileId && "ring-2 ring-rose-400")} data-testid="calibration-anchor-example">
+                  <span key={e.id} onDoubleClick={() => openPhoto(e.profileId)} title="Double-click to view full screen" className={cn("bg-muted/50 block h-10 w-10 shrink-0 cursor-zoom-in overflow-hidden rounded", e.profileId === profileId && "ring-2 ring-rose-400")} data-testid="calibration-anchor-example">
                     {/* eslint-disable-next-line @next/next/no-img-element -- local media thumbnails */}
                     {t && <img src={t} alt="" className="h-full w-full object-cover" loading="lazy" />}
                   </span>

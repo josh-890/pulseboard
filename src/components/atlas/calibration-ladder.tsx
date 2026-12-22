@@ -1,5 +1,6 @@
 "use client";
 
+import { useOpenPhoto } from "@/components/atlas/calibration-photo-viewer";
 import { Fragment } from "react";
 import { DETAILS } from "@/lib/scale-coverage";
 import type { LadderRow, PlacementState } from "@/lib/scale-categories";
@@ -33,6 +34,7 @@ const f1 = (v: number) => v.toFixed(1);
 // the reference photo the category was placed by; an amber ring = the photo's own placement lies more than 1 from its
 // value. Then the categories to place again (their reference photo left) and what is not placed yet.
 export function CalibrationLadder({ rows, state, photos, categories, landmarks, boundaries, activeId, onPick, onLink, history, onCompare, onLineup }: CalibrationLadderProps) {
+  const openPhoto = useOpenPhoto();
   const nameOf = (id: string | null) => categories.find((c) => c.id === id)?.name ?? null;
   const catOf = (id: string | null) => categories.find((c) => c.id === id) ?? null;
   const landmarkOf = (boundaryId: string | null) => {
@@ -51,7 +53,7 @@ export function CalibrationLadder({ rows, state, photos, categories, landmarks, 
         const off = history && p?.own != null && p.value != null && Math.abs(p.own - p.value) > 1;
         const title = [p?.value != null ? `value ${f1(p.value)}` : "not placed", history && p?.own != null && !p.isReference ? `own ${f1(p.own)}` : null, t?.details != null ? DETAILS[t.details] : null, t?.short || null].filter(Boolean).join(" · ");
         return (
-          <button key={id} type="button" onClick={() => onPick(id)} title={title} aria-label={`Open the photo — ${title}`}
+          <button key={id} type="button" onClick={() => onPick(id)} onDoubleClick={() => openPhoto(id)} title={title} aria-label={`Open the photo — ${title}`}
             data-testid="calibration-ladder-photo" data-reference={p?.isReference ? "true" : undefined} data-off={off ? "true" : undefined}
             className={cn("relative h-14 w-14 shrink-0 overflow-hidden rounded-md border border-white/15 bg-white/5 transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:outline-none motion-reduce:transition-none",
               off && "ring-2 ring-amber-400", id === activeId && "ring-2 ring-rose-400", greyed && "opacity-50")}>

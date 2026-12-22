@@ -6,6 +6,7 @@ import { CalibrationAnswerBar } from "@/components/atlas/calibration-answer-bar"
 import { CalibrationCard } from "@/components/atlas/calibration-card";
 import { CalibrationIssueDialog } from "@/components/atlas/calibration-issue-dialog";
 import { CalibrationIssueList } from "@/components/atlas/calibration-issue-list";
+import { CalibrationPhotoViewer, type ViewerPhoto } from "@/components/atlas/calibration-photo-viewer";
 import { CalibrationPlacement } from "@/components/atlas/calibration-placement";
 import type { ExampleValue } from "@/components/atlas/calibration-example";
 import { placementState, round4State } from "@/lib/scale-categories";
@@ -50,6 +51,11 @@ export function CalibrationStage({ data }: CalibrationStageProps) {
   const [resolving, setResolving] = useState<ScaleIssue | null>(null);
   const salt = data.version?.id ?? "";
   const byId = useMemo(() => new Map(data.profiles.map((p) => [p.id, p])), [data.profiles]);
+  const photoOf = useCallback((id: string): ViewerPhoto | null => {
+    const p = byId.get(id);
+    const ph = p?.photos[0];
+    return p && ph ? { viewUrl: ph.viewUrl, zoomUrl: ph.zoomUrl, label: p.vignette ?? p.women.find((w) => w.id === p.contributionId)?.label ?? p.referenceName ?? p.label } : null;
+  }, [byId]);
   const profileOfItem = useMemo(() => new Map(Object.entries(data.itemOf).map(([p, k]) => [k, p])), [data.itemOf]);
   const itemOf = useMemo(() => new Map(Object.entries(data.itemOf)), [data.itemOf]);
   const items = useMemo(() => tradeItemsOf(data.profiles).items, [data.profiles]);
@@ -167,6 +173,7 @@ export function CalibrationStage({ data }: CalibrationStageProps) {
   const hint = ROUNDS.find((r) => r.id === round)!.hint;
 
   return (
+    <CalibrationPhotoViewer photoOf={photoOf}>
     <div className="space-y-4">
       <div role="tablist" aria-label="Rounds" className="flex flex-wrap gap-1.5">
         {ROUNDS.map((r) => (
@@ -263,5 +270,6 @@ export function CalibrationStage({ data }: CalibrationStageProps) {
         onClose={() => setResolving(null)}
       />
     </div>
+    </CalibrationPhotoViewer>
   );
 }

@@ -280,6 +280,8 @@ export type TemplatePhoto = {
   mediaItemId: string; url: string; fileName: string; favorite: boolean;
   /** the medium size (1200 px) — for comparing photos large, not in full resolution (2026-12-16) */
   viewUrl: string;
+  /** the full resolution (master / original, else 2400 px) — loaded when zooming in (2026-12-22) */
+  zoomUrl: string;
   /** the session it lives in — "open in session" */
   sessionId: string | null;
 };
@@ -308,13 +310,14 @@ async function thumbs(ids: string[]): Promise<Map<string, Omit<TemplatePhoto, "m
     const v = m.variants as PhotoVariants | null;
     const key = v?.gallery_512 ?? m.fileRef;
     const view = v?.view_1200 ?? v?.full_2400 ?? key;
-    return key && view ? [[m.id, { url: buildUrl(key), viewUrl: buildUrl(view), fileName: m.filename, sessionId: m.sessionId }] as const] : [];
+    const zoom = v?.master_4000 ?? v?.original ?? v?.full_2400 ?? view;
+    return key && view ? [[m.id, { url: buildUrl(key), viewUrl: buildUrl(view), zoomUrl: buildUrl(zoom ?? view), fileName: m.filename, sessionId: m.sessionId }] as const] : [];
   }));
 }
 
-/** Gallery and view URLs of photos by id (scale calibration examples, 2026-12-21) */
-export async function photoThumbs(ids: string[]): Promise<Map<string, { url: string; viewUrl: string }>> {
-  return new Map([...(await thumbs(ids))].map(([id, t]) => [id, { url: t.url, viewUrl: t.viewUrl }]));
+/** Gallery, view and zoom URLs of photos by id (scale calibration examples, 2026-12-21; zoom 2026-12-22) */
+export async function photoThumbs(ids: string[]): Promise<Map<string, { url: string; viewUrl: string; zoomUrl: string }>> {
+  return new Map([...(await thumbs(ids))].map(([id, t]) => [id, { url: t.url, viewUrl: t.viewUrl, zoomUrl: t.zoomUrl }]));
 }
 
 /** Up to `take` photos of a template: its favourites first, then the newest linked ones */

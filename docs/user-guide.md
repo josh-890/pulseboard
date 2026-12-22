@@ -497,6 +497,10 @@ are kept in a history.
   and *Not placed yet*. A click on a photo opens it on the card. **History** (beside the ladder's title, off by
   default, remembered per browser) shows the photos' own earlier placements — the amber ring, the range of own
   placements and "this photo alone" on the card; off, only the category values count on screen.
+  **Viewing a photo large (2026-12-22)** — a double-click on any photo of the calibration (the card, the strip, the
+  ruler, the ladder, the category table, the anchor examples, Compare and the line-up) opens it full screen; a
+  double-click there zooms in (the full resolution loads), drag to pan. The viewer only shows — nothing can be changed
+  there, and no key reaches the page behind it. Esc, × or a click beside the photo closes it (Compare stays open).
   **Compare (2026-12-22)** — full screen, for sorting by eye. *Compare* on a category row of the ladder (or *Compare
   with its photos* on the card) opens **Inside a category**: the reference photo ★ fixed on the left, one of its photos
   on the right — ←/→ (or the arrows, or the filmstrip) goes through them; between them the axes as a mirrored table:

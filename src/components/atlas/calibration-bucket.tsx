@@ -1,5 +1,6 @@
 "use client";
 
+import { useOpenPhoto } from "@/components/atlas/calibration-photo-viewer";
 import { cn } from "@/lib/utils";
 
 export type BucketStatus = "new" | "levels" | "placed";
@@ -37,6 +38,7 @@ export const matchesFilter = (s: BucketStatus, f: BucketFilter) => f === "all" |
 // The bucket of round 4 (2026-12-21): every photo taken from "Kalibrierung", with its state — new, levels set, placed
 // (with its value). A click makes it the photo on the card; the chips and a grid cell narrow the strip.
 export function CalibrationBucket({ items, activeId, filter, onFilter, onPick, cell, categories = [], category = null, onCategory }: CalibrationBucketProps) {
+  const openPhoto = useOpenPhoto();
   const inCategory = (i: BucketItem) => !category || (category === "none" ? !i.categoryId : i.categoryId === category);
   const shown = items.filter((i) => matchesFilter(i.status, filter) && inCategory(i));
   const nameOf = (id?: string | null) => categories.find((c) => c.id === id)?.name;
@@ -84,6 +86,7 @@ export function CalibrationBucket({ items, activeId, filter, onFilter, onPick, c
               <button
                 type="button"
                 onClick={() => onPick(i.profileId)}
+                onDoubleClick={() => openPhoto(i.profileId)}
                 aria-current={i.profileId === activeId ? "true" : undefined}
                 aria-label={`${MARK[i.status].label}${i.value != null ? ` at ${i.value.toFixed(1)}` : ""}${i.short ? ` · ${i.short}` : ""}${nameOf(i.categoryId) ? ` · ${nameOf(i.categoryId)}` : ""}`}
                 title={[nameOf(i.categoryId), i.short || MARK[i.status].label].filter(Boolean).join(" · ")}

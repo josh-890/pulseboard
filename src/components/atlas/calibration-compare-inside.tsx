@@ -1,5 +1,6 @@
 "use client";
 
+import { useOpenPhoto } from "@/components/atlas/calibration-photo-viewer";
 import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { CalibrationAxisDiff } from "@/components/atlas/calibration-axis-diff";
@@ -28,6 +29,7 @@ export type CalibrationCompareInsideProps = {
 // the candidate at its own current value — no photo's value changes, only the ★ moves. "Move to …" takes the candidate
 // to another category (or alone), with the usual move rules.
 export function CalibrationCompareInside({ unitKey, candidate, state, photos, attributes, categories, history, busy, onPlace, onMove, onOpenPhoto }: CalibrationCompareInsideProps) {
+  const openPhoto = useOpenPhoto();
   const unit = state.units.get(unitKey);
   const members = unit ? membersByReference(unit) : [];
   const left = members[0] ?? null;
@@ -102,7 +104,7 @@ export function CalibrationCompareInside({ unitKey, candidate, state, photos, at
             const t = photos.get(id);
             const isLeft = id === left;
             return (
-              <button key={id} type="button" role="option" aria-selected={id === current} disabled={isLeft} onClick={() => setCand(id)} title={t?.label}
+              <button key={id} type="button" role="option" aria-selected={id === current} disabled={isLeft} onClick={() => setCand(id)} onDoubleClick={() => openPhoto(id)} title={t?.label}
                 className={cn("relative h-14 w-14 shrink-0 overflow-hidden rounded-md border border-border bg-muted/50 focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:outline-none", id === current && "ring-2 ring-rose-400", isLeft && "cursor-default opacity-70")}>
                 {t?.thumb
                   // eslint-disable-next-line @next/next/no-img-element -- local media thumbnails
