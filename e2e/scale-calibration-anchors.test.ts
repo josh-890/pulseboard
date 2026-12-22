@@ -14,7 +14,7 @@ const V = `e2e-scale-anchors-${RUN}`;
 const id = (s: string) => `${V}-${s}`;
 let previousCurrent: string | null = null;
 
-test.describe.configure({ timeout: 90_000 });
+test.describe.configure({ mode: "serial", timeout: 90_000 });
 
 const examples = async (profile: string) =>
   (await db.query(`SELECT e.anchor, l.ordinal FROM "ScaleLevelExample" e JOIN "ScaleLevel" l ON l.id = e."levelId" WHERE e."profileId" = $1`, [profile])).rows;
@@ -76,4 +76,27 @@ test("the anchors of a stage: mark an example, a full anchor refuses, a stage ch
   await expect(anchors).toHaveCount(0);
   // the other photos' examples stay
   await expect.poll(() => examples(id("p1"))).toEqual([{ anchor: "G1", ordinal: 3 }]);
+});
+
+test("the anchor guide: every anatomy × stage 1–3 with the full sign, the photo's stage and example marked", async ({ page }) => {
+  await page.goto("/atlas/intensity/calibration");
+  await page.getByTestId("calibration-round-4").click();
+  const items = page.getByTestId("calibration-bucket-item");
+  await expect(items).toHaveCount(3);
+  for (let i = 0; i < 3; i++) {
+    await items.nth(i).click();
+    if ((await page.getByTestId("calibration-placement-card").textContent())?.includes("Vignette 1")) break;
+  }
+  await page.getByTestId("calibration-anchor-guide-open-VP").click();
+  const guide = page.getByTestId("calibration-anchor-guide-VP");
+  await expect(guide.getByTestId("calibration-anchor-guide-row")).toHaveCount(3);
+  await expect(guide.getByTestId("calibration-anchor-guide-cell")).toHaveCount(9);
+  await expect(guide.locator('[data-anchor="G2"]')).toContainText("prominent inner labia that stay together");
+  await expect(guide.locator('[data-anchor="G2"] [data-stage="3"]')).toContainText("the inner labia stand free, the groove between them");
+  await expect(guide.locator('th[aria-current="true"]')).toContainText("VP 3");
+  // p1 is G1's example at stage 3
+  await expect(guide.locator('[data-mine="true"]')).toHaveCount(1);
+  await expect(guide.locator('[data-anchor="G1"] [data-stage="3"]')).toHaveAttribute("data-mine", "true");
+  await page.keyboard.press("Escape");
+  await expect(guide).toHaveCount(0);
 });

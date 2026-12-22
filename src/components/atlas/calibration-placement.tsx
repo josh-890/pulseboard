@@ -14,6 +14,7 @@ import { CalibrationExample, type ExampleValue } from "@/components/atlas/calibr
 import { CalibrationLevelExamples } from "@/components/atlas/calibration-level-examples";
 import { CalibrationRuler, type RulerMarker } from "@/components/atlas/calibration-ruler";
 import { ScaleAttributeHelp } from "@/components/atlas/scale-attribute-help";
+import { CalibrationAnchorGuide } from "@/components/atlas/calibration-anchor-guide";
 import { createCategoryAction, deleteCategoryAction, deleteRatingAction, mergeCategoryAction, importCalibrationCollectionAction, recordRatingAction, recordRatingsAction, setLevelExampleAction, setPlacedExampleAction, setPlacedLevelsAction, setPlacedWomanAction, updateCategoryAction } from "@/lib/actions/scale-calibration-actions";
 import { useStoredValue } from "@/lib/hooks/use-stored-value";
 import { DETAILS_KEY } from "@/lib/scale-coverage";
@@ -363,6 +364,8 @@ export function CalibrationPlacement({ data, ratings, onRatings, examples, onExa
                   <ScaleAttributeHelp attribute={a} current={lv[a.key] ?? 0} examples={levelExamples} thumbOf={thumbOf}>
                     <span className="text-muted-foreground"><span className="font-mono text-xs">{a.key}</span> {a.name}</span>
                   </ScaleAttributeHelp>
+                  <span className="flex min-w-0 items-center gap-1">
+                  {isOpening(a.key) && <CalibrationAnchorGuide attribute={a} current={lv[a.key] ?? 0} profileId={profile.id} examples={levelExamples} thumbOf={thumbOf} />}
                   <select
                     value={lv[a.key] ?? 0}
                     disabled={!strainAllowed(a.key, lv)}
@@ -374,6 +377,7 @@ export function CalibrationPlacement({ data, ratings, onRatings, examples, onExa
                   >
                     {a.levels.map((l) => <option key={l.id} value={l.ordinal}>{l.name}</option>)}
                   </select>
+                  </span>
                 </div>
                 {isOpening(a.key) && profile.kind === "PLACED" && !step.repeatOfId && (
                   <CalibrationLevelExamples attributeKey={a.key} ordinal={lv[a.key] ?? 0} profileId={profile.id} examples={levelExamples} thumbOf={thumbOf} busy={busy}
