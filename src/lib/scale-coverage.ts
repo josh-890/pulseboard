@@ -2,7 +2,7 @@
 // "Kalibrierung" should span the display space so the fit can tell the axes apart. Pure — the stage counts the placed
 // profiles' levels as the user sets them.
 //
-// Core: each opening's detail grade (VP pussy, VA anus, 1–9) × Z (display of the private parts: low 0–2 · high 3–5), two
+// Core: each opening's stage (VP pussy 1–8, VA anus 1–9; re-cut 2026-12-22 — src/lib/scale-anchors.ts) × Z (display of the private parts: low 0–2 · high 3–5), two
 // photos per cell, and within each cell one with little commitment (M 0–1) and one with much (M 2–3) — the "unfitting"
 // combinations separate the axes. Beside it: exposure, body function, strain per opening (UP / UA), arousal signs and
 // publicity. Solo photos first; the other axes come in later rounds. (T and H left on 2026-12-21: only the visible is
@@ -20,13 +20,14 @@ export type Port = "VP" | "VA";
 
 const zLow = (l: Levels) => (l.Z ?? 0) <= 2;
 const mLow = (l: Levels) => (l.M ?? 0) <= 1;
-/** short names of the detail grades 1–9 (index = level) */
+/** short names of the stages (index = level) */
 export const PORT_NAMES: Record<Port, string[]> = {
-  VP: ["not in view", "natural", "apart", "gaping", "parted", "pink", "entrance open", "inside", "depth", "cervix"],
-  VA: ["not in view", "natural", "apart", "spread", "rosette relaxed", "rim stretched", "ring open", "canal", "deep", "far end"],
+  VP: ["not in view", "closed", "apart", "free", "vestibule open", "entrance open", "inside", "depth", "cervix"],
+  VA: ["not in view", "closed", "apart", "free", "rosette relaxed", "rim stretched", "ring open", "canal", "deep", "far end"],
 };
 export const PORT_LABEL: Record<Port, string> = { VP: "Pussy", VA: "Anus" };
-export const CORE_LEVELS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+/** the core rows per opening */
+export const CORE_LEVELS: Record<Port, number[]> = { VP: [1, 2, 3, 4, 5, 6, 7, 8], VA: [1, 2, 3, 4, 5, 6, 7, 8, 9] };
 
 /** a core cell: the opening at level v, Z low or high */
 export const coreCell = (port: Port, v: number, high: boolean) => (l: Levels) => (l[port] ?? 0) === v && zLow(l) === !high;
@@ -62,7 +63,7 @@ export type Coverage = { core: CoreCount[]; targets: (CoverageTarget & { have: n
 /** Counts the placed photos' levels against the targets — a photo counts in every target it meets */
 export function coverage(placed: Levels[]): Coverage {
   const core: CoreCount[] = [];
-  for (const port of ["VP", "VA"] as const) for (const v of CORE_LEVELS) for (const high of [false, true]) {
+  for (const port of ["VP", "VA"] as const) for (const v of CORE_LEVELS[port]) for (const high of [false, true]) {
     const hit = placed.filter(coreCell(port, v, high));
     core.push({ port, v, high, n: hit.length, mLow: hit.filter(mLow).length, mHigh: hit.filter((l) => !mLow(l)).length });
   }

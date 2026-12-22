@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { cellDone, coverage, DETAILS_KEY } from "@/lib/scale-coverage";
 import { recodeV2to21 as recode } from "@/lib/scale-recode";
 import { strainAllowed, withLevel } from "@/lib/scale-strain";
+import { ANCHORS, anchorsAt, droppedExamples, isAnchor, recodeVp, SIGNS, VP_LEVELS } from "@/lib/scale-anchors";
 import { adoptOnJoin, axisDiff, axisRanges, fitPoints, ladderRows, lineup, membersByReference, mergeAdopt, nudgePlacement, placementState, round4State, swapPlacements, type LadderPhoto } from "@/lib/scale-categories";
 import type { ScaleRatingView } from "@/lib/scale-calibration";
 
@@ -143,5 +144,30 @@ describe("scale calibration — compare (2026-12-22)", () => {
     expect(after.units.get("X")!.referenceId).toBe("1");
     expect(after.photos.get("1")!.value).toBe(before);
     expect(after.photos.get("2")!.value).toBe(6);
+  });
+});
+
+describe("opening stages with anatomy anchors (2026-12-22)", () => {
+  it("recodes old VP: 0–3 stay, parted and pink become vestibule open, 6–9 move down by one", () => {
+    expect([0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(recodeVp)).toEqual([0, 1, 2, 3, 4, 4, 5, 6, 7, 8]);
+    expect(VP_LEVELS).toHaveLength(9);
+  });
+  it("has anchors only at VP / VA stages 1–3, three for the pussy, two for the anus", () => {
+    expect(anchorsAt("VP", 3).map((a) => a.key)).toEqual(["G1", "G2", "G3"]);
+    expect(anchorsAt("VA", 1).map((a) => a.key)).toEqual(["A1", "A2"]);
+    expect(anchorsAt("VP", 0)).toEqual([]);
+    expect(anchorsAt("VP", 4)).toEqual([]);
+    expect(anchorsAt("Z", 2)).toEqual([]);
+    expect(isAnchor("VP", "A1")).toBe(false);
+    for (const k of ["VP", "VA"] as const) for (const s of [1, 2, 3]) for (const a of ANCHORS[k]) expect(SIGNS[k][s]![a.key]).toBeTruthy();
+  });
+  it("drops a photo's examples whose axis left the example's stage", () => {
+    const ex = [
+      { id: "a", profileId: "p", attributeKey: "VP", ordinal: 3, anchor: "G2" },
+      { id: "b", profileId: "p", attributeKey: "VA", ordinal: 2, anchor: "A1" },
+      { id: "c", profileId: "q", attributeKey: "VP", ordinal: 3, anchor: "G1" },
+    ];
+    expect(droppedExamples(ex, "p", { VP: 4, VA: 2 }).map((e) => e.id)).toEqual(["a"]);
+    expect(droppedExamples(ex, "p", { VP: 3 }).map((e) => e.id)).toEqual(["b"]);
   });
 });

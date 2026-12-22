@@ -517,6 +517,17 @@ are kept in a history.
   with its boundary). **Delete** works only for an empty category; **Merge into …** moves all its photos into another
   category and deletes it — the target keeps its value and ★ reference photo (an unplaced target takes the merged
   category's value and reference photo); the dialog shows the outcome before you confirm.
+  **VP / VA — how far she is opened (2026-12-22)** — the stages measure her opening, not the deepest structure one
+  happens to see, because the same opening shows differently by anatomy. VP: *closed* (as at rest) · *apart* (the
+  first layer moves) · *free* (the inner layer lies free) · *vestibule open* · *entrance open* · *inside* · *depth* ·
+  *cervix*. Stages 1–3 have three **anchors**: *covering* (full outer labia — *free* shows as the outer labia yawning),
+  *taut inner* (prominent inner labia that stay together — the groove between them standing free) and *slack inner*
+  (pink showing between them); from *vestibule open* on the sight is the same for everyone. VA the same with two
+  anchors by the cleft (*full / deep* · *slim / flat*). Below the VP / VA select the card shows the set stage's anchors
+  with their sign and your example photos; **this photo** marks the photo as that anchor's example (two per stage and
+  anchor; one anchor per photo and axis — another moves the mark). When its stage changes, the example is dropped and
+  a notice says so. Hovering the axis lists every stage with its anchors and example photos. The labia form itself is
+  never valued — it only tells which sign to look for.
 
 The present value of a boundary is never shown while you judge. The first answer freezes the version: its consequences
 and profiles stay as they were judged. The values are worked out from all answers afterwards and only taken into the

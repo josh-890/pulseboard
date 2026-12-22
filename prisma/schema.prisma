@@ -4975,8 +4975,26 @@ model ScaleLevel {
   name        String
   description String?
   profiles    ScaleProfileLevel[]
+  examples    ScaleLevelExample[]
 
   @@unique([attributeId, ordinal])
+}
+
+/// A placed photo marked as an example of a level for one anatomy anchor (2026-12-22): VP / VA stages 1–3 read
+/// differently by anatomy (VP G1 covering · G2 taut inner · G3 slack inner; VA A1 full / deep cleft · A2 slim / flat), so
+/// each stage shows the user's own photos per anchor. The photo must carry that level; a level change drops the example
+model ScaleLevelExample {
+  id        String       @id @default(cuid())
+  levelId   String
+  level     ScaleLevel   @relation(fields: [levelId], references: [id], onDelete: Cascade)
+  profileId String
+  profile   ScaleProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  /// G1 | G2 | G3 (VP) · A1 | A2 (VA) — src/lib/scale-anchors.ts
+  anchor    String
+  createdAt DateTime     @default(now())
+
+  @@unique([levelId, anchor, profileId])
+  @@index([profileId])
 }
 
 /// What is compared: a boundary (one or more profiles), an anchor (0, 10) or a synthetic partial profile (round 2)
@@ -5011,6 +5029,7 @@ model ScaleProfile {
   note                String?
   details             Int?
   ratings             ScaleRating[]
+  levelExamples       ScaleLevelExample[]
   /// A missing attribute = "–" (not applicable), counts as level 0
   levels              ScaleProfileLevel[]
   judgedLeft          ScaleJudgment[]      @relation("ScaleJudgmentLeft")

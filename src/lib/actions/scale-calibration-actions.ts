@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { withTenantFromHeaders } from "@/lib/tenant-context";
-import { createCategory, deleteCategory, mergeCategory, setPlacedExample, updateCategory, deleteJudgment, deleteRating, importCalibrationCollection, recordJudgment, recordRating, recordRatings, reviseJudgment, setIssueAccepted, setPlacedLevels, setPlacedWoman, setProfileReference } from "@/lib/services/scale-calibration-service";
+import { createCategory, deleteCategory, mergeCategory, setPlacedExample, updateCategory, deleteJudgment, deleteRating, importCalibrationCollection, recordJudgment, recordRating, recordRatings, reviseJudgment, setIssueAccepted, setLevelExample, setPlacedLevels, setPlacedWoman, setProfileReference } from "@/lib/services/scale-calibration-service";
 
 // Scale calibration (2026-12-20): the stage's writes. No type exports from a "use server" file.
 
@@ -108,11 +108,23 @@ export async function deleteRatingAction(id: string) {
 export async function setPlacedLevelsAction(profileId: string, levels: Record<string, number>) {
   return withTenantFromHeaders(async () => {
     try {
-      await setPlacedLevels(profileId, levels);
-      return { success: true as const };
+      const dropped = await setPlacedLevels(profileId, levels);
+      return { success: true as const, dropped };
     } catch (err) {
       console.error("[scale-calibration] levels failed", err);
       return { success: false as const, error: err instanceof Error ? err.message : "Could not correct the levels" };
+    }
+  });
+}
+
+export async function setLevelExampleAction(profileId: string, attributeKey: string, anchor: string | null) {
+  return withTenantFromHeaders(async () => {
+    try {
+      const example = await setLevelExample(profileId, attributeKey, anchor);
+      return { success: true as const, example };
+    } catch (err) {
+      console.error("[scale-calibration] level example failed", err);
+      return { success: false as const, error: err instanceof Error ? err.message : "Could not mark the example" };
     }
   });
 }

@@ -44,7 +44,7 @@ export function CalibrationCoverage({ placed, onSelect, selectedKey }: Calibrati
                     </tr>
                   </thead>
                   <tbody>
-                    {CORE_LEVELS.map((v) => (
+                    {CORE_LEVELS[port].map((v) => (
                       <tr key={v}>
                         <td className="text-muted-foreground py-0.5 pr-2 whitespace-nowrap"><span className="font-mono">{v}</span> {PORT_NAMES[port][v]}</td>
                         {[false, true].map((high) => {

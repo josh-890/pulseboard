@@ -422,6 +422,10 @@ model, and how much") give the weights of the attributes' levels (Bradley-Terry)
   (`mediaItemId`, `contributionId` = the woman on it; both SetNull) or a vignette; its levels are prefilled from the
   description and corrected by the user. `ScaleRating` (`profileId`, `value` 0 … 10 in tenths, `repeatOfId` for
   test-retest, `ms`) — the value set on the ruler; the fit reads it like a weighted anchor.
+- `ScaleLevelExample` (2026-12-22: `levelId` → `ScaleLevel`, `profileId` → `ScaleProfile`, both Cascade; `anchor`
+  G1 · G2 · G3 for VP, A1 · A2 for VA — `src/lib/scale-anchors.ts`; unique per level × anchor × profile) — a placed
+  photo as the example of an opening stage 1–3 for one anatomy anchor; at most two per stage and anchor, one anchor per
+  photo and axis, dropped when the photo's stage changes (service).
 - Everything inside the calibration cascades with its version.
 
 ## Scene description (ADR-0044, 2026-12-14/15)

@@ -10,11 +10,13 @@ import { CalibrationBucket, type BucketFilter, type BucketItem } from "@/compone
 import { CalibrationLadder, type LadderThumb } from "@/components/atlas/calibration-ladder";
 import { CalibrationCoverage, type CoverageSelection } from "@/components/atlas/calibration-coverage";
 import { CalibrationExample, type ExampleValue } from "@/components/atlas/calibration-example";
+import { CalibrationLevelExamples } from "@/components/atlas/calibration-level-examples";
 import { CalibrationRuler, type RulerMarker } from "@/components/atlas/calibration-ruler";
 import { ScaleAttributeHelp } from "@/components/atlas/scale-attribute-help";
-import { createCategoryAction, deleteCategoryAction, deleteRatingAction, mergeCategoryAction, importCalibrationCollectionAction, recordRatingAction, recordRatingsAction, setPlacedExampleAction, setPlacedLevelsAction, setPlacedWomanAction, updateCategoryAction } from "@/lib/actions/scale-calibration-actions";
+import { createCategoryAction, deleteCategoryAction, deleteRatingAction, mergeCategoryAction, importCalibrationCollectionAction, recordRatingAction, recordRatingsAction, setLevelExampleAction, setPlacedExampleAction, setPlacedLevelsAction, setPlacedWomanAction, updateCategoryAction } from "@/lib/actions/scale-calibration-actions";
 import { useStoredValue } from "@/lib/hooks/use-stored-value";
 import { DETAILS_KEY } from "@/lib/scale-coverage";
+import { isOpening, type LevelExample } from "@/lib/scale-anchors";
 import { BOUNDARY_HELP } from "@/lib/scale-explanations";
 import { nextRound4, round4Plan, type ScaleRatingView } from "@/lib/scale-calibration";
 import { ladderRows, placementState, round4State } from "@/lib/scale-categories";
@@ -56,6 +58,9 @@ export function CalibrationPlacement({ data, ratings, onRatings, examples, onExa
   const [category, setCategory] = useState<string | null>(null);
   const router = useRouter();
   const [compare, setCompare] = useState<CompareOpen | null>(null);
+  // the photos marked as examples of a VP / VA stage per anatomy anchor (2026-12-22)
+  const [levelExamples, setLevelExamples] = useState<LevelExample[]>(data.levelExamples);
+  const [notice, setNotice] = useState<string | null>(null);
   // History (2026-12-22): the photos' own earlier placements — off by default while the values mean little yet
   const [historyStored, setHistoryStored] = useStoredValue<"0" | "1">(HISTORY_KEY, "0");
   const history = historyStored === "1";
@@ -151,8 +156,25 @@ export function CalibrationPlacement({ data, ratings, onRatings, examples, onExa
     if (!profile) return;
     const next = withLevel(lv, key, ordinal);
     setLevels((m) => ({ ...m, [profile.id]: next }));
+    setNotice(null);
     const r = await setPlacedLevelsAction(profile.id, next);
-    if (!r.success) setError(r.error);
+    if (!r.success) { setError(r.error); return; }
+    // an example of a stage the photo no longer has is dropped
+    if (r.dropped.length) {
+      const gone = levelExamples.filter((e) => r.dropped.includes(e.id));
+      setLevelExamples((xs) => xs.filter((e) => !r.dropped.includes(e.id)));
+      setNotice(`No longer an example: ${gone.map((e) => `${e.attributeKey} ${e.ordinal} · ${e.anchor}`).join(", ")} — the stage changed.`);
+    }
+  };
+  const markExample = async (key: string, anchor: string | null) => {
+    if (!profile) return;
+    setError(null);
+    setNotice(null);
+    setBusy(true);
+    const r = await setLevelExampleAction(profile.id, key, anchor);
+    setBusy(false);
+    if (!r.success) { setError(r.error); return; }
+    setLevelExamples((xs) => [...xs.filter((e) => !(e.profileId === profile.id && e.attributeKey === key)), ...(r.example ? [r.example] : [])]);
   };
 
   const setExample = async (patch: Partial<ExampleValue>) => { if (profile) await setExampleFor(profile.id, patch); };
@@ -285,6 +307,7 @@ export function CalibrationPlacement({ data, ratings, onRatings, examples, onExa
       </div>
 
       {error && <p role="alert" className="rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">{error}</p>}
+      {notice && <p role="status" className="rounded-lg border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-200" data-testid="calibration-notice">{notice}</p>}
 
       {step && profile ? (
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]" aria-busy={busy}>
@@ -333,21 +356,27 @@ export function CalibrationPlacement({ data, ratings, onRatings, examples, onExa
               </label>
             )}
             {shown.map((a) => (
-              <div key={a.key} className="flex items-center justify-between gap-2 text-sm">
-                <ScaleAttributeHelp attribute={a} current={lv[a.key] ?? 0}>
-                  <span className="text-muted-foreground"><span className="font-mono text-xs">{a.key}</span> {a.name}</span>
-                </ScaleAttributeHelp>
-                <select
-                  value={lv[a.key] ?? 0}
-                  disabled={!strainAllowed(a.key, lv)}
-                  title={strainAllowed(a.key, lv) ? undefined : `Only when ${STRAIN_PORT[a.key]} is in view`}
-                  onChange={(e) => void correct(a.key, Number(e.target.value))}
-                  aria-label={`${a.key} ${a.name}`}
-                  data-testid={`calibration-level-${a.key}`}
-                  className="bg-card max-w-[11rem] rounded-md border border-white/20 px-1.5 py-1 text-xs focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  {a.levels.map((l) => <option key={l.id} value={l.ordinal}>{l.name}</option>)}
-                </select>
+              <div key={a.key} className="space-y-1">
+                <div className="flex items-center justify-between gap-2 text-sm">
+                  <ScaleAttributeHelp attribute={a} current={lv[a.key] ?? 0} examples={levelExamples} thumbOf={thumbOf}>
+                    <span className="text-muted-foreground"><span className="font-mono text-xs">{a.key}</span> {a.name}</span>
+                  </ScaleAttributeHelp>
+                  <select
+                    value={lv[a.key] ?? 0}
+                    disabled={!strainAllowed(a.key, lv)}
+                    title={strainAllowed(a.key, lv) ? undefined : `Only when ${STRAIN_PORT[a.key]} is in view`}
+                    onChange={(e) => void correct(a.key, Number(e.target.value))}
+                    aria-label={`${a.key} ${a.name}`}
+                    data-testid={`calibration-level-${a.key}`}
+                    className="bg-card max-w-[11rem] rounded-md border border-white/20 px-1.5 py-1 text-xs focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    {a.levels.map((l) => <option key={l.id} value={l.ordinal}>{l.name}</option>)}
+                  </select>
+                </div>
+                {isOpening(a.key) && profile.kind === "PLACED" && !step.repeatOfId && (
+                  <CalibrationLevelExamples attributeKey={a.key} ordinal={lv[a.key] ?? 0} profileId={profile.id} examples={levelExamples} thumbOf={thumbOf} busy={busy}
+                    onMark={(anchor) => void markExample(a.key, anchor)} />
+                )}
               </div>
             ))}
             <button type="button" onClick={() => setMore((m) => !m)} className="text-muted-foreground hover:text-foreground text-xs underline-offset-2 hover:underline">

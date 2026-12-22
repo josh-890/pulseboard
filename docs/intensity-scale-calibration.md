@@ -26,6 +26,7 @@ study https://claude.ai/artifact/Jo3rnfB91qxS4cn9cZNvk9.
 | 2026-12-21 | The value belongs to the category: placement = judgment about a category seen through its reference photo; photos take it moved by Details; one fit point per category; the ladder replaces the cross-check — migration `20261221200000_scale_category_value`; code + migration | migrated on pulse + xpulse, pushed (2cdb5ce6) |
 | 2026-12-22 | Comparing by eye: compare workspace — Inside a category (reference vs each photo, axis strip, make reference, move) and Between categories (line-up, two stacks, swap / nudge); History switch (off by default); code only | pushed |
 | 2026-12-22 | Managing the categories: table (create, rename, describe, boundary, delete when empty, merge — target keeps its value) — migration `20261222120000_scale_category_description`; code + migration | migrated on pulse + xpulse, pushed |
+| 2026-12-22 | VP re-cut as opening stages with anatomy anchors (closed · apart · free · vestibule open · entrance open · inside · depth · cervix; yawning / groove / pink = one stage "free"); VA names; example photos per stage × anchor — migration `20261222180000_scale_level_examples`, `scripts/scale-calibration-v2-1-vp-2026-12.ts`; code + data + migration | built on dev (applied on dev) |
 | — | The user collects the calibration frame in "Kalibrierung" and places the photos; then fit 3 | running |
 | — | Switch to the parallel framework | only on explicit decision |
 
@@ -636,11 +637,75 @@ the Details difference), so no photo's value changes, only the ★ moves. Pure h
 Service `deleteCategory` / `mergeCategory` (one transaction; the merge rule is the pure `mergeAdopt` in
 `src/lib/scale-categories.ts`, read against the current version).
 
+### VP / VA — opening stages with anatomy anchors (2026-12-22)
+
+**The problem.** VP 1–4 described three structures — the outer labia, the inner labia and the inside — as one sequence
+(natural → outer apart → outer gaping, inner free → inner parted → pink …). That sequence presumes one anatomy. Worked
+through a matrix of three parameters — **O** outer labia (full · mid · small), **I** inner labia protrusion (hidden ·
+edge · prominent; cf. the Motakef / Franco classes) and **T** tension of the inner labia (taut · slack) — six typical
+types under five poses (legs closed · apart · wide · maximal · + hands): the same pose gave **up to three VP steps**
+between types by anatomy alone (slack inner labia skip "apart" and "gaping": nothing there opens), and prominent taut
+inner labia had no level at all. VP 2–3 were also defined "by the pose", which Z already measures (double count).
+
+**Two decided rules collided:** "only what is visible is valued" (more visible → higher) and "the labia form is not
+valued" (v2.1). **The user's resolution:** the scale locates a model *within her boundaries* — the construct is **her
+opening**, not the viewer's explicitness; and the same opening shows differently by anatomy: the outer labia yawning
+(covering), taut prominent inner labia standing free with the **groove** between them, or **pink** between slack ones —
+for her presumably the same feeling of opening.
+
+**How other fields solve it.**
+
+| Field | Problem | Solution taken |
+|---|---|---|
+| Psychometrics — differential item functioning, measurement invariance | the same latent trait yields a different observable answer by group | one scale, group-specific anchors so equal stage = equal trait |
+| BARS (behaviourally anchored rating scales) | abstract levels read differently | each level anchored by concrete examples, one per typical situation |
+| FACS (facial action coding) | faces differ in anatomy | intensity judged as the change from the person's own neutral face |
+| POP-Q (prolapse staging, Bump et al. 1996) | anatomy varies | measured against an invariant landmark (the hymen) |
+| Messick, construct-irrelevant variance | a nuisance variable inside a level | keep it out of the construct, or the fit weighs a mixture |
+
+**Decided (A′):** one ladder of opening stages; stages 1–3 have a neutral definition and a sign per anatomy anchor —
+G1 *covering* (full outer, inner hidden), G2 *taut inner* (prominent inner labia that stay together), G3 *slack inner*;
+from stage 4 the sight is the same for all. **Implicit**: no anatomy is stored per woman; the anchors only help to read
+the stage, each with the user's own example photos (`ScaleLevelExample`, marked on the card). The labia form stays
+unvalued.
+
+| VP | Stage | G1 covering | G2 taut inner | G3 slack inner |
+|---|---|---|---|---|
+| 1 | closed | the slit closed | the inner labia hang together | the inner labia in view, together |
+| 2 | apart | the outer labia slightly open | the outer labia back, the inner a closed curtain | the inner labia slightly apart, a line |
+| 3 | free | the outer labia yawning, the inner free | the inner labia stand free, the groove between them | pink shows between the inner labia |
+| 4 | vestibule open | introitus, urethra free — the same for all | | |
+| 5–8 | entrance open · inside · depth · cervix | | | |
+
+Spread of a pose column across the six types: up to 3 steps before, up to 2 with "deepest visible landmark" (option
+A), **at most 1 with A′** — the remaining step is real (slack inner labia open the vestibule earlier) and cannot be
+defined away without giving up "only the visible". The course of *one* woman is unaffected by any of these ladders
+(her anatomy is constant); the anatomy biases the comparison between women and so the fit. **To watch in fit 3:** VP
+2–3 and Z rise together; if they are near collinear, targeted pairs (same Z, different VP and vice versa) anchor them.
+
+**VA** keeps its levels (the ladder was already layered: cheeks → rosette → the ring); stage 1 is renamed *closed*,
+stage 3 *free*; stages 1–3 get two anchors by the cleft — A1 *full / deep* (a wide spread is needed) and A2 *slim /
+flat* (a light pose shows the rosette free); no recode.
+
+**Recode (in place in v2.1, `scripts/scale-calibration-v2-1-vp-2026-12.ts`):** VP 0–3 stay · old 4 *parted* (unused)
+deleted · old 5 *pink* → 4 *vestibule open* · old 6–9 → 5–8 (`recodeVp`). Profiles keep their level rows, so the
+boundaries (Active revealing 5 → 4, Opening 6 → 5, Stretching 8 → 7, Body limit 9 → 8), the items (labels follow the
+new names), the placed photos and every judgment keep their meaning; there was no fit on v2.1 yet. Placed photos at
+old 5 get the note "VP to check" — 4, or 3 *free* when only a pink line shows. Attribute names: *Pussy — how far
+opened*, *Anus — how far opened*.
+
 ## Sources
 
 - de Graaf et al. (2009), Sexual Trajectories during Adolescence, Arch Sex Behav — https://link.springer.com/doi/10.1007/s10508-007-9281-1
 - Shtarkshall et al. (2009), Sexual milestones and coitus initiation — https://cris.huji.ac.il/en/publications/sexual-milestones-and-factors-associated-with-coitus-initiation-a/
 - Guttman scale of premarital behaviour (CR .971) — https://jpsikologi.esaunggul.ac.id/index.php/JPSI/article/viewFile/80/59
+- Bump et al. (1996), The standardization of terminology of female pelvic organ prolapse (POP-Q), Am J Obstet Gynecol 175:10–17
+- Lloyd et al. (2005), Female genital appearance: "normality" unfolds, BJOG 112:643–646
+- Kreklau et al. (2018), Measurements of a "normal vulva" in women aged 15–84, BJOG 125:1656–1661
+- Motakef et al. (2015), Vaginal labiaplasty: current practices and a simplified classification system for labial protrusion, Plast Reconstr Surg 135:774–788
+- Messick (1995), Validity of psychological assessment, Am Psychol 50:741–749 (construct-irrelevant variance)
+- Ekman, Friesen & Hager (2002), Facial Action Coding System — intensity relative to the neutral face
+- Smith & Kendall (1963), Retranslation of expectations (behaviourally anchored rating scales), J Appl Psychol 47:149–155
 - Thurstone (1927), A Law of Comparative Judgment — https://brocku.ca/MeadProject/Thurstone/Thurstone_1927f.html
 - Salomon et al. (2012), Common values in assessing health outcomes (GBD 2010) — https://www.jefftk.com/gbdweights2010.pdf
 - Salomon et al. (2015), Disability weights for GBD 2013 — https://pubmed.ncbi.nlm.nih.gov/26475018/
