@@ -499,8 +499,10 @@ are kept in a history.
   placements and "this photo alone" on the card; off, only the category values count on screen.
   **Compare (2026-12-22)** — full screen, for sorting by eye. *Compare* on a category row of the ladder (or *Compare
   with its photos* on the card) opens **Inside a category**: the reference photo ★ fixed on the left, one of its photos
-  on the right — ←/→ (or the arrows, or the filmstrip) goes through them; between them the axes, only what differs
-  coloured (▲ heavier on the right, ▼ lighter, ≠ another category of H), equal axes greyed, and the Details.
+  on the right — ←/→ (or the arrows, or the filmstrip) goes through them; between them the axes as a mirrored table:
+  the left photo's level text on the left, the right photo's on the right, the axis in the middle with ▲ (heavier on
+  the right), ▼ (lighter) or ≠ (another category of H) and the levels small (5→6), the heavier side's text bold; an
+  equal axis is one muted line with its text once (*Z = laid open*); the Details last, the same way.
   *★ Make reference* places the category by the photo on the right at its current value (no value changes, only the
   ★ moves); *Move this photo to …* puts it in another category or alone. *Line-up · compare categories* at the top of
   the ladder (or the tab) opens **Between categories**: every placed category in a row by value, one photo each; click

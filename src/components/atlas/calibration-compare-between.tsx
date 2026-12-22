@@ -124,7 +124,7 @@ export function CalibrationCompareBetween({ start, state, photos, attributes, ca
         <CalibrationLineup units={units} thumbOf={thumbOf} nameOf={nameOf} left={pair.left} right={pair.right} onPick={pick} />
       </div>
 
-      <div className="grid min-h-0 flex-1 gap-3 md:grid-cols-[minmax(0,1fr)_13rem_minmax(0,1fr)]">
+      <div className="grid min-h-0 flex-1 gap-3 md:grid-cols-[minmax(0,1fr)_15rem_minmax(0,1fr)]">
         {side(A, ma, ia, "left")}
         <div className="order-last md:order-none md:overflow-y-auto">
           <CalibrationAxisDiff diff={axisDiff(PA?.levels ?? {}, PB?.levels ?? {}, keys, nominal)} attributes={attributes} details={{ from: PA?.details ?? null, to: PB?.details ?? null }}

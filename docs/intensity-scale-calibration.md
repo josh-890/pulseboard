@@ -615,6 +615,7 @@ differences") and card sorting / Q-sort handle it. Decided, one question at a ti
 | Between categories | A **line-up** of every placed category (one photo each, its reference) by value; click two tiles to pick the pair (the lower value left), two stacks below — A/D cycles the left, ←/→ the right, Tab the next neighbour pair |
 | What the strip compares there | The two photos shown (it follows the cycling), each category's range per axis greyed behind — a difference that holds for every photo stands out |
 | Changing values there | ⇄ / X swaps the two values, −/+ moves one by 0.1 (Shift 0.5) — each a new placement through the category's reference photo |
+| The strip's texts (asked after first use) | A **mirrored table**: the left photo's level text on its side, the right photo's on the other, axis + direction in a narrow middle column, the heavier side bold; equal axes one muted line with the text once; the column 15rem (was 13rem) so the photos stay large |
 | History | The photos' own earlier placements (amber ring, evidence range, "this photo alone") are **off by default** behind a *History* switch (per browser) — they mean little yet and confuse; the data stays |
 
 *Make reference* places the category through the candidate at the candidate's current value (category value moved by

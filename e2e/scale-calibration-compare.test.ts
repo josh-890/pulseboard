@@ -54,13 +54,18 @@ test("inside a category: reference against each photo, make reference keeps the 
   await expect(dialog.getByTestId("calibration-compare-left")).toHaveAttribute("data-photo", id("p0"));
   await expect(dialog.getByTestId("calibration-compare-right")).toHaveAttribute("data-photo", id("p1"));
   await expect(dialog.locator('[data-testid="calibration-axis-diff-row"][data-key="E"]')).toHaveAttribute("data-change", "up");
-  await expect(dialog.getByTestId("calibration-axis-diff-details")).toContainText("M → XL");
+  await expect(dialog.getByTestId("calibration-axis-diff-details")).toHaveAttribute("data-change", "up");
+  await expect(dialog.getByTestId("calibration-axis-diff-details")).toContainText("XL");
+  // the level texts of both sides, mirrored; an equal axis shows its text once
+  await expect(dialog.locator('[data-testid="calibration-axis-diff-row"][data-key="E"]')).toContainText("partially uncovered");
+  await expect(dialog.locator('[data-testid="calibration-axis-diff-row"][data-key="E"]')).toContainText("naked");
   // p1 = 3 + δ(XL) − δ(M) = 3.6
   await expect(dialog.getByTestId("calibration-compare-right")).toContainText("3.6");
 
   await page.keyboard.press("ArrowRight");
   await expect(dialog.getByTestId("calibration-compare-right")).toHaveAttribute("data-photo", id("p2"));
   await expect(dialog.getByTestId("calibration-axis-diff")).toHaveAttribute("data-changed", "0");
+  await expect(dialog.locator('[data-testid="calibration-axis-diff-row"][data-key="E"]')).toHaveText(/E = partially uncovered/);
   await page.keyboard.press("ArrowRight");
   await expect(dialog.getByTestId("calibration-compare-right")).toHaveAttribute("data-photo", id("p1"));
 

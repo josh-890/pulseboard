@@ -77,7 +77,7 @@ export function CalibrationCompareInside({ unitKey, candidate, state, photos, at
       {others.length === 0 ? (
         <p className="text-muted-foreground rounded-xl border border-dashed border-border p-6 text-center text-sm">Only one photo in this category — nothing to compare.</p>
       ) : (
-        <div className="grid min-h-0 flex-1 gap-3 md:grid-cols-[minmax(0,1fr)_13rem_minmax(0,1fr)]">
+        <div className="grid min-h-0 flex-1 gap-3 md:grid-cols-[minmax(0,1fr)_15rem_minmax(0,1fr)]">
           <CalibrationComparePhoto photo={L} testId="calibration-compare-left" reference={unit.referenceId === left}
             caption={unit.referenceId === left ? "Reference" : "First photo (no reference yet)"} value={pl?.value ?? null} own={history && !pl?.isReference ? pl?.own : null} />
           <div className="order-last md:order-none md:overflow-y-auto">
