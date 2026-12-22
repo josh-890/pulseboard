@@ -18,6 +18,11 @@ export type CalibrationLadderProps = {
   activeId: string | null;
   onPick: (profileId: string) => void;
   onLink: (categoryId: string, boundaryId: string | null) => void;
+  /** History on: the photos' own earlier placements (amber ring, evidence range) are shown */
+  history: boolean;
+  /** opens the compare view inside a category / the line-up */
+  onCompare: (unitKey: string) => void;
+  onLineup: () => void;
 };
 
 const f1 = (v: number) => v.toFixed(1);
@@ -27,7 +32,7 @@ const f1 = (v: number) => v.toFixed(1);
 // before, what differs inside a category (axes, Details) and the range of its photos' own placements (evidence). ★ =
 // the reference photo the category was placed by; an amber ring = the photo's own placement lies more than 1 from its
 // value. Then the categories to place again (their reference photo left) and what is not placed yet.
-export function CalibrationLadder({ rows, state, photos, categories, landmarks, boundaries, activeId, onPick, onLink }: CalibrationLadderProps) {
+export function CalibrationLadder({ rows, state, photos, categories, landmarks, boundaries, activeId, onPick, onLink, history, onCompare, onLineup }: CalibrationLadderProps) {
   const nameOf = (id: string | null) => categories.find((c) => c.id === id)?.name ?? null;
   const catOf = (id: string | null) => categories.find((c) => c.id === id) ?? null;
   const landmarkOf = (boundaryId: string | null) => {
@@ -43,8 +48,8 @@ export function CalibrationLadder({ rows, state, photos, categories, landmarks, 
       {row.unit.members.map((id) => {
         const t = photos.get(id);
         const p = state.photos.get(id);
-        const off = p?.own != null && p.value != null && Math.abs(p.own - p.value) > 1;
-        const title = [p?.value != null ? `value ${f1(p.value)}` : "not placed", p?.own != null && !p.isReference ? `own ${f1(p.own)}` : null, t?.details != null ? DETAILS[t.details] : null, t?.short || null].filter(Boolean).join(" · ");
+        const off = history && p?.own != null && p.value != null && Math.abs(p.own - p.value) > 1;
+        const title = [p?.value != null ? `value ${f1(p.value)}` : "not placed", history && p?.own != null && !p.isReference ? `own ${f1(p.own)}` : null, t?.details != null ? DETAILS[t.details] : null, t?.short || null].filter(Boolean).join(" · ");
         return (
           <button key={id} type="button" onClick={() => onPick(id)} title={title} aria-label={`Open the photo — ${title}`}
             data-testid="calibration-ladder-photo" data-reference={p?.isReference ? "true" : undefined} data-off={off ? "true" : undefined}
@@ -63,7 +68,7 @@ export function CalibrationLadder({ rows, state, photos, categories, landmarks, 
 
   const detailLine = (row: LadderRow) => {
     const bits = [
-      row.evidence ? `own placements ${f1(row.evidence.min)}–${f1(row.evidence.max)}` : null,
+      history && row.evidence ? `own placements ${f1(row.evidence.min)}–${f1(row.evidence.max)}` : null,
       row.differ.length ? `differ: ${row.differ.join(" ")}` : row.unit.members.length > 1 ? "same levels" : null,
       row.detailsSpread ? `Details ${row.detailsSpread}` : null,
     ].filter(Boolean);
@@ -90,7 +95,13 @@ export function CalibrationLadder({ rows, state, photos, categories, landmarks, 
   const title = (row: LadderRow) => {
     const name = nameOf(row.unit.categoryId);
     return name
-      ? <span className="font-medium">{name} <span className="text-muted-foreground text-xs font-normal">· {row.unit.members.length} photo{row.unit.members.length === 1 ? "" : "s"}</span></span>
+      ? <span className="flex flex-wrap items-center gap-2">
+          <span className="font-medium">{name} <span className="text-muted-foreground text-xs font-normal">· {row.unit.members.length} photo{row.unit.members.length === 1 ? "" : "s"}</span></span>
+          {row.unit.members.length > 1 && (
+            <button type="button" onClick={() => onCompare(row.unit.key)} data-testid="calibration-ladder-compare"
+              className="text-muted-foreground hover:text-foreground rounded-md border border-white/15 px-1.5 py-0.5 text-xs transition-colors hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:outline-none">Compare</button>
+          )}
+        </span>
       : <span className="text-muted-foreground italic">single photo</span>;
   };
 
@@ -101,7 +112,13 @@ export function CalibrationLadder({ rows, state, photos, categories, landmarks, 
 
   return (
     <div className="space-y-4" data-testid="calibration-ladder">
-      <p className="text-muted-foreground text-xs">Low to high · ★ reference photo (the category was placed by it) · amber ring: the photo&apos;s own placement lies more than 1 away · click a photo to open it.</p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-muted-foreground text-xs">Low to high · ★ reference photo (the category was placed by it){history && <> · amber ring: the photo&apos;s own placement lies more than 1 away</>} · click a photo to open it.</p>
+        {rows.placed.length > 1 && (
+          <button type="button" onClick={onLineup} data-testid="calibration-ladder-lineup"
+            className="text-muted-foreground hover:text-foreground shrink-0 rounded-md border border-white/15 px-2 py-0.5 text-xs transition-colors hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:outline-none">Line-up · compare categories</button>
+        )}
+      </div>
       <ol className="space-y-1.5">
         {rows.placed.map((row) => {
           const v = row.unit.value!;

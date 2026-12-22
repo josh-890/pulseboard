@@ -127,3 +127,60 @@ export function ladderRows(state: PlacementState, photos: LadderPhoto[]): { plac
     open: rows.filter((r) => r.unit.value == null && !r.unit.stale).sort((a, b) => Number(!a.unit.categoryId) - Number(!b.unit.categoryId) || a.unit.key.localeCompare(b.unit.key)),
   };
 }
+
+// ── compare (2026-12-22): photo against photo, inside a category and between two ──
+
+export type AxisChange = "up" | "down" | "same" | "other";
+export type AxisDiff = { key: string; from: number; to: number; change: AxisChange };
+
+/** The axes of two photos side by side, in the given order: only the axes set on either photo; "other" = a nominal axis
+ * whose category differs (no up or down) */
+export function axisDiff(a: Record<string, number>, b: Record<string, number>, keys: string[], nominal: ReadonlySet<string> = new Set()): AxisDiff[] {
+  return keys.flatMap((key) => {
+    const from = a[key] ?? 0;
+    const to = b[key] ?? 0;
+    if (!from && !to) return [];
+    const change: AxisChange = from === to ? "same" : nominal.has(key) ? "other" : to > from ? "up" : "down";
+    return [{ key, from, to, change }];
+  });
+}
+
+/** Per axis the lowest and highest level among the photos (missing = 0) */
+export function axisRanges(members: string[], levelsOf: (id: string) => Record<string, number>, keys: string[]): Record<string, { min: number; max: number }> {
+  return Object.fromEntries(keys.map((k) => {
+    const vs = members.map((id) => levelsOf(id)[k] ?? 0);
+    return [k, { min: vs.length ? Math.min(...vs) : 0, max: vs.length ? Math.max(...vs) : 0 }];
+  }));
+}
+
+/** The placed units by value, low to high (the line-up) */
+export function lineup(state: PlacementState): PlacementUnit[] {
+  return [...state.units.values()].filter((u) => u.value != null).sort((a, b) => a.value! - b.value! || a.key.localeCompare(b.key));
+}
+
+/** A unit's photos with its reference photo first */
+export function membersByReference(unit: PlacementUnit): string[] {
+  return unit.referenceId ? [unit.referenceId, ...unit.members.filter((id) => id !== unit.referenceId)] : [...unit.members];
+}
+
+/** The placements that swap the values of two placed units — each through its own reference photo */
+export function swapPlacements(a: PlacementUnit, b: PlacementUnit): { profileId: string; value: number }[] {
+  if (a.value == null || b.value == null || !a.referenceId || !b.referenceId) return [];
+  return [{ profileId: a.referenceId, value: b.value }, { profileId: b.referenceId, value: a.value }];
+}
+
+/** The placement that moves a placed unit by `by` (through its reference photo, clamped to 0 … 10, 0.1 steps) */
+export function nudgePlacement(u: PlacementUnit, by: number): { profileId: string; value: number } | null {
+  if (u.value == null || !u.referenceId) return null;
+  const value = Math.round(Math.max(0, Math.min(10, u.value + by)) * 10) / 10;
+  return value === u.value ? null : { profileId: u.referenceId, value };
+}
+
+/** Merging category `from` into `to` (2026-12-22): the target keeps its value; an unplaced target takes the source's —
+ * written as the target's placement through the source's reference photo (which joins it). null = nothing to write */
+export function mergeAdopt(state: PlacementState, from: string, to: string): { profileId: string; value: number } | null {
+  const target = state.units.get(to);
+  if (target?.value != null) return null;
+  const source = state.units.get(from);
+  return source?.value != null && source.referenceId ? { profileId: source.referenceId, value: source.value } : null;
+}

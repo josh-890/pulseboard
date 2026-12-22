@@ -2,7 +2,7 @@ import { prisma } from "@/lib/db";
 import { getTemplateIndex, getTemplatePreviews, photoThumbs } from "@/lib/services/description-template-service";
 import { CALIBRATION_COLLECTION } from "@/lib/scale-coverage";
 import { STRAIN_PORT, strainAllowed } from "@/lib/scale-strain";
-import { adoptOnJoin } from "@/lib/scale-categories";
+import { adoptOnJoin, mergeAdopt, placementState } from "@/lib/scale-categories";
 import { itemKey, type ScaleRatingView, type ScaleAttributeView, type ScaleJudgmentView, type ScaleProfileView } from "@/lib/scale-calibration";
 
 // Scale calibration (2026-12-20): the current version with its attributes, profiles and judgments, and the writes of
@@ -31,7 +31,7 @@ export type CalibrationProfile = ScaleProfileView & {
   details: number | null;
 };
 /** a category of example photos — tenant-wide; optionally the boundary it exemplifies */
-export type CalibrationCategory = { id: string; name: string; boundaryId: string | null };
+export type CalibrationCategory = { id: string; name: string; boundaryId: string | null; description: string | null };
 export type CalibrationData = {
   version: { id: string; name: string; frozenAt: string | null } | null;
   attributes: ScaleAttributeView[];
@@ -56,7 +56,7 @@ export async function getCalibration(): Promise<CalibrationData> {
   const version = await prisma.scaleVersion.findFirst({ where: { isCurrent: true }, select: { id: true, name: true, frozenAt: true } });
   const templates = await getTemplateIndex();
   const noCollection = { name: CALIBRATION_COLLECTION, exists: false, pending: 0 };
-  const categories = await prisma.scaleCategory.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, boundaryId: true } });
+  const categories = await prisma.scaleCategory.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, boundaryId: true, description: true } });
   if (!version) return { version: null, attributes: [], profiles: [], itemOf: {}, judgments: [], ratings: [], landmarks: [], collection: noCollection, accepted: [], templates, categories };
 
   const [attributes, profiles, judgments, accepted, ratings, lastFit] = await Promise.all([
@@ -165,6 +165,23 @@ export async function recordRating(input: { profileId: string; value: number; ms
   return prisma.scaleRating.create({ data: { versionId: p.versionId, profileId: input.profileId, categoryId, value: Math.round(input.value * 10) / 10, ms: input.ms, repeatOfId: input.repeatOfId }, select: { id: true, categoryId: true } });
 }
 
+/** Several placements at once, all or none (the compare view: swapping two categories, a nudge, a new reference photo);
+ * each values the profile's category, like a first placement */
+export async function recordRatings(inputs: { profileId: string; value: number }[]): Promise<ScaleRatingView[]> {
+  if (!inputs.length) return [];
+  for (const i of inputs) if (!Number.isFinite(i.value) || i.value < 0 || i.value > 10) throw new Error("The value must lie on 0 … 10");
+  return prisma.$transaction(async (tx) => {
+    const out: ScaleRatingView[] = [];
+    for (const i of inputs) {
+      const p = await tx.scaleProfile.findUniqueOrThrow({ where: { id: i.profileId }, select: { versionId: true, kind: true, categoryId: true } });
+      if (p.kind !== "PLACED") throw new Error("Only placed profiles take a value");
+      const r = await tx.scaleRating.create({ data: { versionId: p.versionId, profileId: i.profileId, categoryId: p.categoryId, value: Math.round(i.value * 10) / 10, ms: null, repeatOfId: null }, select: { id: true, profileId: true, value: true, repeatOfId: true, categoryId: true } });
+      out.push(r);
+    }
+    return out;
+  });
+}
+
 /** Takes a value back (the stage's undo) */
 export async function deleteRating(id: string): Promise<void> {
   await prisma.scaleRating.delete({ where: { id } });
@@ -227,12 +244,13 @@ export async function createCategory(name: string, boundaryId: string | null): P
   if (n.length > 80) throw new Error("The name is too long (80 characters)");
   const same = await prisma.scaleCategory.findFirst({ where: { name: { equals: n, mode: "insensitive" } }, select: { id: true } });
   if (same) throw new Error(`"${n}" exists already`);
-  return prisma.scaleCategory.create({ data: { name: n, boundaryId }, select: { id: true, name: true, boundaryId: true } });
+  return prisma.scaleCategory.create({ data: { name: n, boundaryId }, select: { id: true, name: true, boundaryId: true, description: true } });
 }
 
-/** Renames a category or changes its boundary */
-export async function updateCategory(id: string, input: { name?: string; boundaryId?: string | null }): Promise<void> {
-  const data: { name?: string; boundaryId?: string | null } = {};
+/** Renames a category, changes its boundary or its description (empty clears) */
+export async function updateCategory(id: string, input: { name?: string; boundaryId?: string | null; description?: string | null }): Promise<void> {
+  const data: { name?: string; boundaryId?: string | null; description?: string | null } = {};
+  if (input.description !== undefined) data.description = input.description?.trim() ? input.description.trim().slice(0, 1000) : null;
   if (input.name !== undefined) {
     const n = input.name.trim().replace(/\s+/g, " ");
     if (!n) throw new Error("A category needs a name");
@@ -242,6 +260,43 @@ export async function updateCategory(id: string, input: { name?: string; boundar
   }
   if (input.boundaryId !== undefined) data.boundaryId = input.boundaryId;
   await prisma.scaleCategory.update({ where: { id }, data });
+}
+
+/** Deletes a category — only an empty one (no photo in any version); its placements stay as the photos' own history */
+export async function deleteCategory(id: string): Promise<void> {
+  await prisma.$transaction(async (tx) => {
+    const n = await tx.scaleProfile.count({ where: { categoryId: id } });
+    if (n > 0) throw new Error(`The category still has ${n} photo${n === 1 ? "" : "s"} — move them or merge it first`);
+    await tx.scaleCategory.delete({ where: { id } });
+  });
+}
+
+/** Merges category `from` into `to` (2026-12-22): every photo of `from` joins `to`, then `from` is deleted. The target
+ * keeps its value, reference photo and boundary; an unplaced target takes the source's value through the source's
+ * reference photo (the placement returned); a target without boundary takes the source's. The source's placements stay
+ * as the photos' own history */
+export async function mergeCategory(from: string, to: string): Promise<ScaleRatingView | null> {
+  if (from === to) throw new Error("A category cannot be merged into itself");
+  return prisma.$transaction(async (tx) => {
+    const [source, target, version] = await Promise.all([
+      tx.scaleCategory.findUniqueOrThrow({ where: { id: from }, select: { boundaryId: true } }),
+      tx.scaleCategory.findUniqueOrThrow({ where: { id: to }, select: { boundaryId: true } }),
+      tx.scaleVersion.findFirst({ where: { isCurrent: true }, select: { id: true } }),
+    ]);
+    let adopt: { profileId: string; value: number } | null = null;
+    if (version) {
+      const [photos, ratings] = await Promise.all([
+        tx.scaleProfile.findMany({ where: { versionId: version.id, kind: "PLACED" }, select: { id: true, categoryId: true, details: true } }),
+        tx.scaleRating.findMany({ where: { versionId: version.id }, orderBy: { createdAt: "asc" }, select: { id: true, profileId: true, value: true, repeatOfId: true, categoryId: true } }),
+      ]);
+      adopt = mergeAdopt(placementState(photos.map((x) => ({ profileId: x.id, categoryId: x.categoryId, details: x.details })), ratings), from, to);
+    }
+    await tx.scaleProfile.updateMany({ where: { categoryId: from }, data: { categoryId: to } });
+    if (!target.boundaryId && source.boundaryId) await tx.scaleCategory.update({ where: { id: to }, data: { boundaryId: source.boundaryId } });
+    await tx.scaleCategory.delete({ where: { id: from } });
+    if (!adopt || !version) return null;
+    return tx.scaleRating.create({ data: { versionId: version.id, profileId: adopt.profileId, categoryId: to, value: adopt.value, ms: null }, select: { id: true, profileId: true, value: true, repeatOfId: true, categoryId: true } });
+  });
 }
 
 /** A placed photo as an example: its category (one), a note, its Details 0 XXS … 6 XXL — each optional, null clears.

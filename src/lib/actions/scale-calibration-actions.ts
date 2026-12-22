@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { withTenantFromHeaders } from "@/lib/tenant-context";
-import { createCategory, setPlacedExample, updateCategory, deleteJudgment, deleteRating, importCalibrationCollection, recordJudgment, recordRating, reviseJudgment, setIssueAccepted, setPlacedLevels, setPlacedWoman, setProfileReference } from "@/lib/services/scale-calibration-service";
+import { createCategory, deleteCategory, mergeCategory, setPlacedExample, updateCategory, deleteJudgment, deleteRating, importCalibrationCollection, recordJudgment, recordRating, recordRatings, reviseJudgment, setIssueAccepted, setPlacedLevels, setPlacedWoman, setProfileReference } from "@/lib/services/scale-calibration-service";
 
 // Scale calibration (2026-12-20): the stage's writes. No type exports from a "use server" file.
 
@@ -81,6 +81,18 @@ export async function recordRatingAction(input: { profileId: string; value: numb
   });
 }
 
+export async function recordRatingsAction(inputs: { profileId: string; value: number }[]) {
+  return withTenantFromHeaders(async () => {
+    try {
+      const ratings = await recordRatings(inputs);
+      return { success: true as const, ratings };
+    } catch (err) {
+      console.error("[scale-calibration] ratings failed", err);
+      return { success: false as const, error: err instanceof Error ? err.message : "Could not save the values" };
+    }
+  });
+}
+
 export async function deleteRatingAction(id: string) {
   return withTenantFromHeaders(async () => {
     try {
@@ -142,7 +154,7 @@ export async function createCategoryAction(name: string, boundaryId: string | nu
   });
 }
 
-export async function updateCategoryAction(id: string, input: { name?: string; boundaryId?: string | null }) {
+export async function updateCategoryAction(id: string, input: { name?: string; boundaryId?: string | null; description?: string | null }) {
   return withTenantFromHeaders(async () => {
     try {
       await updateCategory(id, input);
@@ -162,6 +174,30 @@ export async function setPlacedExampleAction(profileId: string, input: { categor
     } catch (err) {
       console.error("[scale-calibration] example failed", err);
       return { success: false as const, error: err instanceof Error ? err.message : "Could not save" };
+    }
+  });
+}
+
+export async function deleteCategoryAction(id: string) {
+  return withTenantFromHeaders(async () => {
+    try {
+      await deleteCategory(id);
+      return { success: true as const };
+    } catch (err) {
+      console.error("[scale-calibration] category delete failed", err);
+      return { success: false as const, error: err instanceof Error ? err.message : "Could not delete the category" };
+    }
+  });
+}
+
+export async function mergeCategoryAction(from: string, to: string) {
+  return withTenantFromHeaders(async () => {
+    try {
+      const adopted = await mergeCategory(from, to);
+      return { success: true as const, adopted };
+    } catch (err) {
+      console.error("[scale-calibration] category merge failed", err);
+      return { success: false as const, error: err instanceof Error ? err.message : "Could not merge the categories" };
     }
   });
 }

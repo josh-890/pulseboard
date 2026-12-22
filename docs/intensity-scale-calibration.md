@@ -24,6 +24,8 @@ study https://claude.ai/artifact/Jo3rnfB91qxS4cn9cZNvk9.
 | 2026-12-21 | v2.1 recut — only the visible is valued: T out; strain split UP / UA (only with VP / VA > 0) + U Body load; H out of the valuation; R Arousal signs (none · signs · unmistakable); boundaries recoded in place (Active revealing, Opening UP1) — `scripts/scale-calibration-v2-1-recut-2026-12.ts`; code + data | applied on dev + xpulse |
 | 2026-12-21 | Example categories (one per photo, optional boundary), note, Details per placed photo; cross-check view; Details in Wanted photos — migration `20261221160000_scale_categories`; code + migration | migrated on pulse + xpulse, pushed (7653580f) |
 | 2026-12-21 | The value belongs to the category: placement = judgment about a category seen through its reference photo; photos take it moved by Details; one fit point per category; the ladder replaces the cross-check — migration `20261221200000_scale_category_value`; code + migration | migrated on pulse + xpulse, pushed (2cdb5ce6) |
+| 2026-12-22 | Comparing by eye: compare workspace — Inside a category (reference vs each photo, axis strip, make reference, move) and Between categories (line-up, two stacks, swap / nudge); History switch (off by default); code only | pushed |
+| 2026-12-22 | Managing the categories: table (create, rename, describe, boundary, delete when empty, merge — target keeps its value) — migration `20261222120000_scale_category_description`; code + migration | migrated on pulse + xpulse, pushed |
 | — | The user collects the calibration frame in "Kalibrierung" and places the photos; then fit 3 | running |
 | — | Switch to the parallel framework | only on explicit decision |
 
@@ -599,6 +601,39 @@ checked on a per-case signal measured independently of the weight, the cost). De
 On xpulse at the switch: 25 placed photos, 7 with a value (14 placements with repeats), 0 categories — the 7 become
 single categories with their own value, nothing to convert. Pure logic `src/lib/scale-categories.ts`
 (`placementState`, `fitPoints`, `adoptOnJoin`, `ladderRows`); migration `20261221200000_scale_category_value`.
+
+### Comparing by eye (2026-12-22)
+
+The user cannot judge unbiased yet: a photo is first described by its axes, then sorted into a category (or founds
+one), and the category's value is only "more than X, less than Y". So the work is **relative sorting by exemplars**,
+not scoring — the way rubric exemplar sets, Lightroom's Compare / Survey, PACS hanging protocols, diff tools ("only
+differences") and card sorting / Q-sort handle it. Decided, one question at a time:
+
+| Question | Decision |
+|---|---|
+| Inside a category | Reference ★ fixed left, a candidate right, ←/→ through the photos (Lightroom Compare); between them the axis strip — only the differences coloured with ▲ ▼ (≠ for a nominal axis), equal axes greyed, Details apart; a filmstrip; *Make reference*, *Move this photo to …*. Full screen, Esc closes |
+| Between categories | A **line-up** of every placed category (one photo each, its reference) by value; click two tiles to pick the pair (the lower value left), two stacks below — A/D cycles the left, ←/→ the right, Tab the next neighbour pair |
+| What the strip compares there | The two photos shown (it follows the cycling), each category's range per axis greyed behind — a difference that holds for every photo stands out |
+| Changing values there | ⇄ / X swaps the two values, −/+ moves one by 0.1 (Shift 0.5) — each a new placement through the category's reference photo |
+| History | The photos' own earlier placements (amber ring, evidence range, "this photo alone") are **off by default** behind a *History* switch (per browser) — they mean little yet and confuse; the data stays |
+
+*Make reference* places the category through the candidate at the candidate's current value (category value moved by
+the Details difference), so no photo's value changes, only the ★ moves. Pure helpers `axisDiff`, `axisRanges`,
+`lineup`, `membersByReference`, `swapPlacements`, `nudgePlacement` in `src/lib/scale-categories.ts`; writes through
+`recordRatings` (several placements in one transaction). No migration. Later option, not decided: categories only
+**ordered** (ordinal), the numbers coming from the boundaries and the fit.
+
+### Managing the categories (2026-12-22)
+
+| Question | Decision |
+|---|---|
+| Where | A collapsible **Categories** table in round 4 below the ladder — every category, empty ones too: reference photo, name, description, boundary, photos, value; search and *+ New category* |
+| Delete | Only an **empty** category (no photo in any version); a full one is emptied by moving its photos or by a merge |
+| Merge X into Y | X's photos join Y, then X is deleted. The **target keeps** its value, reference photo and boundary; X's value stays as history. An unplaced Y takes X's value and reference photo (a placement of Y through X's reference photo, like a photo joining); a Y without boundary takes X's. The dialog shows the outcome first |
+| Description | New optional `ScaleCategory.description` — the category's defining features, like a rubric's exemplar text; edited in the table, shown in Compare above the photos. Migration `20261222120000_scale_category_description` |
+
+Service `deleteCategory` / `mergeCategory` (one transaction; the merge rule is the pure `mergeAdopt` in
+`src/lib/scale-categories.ts`, read against the current version).
 
 ## Sources
 

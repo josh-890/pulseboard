@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { cellDone, coverage, DETAILS_KEY } from "@/lib/scale-coverage";
 import { recodeV2to21 as recode } from "@/lib/scale-recode";
 import { strainAllowed, withLevel } from "@/lib/scale-strain";
-import { adoptOnJoin, fitPoints, ladderRows, placementState, round4State, type LadderPhoto } from "@/lib/scale-categories";
+import { adoptOnJoin, axisDiff, axisRanges, fitPoints, ladderRows, lineup, membersByReference, mergeAdopt, nudgePlacement, placementState, round4State, swapPlacements, type LadderPhoto } from "@/lib/scale-categories";
 import type { ScaleRatingView } from "@/lib/scale-calibration";
 
 describe("scale calibration — what round 4 asks for (v2.1)", () => {
@@ -95,5 +95,53 @@ describe("scale calibration — the value belongs to the category (2026-12-21)",
     expect(rows.placed.map((x) => x.unit.key)).toEqual(["p:3", "X"]);
     expect(rows.placed[1]).toMatchObject({ differ: ["VP"], detailsSpread: "M–XL", evidence: { min: 5.2, max: 6 } });
     expect(rows.open.map((x) => x.unit.key)).toEqual(["Z"]);
+  });
+});
+
+describe("scale calibration — compare (2026-12-22)", () => {
+  const r = (id: string, profileId: string, value: number, categoryId: string | null = null): ScaleRatingView => ({ id, profileId, value, categoryId, repeatOfId: null });
+  const photos = [
+    { profileId: "1", categoryId: "X", details: 3 }, { profileId: "2", categoryId: "X", details: 5 },
+    { profileId: "3", categoryId: null, details: null }, { profileId: "4", categoryId: "Y", details: null },
+  ];
+  const s = placementState(photos, [r("a", "2", 6, "X"), r("b", "3", 2), r("c", "4", 6.95, "Y")]);
+
+  it("the axis strip lists only the axes set on either photo, with direction; a nominal axis just differs", () => {
+    expect(axisDiff({ VP: 3, Z: 4, H: 1 }, { VP: 5, Z: 4, M: 1, H: 2 }, ["E", "Z", "VP", "M", "H"], new Set(["H"]))).toEqual([
+      { key: "Z", from: 4, to: 4, change: "same" },
+      { key: "VP", from: 3, to: 5, change: "up" },
+      { key: "M", from: 0, to: 1, change: "up" },
+      { key: "H", from: 1, to: 2, change: "other" },
+    ]);
+    expect(axisDiff({ VP: 4 }, { VP: 2 }, ["VP"])[0]!.change).toBe("down");
+  });
+
+  it("ranges per axis over a category's photos, the line-up by value, the reference photo first", () => {
+    const lv: Record<string, Record<string, number>> = { "1": { VP: 3 }, "2": { VP: 6, Z: 2 } };
+    expect(axisRanges(["1", "2"], (id) => lv[id] ?? {}, ["VP", "Z"])).toEqual({ VP: { min: 3, max: 6 }, Z: { min: 0, max: 2 } });
+    expect(lineup(s).map((u) => u.key)).toEqual(["p:3", "X", "Y"]);
+    expect(membersByReference(s.units.get("X")!)).toEqual(["2", "1"]);
+  });
+
+  it("swapping writes each unit's value through the other's reference photo; a nudge clamps and rounds", () => {
+    expect(swapPlacements(s.units.get("X")!, s.units.get("p:3")!)).toEqual([{ profileId: "2", value: 2 }, { profileId: "3", value: 6 }]);
+    expect(nudgePlacement(s.units.get("Y")!, 0.1)).toEqual({ profileId: "4", value: 7.1 });
+    expect(nudgePlacement(s.units.get("p:3")!, -5)).toEqual({ profileId: "3", value: 0 });
+    expect(nudgePlacement(placementState(photos, [r("z", "4", 10, "Y")]).units.get("Y")!, 0.5)).toBeNull();
+  });
+
+  it("merging: a placed target keeps its value; an unplaced target takes the source's through its reference photo", () => {
+    expect(mergeAdopt(s, "X", "Y")).toBeNull();
+    const t = placementState([...photos, { profileId: "5", categoryId: "W", details: null }], [r("a", "2", 6, "X")]);
+    expect(mergeAdopt(t, "X", "W")).toEqual({ profileId: "2", value: 6 });
+    expect(mergeAdopt(t, "W", "Y")).toBeNull();
+  });
+
+  it("making another photo the reference at its own value keeps every photo's value", () => {
+    const before = s.photos.get("1")!.value!; // 6 + δ(M) − δ(XL) = 5.4
+    const after = placementState(photos, [r("a", "2", 6, "X"), r("b", "3", 2), r("c", "4", 6.95, "Y"), r("d", "1", before, "X")]);
+    expect(after.units.get("X")!.referenceId).toBe("1");
+    expect(after.photos.get("1")!.value).toBe(before);
+    expect(after.photos.get("2")!.value).toBe(6);
   });
 });

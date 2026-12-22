@@ -494,7 +494,27 @@ are kept in a history.
   gap to the row before, the boundaries as blue divider lines at their value, ★ the reference photo, an amber ring when
   a photo's own placement lies more than 1 away, what differs inside (axes, Details) and the range of the photos' own
   placements; *exemplifies* links a category to a boundary (with how far it lies from it). At the bottom: *Place again*
-  and *Not placed yet*. A click on a photo opens it on the card.
+  and *Not placed yet*. A click on a photo opens it on the card. **History** (beside the ladder's title, off by
+  default, remembered per browser) shows the photos' own earlier placements — the amber ring, the range of own
+  placements and "this photo alone" on the card; off, only the category values count on screen.
+  **Compare (2026-12-22)** — full screen, for sorting by eye. *Compare* on a category row of the ladder (or *Compare
+  with its photos* on the card) opens **Inside a category**: the reference photo ★ fixed on the left, one of its photos
+  on the right — ←/→ (or the arrows, or the filmstrip) goes through them; between them the axes, only what differs
+  coloured (▲ heavier on the right, ▼ lighter, ≠ another category of H), equal axes greyed, and the Details.
+  *★ Make reference* places the category by the photo on the right at its current value (no value changes, only the
+  ★ moves); *Move this photo to …* puts it in another category or alone. *Line-up · compare categories* at the top of
+  the ladder (or the tab) opens **Between categories**: every placed category in a row by value, one photo each; click
+  two to compare (the lower value stays left; *only categories* hides single photos). Below, two stacks: **A/D** cycles
+  the left, **←/→** the right, **Tab** goes to the next neighbour pair; the axes compare the two photos shown, with each
+  category's range greyed beneath. **Swap** (**X**) exchanges the two values, **−/+** moves one by 0.1 (Shift-click
+  0.5) — each a new placement through the category's reference photo. **Esc** closes.
+  **Categories (2026-12-22)** — the folded section below the ladder lists every category, empty ones too, by value:
+  its reference photo, name, description, boundary, number of photos and value. Click the name or the description to
+  edit it in place (**Enter** saves, **Esc** cancels; Shift+Enter a new line in the description) — the description
+  says what defines the category and stands above the photos in Compare. **+ New category** creates one (optionally
+  with its boundary). **Delete** works only for an empty category; **Merge into …** moves all its photos into another
+  category and deletes it — the target keeps its value and ★ reference photo (an unplaced target takes the merged
+  category's value and reference photo); the dialog shows the outcome before you confirm.
 
 The present value of a boundary is never shown while you judge. The first answer freezes the version: its consequences
 and profiles stay as they were judged. The values are worked out from all answers afterwards and only taken into the

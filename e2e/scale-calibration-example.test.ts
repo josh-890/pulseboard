@@ -95,6 +95,8 @@ test("a photo gets a category with its boundary, a note and Details; the strip n
   await expect.poll(async () => (await db.query(`SELECT r."profileId", r.value FROM "ScaleRating" r JOIN "ScaleCategory" c ON c.id = r."categoryId" WHERE c.name = $1 ORDER BY r."createdAt"`, [CAT])).rows)
     .toEqual([{ profileId: id("p0"), value: 3 }, { profileId: id("p1"), value: 5 }]);
   await expect(row).toContainText("5.0");
+  await expect(row).not.toContainText("own placements");
+  await page.getByTestId("calibration-history").check();
   await expect(row).toContainText("own placements 3.0–5.0");
 
   // the reference photo leaves: the judgment goes with it, the category is to be placed again

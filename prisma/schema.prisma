@@ -5026,6 +5026,8 @@ model ScaleProfile {
 model ScaleCategory {
   id         String                   @id @default(cuid())
   name       String                   @unique
+  /// its defining features (2026-12-22), like a rubric's exemplar text
+  description String?
   boundaryId String?
   boundary   IntensitySphereBoundary? @relation(fields: [boundaryId], references: [id], onDelete: SetNull)
   createdAt  DateTime                 @default(now())
