@@ -8,7 +8,7 @@ import { CalibrationIssueDialog } from "@/components/atlas/calibration-issue-dia
 import { CalibrationIssueList } from "@/components/atlas/calibration-issue-list";
 import { CalibrationPhotoViewer, type ViewerPhoto } from "@/components/atlas/calibration-photo-viewer";
 import { CalibrationPlacement } from "@/components/atlas/calibration-placement";
-import type { ExampleValue } from "@/components/atlas/calibration-example";
+import type { ExampleValue } from "@/components/atlas/calibration-category-strip";
 import { placementState, round4State } from "@/lib/scale-categories";
 import { CalibrationRecommendation } from "@/components/atlas/calibration-recommendation";
 import { deleteJudgmentAction, recordJudgmentAction, reviseJudgmentAction, setIssueAcceptedAction } from "@/lib/actions/scale-calibration-actions";

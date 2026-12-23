@@ -133,13 +133,13 @@ export function ladderRows(state: PlacementState, photos: LadderPhoto[]): { plac
 export type AxisChange = "up" | "down" | "same" | "other";
 export type AxisDiff = { key: string; from: number; to: number; change: AxisChange };
 
-/** The axes of two photos side by side, in the given order: only the axes set on either photo; "other" = a nominal axis
- * whose category differs (no up or down) */
-export function axisDiff(a: Record<string, number>, b: Record<string, number>, keys: string[], nominal: ReadonlySet<string> = new Set()): AxisDiff[] {
+/** The axes of two photos side by side, in the given order: only the axes set on either photo (every axis with `all`);
+ * "other" = a nominal axis whose category differs (no up or down) */
+export function axisDiff(a: Record<string, number>, b: Record<string, number>, keys: string[], nominal: ReadonlySet<string> = new Set(), all = false): AxisDiff[] {
   return keys.flatMap((key) => {
     const from = a[key] ?? 0;
     const to = b[key] ?? 0;
-    if (!from && !to) return [];
+    if (!from && !to && !all) return [];
     const change: AxisChange = from === to ? "same" : nominal.has(key) ? "other" : to > from ? "up" : "down";
     return [{ key, from, to, change }];
   });
@@ -151,6 +151,29 @@ export function axisRanges(members: string[], levelsOf: (id: string) => Record<s
     const vs = members.map((id) => levelsOf(id)[k] ?? 0);
     return [k, { min: vs.length ? Math.min(...vs) : 0, max: vs.length ? Math.max(...vs) : 0 }];
   }));
+}
+
+/** How well a photo's levels fit a category (2026-12-23, the card's category strip): per axis 0 when the photo's level lies
+ * within the range of the category's photos, else the steps to the nearer end; a nominal axis 1 when no photo of the
+ * category has the same. null = the category has no photo to compare with. */
+export function categoryFit(levels: Record<string, number>, members: Record<string, number>[], keys: string[], nominal: ReadonlySet<string> = new Set()): { distance: number; differs: string[] } | null {
+  if (!members.length) return null;
+  let distance = 0;
+  const differs: string[] = [];
+  for (const k of keys) {
+    const x = levels[k] ?? 0;
+    const vs = members.map((m) => m[k] ?? 0);
+    const d = nominal.has(k) ? (vs.includes(x) ? 0 : 1) : x < Math.min(...vs) ? Math.min(...vs) - x : x > Math.max(...vs) ? x - Math.max(...vs) : 0;
+    if (d > 0) { distance += d; differs.push(k); }
+  }
+  return { distance, differs };
+}
+
+/** The placement that sets a placed unit to `value` (through its reference photo, clamped to 0 … 10, 0.1 steps) */
+export function valuePlacement(u: PlacementUnit, value: number): { profileId: string; value: number } | null {
+  if (!u.referenceId || !Number.isFinite(value)) return null;
+  const v = Math.round(Math.max(0, Math.min(10, value)) * 10) / 10;
+  return v === u.value ? null : { profileId: u.referenceId, value: v };
 }
 
 /** The placed units by value, low to high (the line-up) */

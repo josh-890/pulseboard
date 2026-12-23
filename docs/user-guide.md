@@ -505,6 +505,11 @@ are kept in a history.
   delicate curtain …) and a test, the full sign per stage and your example photos (double-click opens one); above it the
   two questions that choose the anchor, below it the reading rules (3 vs 4, asymmetry, hidden, "anchor?" in the note). The column
   of the photo's stage is marked, the cell this photo exemplifies ringed. It only shows.
+  **Z — how far the pose is about the region (2026-12-23)** — *incidental*: visible, the pose is for something else ·
+  *shown*: the pose is there to show it, in a posture the body takes on its own · *presented (laid open)*: beyond
+  showing, she offers it — the body is arranged for it (pelvis tilted to the camera, bottom pushed out, legs wide or
+  pulled back) · *maximal display*: the offering pushed to the limit. Tests in the hover help: would she sit, kneel or
+  lie like this without a camera? yes → shown, no → presented; could it go further? yes → presented, no → maximal.
   **Managing the calibration photos (2026-12-23)** — too many similar photos add nothing. **Manage …** at the end of
   the strip opens every photo in large thumbnails, grouped by woman and set (a switch turns the groups off; *Untouched* /
   *Worked* narrow it). A click marks a photo, a double-click shows it full screen; **Remove N photos** takes the marked ones
@@ -517,6 +522,18 @@ are kept in a history.
   ruler, the ladder, the category table, the anchor examples, Compare and the line-up) opens it full screen; a
   double-click there zooms in (the full resolution loads), drag to pan. The viewer only shows — nothing can be changed
   there, and no key reaches the page behind it. Esc, × or a click beside the photo closes it (Compare stays open).
+  **The card and the workbench (2026-12-23)** — the card follows the way of working: the **axes** first, the **Details**
+  under them, then the **Category** as a strip over the whole width — every category as a tile with its reference
+  photo ★, name, value, number of photos and how this photo fits it (*= all*: its levels lie within the category's
+  range on every axis; *≠ Z VP*: outside on these). **similar** puts the nearest first, **by value** orders them like
+  the ladder (remembered per browser); typing filters by name and offers *+ Create “…”* with the boundary it
+  exemplifies; a click puts the photo in, × takes it out, a double-click shows the reference photo full screen; the
+  **Note** below. **Compare is a workbench:** a category's name is renamed in place (✎ or double-click; a single
+  photo has *+ name it*, which founds a category with it), its value is typed (↑/↓ 0.1, Shift 0.5), and in the axis
+  strip each side's level is clicked to choose another (on an equal line the small ▾ at either end) — **←** lets the
+  left photo take the right one's level, **→** the other way; the Details the same; *all axes* shows the axes 0 on
+  both too. Everything is saved at once; the line at the top right names the last change, **Undo** or **Ctrl+Z** takes
+  it back (a dropped anchor example stays dropped; naming a single photo is undone by moving it out).
   **Compare (2026-12-22)** — full screen, for sorting by eye. *Compare* on a category row of the ladder (or *Compare
   with its photos* on the card) opens **Inside a category**: the reference photo ★ fixed on the left, one of its photos
   on the right — ←/→ (or the arrows, or the filmstrip) goes through them; between them the axes as a mirrored table:

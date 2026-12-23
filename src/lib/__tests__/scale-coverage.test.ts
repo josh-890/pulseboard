@@ -3,7 +3,7 @@ import { cellDone, coverage, DETAILS_KEY } from "@/lib/scale-coverage";
 import { recodeV2to21 as recode } from "@/lib/scale-recode";
 import { strainAllowed, withLevel } from "@/lib/scale-strain";
 import { ANCHORS, anchorsAt, droppedExamples, isAnchor, recodeVp, SIGNS, VP_LEVELS } from "@/lib/scale-anchors";
-import { adoptOnJoin, axisDiff, axisRanges, fitPoints, ladderRows, lineup, membersByReference, mergeAdopt, nudgePlacement, placementState, removalChecks, round4State, swapPlacements, type LadderPhoto } from "@/lib/scale-categories";
+import { adoptOnJoin, axisDiff, axisRanges, categoryFit, fitPoints, ladderRows, lineup, membersByReference, mergeAdopt, nudgePlacement, placementState, removalChecks, round4State, swapPlacements, valuePlacement, type LadderPhoto } from "@/lib/scale-categories";
 import type { ScaleRatingView } from "@/lib/scale-calibration";
 
 describe("scale calibration — what round 4 asks for (v2.1)", () => {
@@ -205,5 +205,25 @@ describe("scale calibration — removing photos (2026-12-23)", () => {
     const [c] = removalChecks(photos, [r("r1", "gone", 6, "x")], [], ["gone"], names);
     expect(c!.kind).toBe("worked");
     expect(c!.losses).toContain("the earlier value 6.0 of “X”");
+  });
+});
+
+describe("scale calibration — the workbench and the category strip (2026-12-23)", () => {
+  it("fits a photo to a category by the range of its photos, nominal axes by equality", () => {
+    const members = [{ Z: 3, VP: 2, H: 1 }, { Z: 4, VP: 3, H: 1 }];
+    expect(categoryFit({ Z: 4, VP: 2, H: 1 }, members, ["Z", "VP", "H"], new Set(["H"]))).toEqual({ distance: 0, differs: [] });
+    expect(categoryFit({ Z: 5, VP: 0, H: 2 }, members, ["Z", "VP", "H"], new Set(["H"]))).toEqual({ distance: 1 + 2 + 1, differs: ["Z", "VP", "H"] });
+    expect(categoryFit({ Z: 4 }, [], ["Z"])).toBeNull();
+  });
+  it("lists every axis with all, also those 0 on both photos", () => {
+    expect(axisDiff({ E: 1 }, { E: 1 }, ["E", "Z"])).toHaveLength(1);
+    expect(axisDiff({ E: 1 }, { E: 1 }, ["E", "Z"], new Set(), true).map((d) => d.key)).toEqual(["E", "Z"]);
+  });
+  it("sets a unit's value through its reference photo, clamped and rounded", () => {
+    const u = { key: "c", categoryId: "c", members: ["a", "b"], value: 5.2, ratingId: "r", referenceId: "b", stale: null };
+    expect(valuePlacement(u, 6.04)).toEqual({ profileId: "b", value: 6 });
+    expect(valuePlacement(u, 12)).toEqual({ profileId: "b", value: 10 });
+    expect(valuePlacement(u, 5.2)).toBeNull();
+    expect(valuePlacement({ ...u, referenceId: null }, 6)).toBeNull();
   });
 });

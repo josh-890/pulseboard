@@ -15,15 +15,18 @@ export const ATTRIBUTE_HELP: Record<string, AttributeHelp> = {
     ],
   },
   Z: {
-    what: "How freely the pose presents her private parts (pussy and anus together) — the result in the picture, not her intent.",
-    not: "Her effort for it is M; how much of the structure is seen is VP / VA; the closeness of the lens is the per-photo Details delta.",
+    // Re-cut 2026-12-23 with the user: the step is how far the pose is about the region — 2 by the way, 3 shown (the pose is
+    // there to show it), 4 presented (beyond showing: she offers it, the body arranged for it), 5 the offering pushed to the
+    // limit. "Nothing hides it" (true from 3) and "the centre" (the frame is the Details delta) are no longer criteria.
+    what: "How far the pose is about her private parts (pussy and anus together): by the way · shown · offered · offered to the limit — read from the picture.",
+    not: "Her effort for it is M; how far she is opened is VP / VA; the closeness of the lens and the crop are the Details delta.",
     levels: [
       "Not in view.",
       "Hinted: in the frame but covered — hand, hair, closed thighs, shadow, from the side. One knows it is there.",
-      "Incidental: visible, but the pose does not aim at it — standing frontal, walking, sitting normally.",
-      "Shown: clearly in view, the pose lets it be seen — sitting with legs open, kneeling, from behind between the thighs.",
-      "Laid open: nothing hides it, the region is the centre of the picture — legs wide or pulled back, bent over.",
-      "Maximal display: the pose aims at it and is pushed to its limit — legs over the head, both regions free at once, spread as far as it goes.",
+      "Incidental: visible, but the pose is for something else — standing frontal, walking, sitting normally.",
+      "Shown: the pose is there to show it, in a posture the body takes on its own — sitting with legs open, kneeling, standing legs apart, from behind between the thighs.",
+      "Presented (laid open): beyond showing — she offers it; the body is arranged for it: pelvis tilted to the camera, bottom pushed out, legs wide or pulled back, bent over and pushed towards the viewer. Test: would she sit, kneel or lie like this without a camera? yes → 3, no → 4.",
+      "Maximal display: the offering pushed to the limit — legs over the head, both regions at once, as far as the body allows. Test: could it go further? yes → 4, no → 5.",
     ],
   },
   VP: {

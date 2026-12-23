@@ -54,7 +54,7 @@ test("a photo gets a category with its boundary, a note and Details; the strip n
   await page.getByTestId("calibration-category-create").click();
   await expect.poll(async () => (await db.query(`SELECT c.name, c."boundaryId" FROM "ScaleProfile" p JOIN "ScaleCategory" c ON c.id = p."categoryId" WHERE p.id = $1`, [id("p0")])).rows)
     .toEqual([{ name: CAT, boundaryId }]);
-  await expect(page.getByTestId("calibration-example")).toContainText("Exemplifies Nudity");
+  await expect(page.getByTestId("calibration-category-current")).toContainText("Nudity");
 
   await page.getByTestId("calibration-note").fill("fingers hold open, calm pose");
   await page.getByTestId("calibration-note").press("Enter");

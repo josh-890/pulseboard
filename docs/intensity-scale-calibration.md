@@ -29,6 +29,8 @@ study https://claude.ai/artifact/Jo3rnfB91qxS4cn9cZNvk9.
 | 2026-12-22 | VP re-cut as opening stages with anatomy anchors (closed · apart · free · vestibule open · entrance open · inside · depth · cervix; yawning / groove / pink = one stage "free"); VA names; example photos per stage × anchor — migration `20261222180000_scale_level_examples`, `scripts/scale-calibration-v2-1-vp-2026-12.ts`; code + data + migration | migrated on pulse + xpulse, pushed (d35ea240), applied on dev + xpulse (2 placed photos flagged "VP to check") |
 | 2026-12-23 | VP anchors sharpened against the ten informal labia combinations: three anchors kept, defined by how the opening behaves, typical forms (descriptive terms), test, order of the questions, reading rules; G1 stage 3 with the pink-line variant; mechanism names Shell · Seam · Drape beside the old names + "at a glance" table and quick test in the anchor guide; code (texts) only | pushed 926c16a8 |
 | 2026-12-23 | Managing the calibration photos: **Manage …** at the strip (large thumbnails grouped by woman · set, mark and remove) and *Remove from calibration* on the card — a removed photo leaves the calibration and the collection "Kalibrierung" (its profile, levels, placements and anchor examples go; the photo stays in the library); untouched at once with an undo, worked after a confirmation listing what goes, the reference photo of a placed category protected (`removalChecks`); code only | backup xpulse 900M, pushed 5d5943d6 |
+| 2026-12-23 | Z re-cut by how far the pose is about the region: 2 incidental (the pose is for something else) · 3 shown (the pose is there to show it) · 4 **presented** (laid open) — beyond showing, she offers it, the body arranged for it · 5 maximal display — the offering pushed to the limit; tests 3↔4 / 4↔5; names and description in v2.1 (`scripts/scale-calibration-v2-1-z-2026-12.ts`, no renumbering); code + data | built on dev |
+| 2026-12-23 | The card follows the work — axes, Details, then the category as a strip of tiles (reference photo, value, fit to the photo's levels, nearest first); Compare becomes a workbench — names, values, both photos' levels and Details edited in place (← / → takes the other side's), undo; code only | built on dev |
 | — | The user collects the calibration frame in "Kalibrierung" and places the photos; then fit 3 | running |
 | — | Switch to the parallel framework | only on explicit decision |
 
@@ -746,6 +748,43 @@ labia cover everything at rest? yes → Shell; otherwise, do the inner labia hol
 → Drape — above the existing questions, forms, tests and rules. The user: this description "will help to stay
 consistent". Rejected: verbs as names (exact but long), the stage-3 sign as name (Pink at stage 1 reads as a
 contradiction; pink is seen by all at stage 4).
+
+### Z — how far the pose is about the region (2026-12-23)
+
+Working through the photos the user hesitated most on Z. The steps were right, the words of 4 were not: *laid open —
+nothing hides it, the region is the centre* — "nothing hides it" is true from 3 on and separates nothing, and "the
+centre" reads as the centre of the frame, which says nothing about a pose (the crop is the Details delta). The user's
+correction to a first proposal (4 = the pose aimed at the region): already at **shown** showing the region is the
+pose's purpose — that is what parts it from *incidental*; *presenting* goes beyond showing. Z therefore reads how far
+the pose is about the region:
+
+| Z | Name | What separates it |
+|---|---|---|
+| 2 | incidental | visible, but the pose is for something else (standing frontal, walking, sitting normally) |
+| 3 | shown | the pose is there to show it, in a posture the body takes on its own (sitting with legs open, kneeling, standing legs apart, from behind between the thighs) |
+| 4 | **presented** (laid open) | beyond showing — she offers it; the body is arranged for it (pelvis tilted to the camera, bottom pushed out, legs wide or pulled back, bent over and pushed towards the viewer) |
+| 5 | maximal display | the offering pushed to the limit (legs over the head, both regions at once, as far as the body allows) |
+
+Tests: 3 ↔ 4 — would she sit, kneel or lie like this without a camera? yes → 3, no → 4. 4 ↔ 5 — could it go further?
+yes → 4, no → 5. The name *presented* is added beside *laid open* (nothing removed). It matches the old Display ladder
+(D4 Showing ≈ Z3, D5 Presenting ≈ Z4); D6 *Revealing* is **not** taken for Z5 — it meant the labia opening, which VP
+measures now; Z5 stays *maximal display*. Z still reads the picture, not her effort (M). Only words change: no
+renumbering, every placed photo, item and judgment keeps its level (xpulse: Z2 2 · Z3 10 · Z4 14 · Z5 8 profiles) —
+photos at Z3 whose pose is not there to show it may now read as 2, which the user checks by eye. Watch in fit 3: Z4–5
+against M (her effort), since "the body arranged for it" is often effort as well.
+
+### The card and the workbench (2026-12-23)
+
+With more photos and categories the user works mostly in Compare *between categories* — and found it could only show.
+Workbench patterns from the best tools were weighed (merge tools: the diff is the editor, "take left / right" per line;
+Figma / Lightroom: direct manipulation of names and values; Label Studio: attributes per selected item; undo instead of
+confirmations). The user keeps the layout — two large photos, the axis strip between — so the strip itself becomes the
+editor: each side's level chosen in place, ← / → takes the other side's, names renamed in place, values typed; each
+change saved at once and undoable. On the card the order follows the work: the axes are described first, then the
+photo is sorted into a category — the category strip shows every category with its reference photo (the user does not
+keep every name in mind), sorted by how well the photo's levels fit each category's range (0 when every axis lies
+within it), so the description already points to the category. This is a sorting aid, not a valuation: the fit counts
+steps, it weighs nothing.
 
 ## Sources
 

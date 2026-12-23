@@ -5,31 +5,32 @@ import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type 
 import { Trash2, Undo2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { CalibrationCategoryTable } from "@/components/atlas/calibration-category-table";
-import { CalibrationCompare, type CompareOpen } from "@/components/atlas/calibration-compare";
+import { CalibrationCompare, type CompareEdit, type CompareOpen } from "@/components/atlas/calibration-compare";
 import type { ComparePhoto } from "@/components/atlas/calibration-compare-photo";
 import { CalibrationBucket, type BucketFilter, type BucketItem } from "@/components/atlas/calibration-bucket";
 import { CalibrationManage, type ManageItem } from "@/components/atlas/calibration-manage";
 import { CalibrationLadder, type LadderThumb } from "@/components/atlas/calibration-ladder";
 import { CalibrationCoverage, type CoverageSelection } from "@/components/atlas/calibration-coverage";
-import { CalibrationExample, type ExampleValue } from "@/components/atlas/calibration-example";
+import { CalibrationCategoryStrip, type ExampleValue, type StripCategory } from "@/components/atlas/calibration-category-strip";
+import { CalibrationDetailsPicker } from "@/components/atlas/calibration-details-picker";
 import { CalibrationLevelExamples } from "@/components/atlas/calibration-level-examples";
 import { CalibrationRuler, type RulerMarker } from "@/components/atlas/calibration-ruler";
 import { ScaleAttributeHelp } from "@/components/atlas/scale-attribute-help";
 import { CalibrationAnchorGuide } from "@/components/atlas/calibration-anchor-guide";
 import { createCategoryAction, deleteCategoryAction, deleteRatingAction, mergeCategoryAction, importCalibrationCollectionAction, recordRatingAction, recordRatingsAction, removeCalibrationPhotosAction, restoreCalibrationPhotosAction, setLevelExampleAction, setPlacedExampleAction, setPlacedLevelsAction, setPlacedWomanAction, updateCategoryAction } from "@/lib/actions/scale-calibration-actions";
 import { useStoredValue } from "@/lib/hooks/use-stored-value";
-import { DETAILS_KEY } from "@/lib/scale-coverage";
+import { DETAILS, DETAILS_KEY } from "@/lib/scale-coverage";
 import { anchorLabel, ANCHORS, isOpening, type LevelExample } from "@/lib/scale-anchors";
 import { BOUNDARY_HELP } from "@/lib/scale-explanations";
 import { nextRound4, round4Plan, type ScaleRatingView } from "@/lib/scale-calibration";
-import { ladderRows, placementState, removalChecks, round4State } from "@/lib/scale-categories";
+import { categoryFit, ladderRows, placementState, removalChecks, round4State } from "@/lib/scale-categories";
 import { STRAIN_PORT, strainAllowed, withLevel } from "@/lib/scale-strain";
 import type { CalibrationData, CalibrationProfile, RemovedPhoto } from "@/lib/services/scale-calibration-service";
 
 export type CalibrationPlacementProps = {
   data: CalibrationData;
   ratings: ScaleRatingView[];
-  onRatings: (next: ScaleRatingView[]) => void;
+  onRatings: Dispatch<SetStateAction<ScaleRatingView[]>>;
   examples: Record<string, ExampleValue>;
   onExamples: Dispatch<SetStateAction<Record<string, ExampleValue>>>;
 };
@@ -68,6 +69,9 @@ export function CalibrationPlacement({ data, ratings, onRatings, examples, onExa
   // removing photos (2026-12-23): the last removal of untouched photos can be taken back; a worked photo on the card asks first
   const [removedUndo, setRemovedUndo] = useState<RemovedPhoto[] | null>(null);
   const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
+  // the workbench's undo (2026-12-23): the last changes of levels, Details, names and values, newest last
+  const [edits, setEdits] = useState<{ label: string; undo: () => Promise<void> }[]>([]);
+  const pushEdit = (label: string, undo: () => Promise<void>) => setEdits((xs) => [...xs.slice(-29), { label, undo }]);
   // History (2026-12-22): the photos' own earlier placements — off by default while the values mean little yet
   const [historyStored, setHistoryStored] = useStoredValue<"0" | "1">(HISTORY_KEY, "0");
   const history = historyStored === "1";
@@ -159,20 +163,33 @@ export function CalibrationPlacement({ data, ratings, onRatings, examples, onExa
     return () => window.removeEventListener("keydown", onKey);
   }, [undo, compare]);
 
-  const correct = async (key: string, ordinal: number) => {
-    if (!profile) return;
-    const next = withLevel(lv, key, ordinal);
-    setLevels((m) => ({ ...m, [profile.id]: next }));
+  // a photo's name in the undo line: its category, else its label
+  const labelOf = (id: string) => {
+    const c = examples[id]?.categoryId;
+    return (c && categories.find((x) => x.id === c)?.name) || byId.get(id)?.label || "photo";
+  };
+  const writeLevels = async (id: string, next: Record<string, number>) => {
+    setLevels((m) => ({ ...m, [id]: next }));
     setNotice(null);
-    const r = await setPlacedLevelsAction(profile.id, next);
-    if (!r.success) { setError(r.error); return; }
+    const r = await setPlacedLevelsAction(id, next);
+    if (!r.success) { setError(r.error); return false; }
     // an example of a stage the photo no longer has is dropped
     if (r.dropped.length) {
       const gone = levelExamples.filter((e) => r.dropped.includes(e.id));
       setLevelExamples((xs) => xs.filter((e) => !r.dropped.includes(e.id)));
       setNotice(`No longer an example: ${gone.map((e) => `${e.attributeKey} ${e.ordinal} · ${e.anchor}`).join(", ")} — the stage changed.`);
     }
+    return true;
   };
+  // a level of any photo — the card's and the workbench's; undo puts every level of the photo back (a dropped anchor
+  // example stays dropped)
+  const correctFor = async (id: string, key: string, ordinal: number) => {
+    const before = levels[id] ?? {};
+    if ((before[key] ?? 0) === ordinal) return;
+    const next = withLevel(before, key, ordinal);
+    if (await writeLevels(id, next)) pushEdit(`${key} ${before[key] ?? 0}→${ordinal} · ${labelOf(id)}`, async () => { await writeLevels(id, before); });
+  };
+  const correct = async (key: string, ordinal: number) => { if (profile) await correctFor(profile.id, key, ordinal); };
   const markExample = async (key: string, anchor: string | null) => {
     if (!profile) return;
     setError(null);
@@ -192,7 +209,15 @@ export function CalibrationPlacement({ data, ratings, onRatings, examples, onExa
     // joining an unplaced category brought this photo's own value along as the category's
     if (r.adopted) onRatings([...ratings, r.adopted]);
   };
-  // the compare view's writes: placements through the photos given (all or none), a photo moved to another category
+  const detailsFor = async (id: string, details: number | null) => {
+    const before = examples[id]?.details ?? null;
+    if (before === details) return;
+    await setExampleFor(id, { details });
+    const name = (d: number | null) => (d == null ? "–" : DETAILS[d]);
+    pushEdit(`Details ${name(before)}→${name(details)} · ${labelOf(id)}`, async () => { await setExampleFor(id, { details: before }); });
+  };
+  // the compare view's writes: placements through the photos given (all or none), a photo moved to another category;
+  // undo deletes the new placements, so the values before come back
   const place = async (inputs: { profileId: string; value: number }[]) => {
     if (!inputs.length || busy) return false;
     setBusy(true);
@@ -200,8 +225,25 @@ export function CalibrationPlacement({ data, ratings, onRatings, examples, onExa
     const r = await recordRatingsAction(inputs);
     setBusy(false);
     if (!r.success) { setError(r.error); return false; }
-    onRatings([...ratings, ...r.ratings]);
+    const added = r.ratings;
+    onRatings((xs) => [...xs, ...added]);
+    pushEdit(inputs.length > 1 ? "Swapped the values" : `“${labelOf(inputs[0]!.profileId)}” at ${inputs[0]!.value.toFixed(1)}`, async () => {
+      for (const x of added) {
+        const d = await deleteRatingAction(x.id);
+        if (!d.success) { setError(d.error); return; }
+      }
+      onRatings((xs) => xs.filter((x) => !added.some((a) => a.id === x.id)));
+    });
     return true;
+  };
+  const undoEdit = async () => {
+    const e = edits[edits.length - 1];
+    if (!e || busy) return;
+    setEdits((xs) => xs.slice(0, -1));
+    setBusy(true);
+    setError(null);
+    await e.undo();
+    setBusy(false);
   };
   const move = async (id: string, categoryId: string | null) => {
     setError(null);
@@ -212,6 +254,28 @@ export function CalibrationPlacement({ data, ratings, onRatings, examples, onExa
     if (!r.success) { setError(r.error); return null; }
     setCategories((cs) => [...cs, r.category].sort((a, b) => a.name.localeCompare(b.name)));
     return r.category.id;
+  };
+  const renameCategory = async (id: string, name: string) => {
+    const before = categories.find((c) => c.id === id)?.name;
+    if (!before || before === name) return;
+    if (await changeCategory(id, { name })) pushEdit(`Renamed “${before}” → “${name}”`, async () => { await changeCategory(id, { name: before }); });
+  };
+  // naming a single photo founds a category with it (it brings its value along, as on joining an unplaced category)
+  const nameSingle = async (profileId: string, name: string) => {
+    const id = await createCategory(name, null);
+    if (!id) return null;
+    await setExampleFor(profileId, { categoryId: id });
+    setNotice(`New category “${name}” with this photo.`);
+    return id;
+  };
+  const compareEdit: CompareEdit = {
+    onLevel: (id, k, o) => void correctFor(id, k, o),
+    onDetails: (id, d) => void detailsFor(id, d),
+    onRename: (id, n) => void renameCategory(id, n),
+    onName: nameSingle,
+    lastEdit: edits[edits.length - 1]?.label ?? null,
+    onUndo: () => void undoEdit(),
+    notice,
   };
   const linkCategory = async (id: string, boundaryId: string | null) => { await changeCategory(id, { boundaryId }); };
   // managing the categories (2026-12-22): rename, describe, link; delete an empty one; merge one into another
@@ -253,6 +317,18 @@ export function CalibrationPlacement({ data, ratings, onRatings, examples, onExa
   const ladderThumbs = new Map<string, LadderThumb>(unitPhotos.map((p) => [p.profileId, { thumb: thumbOf(p.profileId), short: short(levels[p.profileId] ?? {}), label: byId.get(p.profileId)?.vignette ?? byId.get(p.profileId)?.label ?? "?", details: p.details }]));
 
   const shown = data.attributes.filter((a) => ALWAYS.includes(a.key) || more || (lv[a.key] ?? 0) > 0);
+  // the card's category strip (2026-12-23): every category with its reference photo, value and how this photo fits it
+  const attrKeys = data.attributes.map((a) => a.key);
+  const nominalKeys = new Set(data.attributes.filter((a) => a.nominal).map((a) => a.key));
+  const stripCategories: StripCategory[] = profile ? categories.map((c) => {
+    const u = state.units.get(c.id);
+    const ref = u?.referenceId ?? u?.members[0] ?? null;
+    const others = (u?.members ?? []).filter((id) => id !== profile.id);
+    return {
+      id: c.id, name: c.name, boundaryId: c.boundaryId, description: c.description ?? null, thumb: ref ? thumbOf(ref) : null, referenceId: ref,
+      value: u?.value ?? null, count: u?.members.length ?? 0, fit: categoryFit(lv, others.map((id) => levels[id] ?? {}), attrKeys, nominalKeys),
+    };
+  }) : [];
 
   // removing photos from the calibration (2026-12-23): what each would cost — untouched · worked · protected
   const removal = new Map(removalChecks(
@@ -422,16 +498,6 @@ export function CalibrationPlacement({ data, ratings, onRatings, examples, onExa
             })()}
           </article>
           <aside className="space-y-2" aria-label="Levels of this photo">
-            {profile.kind === "PLACED" && !step.repeatOfId && (
-              <CalibrationExample
-                key={`${profile.id}:${examples[profile.id]?.categoryId ?? ""}`}
-                value={examples[profile.id] ?? { categoryId: null, note: null, details: null }}
-                categories={categories}
-                boundaries={boundaries}
-                onChange={(patch) => void setExample(patch)}
-                onCreate={createCategory}
-              />
-            )}
             {profile.women.length > 1 && (
               <label className="flex items-center justify-between gap-2 text-sm">
                 <span className="text-muted-foreground">The woman meant</span>
@@ -472,7 +538,24 @@ export function CalibrationPlacement({ data, ratings, onRatings, examples, onExa
             <button type="button" onClick={() => setMore((m) => !m)} className="text-muted-foreground hover:text-foreground text-xs underline-offset-2 hover:underline">
               {more ? "Fewer levels" : "All levels"}
             </button>
+            {profile.kind === "PLACED" && !step.repeatOfId && (
+              <div className="border-t border-white/10 pt-2">
+                <CalibrationDetailsPicker value={examples[profile.id]?.details ?? null} onChange={(d) => void detailsFor(profile.id, d)} />
+              </div>
+            )}
           </aside>
+          {profile.kind === "PLACED" && !step.repeatOfId && (
+            <div className="lg:col-span-2">
+              <CalibrationCategoryStrip
+                key={profile.id}
+                value={examples[profile.id] ?? { categoryId: null, note: null, details: null }}
+                categories={stripCategories}
+                boundaries={boundaries}
+                onChange={(patch) => void setExample(patch)}
+                onCreate={createCategory}
+              />
+            </div>
+          )}
           <div className="lg:col-span-2">
             <CalibrationRuler landmarks={landmarks} value={value} disabled={busy} onChange={setValue} onCommit={() => void commit()} markers={markers} onPick={(id) => setPick(id)} />
             <div className="mt-2 flex items-center justify-end gap-3">
@@ -516,7 +599,7 @@ export function CalibrationPlacement({ data, ratings, onRatings, examples, onExa
         </div>
       </details>
       <CalibrationCompare open={compare} onOpen={setCompare} state={state} photos={comparePhotos} attributes={data.attributes} categories={categories} history={history}
-        busy={busy} error={compare ? error : null} onPlace={place} onMove={move}
+        busy={busy} error={compare ? error : null} onPlace={place} onMove={move} edit={compareEdit}
         onOpenPhoto={(id) => { setCompare(null); setPick(id); window.scrollTo({ top: 0, behavior: "smooth" }); }} />
     </div>
   );

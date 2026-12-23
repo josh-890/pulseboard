@@ -3,9 +3,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeftRight, Minus, Plus } from "lucide-react";
 import { CalibrationAxisDiff } from "@/components/atlas/calibration-axis-diff";
+import type { CompareEdit } from "@/components/atlas/calibration-compare";
+import { CalibrationNameEdit } from "@/components/atlas/calibration-name-edit";
+import { CalibrationValueField } from "@/components/atlas/calibration-value-field";
 import { CalibrationComparePhoto, type ComparePhoto } from "@/components/atlas/calibration-compare-photo";
 import { CalibrationLineup } from "@/components/atlas/calibration-lineup";
-import { axisDiff, axisRanges, lineup, membersByReference, nudgePlacement, swapPlacements, type PlacementState, type PlacementUnit } from "@/lib/scale-categories";
+import { axisRanges, lineup, membersByReference, nudgePlacement, swapPlacements, valuePlacement, type PlacementState, type PlacementUnit } from "@/lib/scale-categories";
 import type { ScaleAttributeView } from "@/lib/scale-calibration";
 
 export type CalibrationCompareBetweenProps = {
@@ -18,6 +21,7 @@ export type CalibrationCompareBetweenProps = {
   history: boolean;
   busy: boolean;
   onPlace: (inputs: { profileId: string; value: number }[]) => Promise<boolean>;
+  edit: CompareEdit;
 };
 
 const KEYS = "A/D left · ←/→ right · Tab next pair · X swap · Esc closes";
@@ -25,8 +29,10 @@ const KEYS = "A/D left · ←/→ right · Tab next pair · X swap · Esc closes
 // Category against category (2026-12-22): the line-up of every placed category on top (one photo each), the pair below
 // as two stacks — each cycled on its own (A/D left, ←/→ right). The axis strip compares the two photos shown, the range
 // of each category greyed behind, so a difference that holds for every photo stands out. ⇄ swaps the two values, −/+
-// moves one by 0.1 (Shift 0.5) — each a new placement through the category's reference photo.
-export function CalibrationCompareBetween({ start, state, photos, attributes, categories, history, busy, onPlace }: CalibrationCompareBetweenProps) {
+// moves one by 0.1 (Shift 0.5) — each a new placement through the category's reference photo. The workbench (2026-12-23):
+// the names (✎, a single photo "+ name it"), the values (typed) and both photos' levels and Details (in the strip) are
+// edited in place.
+export function CalibrationCompareBetween({ start, state, photos, attributes, categories, history, busy, onPlace, edit }: CalibrationCompareBetweenProps) {
   const [onlyCategories, setOnlyCategories] = useState(false);
   const units = useMemo(() => lineup(state).filter((u) => !onlyCategories || u.categoryId), [state, onlyCategories]);
   const [pair, setPair] = useState<{ left: string | null; right: string | null; older: "left" | "right" }>(() => {
@@ -63,6 +69,13 @@ export function CalibrationCompareBetween({ start, state, photos, attributes, ca
   };
   const swap = () => { if (A && B) void onPlace(swapPlacements(A, B)); };
   const nudge = (u: PlacementUnit | undefined, by: number) => { const p = u && nudgePlacement(u, by); if (p) void onPlace([p]); };
+  const setTo = (u: PlacementUnit | undefined, v: number) => { const p = u && valuePlacement(u, v); if (p) void onPlace([p]); };
+  // naming a single photo founds a category: the pair follows it to its new key
+  const rename = async (u: PlacementUnit, name: string) => {
+    if (u.categoryId) { edit.onRename(u.categoryId, name); return; }
+    const id = u.members[0] ? await edit.onName(u.members[0], name) : null;
+    if (id) setPair((x) => ({ ...x, left: x.left === u.key ? id : x.left, right: x.right === u.key ? id : x.right }));
+  };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -85,7 +98,6 @@ export function CalibrationCompareBetween({ start, state, photos, attributes, ca
     return <p className="text-muted-foreground rounded-xl border border-dashed border-border p-6 text-center text-sm" data-testid="calibration-compare-between">At least two placed categories or photos are needed for a line-up.</p>;
   }
   const keys = attributes.map((a) => a.key);
-  const nominal = new Set(attributes.filter((a) => a.nominal).map((a) => a.key));
   const la = ma[ia];
   const lb = mb[ib];
   const PA = la ? photos.get(la) : undefined;
@@ -97,7 +109,7 @@ export function CalibrationCompareBetween({ start, state, photos, attributes, ca
     const p = id ? state.photos.get(id) : undefined;
     return u ? (
       <CalibrationComparePhoto photo={id ? photos.get(id) : undefined} testId={`calibration-compare-${label}`} reference={u.referenceId === id}
-        caption={<><span className="font-medium">{nameOf(u)}</span> <span className="text-muted-foreground text-xs">{i + 1}/{members.length}</span></>}
+        caption={<><CalibrationNameEdit name={u.categoryId ? nameOf(u) : null} onRename={(n) => void rename(u, n)} disabled={busy} testId={`calibration-compare-${label}-name`} /> <span className="text-muted-foreground text-xs">{i + 1}/{members.length}</span></>}
         value={p?.value ?? null} own={history && !p?.isReference ? p?.own : null} />
     ) : <div className="text-muted-foreground flex items-center justify-center rounded-xl border border-dashed border-border p-6 text-sm">Pick a category in the line-up</div>;
   };
@@ -105,14 +117,14 @@ export function CalibrationCompareBetween({ start, state, photos, attributes, ca
     <span className="inline-flex items-center gap-1">
       <button type="button" aria-label={`${label} 0.1 lower (Shift: 0.5)`} disabled={busy || !u} onClick={(e) => nudge(u, e.shiftKey ? -0.5 : -0.1)} data-testid={`calibration-compare-${label}-down`}
         className="rounded-md border border-border p-1 transition-colors hover:bg-muted disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:outline-none"><Minus size={13} aria-hidden="true" /></button>
-      <span className="w-10 text-center font-medium tabular-nums">{u?.value != null ? u.value.toFixed(1) : "—"}</span>
+      <CalibrationValueField value={u?.value ?? null} onCommit={(v) => setTo(u, v)} disabled={busy || !u} label={`Value of the ${label} category`} testId={`calibration-compare-${label}-value`} />
       <button type="button" aria-label={`${label} 0.1 higher (Shift: 0.5)`} disabled={busy || !u} onClick={(e) => nudge(u, e.shiftKey ? 0.5 : 0.1)} data-testid={`calibration-compare-${label}-up`}
         className="rounded-md border border-border p-1 transition-colors hover:bg-muted disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:outline-none"><Plus size={13} aria-hidden="true" /></button>
     </span>
   );
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="calibration-compare-between">
+    <div className="flex min-h-0 flex-none flex-col gap-3 md:flex-1" data-testid="calibration-compare-between">
       <div className="space-y-1">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
           <span className="text-muted-foreground">Click two tiles to compare them · {KEYS}</span>
@@ -124,11 +136,16 @@ export function CalibrationCompareBetween({ start, state, photos, attributes, ca
         <CalibrationLineup units={units} thumbOf={thumbOf} nameOf={nameOf} left={pair.left} right={pair.right} onPick={pick} />
       </div>
 
-      <div className="grid min-h-0 flex-1 gap-3 md:grid-cols-[minmax(0,1fr)_15rem_minmax(0,1fr)]">
+      <div className="grid min-h-0 flex-none gap-3 md:flex-1 md:grid-cols-[minmax(0,1fr)_15rem_minmax(0,1fr)]">
         {side(A, ma, ia, "left")}
         <div className="order-last md:order-none md:overflow-y-auto">
-          <CalibrationAxisDiff diff={axisDiff(PA?.levels ?? {}, PB?.levels ?? {}, keys, nominal)} attributes={attributes} details={{ from: PA?.details ?? null, to: PB?.details ?? null }}
-            ranges={A && B ? { left: { label: "L", of: axisRanges(ma, levelsOf, keys) }, right: { label: "R", of: axisRanges(mb, levelsOf, keys) } } : undefined} />
+          <CalibrationAxisDiff left={PA?.levels ?? {}} right={PB?.levels ?? {}} attributes={attributes} details={{ from: PA?.details ?? null, to: PB?.details ?? null }}
+            ranges={A && B ? { left: { label: "L", of: axisRanges(ma, levelsOf, keys) }, right: { label: "R", of: axisRanges(mb, levelsOf, keys) } } : undefined}
+            edit={la && lb ? {
+              disabled: busy,
+              onLevel: (s, k, o) => edit.onLevel(s === "left" ? la : lb, k, o),
+              onDetails: (s, d) => edit.onDetails(s === "left" ? la : lb, d),
+            } : undefined} />
         </div>
         {side(B, mb, ib, "right")}
       </div>

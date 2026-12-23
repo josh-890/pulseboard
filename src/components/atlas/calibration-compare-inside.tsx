@@ -4,8 +4,11 @@ import { useOpenPhoto } from "@/components/atlas/calibration-photo-viewer";
 import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { CalibrationAxisDiff } from "@/components/atlas/calibration-axis-diff";
+import type { CompareEdit } from "@/components/atlas/calibration-compare";
+import { CalibrationNameEdit } from "@/components/atlas/calibration-name-edit";
+import { CalibrationValueField } from "@/components/atlas/calibration-value-field";
 import { CalibrationComparePhoto, type ComparePhoto } from "@/components/atlas/calibration-compare-photo";
-import { axisDiff, membersByReference, type PlacementState } from "@/lib/scale-categories";
+import { membersByReference, valuePlacement, type PlacementState } from "@/lib/scale-categories";
 import type { ScaleAttributeView } from "@/lib/scale-calibration";
 import { cn } from "@/lib/utils";
 
@@ -22,13 +25,15 @@ export type CalibrationCompareInsideProps = {
   onPlace: (inputs: { profileId: string; value: number }[]) => Promise<boolean>;
   onMove: (profileId: string, categoryId: string | null) => Promise<void>;
   onOpenPhoto: (profileId: string) => void;
+  edit: CompareEdit;
 };
 
 // Inside a category (2026-12-22, Lightroom's Compare): the reference photo ★ fixed on the left, a candidate on the right,
 // ←/→ through the category's photos; the axis strip between shows what differs. "Make reference" places the category by
 // the candidate at its own current value — no photo's value changes, only the ★ moves. "Move to …" takes the candidate
-// to another category (or alone), with the usual move rules.
-export function CalibrationCompareInside({ unitKey, candidate, state, photos, attributes, categories, history, busy, onPlace, onMove, onOpenPhoto }: CalibrationCompareInsideProps) {
+// to another category (or alone), with the usual move rules. The workbench (2026-12-23): the name (✎), the value (typed)
+// and both photos' levels and Details (in the strip) are edited in place.
+export function CalibrationCompareInside({ unitKey, candidate, state, photos, attributes, categories, history, busy, onPlace, onMove, onOpenPhoto, edit }: CalibrationCompareInsideProps) {
   const openPhoto = useOpenPhoto();
   const unit = state.units.get(unitKey);
   const members = unit ? membersByReference(unit) : [];
@@ -52,8 +57,6 @@ export function CalibrationCompareInside({ unitKey, candidate, state, photos, at
 
   if (!unit) return <p className="text-muted-foreground p-6 text-sm">This category no longer exists.</p>;
   const name = unit.categoryId ? categories.find((c) => c.id === unit.categoryId)?.name ?? "?" : "single photo";
-  const keys = attributes.map((a) => a.key);
-  const nominal = new Set(attributes.filter((a) => a.nominal).map((a) => a.key));
   const L = left ? photos.get(left) : undefined;
   const R = current ? photos.get(current) : undefined;
   const pl = left ? state.photos.get(left) : undefined;
@@ -67,9 +70,15 @@ export function CalibrationCompareInside({ unitKey, candidate, state, photos, at
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="calibration-compare-inside" data-unit={unit.key}>
+    <div className="flex min-h-0 flex-none flex-col gap-3 md:flex-1" data-testid="calibration-compare-inside" data-unit={unit.key}>
       <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
-        <span><span className="font-medium">{name}</span> <span className="text-muted-foreground">· {members.length} photo{members.length === 1 ? "" : "s"} · {placed ? <>at <span className="tabular-nums">{unit.value!.toFixed(1)}</span></> : unit.stale ? <span className="text-amber-300">to place again</span> : "not placed yet"}</span></span>
+        <span className="inline-flex flex-wrap items-baseline gap-x-1.5">
+          {unit.categoryId ? <CalibrationNameEdit name={name} onRename={(n) => edit.onRename(unit.categoryId!, n)} disabled={busy} testId="calibration-compare-inside-name" /> : <span className="font-medium">{name}</span>}
+          <span className="text-muted-foreground">· {members.length} photo{members.length === 1 ? "" : "s"} ·</span>
+          {placed
+            ? <span className="text-muted-foreground inline-flex items-baseline gap-1">at <CalibrationValueField value={unit.value} onCommit={(v) => { const p = valuePlacement(unit, v); if (p) void onPlace([p]); }} disabled={busy} label="Value of the category" testId="calibration-compare-inside-value" /></span>
+            : unit.stale ? <span className="text-amber-300">to place again</span> : <span className="text-muted-foreground">not placed yet</span>}
+        </span>
         <span className="text-muted-foreground text-xs">←/→ next photo · Esc closes</span>
       </div>
       {unit.categoryId && categories.find((c) => c.id === unit.categoryId)?.description && (
@@ -79,11 +88,16 @@ export function CalibrationCompareInside({ unitKey, candidate, state, photos, at
       {others.length === 0 ? (
         <p className="text-muted-foreground rounded-xl border border-dashed border-border p-6 text-center text-sm">Only one photo in this category — nothing to compare.</p>
       ) : (
-        <div className="grid min-h-0 flex-1 gap-3 md:grid-cols-[minmax(0,1fr)_15rem_minmax(0,1fr)]">
+        <div className="grid min-h-0 flex-none gap-3 md:flex-1 md:grid-cols-[minmax(0,1fr)_15rem_minmax(0,1fr)]">
           <CalibrationComparePhoto photo={L} testId="calibration-compare-left" reference={unit.referenceId === left}
             caption={unit.referenceId === left ? "Reference" : "First photo (no reference yet)"} value={pl?.value ?? null} own={history && !pl?.isReference ? pl?.own : null} />
           <div className="order-last md:order-none md:overflow-y-auto">
-            <CalibrationAxisDiff diff={axisDiff(L?.levels ?? {}, R?.levels ?? {}, keys, nominal)} attributes={attributes} details={{ from: L?.details ?? null, to: R?.details ?? null }} />
+            <CalibrationAxisDiff left={L?.levels ?? {}} right={R?.levels ?? {}} attributes={attributes} details={{ from: L?.details ?? null, to: R?.details ?? null }}
+              edit={left && current ? {
+                disabled: busy,
+                onLevel: (s, k, o) => edit.onLevel(s === "left" ? left : current, k, o),
+                onDetails: (s, d) => edit.onDetails(s === "left" ? left : current, d),
+              } : undefined} />
           </div>
           <div className="flex min-h-0 min-w-0 flex-col gap-1.5">
             <CalibrationComparePhoto photo={R} testId="calibration-compare-right" caption={`Photo ${at + 2} of ${members.length}`} value={pr?.value ?? null} own={history ? pr?.own : null} />
