@@ -27,6 +27,7 @@ study https://claude.ai/artifact/Jo3rnfB91qxS4cn9cZNvk9.
 | 2026-12-22 | Comparing by eye: compare workspace — Inside a category (reference vs each photo, axis strip, make reference, move) and Between categories (line-up, two stacks, swap / nudge); History switch (off by default); code only | pushed |
 | 2026-12-22 | Managing the categories: table (create, rename, describe, boundary, delete when empty, merge — target keeps its value) — migration `20261222120000_scale_category_description`; code + migration | migrated on pulse + xpulse, pushed |
 | 2026-12-22 | VP re-cut as opening stages with anatomy anchors (closed · apart · free · vestibule open · entrance open · inside · depth · cervix; yawning / groove / pink = one stage "free"); VA names; example photos per stage × anchor — migration `20261222180000_scale_level_examples`, `scripts/scale-calibration-v2-1-vp-2026-12.ts`; code + data + migration | migrated on pulse + xpulse, pushed (d35ea240), applied on dev + xpulse (2 placed photos flagged "VP to check") |
+| 2026-12-23 | VP anchors sharpened against the ten informal labia combinations: three anchors kept, defined by how the opening behaves, typical forms (descriptive terms), test, order of the questions, reading rules; G1 stage 3 with the pink-line variant; mechanism names Shell · Seam · Drape beside the old names + "at a glance" table and quick test in the anchor guide; code (texts) only | dev, to push |
 | — | The user collects the calibration frame in "Kalibrierung" and places the photos; then fit 3 | running |
 | — | Switch to the parallel framework | only on explicit decision |
 
@@ -694,6 +695,57 @@ new names), the placed photos and every judgment keep their meaning; there was n
 old 5 get the note "VP to check" — 4, or 3 *free* when only a pink line shows. Attribute names: *Pussy — how far
 opened*, *Anus — how far opened*.
 
+#### Anchors checked against the ten labia combinations (2026-12-23)
+
+An informal overview ("Common informal combinations of labia appearance", built on Lloyd 2005 and Kreklau 2018; no
+clinical status) describes the outer labia by fullness (full · moderate · thin), the inner by protrusion (hidden ·
+flush · mildly · strongly protruding) and thickness (thin · moderate · thicker), asymmetry on top, and ten common
+combinations. It confirms the two premises — no form is "normal", so form stays unvalued; a curtain in view at rest is
+still stage 1 — and showed a weakness: the old G3 text tied *slack* to small outer labia, while what separates groove
+from pink is the **inner labia's firmness** (a delicate curtain has moderate outer labia and still falls apart).
+
+For our purpose the three variables reduce to two: **coverage at rest** (outer fullness × inner protrusion: covered ·
+at the edge · in view — it shapes stages 1–2) and **firmness of the inner labia** (hold together · fall apart — it
+shapes stage 3). Every combination traced through stages 1–3:
+
+| # | Form (outer · inner · thickness) | 1 closed | 2 apart | 3 free | Anchor |
+|---|---|---|---|---|---|
+| 3 | soft closed (full · hidden · thin) | slit closed | outer slightly open | outer yawning, a pink line | G1 |
+| 7 | simple tucked (moderate · hidden · thin) | slit closed | outer slightly open | outer yawning, a pink line | G1 |
+| 4 | puffy with peek (full · flush · moderate) | slit, edge in view | outer slightly open | outer yawning, inner free, closed | G1 |
+| 1 | classic flush (moderate · flush · moderate) | edge in view | outer back, inner closed | groove | G2 |
+| 2 | everyday curtain (moderate · mildly · moderate) | curtain together | outer back, curtain closed | groove | G2 |
+| 8 | full and ruffled (full · mildly · thicker) | curtain together | outer back, curtain closed | groove | G2 |
+| 10 | prominent curtain (moderate · strongly · thicker) | curtain together | outer back, curtain closed | groove | G2 |
+| 5 | delicate curtain (moderate · strongly · thin) | inner in view, together | slightly apart, a line | pink | G3 |
+| 6 | open visible (thin · mildly · moderate) | inner in view, together | slightly apart, a line | pink | G3 |
+| 9 | minimal (thin · flush · thin) | inner in view, together | slightly apart, a line | pink | G3 |
+
+Nine fit an existing sign; the gap was covered + thin (3, 7): yawning with a pink line at stage 3 — still 3 (the
+vestibule is not open). **Decided with the user: three anchors stay** — a fourth would describe the form more finely,
+not the stage, and each anchor costs three cells of example photos (BARS: too many anchors per level lower their use).
+The texts (`src/lib/scale-anchors.ts`) define each anchor **by how the opening behaves**, with the typical forms as
+recognition aid and a test: G1 *covering* — the outer labia must part before the inner show (soft closed · simple
+tucked · puffy with peek); G2 *taut inner* — in view and firm, opened they stand as two ridges, the groove between
+(classic flush · everyday curtain · full and ruffled · prominent curtain); G3 *slack inner* — in view and thin or soft,
+opened they fall aside, pink between (delicate curtain · open visible · minimal). The anchor is chosen by two questions
+in order (must the outer part first? → G1; else stand or fall aside? → G2 / G3). Reading rules: 4 begins with the
+vestibule open (a pink line or a groove is still 3); asymmetry → the less opened side; hidden by hair, pose or hands →
+only the visible, in doubt the lower stage; fits no anchor → "anchor?" in the photo's note (collected cases decide on
+a fourth anchor). Shown in full in the anchor guide, briefly in the hover help and in the anchor columns' titles.
+
+**Mechanism names (2026-12-23, with the user).** The names *covering · taut inner · slack inner* still lean on the
+tissue, not on what decides — how the opening behaves. Each anchor therefore gets a short mechanism name beside its
+old name (added, nothing removed): **G1 Shell** — the outer labia close over the inner and open like a shell, the outer
+layer moves first (stage 3: yawning); **G2 Seam** — the inner labia lie in view and hold together like a seam, they
+stand and stay closed (groove); **G3 Drape** — the inner labia lie in view and fall softly aside like fabric, they free
+the inside early (pink). Each name points at its stage-3 sign, so the name already says how the stage is read. The
+anchor guide opens with an "at a glance" table (anchor · name · mechanism · stage 3) and the quick test — do the outer
+labia cover everything at rest? yes → Shell; otherwise, do the inner labia hold together when opened? yes → Seam · no
+→ Drape — above the existing questions, forms, tests and rules. The user: this description "will help to stay
+consistent". Rejected: verbs as names (exact but long), the stage-3 sign as name (Pink at stage 1 reads as a
+contradiction; pink is seen by all at stage 4).
+
 ## Sources
 
 - de Graaf et al. (2009), Sexual Trajectories during Adolescence, Arch Sex Behav — https://link.springer.com/doi/10.1007/s10508-007-9281-1
@@ -702,6 +754,7 @@ opened*, *Anus — how far opened*.
 - Bump et al. (1996), The standardization of terminology of female pelvic organ prolapse (POP-Q), Am J Obstet Gynecol 175:10–17
 - Lloyd et al. (2005), Female genital appearance: "normality" unfolds, BJOG 112:643–646
 - Kreklau et al. (2018), Measurements of a "normal vulva" in women aged 15–84, BJOG 125:1656–1661
+- "Common informal combinations of labia appearance" (informal overview, no clinical status; variables and ten combinations, based on Lloyd 2005 and Kreklau 2018) — supplied by the user 2026-12-23
 - Motakef et al. (2015), Vaginal labiaplasty: current practices and a simplified classification system for labial protrusion, Plast Reconstr Surg 135:774–788
 - Messick (1995), Validity of psychological assessment, Am Psychol 50:741–749 (construct-irrelevant variance)
 - Ekman, Friesen & Hager (2002), Facial Action Coding System — intensity relative to the neutral face

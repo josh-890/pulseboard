@@ -498,7 +498,12 @@ are kept in a history.
   default, remembered per browser) shows the photos' own earlier placements — the amber ring, the range of own
   placements and "this photo alone" on the card; off, only the category values count on screen.
   **Anchor guide (2026-12-22)** — the book icon beside the VP / VA select opens every anatomy anchor against stages
-  1–3 in one table: the anatomy, the full sign per stage and your example photos (double-click opens one). The column
+  1–3 in one table. It opens with an "at a glance" table — each anchor's mechanism name (G1 **Shell** · G2 **Seam** ·
+  G3 **Drape**, beside the old names covering · taut inner · slack inner), the mechanism in one sentence and its stage-3
+  sign (yawning · groove · pink) — and the quick test (outer labia cover everything at rest? → Shell; else inner labia
+  hold together when opened? yes → Seam · no → Drape). Then each anchor defined by how the opening behaves, its typical forms (soft closed, classic flush,
+  delicate curtain …) and a test, the full sign per stage and your example photos (double-click opens one); above it the
+  two questions that choose the anchor, below it the reading rules (3 vs 4, asymmetry, hidden, "anchor?" in the note). The column
   of the photo's stage is marked, the cell this photo exemplifies ringed. It only shows.
   **Viewing a photo large (2026-12-22)** — a double-click on any photo of the calibration (the card, the strip, the
   ruler, the ladder, the category table, the anchor examples, Compare and the line-up) opens it full screen; a

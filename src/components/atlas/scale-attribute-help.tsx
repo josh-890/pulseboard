@@ -3,7 +3,7 @@
 import { useOpenPhoto } from "@/components/atlas/calibration-photo-viewer";
 import type { ReactNode } from "react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { anchorsAt, SIGNS, type LevelExample } from "@/lib/scale-anchors";
+import { ANCHOR_ORDER, anchorLabel, anchorsAt, ANCHORS, isOpening, type LevelExample, READING_RULES, SIGNS } from "@/lib/scale-anchors";
 import { ATTRIBUTE_HELP } from "@/lib/scale-explanations";
 import { cn } from "@/lib/utils";
 
@@ -47,7 +47,7 @@ export function ScaleAttributeHelp({ attribute, current, examples, thumbOf, chil
                         const of = (examples ?? []).filter((e) => e.attributeKey === attribute.key && e.ordinal === l.ordinal && e.anchor === a.key);
                         return (
                           <span key={a.key} className="flex items-center gap-1" title={SIGNS[attribute.key as "VP" | "VA"][l.ordinal]?.[a.key]}>
-                            <span className="text-muted-foreground text-[10px]">{a.name}</span>
+                            <span className="text-muted-foreground text-[10px]">{anchorLabel(a)}</span>
                             {of.map((e) => {
                               const t = thumbOf?.(e.profileId);
                               // eslint-disable-next-line @next/next/no-img-element -- local media thumbnails
@@ -62,6 +62,15 @@ export function ScaleAttributeHelp({ attribute, current, examples, thumbOf, chil
               </li>
             ))}
           </ol>
+          {isOpening(attribute.key) && ANCHOR_ORDER[attribute.key].length > 0 && (
+            <div className="space-y-1 border-t border-white/10 pt-2">
+              {ANCHORS[attribute.key].filter((a) => a.mechanism).map((a) => (
+                <p key={a.key}><span className="font-mono">{a.key}</span> <span className="font-medium">{anchorLabel(a)}</span>: {a.mechanism}{a.stage3 && <span className="text-muted-foreground"> — stage 3: {a.stage3}</span>}</p>
+              ))}
+              <p className="font-medium">Anchor: {ANCHOR_ORDER[attribute.key].map((q, i) => `${i + 1}. ${q}`).join(" ")}</p>
+              <p className="text-muted-foreground">{READING_RULES[attribute.key].map((r) => `${r.name}: ${r.rule}`).join(" · ")}</p>
+            </div>
+          )}
         </TooltipContent>
       </Tooltip>
     </TooltipProvider>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useOpenPhoto } from "@/components/atlas/calibration-photo-viewer";
-import { anchorsAt, MAX_EXAMPLES, SIGNS, type LevelExample, type OpeningKey } from "@/lib/scale-anchors";
+import { anchorLabel, anchorsAt, anchorTitle, MAX_EXAMPLES, SIGNS, type LevelExample, type OpeningKey } from "@/lib/scale-anchors";
 import { cn } from "@/lib/utils";
 
 export type CalibrationLevelExamplesProps = {
@@ -31,7 +31,7 @@ export function CalibrationLevelExamples({ attributeKey, ordinal, profileId, exa
         const full = !mine && of.length >= MAX_EXAMPLES;
         return (
           <div key={a.key} className={cn("flex min-w-0 flex-col gap-1 rounded-md border p-1", mine ? "border-rose-400/60 bg-rose-500/10" : "border-border")} data-testid="calibration-anchor" data-anchor={a.key}>
-            <span className="truncate text-[11px] font-medium" title={a.hint}>{a.name}</span>
+            <span className="truncate text-[11px] font-medium" title={anchorTitle(a)}>{anchorLabel(a)}</span>
             <div className="flex gap-1">
               {of.map((e) => {
                 const t = thumbOf(e.profileId);
@@ -46,7 +46,7 @@ export function CalibrationLevelExamples({ attributeKey, ordinal, profileId, exa
             </div>
             {of.length > 0 && <span className="text-muted-foreground line-clamp-2 text-[10px] leading-tight" title={SIGNS[attributeKey][ordinal]?.[a.key]}>{SIGNS[attributeKey][ordinal]?.[a.key]}</span>}
             <button type="button" aria-pressed={mine} disabled={busy || full} onClick={() => onMark(mine ? null : a.key)}
-              title={full ? `${MAX_EXAMPLES} examples already — unmark one first` : mine ? "Unmark this photo" : `Mark this photo as the example of “${a.name}”`}
+              title={full ? `${MAX_EXAMPLES} examples already — unmark one first` : mine ? "Unmark this photo" : `Mark this photo as the example of “${anchorLabel(a)}”`}
               className="hover:bg-muted rounded border border-border px-1 py-0.5 text-[10px] transition-colors focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40"
               data-testid="calibration-anchor-mark">
               {mine ? "✓ example" : "this photo"}

@@ -91,8 +91,15 @@ test("the anchor guide: every anatomy × stage 1–3 with the full sign, the pho
   const guide = page.getByTestId("calibration-anchor-guide-VP");
   await expect(guide.getByTestId("calibration-anchor-guide-row")).toHaveCount(3);
   await expect(guide.getByTestId("calibration-anchor-guide-cell")).toHaveCount(9);
-  await expect(guide.locator('[data-anchor="G2"]')).toContainText("prominent inner labia that stay together");
-  await expect(guide.locator('[data-anchor="G2"] [data-stage="3"]')).toContainText("the inner labia stand free, the groove between them");
+  await expect(guide.locator('[data-anchor="G2"]')).toContainText("classic flush");
+  await expect(guide.locator('[data-anchor="G2"] [data-stage="3"]')).toContainText("the inner labia stand free as two ridges, the groove between them");
+  await expect(guide.getByTestId("calibration-anchor-guide-order")).toContainText("Must the outer labia part before the inner labia show?");
+  await expect(guide.getByTestId("calibration-anchor-guide-glance-row")).toHaveCount(3);
+  await expect(guide.locator('[data-glance="G2"]')).toContainText("Seam");
+  await expect(guide.locator('[data-glance="G2"]')).toContainText("groove");
+  await expect(guide.getByTestId("calibration-anchor-guide-glance")).toContainText("hold together when opened?");
+  await expect(guide.locator('[data-testid="calibration-anchor-guide-row"][data-anchor="G3"] th')).toContainText("Drape (slack inner)");
+  await expect(guide.getByTestId("calibration-anchor-guide-rules")).toContainText("read the less opened side");
   await expect(guide.locator('th[aria-current="true"]')).toContainText("VP 3");
   // p1 is G1's example at stage 3
   await expect(guide.locator('[data-mine="true"]')).toHaveCount(1);
