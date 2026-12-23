@@ -184,3 +184,38 @@ export function mergeAdopt(state: PlacementState, from: string, to: string): { p
   const source = state.units.get(from);
   return source?.value != null && source.referenceId ? { profileId: source.referenceId, value: source.value } : null;
 }
+
+// ── removing photos from the calibration (2026-12-23) ──
+
+export type RemovalPhoto = UnitPhoto & { levels: Record<string, number>; note: string | null };
+export type RemovalKind = "untouched" | "worked" | "protected";
+export type RemovalCheck = { profileId: string; kind: RemovalKind; losses: string[]; reason: string | null };
+
+/** What removing a photo from the calibration costs: untouched (nothing hangs on it) · worked (levels, note, Details,
+ * a category, its own placements or an anchor example would go — needs a confirmation) · protected (the reference
+ * photo of a placed category: its value hangs on this photo's placement — move the reference first) */
+export function removalChecks(
+  photos: RemovalPhoto[], ratings: ScaleRatingView[], examples: { profileId: string; attributeKey: string; ordinal: number; anchor: string }[],
+  ids: string[], names: { category: (id: string) => string; anchor: (attributeKey: string, anchor: string) => string },
+): RemovalCheck[] {
+  const state = placementState(photos, ratings);
+  const by = new Map(photos.map((p) => [p.profileId, p]));
+  return ids.flatMap((id): RemovalCheck[] => {
+    const p = by.get(id);
+    if (!p) return [];
+    const unit = state.units.get(unitKeyOf(p));
+    if (p.categoryId && unit?.referenceId === id && unit.value != null)
+      return [{ profileId: id, kind: "protected" as const, losses: [], reason: `the reference photo of “${names.category(p.categoryId)}” (${unit.value.toFixed(1)}) — make another photo its reference first` }];
+    const losses: string[] = [];
+    const set = Object.entries(p.levels).filter(([, o]) => o > 0).map(([k, o]) => `${k} ${o}`);
+    if (set.length) losses.push(`levels ${set.join(" · ")}`);
+    if (p.details != null) losses.push(`Details ${DETAILS[p.details] ?? p.details}`);
+    if (p.note?.trim()) losses.push("its note");
+    if (p.categoryId) losses.push(`leaves “${names.category(p.categoryId)}” (its value stays)`);
+    const own = ratings.filter((r) => r.profileId === id && !r.repeatOfId);
+    if (own.length) losses.push(`its own value ${own[own.length - 1]!.value.toFixed(1)}${own.length > 1 ? ` (${own.length} placements)` : ""}`);
+    for (const u of state.units.values()) if (u.stale?.referenceId === id && u.categoryId) losses.push(`the earlier value ${u.stale.value.toFixed(1)} of “${names.category(u.categoryId)}”`);
+    for (const e of examples.filter((x) => x.profileId === id)) losses.push(`example ${e.attributeKey} ${e.ordinal} · ${names.anchor(e.attributeKey, e.anchor)}`);
+    return [{ profileId: id, kind: losses.length ? ("worked" as const) : ("untouched" as const), losses, reason: null }];
+  });
+}

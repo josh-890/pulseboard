@@ -2,8 +2,8 @@ import { prisma } from "@/lib/db";
 import { getTemplateIndex, getTemplatePreviews, photoThumbs } from "@/lib/services/description-template-service";
 import { CALIBRATION_COLLECTION } from "@/lib/scale-coverage";
 import { STRAIN_PORT, strainAllowed } from "@/lib/scale-strain";
-import { adoptOnJoin, mergeAdopt, placementState } from "@/lib/scale-categories";
-import { anchorsAt, isAnchor, MAX_EXAMPLES, type LevelExample } from "@/lib/scale-anchors";
+import { adoptOnJoin, mergeAdopt, placementState, removalChecks, type RemovalCheck } from "@/lib/scale-categories";
+import { anchorLabel, ANCHORS, anchorsAt, isAnchor, isOpening, MAX_EXAMPLES, type LevelExample } from "@/lib/scale-anchors";
 import { itemKey, type ScaleRatingView, type ScaleAttributeView, type ScaleJudgmentView, type ScaleProfileView } from "@/lib/scale-calibration";
 
 // Scale calibration (2026-12-20): the current version with its attributes, profiles and judgments, and the writes of
@@ -21,6 +21,9 @@ export type CalibrationProfile = ScaleProfileView & {
   mediaItemId: string | null;
   contributionId: string | null;
   women: { id: string; label: string }[];
+  /** a placed photo's session (to group similar photos, 2026-12-23) */
+  sessionId: string | null;
+  sessionName: string | null;
   /** the literature-based prior (0 … 10) and why — one reason per line */
   priorValue: number | null;
   priorRationale: string | null;
@@ -67,7 +70,7 @@ export async function getCalibration(): Promise<CalibrationData> {
     prisma.scaleProfile.findMany({
       where: { versionId: version.id }, orderBy: [{ kind: "asc" }, { sortOrder: "asc" }],
       select: { id: true, kind: true, label: true, vignette: true, sortOrder: true, referenceTemplateId: true, priorValue: true, priorRationale: true, referenceTemplate: { select: { name: true } }, mediaItemId: true, contributionId: true, boundaryId: true, categoryId: true, note: true, details: true,
-        mediaItem: { select: { session: { select: { contributions: { select: { id: true, person: { select: { icgId: true, aliases: { where: { isCommon: true }, select: { name: true }, take: 1 } } } } } } } } },
+        mediaItem: { select: { session: { select: { id: true, name: true, contributions: { select: { id: true, person: { select: { icgId: true, aliases: { where: { isCommon: true }, select: { name: true }, take: 1 } } } } } } } } },
         boundary: { select: { title: true, value: true } }, levels: { select: { attribute: { select: { key: true } }, level: { select: { ordinal: true } } } } },
     }),
     prisma.scaleJudgment.findMany({ where: { versionId: version.id }, orderBy: { createdAt: "asc" }, select: { id: true, round: true, leftProfileId: true, rightProfileId: true, choice: true, strength: true, repeatOfId: true } }),
@@ -94,6 +97,7 @@ export async function getCalibration(): Promise<CalibrationData> {
       mediaItemId: p.mediaItemId,
       contributionId: p.contributionId,
       boundaryId: p.boundaryId, categoryId: p.categoryId, note: p.note, details: p.details,
+      sessionId: p.mediaItem?.session.id ?? null, sessionName: p.mediaItem?.session.name ?? null,
       women: (p.mediaItem?.session.contributions ?? []).map((c) => ({ id: c.id, label: `${c.person.aliases[0]?.name ?? "?"} (${c.person.icgId ?? "?"})` })),
     };
   });
@@ -250,6 +254,65 @@ export async function importCalibrationCollection(): Promise<{ added: number }> 
       await tx.scaleProfile.create({ data: { versionId: version.id, kind: "PLACED", label: "Photo", sortOrder: top + 1 + n, mediaItemId: i.mediaItemId, contributionId: women.length === 1 ? women[0]!.id : null } });
     }
     return { added: fresh.length };
+  });
+}
+
+export type RemovedPhoto = { mediaItemId: string; contributionId: string | null; sortOrder: number };
+
+/** Removes placed photos from the calibration (2026-12-23): each leaves the collection "Kalibrierung" and its profile is
+ * deleted (its levels, placements and anchor examples with it); the photo stays in the library. Refused for the reference
+ * photo of a placed category, for a photo in pair judgments and for a vignette; worked photos only with `confirmWorked`.
+ * Returns the removed photos (to take them back while nothing hung on them) */
+export async function removeCalibrationPhotos(profileIds: string[], confirmWorked: boolean): Promise<{ removed: RemovedPhoto[]; checks: RemovalCheck[] }> {
+  if (!profileIds.length) return { removed: [], checks: [] };
+  return prisma.$transaction(async (tx) => {
+    const version = await tx.scaleVersion.findFirst({ where: { isCurrent: true }, select: { id: true } });
+    if (!version) throw new Error("No calibration version");
+    const placed = await tx.scaleProfile.findMany({ where: { versionId: version.id, kind: "PLACED" }, select: { id: true, mediaItemId: true, contributionId: true, sortOrder: true, categoryId: true, details: true, note: true, levels: { select: { attribute: { select: { key: true } }, level: { select: { ordinal: true } } } } } });
+    const by = new Map(placed.map((p) => [p.id, p]));
+    const missing = profileIds.filter((id) => !by.get(id)?.mediaItemId);
+    if (missing.length) throw new Error("Only photos of the current calibration can be removed");
+    const inJudgments = await tx.scaleJudgment.count({ where: { OR: [{ leftProfileId: { in: profileIds } }, { rightProfileId: { in: profileIds } }] } });
+    if (inJudgments) throw new Error("A photo is part of pair judgments — it cannot be removed");
+    const [ratings, examples, categories] = await Promise.all([
+      tx.scaleRating.findMany({ where: { versionId: version.id }, orderBy: { createdAt: "asc" }, select: { id: true, profileId: true, value: true, repeatOfId: true, categoryId: true } }),
+      tx.scaleLevelExample.findMany({ where: { profile: { versionId: version.id } }, select: { profileId: true, anchor: true, level: { select: { ordinal: true, attribute: { select: { key: true } } } } } }),
+      tx.scaleCategory.findMany({ select: { id: true, name: true } }),
+    ]);
+    const checks = removalChecks(
+      placed.map((p) => ({ profileId: p.id, categoryId: p.categoryId, details: p.details, note: p.note, levels: Object.fromEntries(p.levels.map((l) => [l.attribute.key, l.level.ordinal])) })),
+      ratings, examples.map((e) => ({ profileId: e.profileId, anchor: e.anchor, attributeKey: e.level.attribute.key, ordinal: e.level.ordinal })), profileIds,
+      { category: (id) => categories.find((c) => c.id === id)?.name ?? "?", anchor: (k, a) => { const d = isOpening(k) ? ANCHORS[k].find((x) => x.key === a) : undefined; return d ? anchorLabel(d) : a; } },
+    );
+    const blocked = checks.find((c) => c.kind === "protected");
+    if (blocked) throw new Error(`Not removed: ${blocked.reason}`);
+    if (!confirmWorked && checks.some((c) => c.kind === "worked")) throw new Error("Worked photos need a confirmation");
+    const mediaIds = profileIds.map((id) => by.get(id)!.mediaItemId!);
+    const coll = await tx.mediaCollection.findFirst({ where: { name: CALIBRATION_COLLECTION }, select: { id: true } });
+    if (coll) await tx.mediaCollectionItem.deleteMany({ where: { collectionId: coll.id, mediaItemId: { in: mediaIds } } });
+    await tx.scaleProfile.deleteMany({ where: { id: { in: profileIds } } });
+    return { removed: profileIds.map((id) => { const p = by.get(id)!; return { mediaItemId: p.mediaItemId!, contributionId: p.contributionId, sortOrder: p.sortOrder }; }), checks };
+  });
+}
+
+/** Takes removed photos back (the undo of a removal of untouched photos): into the collection again and as placed
+ * profiles with their woman and place in the strip */
+export async function restoreCalibrationPhotos(items: RemovedPhoto[]): Promise<{ restored: number }> {
+  return prisma.$transaction(async (tx) => {
+    const version = await tx.scaleVersion.findFirst({ where: { isCurrent: true }, select: { id: true } });
+    if (!version) throw new Error("No calibration version");
+    const coll = await tx.mediaCollection.findFirst({ where: { name: CALIBRATION_COLLECTION }, select: { id: true } });
+    if (!coll) throw new Error(`No collection "${CALIBRATION_COLLECTION}"`);
+    const have = new Set((await tx.scaleProfile.findMany({ where: { versionId: version.id, mediaItemId: { in: items.map((i) => i.mediaItemId) } }, select: { mediaItemId: true } })).map((p) => p.mediaItemId));
+    const top = (await tx.mediaCollectionItem.aggregate({ where: { collectionId: coll.id }, _max: { sortOrder: true } }))._max.sortOrder ?? 0;
+    let n = 0;
+    for (const [k, i] of items.entries()) {
+      await tx.mediaCollectionItem.upsert({ where: { collectionId_mediaItemId: { collectionId: coll.id, mediaItemId: i.mediaItemId } }, create: { collectionId: coll.id, mediaItemId: i.mediaItemId, sortOrder: top + 1 + k }, update: {} });
+      if (have.has(i.mediaItemId)) continue;
+      await tx.scaleProfile.create({ data: { versionId: version.id, kind: "PLACED", label: "Photo", sortOrder: i.sortOrder, mediaItemId: i.mediaItemId, contributionId: i.contributionId } });
+      n++;
+    }
+    return { restored: n };
   });
 }
 

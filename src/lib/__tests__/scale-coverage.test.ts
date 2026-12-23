@@ -3,7 +3,7 @@ import { cellDone, coverage, DETAILS_KEY } from "@/lib/scale-coverage";
 import { recodeV2to21 as recode } from "@/lib/scale-recode";
 import { strainAllowed, withLevel } from "@/lib/scale-strain";
 import { ANCHORS, anchorsAt, droppedExamples, isAnchor, recodeVp, SIGNS, VP_LEVELS } from "@/lib/scale-anchors";
-import { adoptOnJoin, axisDiff, axisRanges, fitPoints, ladderRows, lineup, membersByReference, mergeAdopt, nudgePlacement, placementState, round4State, swapPlacements, type LadderPhoto } from "@/lib/scale-categories";
+import { adoptOnJoin, axisDiff, axisRanges, fitPoints, ladderRows, lineup, membersByReference, mergeAdopt, nudgePlacement, placementState, removalChecks, round4State, swapPlacements, type LadderPhoto } from "@/lib/scale-categories";
 import type { ScaleRatingView } from "@/lib/scale-calibration";
 
 describe("scale calibration — what round 4 asks for (v2.1)", () => {
@@ -169,5 +169,41 @@ describe("opening stages with anatomy anchors (2026-12-22)", () => {
     ];
     expect(droppedExamples(ex, "p", { VP: 4, VA: 2 }).map((e) => e.id)).toEqual(["a"]);
     expect(droppedExamples(ex, "p", { VP: 3 }).map((e) => e.id)).toEqual(["b"]);
+  });
+});
+
+describe("scale calibration — removing photos (2026-12-23)", () => {
+  const names = { category: (id: string) => id.toUpperCase(), anchor: (_k: string, a: string) => a };
+  const photo = (profileId: string, extra: Partial<{ categoryId: string | null; details: number | null; note: string | null; levels: Record<string, number> }> = {}) =>
+    ({ profileId, categoryId: null, details: null, note: null, levels: {}, ...extra });
+  const r = (id: string, profileId: string, value: number, categoryId: string | null = null): ScaleRatingView => ({ id, profileId, value, repeatOfId: null, categoryId });
+
+  it("a photo with nothing on it is untouched; zero levels do not count", () => {
+    const [c] = removalChecks([photo("a", { levels: { VP: 0 } })], [], [], ["a"], names);
+    expect(c).toEqual({ profileId: "a", kind: "untouched", losses: [], reason: null });
+  });
+
+  it("levels, Details, note, a category, own values and anchor examples make it worked — each listed", () => {
+    const photos = [photo("a", { categoryId: "x", details: 4, note: "n", levels: { VP: 3, Z: 2 } }), photo("ref", { categoryId: "x" })];
+    const ratings = [r("r0", "a", 4.0, "x"), r("r1", "ref", 5.2, "x")];
+    const [c] = removalChecks(photos, ratings, [{ profileId: "a", attributeKey: "VP", ordinal: 3, anchor: "G2" }], ["a"], names);
+    expect(c!.kind).toBe("worked");
+    expect(c!.losses).toEqual(["levels VP 3 · Z 2", "Details L", "its note", "leaves “X” (its value stays)", "its own value 4.0", "example VP 3 · G2"]);
+  });
+
+  it("the reference photo of a placed category is protected; a single photo with its own value is only worked", () => {
+    const photos = [photo("ref", { categoryId: "x" }), photo("m", { categoryId: "x" }), photo("solo")];
+    const ratings = [r("r1", "ref", 5.2, "x"), r("r2", "solo", 3)];
+    const checks = removalChecks(photos, ratings, [], ["ref", "m", "solo"], names);
+    expect(checks.map((c) => c.kind)).toEqual(["protected", "worked", "worked"]);
+    expect(checks[0]!.reason).toContain("“X” (5.2)");
+    expect(checks[2]!.losses).toEqual(["its own value 3.0"]);
+  });
+
+  it("the photo that placed a category it has since left carries that category's earlier value", () => {
+    const photos = [photo("gone"), photo("m", { categoryId: "x" })];
+    const [c] = removalChecks(photos, [r("r1", "gone", 6, "x")], [], ["gone"], names);
+    expect(c!.kind).toBe("worked");
+    expect(c!.losses).toContain("the earlier value 6.0 of “X”");
   });
 });

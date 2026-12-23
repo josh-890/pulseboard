@@ -505,6 +505,14 @@ are kept in a history.
   delicate curtain …) and a test, the full sign per stage and your example photos (double-click opens one); above it the
   two questions that choose the anchor, below it the reading rules (3 vs 4, asymmetry, hidden, "anchor?" in the note). The column
   of the photo's stage is marked, the cell this photo exemplifies ringed. It only shows.
+  **Managing the calibration photos (2026-12-23)** — too many similar photos add nothing. **Manage …** at the end of
+  the strip opens every photo in large thumbnails, grouped by woman and set (a switch turns the groups off; *Untouched* /
+  *Worked* narrow it). A click marks a photo, a double-click shows it full screen; **Remove N photos** takes the marked ones
+  out of the calibration *and* the collection "Kalibrierung" (they stay in the library). Untouched photos go at once and
+  **Undo** in the notice brings them back; worked ones (levels, Details, note, a category, own values, an anchor example)
+  first show what they lose and go only with *Remove for good* — no undo, only a backup keeps it. The reference photo ★
+  of a placed category cannot be marked: make another photo its reference first (Compare → Make reference). On the card,
+  **Remove from calibration** does the same for the open photo (a worked one asks first) and moves on to the next.
   **Viewing a photo large (2026-12-22)** — a double-click on any photo of the calibration (the card, the strip, the
   ruler, the ladder, the category table, the anchor examples, Compare and the line-up) opens it full screen; a
   double-click there zooms in (the full resolution loads), drag to pan. The viewer only shows — nothing can be changed

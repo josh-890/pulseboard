@@ -2,12 +2,13 @@
 
 import { useOpenPhoto } from "@/components/atlas/calibration-photo-viewer";
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
-import { Undo2 } from "lucide-react";
+import { Trash2, Undo2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { CalibrationCategoryTable } from "@/components/atlas/calibration-category-table";
 import { CalibrationCompare, type CompareOpen } from "@/components/atlas/calibration-compare";
 import type { ComparePhoto } from "@/components/atlas/calibration-compare-photo";
 import { CalibrationBucket, type BucketFilter, type BucketItem } from "@/components/atlas/calibration-bucket";
+import { CalibrationManage, type ManageItem } from "@/components/atlas/calibration-manage";
 import { CalibrationLadder, type LadderThumb } from "@/components/atlas/calibration-ladder";
 import { CalibrationCoverage, type CoverageSelection } from "@/components/atlas/calibration-coverage";
 import { CalibrationExample, type ExampleValue } from "@/components/atlas/calibration-example";
@@ -15,15 +16,15 @@ import { CalibrationLevelExamples } from "@/components/atlas/calibration-level-e
 import { CalibrationRuler, type RulerMarker } from "@/components/atlas/calibration-ruler";
 import { ScaleAttributeHelp } from "@/components/atlas/scale-attribute-help";
 import { CalibrationAnchorGuide } from "@/components/atlas/calibration-anchor-guide";
-import { createCategoryAction, deleteCategoryAction, deleteRatingAction, mergeCategoryAction, importCalibrationCollectionAction, recordRatingAction, recordRatingsAction, setLevelExampleAction, setPlacedExampleAction, setPlacedLevelsAction, setPlacedWomanAction, updateCategoryAction } from "@/lib/actions/scale-calibration-actions";
+import { createCategoryAction, deleteCategoryAction, deleteRatingAction, mergeCategoryAction, importCalibrationCollectionAction, recordRatingAction, recordRatingsAction, removeCalibrationPhotosAction, restoreCalibrationPhotosAction, setLevelExampleAction, setPlacedExampleAction, setPlacedLevelsAction, setPlacedWomanAction, updateCategoryAction } from "@/lib/actions/scale-calibration-actions";
 import { useStoredValue } from "@/lib/hooks/use-stored-value";
 import { DETAILS_KEY } from "@/lib/scale-coverage";
-import { isOpening, type LevelExample } from "@/lib/scale-anchors";
+import { anchorLabel, ANCHORS, isOpening, type LevelExample } from "@/lib/scale-anchors";
 import { BOUNDARY_HELP } from "@/lib/scale-explanations";
 import { nextRound4, round4Plan, type ScaleRatingView } from "@/lib/scale-calibration";
-import { ladderRows, placementState, round4State } from "@/lib/scale-categories";
+import { ladderRows, placementState, removalChecks, round4State } from "@/lib/scale-categories";
 import { STRAIN_PORT, strainAllowed, withLevel } from "@/lib/scale-strain";
-import type { CalibrationData, CalibrationProfile } from "@/lib/services/scale-calibration-service";
+import type { CalibrationData, CalibrationProfile, RemovedPhoto } from "@/lib/services/scale-calibration-service";
 
 export type CalibrationPlacementProps = {
   data: CalibrationData;
@@ -64,6 +65,9 @@ export function CalibrationPlacement({ data, ratings, onRatings, examples, onExa
   // the photos marked as examples of a VP / VA stage per anatomy anchor (2026-12-22)
   const [levelExamples, setLevelExamples] = useState<LevelExample[]>(data.levelExamples);
   const [notice, setNotice] = useState<string | null>(null);
+  // removing photos (2026-12-23): the last removal of untouched photos can be taken back; a worked photo on the card asks first
+  const [removedUndo, setRemovedUndo] = useState<RemovedPhoto[] | null>(null);
+  const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
   // History (2026-12-22): the photos' own earlier placements — off by default while the values mean little yet
   const [historyStored, setHistoryStored] = useStoredValue<"0" | "1">(HISTORY_KEY, "0");
   const history = historyStored === "1";
@@ -250,6 +254,61 @@ export function CalibrationPlacement({ data, ratings, onRatings, examples, onExa
 
   const shown = data.attributes.filter((a) => ALWAYS.includes(a.key) || more || (lv[a.key] ?? 0) > 0);
 
+  // removing photos from the calibration (2026-12-23): what each would cost — untouched · worked · protected
+  const removal = new Map(removalChecks(
+    unitPhotos.map((p) => ({ ...p, levels: levels[p.profileId] ?? {}, note: examples[p.profileId]?.note ?? null })), ratings, levelExamples,
+    unitPhotos.filter((p) => byId.get(p.profileId)?.mediaItemId).map((p) => p.profileId),
+    { category: (id) => categories.find((c) => c.id === id)?.name ?? "?", anchor: (k, a) => { const d = isOpening(k) ? ANCHORS[k].find((x) => x.key === a) : undefined; return d ? anchorLabel(d) : a; } },
+  ).map((c) => [c.profileId, c]));
+  const manageItems: ManageItem[] = bucket.flatMap((b) => {
+    const pr = byId.get(b.profileId);
+    const check = removal.get(b.profileId);
+    if (!pr?.mediaItemId || !check) return [];
+    const w = women[b.profileId];
+    return [{ ...b, woman: w ? pr.women.find((x) => x.id === w)?.label ?? null : null, sessionId: pr.sessionId, sessionName: pr.sessionName, check }];
+  });
+  const removePhotos = async (ids: string[], confirmWorked: boolean): Promise<string | null> => {
+    setError(null);
+    const r = await removeCalibrationPhotosAction(ids, confirmWorked);
+    if (!r.success) return r.error;
+    const gone = new Set(ids);
+    onRatings(ratings.filter((x) => !gone.has(x.profileId)));
+    setLevelExamples((es) => es.filter((e) => !gone.has(e.profileId)));
+    setMine((m) => m.filter((id) => ratings.some((x) => x.id === id && !gone.has(x.profileId))));
+    if (step && gone.has(step.profileId)) {
+      const rest = bucketShown.filter((b) => !gone.has(b.profileId));
+      const at = bucketShown.findIndex((b) => b.profileId === step.profileId);
+      setPick(rest[Math.min(Math.max(at, 0), rest.length - 1)]?.profileId ?? null);
+    }
+    const untouched = r.checks.every((c) => c.kind === "untouched");
+    setRemovedUndo(untouched ? r.removed : null);
+    setNotice(`Removed ${ids.length} photo${ids.length === 1 ? "" : "s"} from the calibration and “${data.collection.name}”.${untouched ? "" : " Worked photos cannot be taken back."}`);
+    setConfirmRemove(null);
+    router.refresh();
+    return null;
+  };
+  const restoreRemoved = async () => {
+    if (!removedUndo) return;
+    setBusy(true);
+    const r = await restoreCalibrationPhotosAction(removedUndo);
+    setBusy(false);
+    if (!r.success) { setError(r.error); return; }
+    setRemovedUndo(null);
+    setNotice(`Took ${r.restored} photo${r.restored === 1 ? "" : "s"} back.`);
+    router.refresh();
+  };
+  const removeCurrent = async () => {
+    if (!profile) return;
+    const c = removal.get(profile.id);
+    if (!c) return;
+    if (c.kind === "protected") { setError(`Not removed: ${c.reason}`); return; }
+    if (c.kind === "worked" && confirmRemove !== profile.id) { setConfirmRemove(profile.id); return; }
+    setBusy(true);
+    const err = await removePhotos([profile.id], c.kind === "worked");
+    setBusy(false);
+    if (err) setError(err);
+  };
+
   const take = async () => {
     setBusy(true);
     setError(null);
@@ -292,6 +351,7 @@ export function CalibrationPlacement({ data, ratings, onRatings, examples, onExa
           categories={categories}
           category={category}
           onCategory={setCategory}
+          actions={manageItems.length > 0 ? <CalibrationManage items={manageItems} collectionName={data.collection.name} onRemove={removePhotos} /> : null}
         />
       )}
       <div className="flex items-center justify-between gap-3">
@@ -310,7 +370,12 @@ export function CalibrationPlacement({ data, ratings, onRatings, examples, onExa
       </div>
 
       {error && <p role="alert" className="rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">{error}</p>}
-      {notice && <p role="status" className="rounded-lg border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-200" data-testid="calibration-notice">{notice}</p>}
+      {notice && (
+        <p role="status" className="rounded-lg border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-200" data-testid="calibration-notice">
+          {notice}
+          {removedUndo && <> <button type="button" onClick={() => void restoreRemoved()} disabled={busy} data-testid="calibration-remove-undo" className="font-medium underline underline-offset-2 hover:no-underline disabled:opacity-50">Undo</button></>}
+        </p>
+      )}
 
       {step && profile ? (
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]" aria-busy={busy}>
@@ -336,6 +401,25 @@ export function CalibrationPlacement({ data, ratings, onRatings, examples, onExa
             ) : here.value != null && (
               <p className="text-muted-foreground text-xs" data-testid="calibration-placed-at">Placed at <span className="tabular-nums">{here.value.toFixed(1)}</span> — a new value replaces it, the old one stays as history.</p>
             ))}
+            {profile.kind === "PLACED" && profile.mediaItemId && !step.repeatOfId && removal.get(profile.id) && (() => {
+              const c = removal.get(profile.id)!;
+              return confirmRemove === profile.id ? (
+                <div role="alertdialog" aria-label="Remove this photo?" className="w-full max-w-md space-y-1.5 rounded-lg border border-amber-400/30 bg-amber-500/5 p-2 text-xs" data-testid="calibration-card-remove-confirm">
+                  <p>Removing this photo loses — for good:</p>
+                  <ul className="list-disc pl-4">{c.losses.map((l) => <li key={l}>{l}</li>)}</ul>
+                  <div className="flex gap-2">
+                    <button type="button" onClick={() => void removeCurrent()} disabled={busy} data-testid="calibration-card-remove-for-good" className="rounded-md bg-red-500/85 px-2.5 py-1 text-white transition-colors hover:bg-red-500 disabled:opacity-50">Remove for good</button>
+                    <button type="button" onClick={() => setConfirmRemove(null)} className="rounded-md border border-white/15 px-2.5 py-1 transition-colors hover:bg-white/10">Cancel</button>
+                  </div>
+                </div>
+              ) : (
+                <button type="button" onClick={() => void removeCurrent()} disabled={busy || c.kind === "protected"} data-testid="calibration-card-remove"
+                  title={c.kind === "protected" ? `Protected: ${c.reason}` : c.kind === "worked" ? "Asks first — levels, values or examples would go" : "Remove this photo from the calibration and the collection"}
+                  className="text-muted-foreground inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs transition-colors hover:bg-red-500/10 hover:text-red-300 focus-visible:ring-2 focus-visible:ring-red-300 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40">
+                  <Trash2 className="h-3 w-3" aria-hidden="true" /> Remove from calibration
+                </button>
+              );
+            })()}
           </article>
           <aside className="space-y-2" aria-label="Levels of this photo">
             {profile.kind === "PLACED" && !step.repeatOfId && (

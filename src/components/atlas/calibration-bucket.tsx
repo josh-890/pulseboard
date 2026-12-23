@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { useOpenPhoto } from "@/components/atlas/calibration-photo-viewer";
 import { cn } from "@/lib/utils";
 
@@ -19,6 +20,8 @@ export type CalibrationBucketProps = {
   categories?: { id: string; name: string }[];
   category?: string | null;
   onCategory?: (id: string | null) => void;
+  /** further controls at the end of the toolbar (Manage …) */
+  actions?: ReactNode;
 };
 
 const FILTERS: { id: BucketFilter; label: string }[] = [
@@ -37,7 +40,7 @@ export const matchesFilter = (s: BucketStatus, f: BucketFilter) => f === "all" |
 
 // The bucket of round 4 (2026-12-21): every photo taken from "Kalibrierung", with its state — new, levels set, placed
 // (with its value). A click makes it the photo on the card; the chips and a grid cell narrow the strip.
-export function CalibrationBucket({ items, activeId, filter, onFilter, onPick, cell, categories = [], category = null, onCategory }: CalibrationBucketProps) {
+export function CalibrationBucket({ items, activeId, filter, onFilter, onPick, cell, categories = [], category = null, onCategory, actions }: CalibrationBucketProps) {
   const openPhoto = useOpenPhoto();
   const inCategory = (i: BucketItem) => !category || (category === "none" ? !i.categoryId : i.categoryId === category);
   const shown = items.filter((i) => matchesFilter(i.status, filter) && inCategory(i));
@@ -78,6 +81,7 @@ export function CalibrationBucket({ items, activeId, filter, onFilter, onPick, c
             {cell.label} <span aria-hidden="true">×</span><span className="sr-only">clear</span>
           </button>
         )}
+        {actions && <span className="ml-auto">{actions}</span>}
       </div>
       {shown.length ? (
         <ul className="flex gap-2 overflow-x-auto pb-1" data-testid="calibration-bucket-strip">
@@ -91,6 +95,7 @@ export function CalibrationBucket({ items, activeId, filter, onFilter, onPick, c
                 aria-label={`${MARK[i.status].label}${i.value != null ? ` at ${i.value.toFixed(1)}` : ""}${i.short ? ` · ${i.short}` : ""}${nameOf(i.categoryId) ? ` · ${nameOf(i.categoryId)}` : ""}`}
                 title={[nameOf(i.categoryId), i.short || MARK[i.status].label].filter(Boolean).join(" · ")}
                 data-testid="calibration-bucket-item"
+                data-profile={i.profileId}
                 data-status={i.status}
                 className={cn(
                   "relative block h-20 w-16 overflow-hidden rounded-lg border transition-[transform,border-color] duration-150 hover:scale-105 focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:outline-none motion-reduce:transition-none",

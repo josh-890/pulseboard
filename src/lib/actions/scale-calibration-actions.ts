@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { withTenantFromHeaders } from "@/lib/tenant-context";
-import { createCategory, deleteCategory, mergeCategory, setPlacedExample, updateCategory, deleteJudgment, deleteRating, importCalibrationCollection, recordJudgment, recordRating, recordRatings, reviseJudgment, setIssueAccepted, setLevelExample, setPlacedLevels, setPlacedWoman, setProfileReference } from "@/lib/services/scale-calibration-service";
+import { createCategory, deleteCategory, mergeCategory, setPlacedExample, updateCategory, deleteJudgment, deleteRating, importCalibrationCollection, recordJudgment, removeCalibrationPhotos, restoreCalibrationPhotos, type RemovedPhoto, recordRating, recordRatings, reviseJudgment, setIssueAccepted, setLevelExample, setPlacedLevels, setPlacedWoman, setProfileReference } from "@/lib/services/scale-calibration-service";
 
 // Scale calibration (2026-12-20): the stage's writes. No type exports from a "use server" file.
 
@@ -138,6 +138,32 @@ export async function importCalibrationCollectionAction() {
     } catch (err) {
       console.error("[scale-calibration] import failed", err);
       return { success: false as const, error: err instanceof Error ? err.message : "Could not take the photos" };
+    }
+  });
+}
+
+export async function removeCalibrationPhotosAction(profileIds: string[], confirmWorked: boolean) {
+  return withTenantFromHeaders(async () => {
+    try {
+      const r = await removeCalibrationPhotos(profileIds, confirmWorked);
+      revalidatePath(PATH);
+      return { success: true as const, ...r };
+    } catch (err) {
+      console.error("[scale-calibration] remove photos failed", err);
+      return { success: false as const, error: err instanceof Error ? err.message : "Could not remove the photos" };
+    }
+  });
+}
+
+export async function restoreCalibrationPhotosAction(items: RemovedPhoto[]) {
+  return withTenantFromHeaders(async () => {
+    try {
+      const r = await restoreCalibrationPhotos(items);
+      revalidatePath(PATH);
+      return { success: true as const, ...r };
+    } catch (err) {
+      console.error("[scale-calibration] restore photos failed", err);
+      return { success: false as const, error: err instanceof Error ? err.message : "Could not take the photos back" };
     }
   });
 }
