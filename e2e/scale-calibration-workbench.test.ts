@@ -27,7 +27,7 @@ test.beforeAll(async () => {
   previousCurrent = (await db.query<{ id: string }>(`SELECT id FROM "ScaleVersion" WHERE "isCurrent"`)).rows[0]?.id ?? null;
   await db.query(`UPDATE "ScaleVersion" SET "isCurrent" = false WHERE "isCurrent"`);
   await db.query(`INSERT INTO "ScaleVersion" (id, name, "isCurrent", "frozenAt") VALUES ($1, $1, true, now())`, [V]);
-  for (const [i, [key, name, levels]] of ([["E", "Nudity", ["covered", "partially uncovered", "naked"]], ["Z", "Display", ["not in view", "incidental", "shown"]]] as const).entries()) {
+  for (const [i, [key, name, levels]] of ([["E", "Nudity", ["covered", "partially uncovered", "naked"]], ["Z", "Display", ["not in view", "incidental", "shown"]], ["VP", "Pussy", ["not in view / not relevant", "closed"]]] as const).entries()) {
     await db.query(`INSERT INTO "ScaleAttribute" (id, "versionId", key, name, "sortOrder") VALUES ($1, $2, $3, $4, $5)`, [id(key), V, key, name, i]);
     for (const [o, n] of levels.entries()) await db.query(`INSERT INTO "ScaleLevel" (id, "attributeId", ordinal, name) VALUES ($1, $2, $3, $4)`, [id(`${key}${o}`), id(key), o, n]);
   }
@@ -36,7 +36,8 @@ test.beforeAll(async () => {
   const ps: [string, string | null, number, number][] = [["p0", "ca", 1, 1], ["p1", "ca", 1, 2], ["p2", "cb", 2, 2], ["p3", null, 2, 2]];
   for (const [i, [p, c, e, z]] of ps.entries()) {
     await db.query(`INSERT INTO "ScaleProfile" (id, "versionId", kind, label, vignette, "sortOrder", "categoryId") VALUES ($1, $2, 'PLACED', $3, $3, $4, $5)`, [id(p), V, `Vignette ${p}`, 10 + i, c ? id(c) : null]);
-    await db.query(`INSERT INTO "ScaleProfileLevel" ("profileId", "attributeId", "levelId") VALUES ($1, $2, $3), ($1, $4, $5)`, [id(p), id("E"), id(`E${e}`), id("Z"), id(`Z${z}`)]);
+    // every photo VP 1 (Z ≤ 2: seen only by the way — the hint shows); the same everywhere, so the fit stays E-only
+    await db.query(`INSERT INTO "ScaleProfileLevel" ("profileId", "attributeId", "levelId") VALUES ($1, $2, $3), ($1, $4, $5), ($1, $6, $7)`, [id(p), id("E"), id(`E${e}`), id("Z"), id(`Z${z}`), id("VP"), id("VP1")]);
   }
   await db.query(`INSERT INTO "ScaleRating" (id, "versionId", "profileId", "categoryId", value, "createdAt") VALUES ($1, $2, $3, $4, 3, '2026-01-01'), ($5, $2, $6, $7, 5, '2026-01-01 00:00:01'), ($8, $2, $9, NULL, 4, '2026-01-01 00:00:02')`,
     [id("r0"), V, id("p0"), id("ca"), id("r2"), id("p2"), id("cb"), id("r3"), id("p3")]);
@@ -59,6 +60,10 @@ test("the card: Details under the axes, the categories as tiles nearest first, a
     if ((await page.getByTestId("calibration-placement-card").textContent())?.includes("Vignette p3")) break;
   }
   await expect(page.getByTestId("calibration-placement-card")).toContainText("Vignette p3");
+
+  // VP graded although Z ≤ 2 and nothing happens there: a hint, no lock
+  await expect(page.getByTestId("calibration-by-the-way-VP")).toBeVisible();
+  await expect(page.getByTestId("calibration-level-VP")).toBeEnabled();
 
   await page.getByTestId("calibration-details-L").click();
   await expect.poll(async () => (await rows(`SELECT details FROM "ScaleProfile" WHERE id = $1`, [id("p3")]))[0].details).toBe(4);
@@ -94,6 +99,9 @@ test("between categories: rename, type a value, edit and take over levels, undo;
   // A 3.0 | p3 4.0 (B 5.0 after)
   await expect(dialog.getByTestId("calibration-compare-left")).toHaveAttribute("data-photo", id("p0"));
   await expect(dialog.getByTestId("calibration-compare-right")).toHaveAttribute("data-photo", id("p3"));
+
+  // VP seen only by the way on both: the strip marks it
+  await expect(dialog.getByTestId("calibration-axis-by-the-way").first()).toBeVisible();
 
   // rename A in place, Ctrl+Z takes it back
   await dialog.getByTestId("calibration-compare-left-name-edit").click();
@@ -133,4 +141,21 @@ test("between categories: rename, type a value, edit and take over levels, undo;
   await expect.poll(async () => (await rows(`SELECT c.name FROM "ScaleProfile" p JOIN "ScaleCategory" c ON c.id = p."categoryId" WHERE p.id = $1`, [id("p3")]))[0]?.name).toBe(`${CAT}-n`);
   await expect(dialog.getByTestId("calibration-compare-right-name")).toHaveText(`${CAT}-n`);
   await expect(dialog.getByTestId("calibration-compare-right")).toHaveAttribute("data-photo", id("p3"));
+});
+
+test("one photo in a category (2026-12-24): Compare opens the single workbench — its axes in place, undo, → Between", async ({ page }) => {
+  await page.goto("/atlas/intensity/calibration");
+  await page.getByTestId("calibration-round-4").click();
+  // after the test before, p3 alone in the category "-n"
+  await page.getByTestId("calibration-ladder-row").filter({ hasText: `${CAT}-n` }).getByTestId("calibration-ladder-compare").click();
+  const dialog = page.getByTestId("calibration-compare");
+  await expect(dialog.getByTestId("calibration-compare-single")).toBeVisible();
+  await expect(dialog.getByTestId("calibration-compare-left")).toHaveAttribute("data-photo", id("p3"));
+  const e = dialog.locator('[data-testid="calibration-axis-edit-row"][data-key="E"]').getByTestId("calibration-axis-edit-level");
+  await e.selectOption("1");
+  await expect.poll(() => level("p3", "E")).toBe(1);
+  await page.keyboard.press("Control+z");
+  await expect.poll(() => level("p3", "E")).toBe(2);
+  await dialog.getByTestId("calibration-compare-inside-between").click();
+  await expect(dialog.getByTestId("calibration-compare-tab-between")).toHaveAttribute("aria-selected", "true");
 });

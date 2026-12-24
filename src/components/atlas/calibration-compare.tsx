@@ -91,7 +91,8 @@ export function CalibrationCompare({ open, onOpen, state, photos, attributes, ca
         {error && <p role="alert" className="rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">{error}</p>}
         {open?.mode === "inside" && (
           <CalibrationCompareInside key={open.unitKey} unitKey={open.unitKey} candidate={open.candidate} state={state} photos={photos} attributes={attributes} categories={categories}
-            history={history} busy={busy} onPlace={onPlace} onMove={onMove} onOpenPhoto={onOpenPhoto} edit={edit} />
+            history={history} busy={busy} onPlace={onPlace} onMove={onMove} onOpenPhoto={onOpenPhoto} edit={edit}
+            onFollow={(key) => onOpen({ mode: "inside", unitKey: key, candidate: null })} onBetween={() => onOpen({ mode: "between", start: open.unitKey })} />
         )}
         {open?.mode === "between" && (
           <CalibrationCompareBetween start={open.start} state={state} photos={photos} attributes={attributes} categories={categories} history={history} busy={busy} onPlace={onPlace} edit={edit} />

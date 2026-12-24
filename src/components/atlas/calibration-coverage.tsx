@@ -1,6 +1,6 @@
 "use client";
 
-import { cellDone, CORE_LEVELS, coreCell, coverage, PORT_LABEL, PORT_NAMES, type Port } from "@/lib/scale-coverage";
+import { cellAsked, cellDone, CORE_LEVELS, CORE_Z, coreCell, coverage, outsideCore, PORT_LABEL, PORT_NAMES, Z_NAMES, type Port } from "@/lib/scale-coverage";
 import { cn } from "@/lib/utils";
 
 export type CalibrationCoverageProps = {
@@ -18,7 +18,8 @@ const tone = (have: number, want: number) =>
 
 // What round 4 asks for (v2.1, 2026-12-21): the core grids VP × Z and VA × Z — two photos per cell, one of little and
 // one of much commitment — and the further targets, each with have / want, counted from the levels set on the page. Green done,
-// amber started, grey still missing.
+// amber started, grey still missing. Since 2026-12-24 the columns are Z3 · Z4 · Z5, each asked only up to the stage that
+// pose can reach (— beyond); photos graded outside the core (beyond their Z, or by the way at Z ≤ 2) are counted apart.
 export function CalibrationCoverage({ placed, onSelect, selectedKey }: CalibrationCoverageProps) {
   const pick = (sel: CoverageSelection) => onSelect?.(selectedKey === sel.key ? null : sel);
   const ring = (key: string) => (selectedKey === key ? "ring-2 ring-sky-400" : "");
@@ -30,34 +31,35 @@ export function CalibrationCoverage({ placed, onSelect, selectedKey }: Calibrati
         <h2 className="text-sm font-semibold">Wanted photos</h2>
         <p className="text-muted-foreground text-xs tabular-nums">{c.photos} photos · {c.withLevels} with levels set</p>
       </div>
-      <div className="grid gap-4 xl:grid-cols-[auto_minmax(0,1fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 min-[1800px]:grid-cols-[auto_minmax(0,1fr)]">
         <div className="space-y-3">
           <div className="flex flex-wrap gap-4">
             {(["VP", "VA"] as Port[]).map((port) => (
-              <div key={port} className="overflow-x-auto">
+              <div key={port} className="max-w-full overflow-x-auto">
                 <table className="text-xs tabular-nums">
                   <thead>
                     <tr className="text-muted-foreground">
                       <th className="pr-2 text-left font-normal">{port} {PORT_LABEL[port]}</th>
-                      <th className="px-1 font-normal">Z low (0–2)</th>
-                      <th className="px-1 font-normal">Z high (3–5)</th>
+                      {CORE_Z.map((z) => <th key={z} className="px-1 font-normal">Z{z} {Z_NAMES[z]}</th>)}
                     </tr>
                   </thead>
                   <tbody>
                     {CORE_LEVELS[port].map((v) => (
                       <tr key={v}>
                         <td className="text-muted-foreground py-0.5 pr-2 whitespace-nowrap"><span className="font-mono">{v}</span> {PORT_NAMES[port][v]}</td>
-                        {[false, true].map((high) => {
-                          const cell = c.core.find((x) => x.port === port && x.v === v && x.high === high)!;
+                        {CORE_Z.map((z) => {
+                          if (!cellAsked(port, v, z)) return <td key={z} className="text-muted-foreground px-1 py-0.5 text-center" title={`Does not occur: Z${z} does not reach ${port} ${v}`} data-testid={`coverage-${port}${v}-Z${z}`} data-asked="false">—</td>;
+                          const cell = c.core.find((x) => x.port === port && x.v === v && x.z === z)!;
+                          const key = `${port}${v}-Z${z}`;
                           return (
-                            <td key={String(high)} className="px-1 py-0.5">
+                            <td key={z} className="px-1 py-0.5">
                               <button
                                 type="button"
-                                onClick={() => pick({ key: `${port}${v}-${high ? "high" : "low"}`, label: `${port} ${v} ${PORT_NAMES[port][v]} · Z ${high ? "high" : "low"}`, test: coreCell(port, v, high) })}
-                                aria-pressed={selectedKey === `${port}${v}-${high ? "high" : "low"}`}
-                                data-testid={`coverage-${port}${v}-${high ? "high" : "low"}`}
+                                onClick={() => pick({ key, label: `${port} ${v} ${PORT_NAMES[port][v]} · Z${z} ${Z_NAMES[z]}`, test: coreCell(port, v, z) })}
+                                aria-pressed={selectedKey === key}
+                                data-testid={`coverage-${key}`}
                                 title={`${cell.n} of 2 · commitment low ${cell.mLow} · high ${cell.mHigh} — show these photos`}
-                                className={cn("inline-flex min-w-[5.5rem] items-center justify-between gap-1 rounded-md border px-1.5 py-0.5 transition-colors hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:outline-none", cellDone(cell) ? tone(2, 2) : tone(cell.n, 2), ring(`${port}${v}-${high ? "high" : "low"}`))}
+                                className={cn("inline-flex min-w-[5.5rem] items-center justify-between gap-1 rounded-md border px-1.5 py-0.5 transition-colors hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:outline-none", cellDone(cell) ? tone(2, 2) : tone(cell.n, 2), ring(key))}
                               >
                                 <span>{cell.n}/2</span>
                                 <span className="text-muted-foreground">M {cell.mLow}·{cell.mHigh}</span>
@@ -67,12 +69,24 @@ export function CalibrationCoverage({ placed, onSelect, selectedKey }: Calibrati
                         })}
                       </tr>
                     ))}
+                    {c.outside[port] > 0 && (
+                      <tr>
+                        <td colSpan={1 + CORE_Z.length} className="pt-1">
+                          <button type="button" onClick={() => pick({ key: `${port}-outside`, label: `${port} outside the core`, test: outsideCore(port) })}
+                            aria-pressed={selectedKey === `${port}-outside`} data-testid={`coverage-${port}-outside`}
+                            title="Graded beyond what its Z reaches, or seen only by the way (Z ≤ 2, no strain) — show these photos"
+                            className={cn("rounded-md border border-amber-400/40 bg-amber-500/10 px-1.5 py-0.5 text-amber-700 transition-colors hover:bg-amber-500/20 focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:outline-none dark:text-amber-200", ring(`${port}-outside`))}>
+                            ⚠ outside the core: {c.outside[port]}
+                          </button>
+                        </td>
+                      </tr>
+                    )}
                   </tbody>
                 </table>
               </div>
             ))}
           </div>
-          <p className="text-muted-foreground text-[11px]">Each cell: two photos, one of little (M 0–1) and one of much commitment (M 2–3). One woman alone.</p>
+          <p className="text-muted-foreground text-[11px]">Each cell: two photos, one of little (M 0–1) and one of much commitment (M 2–3). One woman alone. — : that Z does not reach the stage. Z ≤ 2 is no core column (VP / VA 0 there unless something happens).</p>
         </div>
         <div className="grid min-w-0 gap-2 sm:grid-cols-2">
           {groups.map((g) => (

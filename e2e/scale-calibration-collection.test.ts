@@ -26,7 +26,7 @@ test.beforeAll(async () => {
   previousCurrent = (await db.query<{ id: string }>(`SELECT id FROM "ScaleVersion" WHERE "isCurrent"`)).rows[0]?.id ?? null;
   await db.query(`UPDATE "ScaleVersion" SET "isCurrent" = false WHERE "isCurrent"`);
   await db.query(`INSERT INTO "ScaleVersion" (id, name, "isCurrent", "frozenAt") VALUES ($1, $1, true, now())`, [V]);
-  for (const [i, [k, name, levels]] of ([["E", "Exposure of her body", ["covered", "partially uncovered", "naked"]], ["VP", "Pussy — what is seen", ["not in view", "natural", "apart", "gaping"]]] as const).entries()) {
+  for (const [i, [k, name, levels]] of ([["E", "Exposure of her body", ["covered", "partially uncovered", "naked"]], ["VP", "Pussy — what is seen", ["not in view", "natural", "apart", "gaping"]], ["Z", "Display", ["not in view", "hinted", "incidental", "shown"]]] as const).entries()) {
     await db.query(`INSERT INTO "ScaleAttribute" (id, "versionId", key, name, "sortOrder") VALUES ($1, $2, $3, $4, $5)`, [id(k), V, k, name, i]);
     for (const [o, n] of levels.entries()) await db.query(`INSERT INTO "ScaleLevel" (id, "attributeId", ordinal, name) VALUES ($1, $2, $3, $4)`, [id(`${k}${o}`), id(k), o, n]);
   }
@@ -48,12 +48,17 @@ test("a collection photo is taken on a click, and counts in the coverage once it
   test.skip(skip, "a real collection \"Kalibrierung\" exists here, or there is no photo");
   await page.goto("/atlas/intensity/calibration");
   await page.getByTestId("calibration-round-4").click();
-  await expect(page.getByTestId("coverage-VP2-low")).toContainText("0/2");
+  await expect(page.getByTestId("coverage-VP2-Z3")).toContainText("0/2");
+  await expect(page.getByTestId("coverage-VP5-Z3")).toHaveAttribute("data-asked", "false");
   await page.getByTestId("calibration-collection-take").click();
   await expect(page.getByTestId("calibration-placement-card")).toBeVisible();
   await expect(page.getByTestId("calibration-collection")).toContainText("All photos");
   await page.getByTestId("calibration-level-E").selectOption("2");
   await page.getByTestId("calibration-level-VP").selectOption("2");
-  await expect(page.getByTestId("coverage-VP2-low")).toContainText("1/2");
-  await expect.poll(async () => (await db.query(`SELECT count(*)::int AS n FROM "ScaleProfileLevel" pl JOIN "ScaleProfile" p ON p.id = pl."profileId" WHERE p."versionId" = $1`, [V])).rows[0].n).toBe(2);
+  // Z 0: seen only by the way — outside the core
+  await expect(page.getByTestId("coverage-VP-outside")).toContainText("1");
+  await page.getByTestId("calibration-level-Z").selectOption("3");
+  await expect(page.getByTestId("coverage-VP2-Z3")).toContainText("1/2");
+  await expect(page.getByTestId("coverage-VP-outside")).toHaveCount(0);
+  await expect.poll(async () => (await db.query(`SELECT count(*)::int AS n FROM "ScaleProfileLevel" pl JOIN "ScaleProfile" p ON p.id = pl."profileId" WHERE p."versionId" = $1`, [V])).rows[0].n).toBe(3);
 });

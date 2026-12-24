@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { DETAILS } from "@/lib/scale-coverage";
 import { axisDiff, type AxisChange } from "@/lib/scale-categories";
 import type { ScaleAttributeView } from "@/lib/scale-calibration";
-import { strainAllowed } from "@/lib/scale-strain";
+import { openingByTheWay, strainAllowed } from "@/lib/scale-strain";
 import { cn } from "@/lib/utils";
 
 type Range = Record<string, { min: number; max: number }>;
@@ -61,7 +61,10 @@ export function CalibrationAxisDiff({ left, right, attributes, details, ranges, 
     const allowed = strainAllowed(key, sideLevels(side));
     return (
       <div className={cn(PICK, className)}>
-        <div className="underline decoration-dotted decoration-1 underline-offset-2">{text}</div>
+        <div className="underline decoration-dotted decoration-1 underline-offset-2">
+          {text}
+          {openingByTheWay(key, sideLevels(side)) && <span className="ml-0.5 text-amber-600 dark:text-amber-300" title={`Z ≤ 2 — seen only by the way? Then ${key} 0, unless something happens there.`} data-testid="calibration-axis-by-the-way">⚠</span>}
+        </div>
         <select value={value} disabled={edit.disabled || !allowed} onChange={(e) => edit.onLevel(side, key, Number(e.target.value))}
           aria-label={`${key} of the ${side} photo`} data-testid={`calibration-axis-edit-${side}`} data-key={key} className={OVER}>
           {a?.levels.map((l) => <option key={l.id} value={l.ordinal}>{l.name}</option>)}

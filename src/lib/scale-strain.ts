@@ -57,3 +57,15 @@ export function withLevel(levels: Record<string, number>, key: string, ordinal: 
   for (const k of Object.keys(STRAIN_PORT)) if (next[k] && !strainAllowed(k, next)) delete next[k];
   return next;
 }
+
+/** the strain axis at each opening */
+export const PORT_STRAIN: Record<"VP" | "VA", "UP" | "UA"> = { VP: "UP", VA: "UA" };
+
+/** VP / VA count only where the region matters (2026-12-24): the pose is there to show it (Z ≥ 3) or something
+ * happens at it (strain). Seen only by the way (Z ≤ 2, nothing there) they stay 0 — Z and E carry that sight. */
+export const openingRelevant = (key: "VP" | "VA", levels: Record<string, number>) =>
+  (levels.Z ?? 0) >= 3 || (levels[PORT_STRAIN[key]] ?? 0) > 0;
+
+/** an opening graded although it only shows by the way — worth a second look (a hint, never a lock) */
+export const openingByTheWay = (key: string, levels: Record<string, number>) =>
+  (key === "VP" || key === "VA") && (levels[key] ?? 0) > 0 && !openingRelevant(key, levels);

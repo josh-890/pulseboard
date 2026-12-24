@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { cellDone, coverage, DETAILS_KEY } from "@/lib/scale-coverage";
+import { cellAsked, cellDone, coverage, DETAILS_KEY } from "@/lib/scale-coverage";
 import { recodeV2to21 as recode } from "@/lib/scale-recode";
-import { strainAllowed, withLevel } from "@/lib/scale-strain";
+import { openingByTheWay, openingRelevant, strainAllowed, withLevel } from "@/lib/scale-strain";
 import { ANCHORS, anchorsAt, droppedExamples, isAnchor, recodeVp, SIGNS, VP_LEVELS } from "@/lib/scale-anchors";
 import { adoptOnJoin, axisDiff, axisRanges, categoryFit, fitPoints, ladderRows, lineup, membersByReference, mergeAdopt, nudgePlacement, placementState, removalChecks, round4State, swapPlacements, valuePlacement, type LadderPhoto } from "@/lib/scale-categories";
 import type { ScaleRatingView } from "@/lib/scale-calibration";
@@ -9,22 +9,32 @@ import type { ScaleRatingView } from "@/lib/scale-calibration";
 describe("scale calibration — what round 4 asks for (v2.1)", () => {
   it("counts the core cells VP × Z and VA × Z with the commitment split, and the further targets", () => {
     const c = coverage([
-      { E: 2, VP: 3, Z: 2, M: 1 },
-      { E: 2, VP: 3, Z: 1, M: 3 },
+      { E: 2, VP: 3, Z: 3, M: 1 },
+      { E: 2, VP: 3, Z: 3, M: 3 },
       { E: 2, VA: 6, Z: 4, M: 2, UA: 3 },
       { E: 2, F: 1, O: 3, R: 1, [DETAILS_KEY]: 5 },
       { [DETAILS_KEY]: 1 },
     ]);
-    const cell = c.core.find((x) => x.port === "VP" && x.v === 3 && !x.high)!;
+    const cell = c.core.find((x) => x.port === "VP" && x.v === 3 && x.z === 3)!;
     expect(cell).toMatchObject({ n: 2, mLow: 1, mHigh: 1 });
     expect(cellDone(cell)).toBe(true);
-    expect(c.core.find((x) => x.port === "VA" && x.v === 6 && x.high)!.n).toBe(1);
+    expect(c.core.find((x) => x.port === "VA" && x.v === 6 && x.z === 4)!.n).toBe(1);
     // a naked photo with the private parts not in view is no core photo
     expect(c.core.reduce((s, x) => s + x.n, 0)).toBe(3);
     const t = Object.fromEntries(c.targets.map((x) => [x.id, x.have]));
     expect(t).toMatchObject({ E2: 1, F1: 1, UA3: 1, UP3: 0, O3: 1, R1: 1, R2: 0, "Dt-XL": 1, "Dt-far": 1, "Dt-M": 0 });
     expect(c.targets.some((x) => x.id.startsWith("T") || x.id.startsWith("H"))).toBe(false);
-    expect(c).toMatchObject({ photos: 5, withLevels: 4 });
+    expect(c).toMatchObject({ photos: 5, withLevels: 4, outside: { VP: 0, VA: 0 } });
+  });
+  it("asks Z3 only up to the vestibule / a free rosette, Z4 and Z5 for every stage; the rest is outside the core (2026-12-24)", () => {
+    const c = coverage([]);
+    expect(c.core.filter((x) => x.port === "VP")).toHaveLength(4 + 8 + 8);
+    expect(c.core.filter((x) => x.port === "VA")).toHaveLength(3 + 9 + 9);
+    expect(cellAsked("VP", 4, 3)).toBe(true);
+    expect(cellAsked("VP", 5, 3)).toBe(false);
+    expect(cellAsked("VA", 9, 4)).toBe(true);
+    const o = coverage([{ VP: 6, Z: 3 }, { VP: 2, Z: 2 }, { VP: 2, Z: 1, UP: 2 }, { VA: 4, Z: 4 }]).outside;
+    expect(o).toEqual({ VP: 2, VA: 0 });
   });
 });
 
@@ -225,5 +235,21 @@ describe("scale calibration — the workbench and the category strip (2026-12-23
     expect(valuePlacement(u, 12)).toEqual({ profileId: "b", value: 10 });
     expect(valuePlacement(u, 5.2)).toBeNull();
     expect(valuePlacement({ ...u, referenceId: null }, 6)).toBeNull();
+  });
+});
+
+describe("scale calibration — VP / VA only where the region matters (2026-12-24)", () => {
+  it("counts an opening when the pose is there to show it or something happens at it", () => {
+    expect(openingRelevant("VP", { Z: 3, VP: 2 })).toBe(true);
+    expect(openingRelevant("VP", { Z: 2, VP: 2 })).toBe(false);
+    expect(openingRelevant("VP", { Z: 1, VP: 2, UP: 1 })).toBe(true);
+    expect(openingRelevant("VA", { Z: 2, VA: 1, UP: 2 })).toBe(false);
+    expect(openingRelevant("VA", { VA: 6, UA: 3 })).toBe(true);
+  });
+  it("flags only a graded opening seen by the way — never another axis", () => {
+    expect(openingByTheWay("VP", { Z: 2, VP: 1 })).toBe(true);
+    expect(openingByTheWay("VP", { Z: 2 })).toBe(false);
+    expect(openingByTheWay("VP", { Z: 4, VP: 1 })).toBe(false);
+    expect(openingByTheWay("E", { Z: 0, E: 2 })).toBe(false);
   });
 });

@@ -143,7 +143,7 @@ export function CalibrationCategoryTable({ categories, state, boundaries, thumbO
                       <option value="">no boundary</option>
                       {boundaries.map((b) => <option key={b.id} value={b.id}>{b.label}</option>)}
                     </select>
-                    {n > 1 && <button type="button" onClick={() => onCompare(c.id)} className={BTN}>Compare</button>}
+                    {n > 0 && <button type="button" onClick={() => onCompare(c.id)} className={BTN} data-testid="calibration-category-compare">Compare</button>}
                     <button type="button" onClick={() => setMerge({ from: c.id, to: "" })} disabled={busy || categories.length < 2} className={BTN} data-testid="calibration-category-merge">Merge into …</button>
                     <button type="button" onClick={() => void onDelete(c.id)} disabled={busy || n > 0} data-testid="calibration-category-delete"
                       title={n > 0 ? "Only an empty category can be deleted — move its photos or merge it first" : "Delete this category"}

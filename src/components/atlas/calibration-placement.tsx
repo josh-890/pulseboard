@@ -24,7 +24,7 @@ import { anchorLabel, ANCHORS, isOpening, type LevelExample } from "@/lib/scale-
 import { BOUNDARY_HELP } from "@/lib/scale-explanations";
 import { nextRound4, round4Plan, type ScaleRatingView } from "@/lib/scale-calibration";
 import { categoryFit, ladderRows, placementState, removalChecks, round4State } from "@/lib/scale-categories";
-import { STRAIN_PORT, strainAllowed, withLevel } from "@/lib/scale-strain";
+import { openingByTheWay, STRAIN_PORT, strainAllowed, withLevel } from "@/lib/scale-strain";
 import type { CalibrationData, CalibrationProfile, RemovedPhoto } from "@/lib/services/scale-calibration-service";
 
 export type CalibrationPlacementProps = {
@@ -475,11 +475,13 @@ export function CalibrationPlacement({ data, ratings, onRatings, examples, onExa
                   : unit.stale ? <> · <span className="text-amber-300">to place again</span> (was <span className="tabular-nums">{unit.stale.value.toFixed(1)}</span>, by a photo that has left)</> : " · not placed yet"}
                 {history && here.own != null && !here.isReference && <> · this photo alone <span className="tabular-nums">{here.own.toFixed(1)}</span></>}
                 {" "}— a new value places the category by this photo.
-                {unit.members.length > 1 && <> <button type="button" onClick={() => setCompare({ mode: "inside", unitKey: unit.key, candidate: here.isReference ? null : step.profileId })} data-testid="calibration-unit-compare"
-                  className="text-foreground underline-offset-2 hover:underline">Compare with its photos</button></>}
+                {" "}<button type="button" onClick={() => setCompare({ mode: "inside", unitKey: unit.key, candidate: here.isReference ? null : step.profileId })} data-testid="calibration-unit-compare"
+                  className="text-foreground underline-offset-2 hover:underline">{unit.members.length > 1 ? "Compare with its photos" : "Open in Compare"}</button>
               </p>
             ) : here.value != null && (
-              <p className="text-muted-foreground text-xs" data-testid="calibration-placed-at">Placed at <span className="tabular-nums">{here.value.toFixed(1)}</span> — a new value replaces it, the old one stays as history.</p>
+              <p className="text-muted-foreground text-xs" data-testid="calibration-placed-at">Placed at <span className="tabular-nums">{here.value.toFixed(1)}</span> — a new value replaces it, the old one stays as history.
+                {" "}<button type="button" onClick={() => setCompare({ mode: "inside", unitKey: unit.key, candidate: null })} data-testid="calibration-unit-compare"
+                  className="text-foreground underline-offset-2 hover:underline">Open in Compare</button></p>
             ))}
             {profile.kind === "PLACED" && profile.mediaItemId && !step.repeatOfId && removal.get(profile.id) && (() => {
               const c = removal.get(profile.id)!;
@@ -533,6 +535,11 @@ export function CalibrationPlacement({ data, ratings, onRatings, examples, onExa
                   </select>
                   </span>
                 </div>
+                {openingByTheWay(a.key, lv) && (
+                  <p className="text-[11px] leading-tight text-amber-700 dark:text-amber-300" data-testid={`calibration-by-the-way-${a.key}`}>
+                    Z ≤ 2 — seen only by the way? Then {a.key} 0, unless something happens there.
+                  </p>
+                )}
                 {isOpening(a.key) && profile.kind === "PLACED" && !step.repeatOfId && (
                   <CalibrationLevelExamples attributeKey={a.key} ordinal={lv[a.key] ?? 0} profileId={profile.id} examples={levelExamples} thumbOf={thumbOf} busy={busy}
                     onMark={(anchor) => void markExample(a.key, anchor)} />

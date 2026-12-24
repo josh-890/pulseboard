@@ -28,7 +28,7 @@ export type AnchorDef = {
 
 /** the level names stored in the version (index = ordinal) */
 export const VP_LEVELS = [
-  "not in view",
+  "not in view / not relevant: seen only by the way (Z ≤ 2), nothing happens there",
   "closed: as at rest",
   "apart: the first layer moves",
   "free: the inner layer lies free (yawning · groove · pink)",
@@ -39,7 +39,7 @@ export const VP_LEVELS = [
   "to the cervix",
 ] as const;
 export const VA_LEVELS = [
-  "not in view",
+  "not in view / not relevant: seen only by the way (Z ≤ 2), nothing happens there",
   "closed: as at rest, hinted in the cleft",
   "apart: the cheeks open, the rosette in view, closed",
   "free: the rosette lies fully free, untouched",

@@ -30,10 +30,10 @@ export const ATTRIBUTE_HELP: Record<string, AttributeHelp> = {
     ],
   },
   VP: {
-    what: "Pussy — how far she is opened, however it comes about (pose, pull or hands). Stages 1–3 read by her anatomy: the same opening shows as the outer labia yawning (covering), the groove between taut inner labia standing free, or pink between slack ones — see the example photos per anchor. From 4 the sight is the same for all.",
-    not: "Her anatomy (labia form) is not valued — it only tells which sign to look for. How the sight is reached (fingers helping, pull, something inside) is UP; how freely she presents it is Z.",
+    what: "Pussy — how far she is opened, however it comes about (pose, pull or hands). Stages 1–3 read by her anatomy: the same opening shows as the outer labia yawning (covering), the groove between taut inner labia standing free, or pink between slack ones — see the example photos per anchor. From 4 the sight is the same for all. Graded only where the region matters: the pose is there to show it (Z ≥ 3) or something happens at it (UP).",
+    not: "Her anatomy (labia form) is not valued — it only tells which sign to look for. How the sight is reached (fingers helping, pull, something inside) is UP; how freely she presents it is Z. Seen only by the way (Z ≤ 2, nothing there) it stays 0, however much shows — it does not load her then.",
     levels: [
-      "Not in view.",
+      "Not in view — or not relevant: seen only by the way (the pose is for something else, Z ≤ 2) and nothing happens there. That sight is Z and E, not this axis.",
       "Closed: as at rest — the slit closed, or the inner labia in view as they hang, together.",
       "Apart: the first layer moves — the outer labia slightly open; with little outer labia, the inner slightly apart (a line).",
       "Free: the inner layer lies free — the outer labia yawning, or taut inner labia standing free with the groove between them, or pink showing between slack ones.",
@@ -45,10 +45,10 @@ export const ATTRIBUTE_HELP: Record<string, AttributeHelp> = {
     ],
   },
   VA: {
-    what: "Anus — how far she is opened, however it comes about (pose, pull or hands). Stages 1–3 read by the cleft: full cheeks with a deep cleft need a wide spread for what a slim, flat cleft shows with a light pose — see the example photos per anchor. From 4 the sight is the same for all.",
-    not: "How the sight is reached (hands, pull, something inside) is UA; how freely she presents it is Z. No taboo premium: what the anus weighs comes from the placements.",
+    what: "Anus — how far she is opened, however it comes about (pose, pull or hands). Stages 1–3 read by the cleft: full cheeks with a deep cleft need a wide spread for what a slim, flat cleft shows with a light pose — see the example photos per anchor. From 4 the sight is the same for all. Graded only where the region matters: the pose is there to show it (Z ≥ 3) or something happens at it (UA).",
+    not: "How the sight is reached (hands, pull, something inside) is UA; how freely she presents it is Z. No taboo premium: what the anus weighs comes from the placements. Seen only by the way (Z ≤ 2, nothing there) it stays 0, however much shows — it does not load her then.",
     levels: [
-      "Not in view.",
+      "Not in view — or not relevant: seen only by the way (the pose is for something else, Z ≤ 2) and nothing happens there. That sight is Z and E, not this axis.",
       "Closed: as at rest — hidden or hinted in the cleft.",
       "Apart: the cheeks open, the rosette in view, closed.",
       "Free: the rosette lies fully free, untouched — the cheeks wide (deep cleft) or a light pose (flat cleft).",

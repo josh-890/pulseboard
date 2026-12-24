@@ -466,6 +466,14 @@ are kept in a history.
   for and how many you have: two grids *pussy VP × display Z* and *anus VA × display Z* (two photos per cell, one with
   little and one with much commitment) and the further targets (exposure, body function, strain at the pussy UP and at
   the anus UA, arousal signs, Details, publicity). UP can only be set while VP > 0, UA while VA > 0.
+  Since 2026-12-24 the grids have the columns **Z3 shown · Z4 presented · Z5 maximal**, and a cell is only asked where
+  that display can reach the stage: Z3 (a posture the body takes on its own) up to *vestibule open* / *free* rosette,
+  Z4 and Z5 every stage; the others show **—**. Z 0–2 is no column (VP / VA stay 0 there unless something happens). A
+  photo graded outside (beyond what its Z reaches, or by the way) is counted under **⚠ outside the core** — a click shows it.
+  **Compare with one photo (2026-12-24)** — *Compare* is offered for every category and single photo (ladder, category
+  table, card), also with only one photo: then Inside shows that photo large with its axes and Details beside it — click a
+  level to change it (saved at once, Ctrl+Z / Undo), rename or value as usual, *+ name it* founds a category from a single
+  photo, **→ Between** sets it beside its neighbour in the line-up.
   **Take n new photos** brings newly collected photos in; where a photo shows several women, choose the one meant. Then,
   photo by photo: check the levels on the right (prefilled from the photo's description — correct what is wrong, it is saved at
   once), then set the photo's value on the ruler, with your boundaries as landmarks: click the ruler or **←/→**
@@ -528,6 +536,11 @@ are kept in a history.
   of the categories, in Manage the woman · set group, under a VP / VA stage its examples; *2 / 7* shows where you are, the
   ends stop. Not while zoomed (zoom out first). **Assess** (or Enter) makes the photo shown the photo on the card —
   Compare and Manage close, the page scrolls to the card.
+  **VP / VA only where the region matters (2026-12-24)** — grade the opening only when the pose is there to show it
+  (Z 3 and up) or something happens at it (UP / UA). Seen only by the way (Z 0–2, the focus elsewhere) leave it at 0
+  (*not in view / not relevant*), however much shows — Z and E already carry that sight. Grading a region says it counts:
+  both VP and VA graded = both in view and both relevant. A graded opening at Z ≤ 2 without strain shows a hint (⚠ in the
+  Compare strip) — a reminder, not a lock.
   **The card and the workbench (2026-12-23)** — the card follows the way of working: the **axes** first, the **Details**
   under them, then the **Category** as a strip over the whole width — every category as a tile with its reference
   photo ★, name, value, number of photos and how this photo fits it (*= all*: its levels lie within the category's

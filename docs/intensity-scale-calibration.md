@@ -791,6 +791,36 @@ filtered, a category's photos, the categories' reference photos …) and **Asses
 — looking through many photos first and picking the one to describe, as in a lightbox's survey → select. Only a way of
 working; nothing is valued differently.
 
+### VP / VA only where the region matters (2026-12-24)
+
+The user hesitated most on photos where the region shows but plays no part (walking, the focus on something else):
+tempted to grade the opening by what is visible, although for her in that moment it does not matter whether it is seen.
+**Decided:** VP / VA are graded only where the region matters — the pose is there to show it (**Z ≥ 3**) or something
+happens at it (**UP / UA > 0**). Seen only by the way (Z ≤ 2, nothing there) the opening stays **0**, however much shows;
+that sight is already carried by **Z** (1 hinted, 2 incidental) and **E** (naked) — grading it again in VP / VA would
+count one sight twice and measure what does not load her. Level 0 is therefore *not in view / not relevant* (names only
+extended; no renumbering, no level changes — script `scale-calibration-v2-1-relevance-2026-12.ts`). On the card and in
+the workbench strip a graded opening with Z ≤ 2 and no strain gets a hint (⚠), never a lock — the user decides.
+A side effect the user named: the old *Delta* (both regions in view) needs no own sign any more — grading both VP and VA
+says *both in view and both relevant*. Grading a region is itself the statement that it counts. Pure `openingRelevant` /
+`openingByTheWay` in `src/lib/scale-strain.ts`. Watch in fit 3 that VP / VA at Z ≤ 2 stay empty.
+
+### Wanted photos follow what occurs (2026-12-24)
+
+Filling the gaps, the user found the core grid asking for combinations that never occur: Z decides how far an opening
+can be graded at all (an extreme: Z1 hinted never meets VP 8). And after the relevance rule the old column *Z low (0–2)*
+is empty by definition. **Decided:** the core columns are **Z3 · Z4 · Z5**, each asked only up to the stage it can reach
+(`CORE_MAX`): Z3 — a posture the body takes on its own — up to VP 4 vestibule open / VA 3 free; from an open entrance /
+ring on the body is arranged for it, so Z4 and Z5 take every stage. Cells: VP 4 + 8 + 8 = 20, VA 3 + 9 + 9 = 21 (before
+34, many impossible); two photos each, one of little and one of much commitment, as before. Photos outside the core
+(beyond their Z, or by the way at Z ≤ 2 without strain) are counted apart and can be listed. A design choice for the
+sample, not a valuation: the fit still sees every photo as graded; if a photo truly shows Z3 with VP 5+, it counts
+there — the grid only stops asking for it. In the experimental-design sense: a fractional design restricted to the
+feasible region (constrained design space), instead of a full factorial with empty cells.
+
+Compare with one photo (2026-12-24): since Compare is the workbench, it opens for a category with a single photo too —
+the photo and its axes (`CalibrationAxisEdit`) side by side, name / value / *+ name it* / → Between. Only a way of working.
+
 ## Sources
 
 - de Graaf et al. (2009), Sexual Trajectories during Adolescence, Arch Sex Behav — https://link.springer.com/doi/10.1007/s10508-007-9281-1

@@ -4,6 +4,7 @@ import { useOpenPhoto } from "@/components/atlas/calibration-photo-viewer";
 import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { CalibrationAxisDiff } from "@/components/atlas/calibration-axis-diff";
+import { CalibrationAxisEdit } from "@/components/atlas/calibration-axis-edit";
 import type { CompareEdit } from "@/components/atlas/calibration-compare";
 import { CalibrationNameEdit } from "@/components/atlas/calibration-name-edit";
 import { CalibrationValueField } from "@/components/atlas/calibration-value-field";
@@ -26,14 +27,20 @@ export type CalibrationCompareInsideProps = {
   onMove: (profileId: string, categoryId: string | null) => Promise<void>;
   onOpenPhoto: (profileId: string) => void;
   edit: CompareEdit;
+  /** a single photo named into a new category: Inside follows it to the category's key */
+  onFollow?: (unitKey: string) => void;
+  /** opens Between with this category on the left */
+  onBetween?: () => void;
 };
 
 // Inside a category (2026-12-22, Lightroom's Compare): the reference photo ★ fixed on the left, a candidate on the right,
 // ←/→ through the category's photos; the axis strip between shows what differs. "Make reference" places the category by
 // the candidate at its own current value — no photo's value changes, only the ★ moves. "Move to …" takes the candidate
 // to another category (or alone), with the usual move rules. The workbench (2026-12-23): the name (✎), the value (typed)
-// and both photos' levels and Details (in the strip) are edited in place.
-export function CalibrationCompareInside({ unitKey, candidate, state, photos, attributes, categories, history, busy, onPlace, onMove, onOpenPhoto, edit }: CalibrationCompareInsideProps) {
+// and both photos' levels and Details (in the strip) are edited in place. With a single photo (2026-12-24) it is the
+// workbench for that photo: large on the left, its axes and Details beside it (CalibrationAxisEdit); a photo without a
+// category can be named into one (+ name it); "→ Between" sets the category beside its neighbour.
+export function CalibrationCompareInside({ unitKey, candidate, state, photos, attributes, categories, history, busy, onPlace, onMove, onOpenPhoto, edit, onFollow, onBetween }: CalibrationCompareInsideProps) {
   const openPhoto = useOpenPhoto();
   const unit = state.units.get(unitKey);
   const members = unit ? membersByReference(unit) : [];
@@ -74,20 +81,31 @@ export function CalibrationCompareInside({ unitKey, candidate, state, photos, at
     <div className="flex min-h-0 flex-none flex-col gap-3 md:flex-1" data-testid="calibration-compare-inside" data-unit={unit.key}>
       <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
         <span className="inline-flex flex-wrap items-baseline gap-x-1.5">
-          {unit.categoryId ? <CalibrationNameEdit name={name} onRename={(n) => edit.onRename(unit.categoryId!, n)} disabled={busy} testId="calibration-compare-inside-name" /> : <span className="font-medium">{name}</span>}
+          <CalibrationNameEdit name={unit.categoryId ? name : null} disabled={busy} testId="calibration-compare-inside-name"
+            onRename={(n) => { if (unit.categoryId) { edit.onRename(unit.categoryId, n); return; } if (left) void edit.onName(left, n).then((id) => { if (id) onFollow?.(id); }); }} />
           <span className="text-muted-foreground">· {members.length} photo{members.length === 1 ? "" : "s"} ·</span>
           {placed
             ? <span className="text-muted-foreground inline-flex items-baseline gap-1">at <CalibrationValueField value={unit.value} onCommit={(v) => { const p = valuePlacement(unit, v); if (p) void onPlace([p]); }} disabled={busy} label="Value of the category" testId="calibration-compare-inside-value" /></span>
             : unit.stale ? <span className="text-amber-300">to place again</span> : <span className="text-muted-foreground">not placed yet</span>}
         </span>
-        <span className="text-muted-foreground text-xs">←/→ next photo · Esc closes</span>
+        <span className="text-muted-foreground inline-flex items-center gap-3 text-xs">
+          {onBetween && <button type="button" onClick={onBetween} data-testid="calibration-compare-inside-between" className="hover:text-foreground rounded-md border border-border px-2 py-0.5 transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:outline-none">→ Between</button>}
+          {others.length > 0 ? "←/→ next photo · Esc closes" : "Esc closes"}
+        </span>
       </div>
       {unit.categoryId && categories.find((c) => c.id === unit.categoryId)?.description && (
         <p className="text-muted-foreground -mt-1 text-xs" data-testid="calibration-compare-description">{categories.find((c) => c.id === unit.categoryId)!.description}</p>
       )}
 
       {others.length === 0 ? (
-        <p className="text-muted-foreground rounded-xl border border-dashed border-border p-6 text-center text-sm">Only one photo in this category — nothing to compare.</p>
+        <div className="grid min-h-0 flex-none gap-3 md:flex-1 md:grid-cols-[minmax(0,1fr)_18rem]" data-testid="calibration-compare-single">
+          <CalibrationComparePhoto photo={L} row={row} testId="calibration-compare-left" reference={!!left && unit.referenceId === left}
+            caption={left && unit.referenceId === left ? "Reference" : "The only photo"} value={pl?.value ?? null} own={history && !pl?.isReference ? pl?.own : null} />
+          <div className="md:overflow-y-auto">
+            {left && <CalibrationAxisEdit levels={L?.levels ?? {}} details={L?.details ?? null} attributes={attributes} disabled={busy}
+              onLevel={(k, o) => edit.onLevel(left, k, o)} onDetails={(d) => edit.onDetails(left, d)} />}
+          </div>
+        </div>
       ) : (
         <div className="grid min-h-0 flex-none gap-3 md:flex-1 md:grid-cols-[minmax(0,1fr)_15rem_minmax(0,1fr)]">
           <CalibrationComparePhoto photo={L} row={row} testId="calibration-compare-left" reference={unit.referenceId === left}

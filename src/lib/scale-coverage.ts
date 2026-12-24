@@ -7,6 +7,10 @@
 // combinations separate the axes. Beside it: exposure, body function, strain per opening (UP / UA), arousal signs and
 // publicity. Solo photos first; the other axes come in later rounds. (T and H left on 2026-12-21: only the visible is
 // valued.)
+// Re-cut 2026-12-24 (with the user): the Z columns are 3 shown · 4 presented · 5 maximal display, each asked only up to the
+// stage that pose can reach — a posture the body takes on its own (Z3) opens at most to the vestibule / a free rosette;
+// from an open entrance / ring on the body is arranged for it (Z4+). Z ≤ 2 leaves the core: there VP / VA are 0 unless
+// something happens at the opening (src/lib/scale-strain.ts openingRelevant), and those photos count in the strain targets.
 
 export const CALIBRATION_COLLECTION = "Kalibrierung";
 /** the Details sizes (closeness of the lens), index = stored value; not an axis — the fit normalises it */
@@ -18,25 +22,39 @@ type Levels = Record<string, number>;
 export type CoverageTarget = { id: string; group: string; label: string; want: number; test: (l: Levels) => boolean };
 export type Port = "VP" | "VA";
 
-const zLow = (l: Levels) => (l.Z ?? 0) <= 2;
 const mLow = (l: Levels) => (l.M ?? 0) <= 1;
 /** short names of the stages (index = level) */
 export const PORT_NAMES: Record<Port, string[]> = {
-  VP: ["not in view", "closed", "apart", "free", "vestibule open", "entrance open", "inside", "depth", "cervix"],
-  VA: ["not in view", "closed", "apart", "free", "rosette relaxed", "rim stretched", "ring open", "canal", "deep", "far end"],
+  VP: ["not in view / not relevant", "closed", "apart", "free", "vestibule open", "entrance open", "inside", "depth", "cervix"],
+  VA: ["not in view / not relevant", "closed", "apart", "free", "rosette relaxed", "rim stretched", "ring open", "canal", "deep", "far end"],
 };
 export const PORT_LABEL: Record<Port, string> = { VP: "Pussy", VA: "Anus" };
 /** the core rows per opening */
 export const CORE_LEVELS: Record<Port, number[]> = { VP: [1, 2, 3, 4, 5, 6, 7, 8], VA: [1, 2, 3, 4, 5, 6, 7, 8, 9] };
 
-/** a core cell: the opening at level v, Z low or high */
-export const coreCell = (port: Port, v: number, high: boolean) => (l: Levels) => (l[port] ?? 0) === v && zLow(l) === !high;
+/** the Z columns of the core */
+export const CORE_Z = [3, 4, 5] as const;
+export type CoreZ = (typeof CORE_Z)[number];
+export const Z_NAMES: Record<CoreZ, string> = { 3: "shown", 4: "presented", 5: "maximal" };
+/** the highest stage a Z level can reach — beyond it the cell does not occur and is not asked for */
+export const CORE_MAX: Record<Port, Record<CoreZ, number>> = { VP: { 3: 4, 4: 8, 5: 8 }, VA: { 3: 3, 4: 9, 5: 9 } };
+export const cellAsked = (port: Port, v: number, z: CoreZ) => v <= CORE_MAX[port][z];
+
+/** a core cell: the opening at level v, at Z z */
+export const coreCell = (port: Port, v: number, z: CoreZ) => (l: Levels) => (l[port] ?? 0) === v && (l.Z ?? 0) === z;
+/** an opening graded outside the core: beyond what its Z can reach, or seen only by the way (Z ≤ 2, no strain) */
+export const outsideCore = (port: Port) => (l: Levels) => {
+  const v = l[port] ?? 0, z = l.Z ?? 0;
+  if (!v) return false;
+  if (z >= 3) return !cellAsked(port, v, Math.min(z, 5) as CoreZ);
+  return !(l[port === "VP" ? "UP" : "UA"] ?? 0);
+};
 
 const one = (id: string, group: string, label: string, want: number, test: (l: Levels) => boolean): CoverageTarget => ({ id, group, label, want, test });
 
 export const TARGETS: CoverageTarget[] = [
   one("E1", "Exposure", "partially uncovered", 2, (l) => l.E === 1),
-  one("E2", "Exposure", "naked, private parts not in view", 2, (l) => l.E === 2 && !l.VP && !l.VA),
+  one("E2", "Exposure", "naked, private parts not in view or only by the way", 2, (l) => l.E === 2 && !l.VP && !l.VA),
   one("F1", "Body function", "she urinates / squirts", 2, (l) => (l.F ?? 0) >= 1),
   ...(["light", "clear", "stretched", "at the limit", "harmed"] as const).flatMap((name, i) => [
     one(`UP${i + 1}`, "Strain at the pussy", name, i < 3 ? 2 : 1, (l) => l.UP === i + 1),
@@ -57,18 +75,20 @@ export const TARGETS: CoverageTarget[] = [
   one("O5", "Publicity", "seen on purpose", 1, (l) => l.O === 5),
 ];
 
-export type CoreCount = { port: Port; v: number; high: boolean; n: number; mLow: number; mHigh: number };
-export type Coverage = { core: CoreCount[]; targets: (CoverageTarget & { have: number })[]; photos: number; withLevels: number };
+export type CoreCount = { port: Port; v: number; z: CoreZ; n: number; mLow: number; mHigh: number };
+export type Coverage = { core: CoreCount[]; outside: Record<Port, number>; targets: (CoverageTarget & { have: number })[]; photos: number; withLevels: number };
 
 /** Counts the placed photos' levels against the targets — a photo counts in every target it meets */
 export function coverage(placed: Levels[]): Coverage {
   const core: CoreCount[] = [];
-  for (const port of ["VP", "VA"] as const) for (const v of CORE_LEVELS[port]) for (const high of [false, true]) {
-    const hit = placed.filter(coreCell(port, v, high));
-    core.push({ port, v, high, n: hit.length, mLow: hit.filter(mLow).length, mHigh: hit.filter((l) => !mLow(l)).length });
+  for (const port of ["VP", "VA"] as const) for (const v of CORE_LEVELS[port]) for (const z of CORE_Z) {
+    if (!cellAsked(port, v, z)) continue;
+    const hit = placed.filter(coreCell(port, v, z));
+    core.push({ port, v, z, n: hit.length, mLow: hit.filter(mLow).length, mHigh: hit.filter((l) => !mLow(l)).length });
   }
   return {
     core,
+    outside: { VP: placed.filter(outsideCore("VP")).length, VA: placed.filter(outsideCore("VA")).length },
     targets: TARGETS.map((t) => ({ ...t, have: placed.filter(t.test).length })),
     photos: placed.length,
     withLevels: placed.filter((l) => Object.entries(l).some(([k, o]) => k !== DETAILS_KEY && o > 0)).length,

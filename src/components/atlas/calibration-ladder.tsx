@@ -94,17 +94,19 @@ export function CalibrationLadder({ rows, state, photos, categories, landmarks, 
     );
   };
 
+  // Compare is the workbench (2026-12-24): open for every category and single photo, one photo too
+  const compareBtn = (row: LadderRow) => (
+    <button type="button" onClick={() => onCompare(row.unit.key)} data-testid="calibration-ladder-compare"
+      className="text-muted-foreground hover:text-foreground rounded-md border border-white/15 px-1.5 py-0.5 text-xs transition-colors hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:outline-none">Compare</button>
+  );
   const title = (row: LadderRow) => {
     const name = nameOf(row.unit.categoryId);
     return name
       ? <span className="flex flex-wrap items-center gap-2">
           <span className="font-medium">{name} <span className="text-muted-foreground text-xs font-normal">· {row.unit.members.length} photo{row.unit.members.length === 1 ? "" : "s"}</span></span>
-          {row.unit.members.length > 1 && (
-            <button type="button" onClick={() => onCompare(row.unit.key)} data-testid="calibration-ladder-compare"
-              className="text-muted-foreground hover:text-foreground rounded-md border border-white/15 px-1.5 py-0.5 text-xs transition-colors hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:outline-none">Compare</button>
-          )}
+          {compareBtn(row)}
         </span>
-      : <span className="text-muted-foreground italic">single photo</span>;
+      : <span className="flex flex-wrap items-center gap-2"><span className="text-muted-foreground italic">single photo</span>{compareBtn(row)}</span>;
   };
 
   // the boundaries between the rows, each before the first row above its value
