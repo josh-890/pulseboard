@@ -24,7 +24,7 @@ export function CalibrationLineup({ units, thumbOf, nameOf, left, right, onPick 
         const thumb = u.referenceId ? thumbOf(u.referenceId) : null;
         return (
           <li key={u.key} className="shrink-0">
-            <button type="button" onClick={() => onPick(u.key)} onDoubleClick={() => { if (u.referenceId) openPhoto(u.referenceId); }} aria-pressed={side != null} data-testid="calibration-lineup-item" data-unit={u.key} data-side={side ?? undefined}
+            <button type="button" onClick={() => onPick(u.key)} onDoubleClick={() => { if (u.referenceId) openPhoto(u.referenceId, { ids: units.flatMap((x) => (x.referenceId ? [x.referenceId] : [])), label: "line-up" }); }} aria-pressed={side != null} data-testid="calibration-lineup-item" data-unit={u.key} data-side={side ?? undefined}
               title={`${nameOf(u)} · ${u.value!.toFixed(1)}`}
               className={cn("relative flex w-16 flex-col items-stretch gap-0.5 rounded-lg border p-1 text-left transition-colors focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:outline-none",
                 side ? "border-rose-400/70 bg-rose-500/10" : "border-border hover:bg-muted")}>

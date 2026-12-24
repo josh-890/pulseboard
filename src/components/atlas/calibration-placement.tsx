@@ -1,13 +1,13 @@
 "use client";
 
-import { useOpenPhoto } from "@/components/atlas/calibration-photo-viewer";
+import { useAssessPhoto, useOpenPhoto } from "@/components/atlas/calibration-photo-viewer";
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { Trash2, Undo2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { CalibrationCategoryTable } from "@/components/atlas/calibration-category-table";
 import { CalibrationCompare, type CompareEdit, type CompareOpen } from "@/components/atlas/calibration-compare";
 import type { ComparePhoto } from "@/components/atlas/calibration-compare-photo";
-import { CalibrationBucket, type BucketFilter, type BucketItem } from "@/components/atlas/calibration-bucket";
+import { CalibrationBucket, matchesFilter, type BucketFilter, type BucketItem } from "@/components/atlas/calibration-bucket";
 import { CalibrationManage, type ManageItem } from "@/components/atlas/calibration-manage";
 import { CalibrationLadder, type LadderThumb } from "@/components/atlas/calibration-ladder";
 import { CalibrationCoverage, type CoverageSelection } from "@/components/atlas/calibration-coverage";
@@ -90,6 +90,10 @@ export function CalibrationPlacement({ data, ratings, onRatings, examples, onExa
   const r4 = useMemo(() => round4State(state, ratings), [state, ratings]);
   const plan = useMemo(() => round4Plan(data.profiles, ratings, salt, r4), [data.profiles, ratings, salt, r4]);
   const [pick, setPick] = useState<string | null>(null);
+  const [manageOpen, setManageOpen] = useState(false);
+  // the viewer's Assess (2026-12-24): the photo shown becomes the photo on the card — Compare and Manage close
+  const assess = useCallback((id: string) => { setCompare(null); setManageOpen(false); setPick(id); window.scrollTo({ top: 0, behavior: "smooth" }); }, []);
+  useAssessPhoto(assess);
   const [filter, setFilter] = useState<BucketFilter>("all");
   const [sel, setSel] = useState<CoverageSelection | null>(null);
   const step = useMemo(() => (pick ? { profileId: pick, repeatOfId: null } : nextRound4(plan, ratings, r4.placed)), [pick, plan, ratings, r4]);
@@ -427,7 +431,7 @@ export function CalibrationPlacement({ data, ratings, onRatings, examples, onExa
           categories={categories}
           category={category}
           onCategory={setCategory}
-          actions={manageItems.length > 0 ? <CalibrationManage items={manageItems} collectionName={data.collection.name} onRemove={removePhotos} /> : null}
+          actions={manageItems.length > 0 ? <CalibrationManage items={manageItems} collectionName={data.collection.name} onRemove={removePhotos} open={manageOpen} onOpenChange={setManageOpen} /> : null}
         />
       )}
       <div className="flex items-center justify-between gap-3">
@@ -458,7 +462,7 @@ export function CalibrationPlacement({ data, ratings, onRatings, examples, onExa
           <article data-testid="calibration-placement-card" className="bg-card/70 flex min-w-0 flex-col items-center justify-center gap-2 rounded-2xl border border-white/20 p-3 shadow-md backdrop-blur-sm">
             {profile.photos[0] ? (
               // eslint-disable-next-line @next/next/no-img-element -- local media, already sized variants
-              <img src={profile.photos[0].viewUrl} alt="The photo to place" title="Double-click to view full screen" onDoubleClick={() => openPhoto(profile.id)} data-testid="calibration-placement-photo" className="max-h-[60vh] w-auto max-w-full cursor-zoom-in rounded-lg object-contain" />
+              <img src={profile.photos[0].viewUrl} alt="The photo to place" title="Double-click to view full screen" onDoubleClick={() => openPhoto(profile.id, { ids: bucketShown.filter((b) => matchesFilter(b.status, filter) && (!category || (category === "none" ? !b.categoryId : b.categoryId === category))).map((b) => b.profileId) })} data-testid="calibration-placement-photo" className="max-h-[60vh] w-auto max-w-full cursor-zoom-in rounded-lg object-contain" />
             ) : (
               <p className="max-w-prose px-4 py-10 text-center text-base">{profile.vignette ?? profile.label}</p>
             )}

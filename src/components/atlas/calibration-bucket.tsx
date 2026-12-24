@@ -45,6 +45,8 @@ export function CalibrationBucket({ items, activeId, filter, onFilter, onPick, c
   const inCategory = (i: BucketItem) => !category || (category === "none" ? !i.categoryId : i.categoryId === category);
   const shown = items.filter((i) => matchesFilter(i.status, filter) && inCategory(i));
   const nameOf = (id?: string | null) => categories.find((c) => c.id === id)?.name;
+  const rowLabel = [filter !== "all" ? FILTERS.find((f) => f.id === filter)?.label : null, category === "none" ? "Without category" : nameOf(category), cell?.label].filter(Boolean).join(" · ");
+  const row = { ids: shown.map((i) => i.profileId), label: rowLabel };
   const count = (f: BucketFilter) => items.filter((i) => matchesFilter(i.status, f)).length;
   return (
     <section aria-label="Photos of the calibration" className="space-y-2" data-testid="calibration-bucket">
@@ -90,7 +92,7 @@ export function CalibrationBucket({ items, activeId, filter, onFilter, onPick, c
               <button
                 type="button"
                 onClick={() => onPick(i.profileId)}
-                onDoubleClick={() => openPhoto(i.profileId)}
+                onDoubleClick={() => openPhoto(i.profileId, row)}
                 aria-current={i.profileId === activeId ? "true" : undefined}
                 aria-label={`${MARK[i.status].label}${i.value != null ? ` at ${i.value.toFixed(1)}` : ""}${i.short ? ` · ${i.short}` : ""}${nameOf(i.categoryId) ? ` · ${nameOf(i.categoryId)}` : ""}`}
                 title={[nameOf(i.categoryId), i.short || MARK[i.status].label].filter(Boolean).join(" · ")}

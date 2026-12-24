@@ -106,7 +106,7 @@ export function CalibrationCategoryTable({ categories, state, boundaries, thumbO
             const editDesc = editing?.id === c.id && editing.field === "description";
             return (
               <li key={c.id} className="bg-card/50 grid grid-cols-[3rem_minmax(0,1fr)] gap-2 rounded-xl border border-border p-2" data-testid="calibration-category-row" data-category={c.id}>
-                <span className={cn("bg-muted/50 block h-12 w-12 overflow-hidden rounded-md", thumb && "cursor-zoom-in")} onDoubleClick={() => { if (shown && thumb) openPhoto(shown); }} title={thumb ? "Double-click to view full screen" : undefined}>
+                <span className={cn("bg-muted/50 block h-12 w-12 overflow-hidden rounded-md", thumb && "cursor-zoom-in")} onDoubleClick={() => { if (shown && thumb) openPhoto(shown, { ids: rows.flatMap((r) => { const id = r.unit?.referenceId ?? r.unit?.members[0]; return id ? [id] : []; }), label: "categories" }); }} title={thumb ? "Double-click to view full screen" : undefined}>
                   {/* eslint-disable-next-line @next/next/no-img-element -- local media thumbnails */}
                   {thumb && <img src={thumb} alt="" className="h-full w-full object-cover" loading="lazy" />}
                 </span>

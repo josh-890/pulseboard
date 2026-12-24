@@ -132,7 +132,7 @@ export function CalibrationRuler({ landmarks, value, disabled, onChange, onCommi
                     key={it.profileId}
                     type="button"
                     onClick={() => onPick?.(it.profileId)}
-                    onDoubleClick={() => openPhoto(it.profileId)}
+                    onDoubleClick={() => openPhoto(it.profileId, { ids: m.items.map((x) => x.profileId), label: `at ${m.value.toFixed(1)}` })}
                     className="flex w-24 flex-col items-center gap-1 rounded-lg p-1 text-[10px] transition-colors hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-sky-300 focus-visible:outline-none"
                     title="Open this photo"
                   >

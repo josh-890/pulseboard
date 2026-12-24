@@ -26,6 +26,9 @@ export type CalibrationManageProps = {
   collectionName: string;
   /** removes the photos; resolves to an error message or null */
   onRemove: (profileIds: string[], confirmWorked: boolean) => Promise<string | null>;
+  /** controlled from outside when given (the viewer's Assess closes it) */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 };
 
 type Show = "all" | "open" | "worked";
@@ -37,9 +40,11 @@ const MARK: Record<BucketStatus, string> = { new: "○", levels: "◐", placed: 
 // opens it full screen; the marked ones leave the calibration and the collection together. Untouched photos go at once
 // (the page offers an undo), worked ones after a confirmation that lists what goes; the reference photo of a placed
 // category cannot be marked.
-export function CalibrationManage({ items, collectionName, onRemove }: CalibrationManageProps) {
+export function CalibrationManage({ items, collectionName, onRemove, open: openProp, onOpenChange }: CalibrationManageProps) {
   const openPhoto = useOpenPhoto();
-  const [open, setOpen] = useState(false);
+  const [openOwn, setOpenOwn] = useState(false);
+  const open = openProp ?? openOwn;
+  const setOpen = (o: boolean) => { setOpenOwn(o); onOpenChange?.(o); };
   const [marked, setMarked] = useState<Set<string>>(new Set());
   const [show, setShow] = useState<Show>("all");
   const [grouped, setGrouped] = useState(true);
@@ -120,7 +125,7 @@ export function CalibrationManage({ items, collectionName, onRemove }: Calibrati
               <ul className="space-y-2">
                 {worked.map((i) => (
                   <li key={i.profileId} className="flex items-start gap-3 rounded-lg border border-amber-400/30 bg-amber-500/5 p-2" data-testid="calibration-manage-loss">
-                    <span className="bg-muted/50 block h-20 w-16 shrink-0 overflow-hidden rounded" onDoubleClick={() => openPhoto(i.profileId)}>
+                    <span className="bg-muted/50 block h-20 w-16 shrink-0 overflow-hidden rounded" onDoubleClick={() => openPhoto(i.profileId, { ids: worked.map((x) => x.profileId) })}>
                       {/* eslint-disable-next-line @next/next/no-img-element -- local media thumbnails */}
                       {i.thumb && <img src={i.thumb} alt="" className="h-full w-full object-cover" />}
                     </span>
@@ -140,7 +145,7 @@ export function CalibrationManage({ items, collectionName, onRemove }: Calibrati
                       const locked = i.check.kind === "protected";
                       return (
                         <li key={i.profileId}>
-                          <button type="button" onClick={() => toggle(i)} onDoubleClick={() => openPhoto(i.profileId)} aria-pressed={on} aria-disabled={locked || undefined}
+                          <button type="button" onClick={() => toggle(i)} onDoubleClick={() => openPhoto(i.profileId, { ids: g.items.map((x) => x.profileId), label: g.label ?? undefined })} aria-pressed={on} aria-disabled={locked || undefined}
                             title={locked ? `Protected: ${i.check.reason}` : [i.short, ...i.check.losses].filter(Boolean).join("\n") || "untouched"}
                             data-testid="calibration-manage-item" data-profile={i.profileId} data-kind={i.check.kind}
                             className={cn("relative block aspect-[3/4] w-full overflow-hidden rounded-lg border transition-[border-color,opacity] duration-150 focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:outline-none motion-reduce:transition-none",

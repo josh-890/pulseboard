@@ -55,6 +55,7 @@ export function CalibrationCategoryStrip({ value, categories, boundaries, onChan
     const byValue = (a: StripCategory, b: StripCategory) => (a.value ?? Infinity) - (b.value ?? Infinity) || a.name.localeCompare(b.name);
     return xs.sort(sort === "value" ? byValue : (a, b) => (a.fit?.distance ?? Infinity) - (b.fit?.distance ?? Infinity) || byValue(a, b));
   }, [categories, q, sort]);
+  const refRow = { ids: shown.flatMap((c) => (c.referenceId ? [c.referenceId] : [])), label: "categories" };
 
   const create = async () => {
     const name = query.trim().replace(/\s+/g, " ");
@@ -97,12 +98,13 @@ export function CalibrationCategoryStrip({ value, categories, boundaries, onChan
         </div>
       </div>
 
+      {/* the viewer browses the reference photos of the categories in the order shown */}
       <ul role="radiogroup" aria-label="Categories" className="grid grid-cols-[repeat(auto-fill,minmax(6rem,1fr))] gap-2">
         {shown.map((c) => {
           const on = c.id === value.categoryId;
           return (
             <li key={c.id}>
-              <button type="button" role="radio" aria-checked={on} onClick={() => onChange({ categoryId: c.id })} onDoubleClick={() => c.referenceId && openPhoto(c.referenceId)}
+              <button type="button" role="radio" aria-checked={on} onClick={() => onChange({ categoryId: c.id })} onDoubleClick={() => c.referenceId && openPhoto(c.referenceId, refRow)}
                 title={[c.name, c.description, boundaryOf(c.boundaryId) && `exemplifies ${boundaryOf(c.boundaryId)}`, c.fit?.differs.length ? `this photo lies outside on ${c.fit.differs.join(", ")}` : null].filter(Boolean).join("\n")}
                 data-testid="calibration-category-option" data-category={c.id} data-distance={c.fit?.distance ?? ""}
                 className={cn("flex w-full flex-col overflow-hidden rounded-lg border text-left transition-colors focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:outline-none",

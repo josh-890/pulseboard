@@ -39,6 +39,7 @@ export function CalibrationCompareInside({ unitKey, candidate, state, photos, at
   const members = unit ? membersByReference(unit) : [];
   const left = members[0] ?? null;
   const others = members.slice(1);
+  const row = { ids: members, label: categories.find((c) => c.id === unit?.categoryId)?.name };
   const [cand, setCand] = useState<string | null>(candidate && candidate !== left ? candidate : others[0] ?? null);
   const current = cand && others.includes(cand) ? cand : others[0] ?? null;
   const at = current ? others.indexOf(current) : -1;
@@ -89,7 +90,7 @@ export function CalibrationCompareInside({ unitKey, candidate, state, photos, at
         <p className="text-muted-foreground rounded-xl border border-dashed border-border p-6 text-center text-sm">Only one photo in this category — nothing to compare.</p>
       ) : (
         <div className="grid min-h-0 flex-none gap-3 md:flex-1 md:grid-cols-[minmax(0,1fr)_15rem_minmax(0,1fr)]">
-          <CalibrationComparePhoto photo={L} testId="calibration-compare-left" reference={unit.referenceId === left}
+          <CalibrationComparePhoto photo={L} row={row} testId="calibration-compare-left" reference={unit.referenceId === left}
             caption={unit.referenceId === left ? "Reference" : "First photo (no reference yet)"} value={pl?.value ?? null} own={history && !pl?.isReference ? pl?.own : null} />
           <div className="order-last md:order-none md:overflow-y-auto">
             <CalibrationAxisDiff left={L?.levels ?? {}} right={R?.levels ?? {}} attributes={attributes} details={{ from: L?.details ?? null, to: R?.details ?? null }}
@@ -100,7 +101,7 @@ export function CalibrationCompareInside({ unitKey, candidate, state, photos, at
               } : undefined} />
           </div>
           <div className="flex min-h-0 min-w-0 flex-col gap-1.5">
-            <CalibrationComparePhoto photo={R} testId="calibration-compare-right" caption={`Photo ${at + 2} of ${members.length}`} value={pr?.value ?? null} own={history ? pr?.own : null} />
+            <CalibrationComparePhoto photo={R} row={row} testId="calibration-compare-right" caption={`Photo ${at + 2} of ${members.length}`} value={pr?.value ?? null} own={history ? pr?.own : null} />
             <div className="flex items-center justify-between gap-2">
               <button type="button" aria-label="Previous photo" onClick={() => setCand(others[(at - 1 + others.length) % others.length]!)}
                 className="rounded-lg border border-border p-1.5 transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:outline-none"><ChevronLeft size={16} aria-hidden="true" /></button>
@@ -118,7 +119,7 @@ export function CalibrationCompareInside({ unitKey, candidate, state, photos, at
             const t = photos.get(id);
             const isLeft = id === left;
             return (
-              <button key={id} type="button" role="option" aria-selected={id === current} disabled={isLeft} onClick={() => setCand(id)} onDoubleClick={() => openPhoto(id)} title={t?.label}
+              <button key={id} type="button" role="option" aria-selected={id === current} disabled={isLeft} onClick={() => setCand(id)} onDoubleClick={() => openPhoto(id, row)} title={t?.label}
                 className={cn("relative h-14 w-14 shrink-0 overflow-hidden rounded-md border border-border bg-muted/50 focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:outline-none", id === current && "ring-2 ring-rose-400", isLeft && "cursor-default opacity-70")}>
                 {t?.thumb
                   // eslint-disable-next-line @next/next/no-img-element -- local media thumbnails

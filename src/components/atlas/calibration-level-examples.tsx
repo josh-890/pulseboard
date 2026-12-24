@@ -36,7 +36,7 @@ export function CalibrationLevelExamples({ attributeKey, ordinal, profileId, exa
               {of.map((e) => {
                 const t = thumbOf(e.profileId);
                 return (
-                  <span key={e.id} onDoubleClick={() => openPhoto(e.profileId)} title="Double-click to view full screen" className={cn("bg-muted/50 block h-10 w-10 shrink-0 cursor-zoom-in overflow-hidden rounded", e.profileId === profileId && "ring-2 ring-rose-400")} data-testid="calibration-anchor-example">
+                  <span key={e.id} onDoubleClick={() => openPhoto(e.profileId, { ids: here.map((x) => x.profileId), label: `examples of ${attributeKey} ${ordinal}` })} title="Double-click to view full screen" className={cn("bg-muted/50 block h-10 w-10 shrink-0 cursor-zoom-in overflow-hidden rounded", e.profileId === profileId && "ring-2 ring-rose-400")} data-testid="calibration-anchor-example">
                     {/* eslint-disable-next-line @next/next/no-img-element -- local media thumbnails */}
                     {t && <img src={t} alt="" className="h-full w-full object-cover" loading="lazy" />}
                   </span>

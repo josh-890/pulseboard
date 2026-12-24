@@ -75,3 +75,41 @@ test("from Compare: keys do not reach Compare, Esc closes only the viewer", asyn
   await expect(compare).toBeVisible();
   await expect(compare.getByTestId("calibration-compare-right")).toHaveAttribute("data-photo", id("p1"));
 });
+
+test("browsing (2026-12-24): ←/→ go through the row the photo was opened in, Enter / Assess put it on the card", async ({ page }) => {
+  await page.goto("/atlas/intensity/calibration");
+  await page.getByTestId("calibration-round-4").click();
+  const bucket = (p: string) => page.locator(`[data-testid="calibration-bucket-item"][data-profile="${id(p)}"]`);
+  const viewer = page.getByTestId("calibration-viewer");
+
+  // the bucket: all three in its order, stops at the end
+  const order = await page.getByTestId("calibration-bucket-item").evaluateAll((els) => els.map((e) => e.getAttribute("data-profile")!));
+  expect(order).toHaveLength(3);
+  await page.locator(`[data-testid="calibration-bucket-item"][data-profile="${order[0]}"]`).dblclick();
+  await expect(viewer).toHaveAttribute("data-photo", order[0]);
+  await expect(viewer.getByTestId("calibration-viewer-position")).toHaveText("1 / 3");
+  await expect(viewer.getByTestId("calibration-viewer-prev")).toBeDisabled();
+  await page.keyboard.press("ArrowRight");
+  await expect(viewer).toHaveAttribute("data-photo", order[1]);
+  await viewer.getByTestId("calibration-viewer-next").click();
+  await expect(viewer).toHaveAttribute("data-photo", order[2]);
+  await page.keyboard.press("ArrowRight");
+  await expect(viewer).toHaveAttribute("data-photo", order[2]);
+  await expect(viewer.getByTestId("calibration-viewer-position")).toHaveText("3 / 3");
+  // Enter: the photo shown goes on the card
+  await page.keyboard.press("Enter");
+  await expect(viewer).toHaveCount(0);
+  await expect(page.locator(`[data-testid="calibration-bucket-item"][data-profile="${order[2]}"]`)).toHaveAttribute("aria-current", "true");
+
+  // from Compare: browse the category, Assess closes Compare too
+  await page.getByTestId("calibration-ladder-row").filter({ hasText: `${CAT}-a` }).getByTestId("calibration-ladder-compare").click();
+  const compare = page.getByTestId("calibration-compare");
+  await compare.getByTestId("calibration-compare-right").locator("img").dblclick();
+  await expect(viewer).toHaveAttribute("data-photo", id("p1"));
+  await page.keyboard.press("ArrowLeft");
+  await expect(viewer).toHaveAttribute("data-photo", id("p0"));
+  await viewer.getByTestId("calibration-viewer-assess").click();
+  await expect(viewer).toHaveCount(0);
+  await expect(compare).toHaveCount(0);
+  await expect(bucket("p0")).toHaveAttribute("aria-current", "true");
+});

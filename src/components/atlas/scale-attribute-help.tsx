@@ -51,7 +51,7 @@ export function ScaleAttributeHelp({ attribute, current, examples, thumbOf, chil
                             {of.map((e) => {
                               const t = thumbOf?.(e.profileId);
                               // eslint-disable-next-line @next/next/no-img-element -- local media thumbnails
-                              return t ? <img key={e.id} src={t} alt="" onDoubleClick={() => openPhoto(e.profileId)} className="h-8 w-8 cursor-zoom-in rounded object-cover" loading="lazy" /> : null;
+                              return t ? <img key={e.id} src={t} alt="" onDoubleClick={() => openPhoto(e.profileId, { ids: (examples ?? []).filter((x) => x.attributeKey === attribute.key && x.ordinal === l.ordinal).map((x) => x.profileId), label: `examples of ${attribute.key} ${l.ordinal}` })} className="h-8 w-8 cursor-zoom-in rounded object-cover" loading="lazy" /> : null;
                             })}
                           </span>
                         );

@@ -786,6 +786,11 @@ keep every name in mind), sorted by how well the photo's levels fit each categor
 within it), so the description already points to the category. This is a sorting aid, not a valuation: the fit counts
 steps, it weighs nothing.
 
+Browsing (2026-12-24): the full-screen viewer goes through the row the photo was opened in (←/→; the strip as
+filtered, a category's photos, the categories' reference photos …) and **Assess** jumps from the photo shown to the card
+— looking through many photos first and picking the one to describe, as in a lightbox's survey → select. Only a way of
+working; nothing is valued differently.
+
 ## Sources
 
 - de Graaf et al. (2009), Sexual Trajectories during Adolescence, Arch Sex Behav — https://link.springer.com/doi/10.1007/s10508-007-9281-1

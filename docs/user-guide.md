@@ -522,6 +522,12 @@ are kept in a history.
   ruler, the ladder, the category table, the anchor examples, Compare and the line-up) opens it full screen; a
   double-click there zooms in (the full resolution loads), drag to pan. The viewer only shows — nothing can be changed
   there, and no key reaches the page behind it. Esc, × or a click beside the photo closes it (Compare stays open).
+  **Browsing in the viewer (2026-12-24)** — ←/→ (or ‹ ›, a swipe on the phone) go through the photos the opened one
+  stands among: in the strip the photos as filtered (*Open* = all not placed yet, a category chosen = its photos), in a
+  ladder row, Compare or the ruler the category's photos, in the category strip, line-up and table the reference photos
+  of the categories, in Manage the woman · set group, under a VP / VA stage its examples; *2 / 7* shows where you are, the
+  ends stop. Not while zoomed (zoom out first). **Assess** (or Enter) makes the photo shown the photo on the card —
+  Compare and Manage close, the page scrolls to the card.
   **The card and the workbench (2026-12-23)** — the card follows the way of working: the **axes** first, the **Details**
   under them, then the **Category** as a strip over the whole width — every category as a tile with its reference
   photo ★, name, value, number of photos and how this photo fits it (*= all*: its levels lie within the category's

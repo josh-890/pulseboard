@@ -116,7 +116,7 @@ export function CalibrationAnchorGuide({ attribute, current, profileId, examples
                             {here.map((e) => {
                               const t = thumbOf(e.profileId);
                               return (
-                                <span key={e.id} onDoubleClick={() => openPhoto(e.profileId)} title="Double-click to view full screen"
+                                <span key={e.id} onDoubleClick={() => openPhoto(e.profileId, { ids: examples.filter((x) => x.attributeKey === key && x.ordinal === s).map((x) => x.profileId), label: `examples of ${key} ${s}` })} title="Double-click to view full screen"
                                   className={cn("bg-muted/50 block h-16 w-16 shrink-0 cursor-zoom-in overflow-hidden rounded", e.profileId === profileId && "ring-2 ring-rose-400")}>
                                   {/* eslint-disable-next-line @next/next/no-img-element -- local media thumbnails */}
                                   {t && <img src={t} alt="" className="h-full w-full object-cover" loading="lazy" />}

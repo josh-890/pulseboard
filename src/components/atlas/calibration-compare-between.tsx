@@ -108,7 +108,7 @@ export function CalibrationCompareBetween({ start, state, photos, attributes, ca
     const id = members[i];
     const p = id ? state.photos.get(id) : undefined;
     return u ? (
-      <CalibrationComparePhoto photo={id ? photos.get(id) : undefined} testId={`calibration-compare-${label}`} reference={u.referenceId === id}
+      <CalibrationComparePhoto photo={id ? photos.get(id) : undefined} row={{ ids: members, label: u.categoryId ? nameOf(u) : undefined }} testId={`calibration-compare-${label}`} reference={u.referenceId === id}
         caption={<><CalibrationNameEdit name={u.categoryId ? nameOf(u) : null} onRename={(n) => void rename(u, n)} disabled={busy} testId={`calibration-compare-${label}-name`} /> <span className="text-muted-foreground text-xs">{i + 1}/{members.length}</span></>}
         value={p?.value ?? null} own={history && !p?.isReference ? p?.own : null} />
     ) : <div className="text-muted-foreground flex items-center justify-center rounded-xl border border-dashed border-border p-6 text-sm">Pick a category in the line-up</div>;
