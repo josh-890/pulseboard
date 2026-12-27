@@ -821,6 +821,11 @@ feasible region (constrained design space), instead of a full factorial with emp
 Compare with one photo (2026-12-24): since Compare is the workbench, it opens for a category with a single photo too —
 the photo and its axes (`CalibrationAxisEdit`) side by side, name / value / *+ name it* / → Between. Only a way of working.
 
+Moving a photo between categories asks first (2026-12-27): after misclicks moved assessed photos (one from "Public nudity -
+empty streets" to "Anal Gape", found only by comparing with the backup — category changes are not logged), a click on
+another tile no longer moves a photo that already has a category without a confirmation, and every category change is
+undoable. Only a way of working; no data changes.
+
 ## Sources
 
 - de Graaf et al. (2009), Sexual Trajectories during Adolescence, Arch Sex Behav — https://link.springer.com/doi/10.1007/s10508-007-9281-1

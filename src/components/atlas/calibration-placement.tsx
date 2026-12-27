@@ -209,9 +209,29 @@ export function CalibrationPlacement({ data, ratings, onRatings, examples, onExa
   const setExampleFor = async (id: string, patch: Partial<ExampleValue>) => {
     setExamples((m) => ({ ...m, [id]: { ...(m[id] ?? { categoryId: null, note: null, details: null }), ...patch } }));
     const r = await setPlacedExampleAction(id, patch);
-    if (!r.success) { setError(r.error); return; }
+    if (!r.success) { setError(r.error); return false; }
     // joining an unplaced category brought this photo's own value along as the category's
-    if (r.adopted) onRatings([...ratings, r.adopted]);
+    const adopted = r.adopted;
+    if (adopted) onRatings((xs) => [...xs, adopted]);
+    return adopted ?? true;
+  };
+  // a photo's category changed (card tile, ×, Compare's "Move to …") — always undoable (2026-12-27): undo takes back a
+  // value the move brought into an unplaced category, then puts the photo back where it was
+  const setCategoryFor = async (id: string, categoryId: string | null) => {
+    const before = examples[id]?.categoryId ?? null;
+    if (before === categoryId) return;
+    const nameOf = (c: string | null) => (c ? categories.find((x) => x.id === c)?.name ?? "?" : "none");
+    const label = byId.get(id)?.label ?? "photo";
+    const r = await setExampleFor(id, { categoryId });
+    if (!r) return;
+    pushEdit(`Category “${nameOf(before)}” → “${nameOf(categoryId)}” · ${label}`, async () => {
+      if (r !== true) {
+        const d = await deleteRatingAction(r.id);
+        if (!d.success) { setError(d.error); return; }
+        onRatings((xs) => xs.filter((x) => x.id !== r.id));
+      }
+      await setExampleFor(id, { categoryId: before });
+    });
   };
   const detailsFor = async (id: string, details: number | null) => {
     const before = examples[id]?.details ?? null;
@@ -249,9 +269,22 @@ export function CalibrationPlacement({ data, ratings, onRatings, examples, onExa
     await e.undo();
     setBusy(false);
   };
+  // the card's own undo (2026-12-27): Ctrl+Z / the button under the categories take back the last edit (category, Details,
+  // levels) while Compare is closed — Compare keeps its own line for the same list
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (compare || !(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "z" || e.shiftKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === "INPUT" || t.tagName === "SELECT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+      e.preventDefault();
+      void undoEdit();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
   const move = async (id: string, categoryId: string | null) => {
     setError(null);
-    await setExampleFor(id, { categoryId });
+    await setCategoryFor(id, categoryId);
   };
   const createCategory = async (name: string, boundaryId: string | null) => {
     const r = await createCategoryAction(name, boundaryId);
@@ -562,9 +595,18 @@ export function CalibrationPlacement({ data, ratings, onRatings, examples, onExa
                 value={examples[profile.id] ?? { categoryId: null, note: null, details: null }}
                 categories={stripCategories}
                 boundaries={boundaries}
-                onChange={(patch) => void setExample(patch)}
+                onChange={(patch) => { const { categoryId, ...rest } = patch; if (categoryId !== undefined) void setCategoryFor(profile.id, categoryId); if (Object.keys(rest).length) void setExample(rest); }}
                 onCreate={createCategory}
               />
+              {edits.length > 0 && (
+                <p className="text-muted-foreground mt-1.5 flex items-center justify-end gap-2 text-xs" data-testid="calibration-card-undo-line">
+                  <span className="truncate">last: {edits[edits.length - 1]!.label}</span>
+                  <button type="button" onClick={() => void undoEdit()} disabled={busy} data-testid="calibration-card-undo" title="Undo (Ctrl+Z)"
+                    className="hover:text-foreground inline-flex shrink-0 items-center gap-1 rounded-md border border-white/15 px-2 py-0.5 transition-colors hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:outline-none disabled:opacity-40">
+                    <Undo2 size={12} aria-hidden="true" /> Undo
+                  </button>
+                </p>
+              )}
             </div>
           )}
           <div className="lg:col-span-2">

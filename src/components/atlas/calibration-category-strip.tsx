@@ -38,6 +38,8 @@ const SORT_KEY = "pulseboard.calibration.categorySort";
 // category's range ("= all" fits every axis). Sorted by that fit, the nearest first (or by value, remembered per
 // browser); typing filters by name and offers "+ Create" with the boundary it exemplifies. A click puts the photo in
 // (again: nothing changes), × takes it out, a double-click shows the reference photo full screen. The note below.
+// A photo that already has a category is not moved by a single click (2026-12-27, after misclicks): the tile asks
+// "Move here?" (Move = Enter · Cancel = Esc); every change is undoable on the card.
 export function CalibrationCategoryStrip({ value, categories, boundaries, onChange, onCreate }: CalibrationCategoryStripProps) {
   const openPhoto = useOpenPhoto();
   const [sortStored, setSort] = useStoredValue<Sort>(SORT_KEY, "similar");
@@ -45,6 +47,7 @@ export function CalibrationCategoryStrip({ value, categories, boundaries, onChan
   const [query, setQuery] = useState("");
   const [link, setLink] = useState("");
   const [note, setNote] = useState(value.note ?? "");
+  const [ask, setAsk] = useState<string | null>(null);
   const current = categories.find((c) => c.id === value.categoryId) ?? null;
   const boundaryOf = (id: string | null) => boundaries.find((b) => b.id === id)?.label;
 
@@ -55,6 +58,13 @@ export function CalibrationCategoryStrip({ value, categories, boundaries, onChan
     const byValue = (a: StripCategory, b: StripCategory) => (a.value ?? Infinity) - (b.value ?? Infinity) || a.name.localeCompare(b.name);
     return xs.sort(sort === "value" ? byValue : (a, b) => (a.fit?.distance ?? Infinity) - (b.fit?.distance ?? Infinity) || byValue(a, b));
   }, [categories, q, sort]);
+  // a photo in a category asks before it moves; one without goes in at once
+  const choose = (id: string) => {
+    if (id === value.categoryId) { setAsk(null); return; }
+    if (value.categoryId) { setAsk(id); return; }
+    onChange({ categoryId: id });
+  };
+  const confirmMove = () => { if (ask) onChange({ categoryId: ask }); setAsk(null); };
   const refRow = { ids: shown.flatMap((c) => (c.referenceId ? [c.referenceId] : [])), label: "categories" };
 
   const create = async () => {
@@ -81,7 +91,7 @@ export function CalibrationCategoryStrip({ value, categories, boundaries, onChan
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 e.preventDefault();
-                if (shown.length === 1 && q) { onChange({ categoryId: shown[0]!.id }); setQuery(""); }
+                if (shown.length === 1 && q) { choose(shown[0]!.id); setQuery(""); }
                 else if (q && !exact) void create();
               } else if (e.key === "Escape") setQuery("");
             }}
@@ -103,8 +113,8 @@ export function CalibrationCategoryStrip({ value, categories, boundaries, onChan
         {shown.map((c) => {
           const on = c.id === value.categoryId;
           return (
-            <li key={c.id}>
-              <button type="button" role="radio" aria-checked={on} onClick={() => onChange({ categoryId: c.id })} onDoubleClick={() => c.referenceId && openPhoto(c.referenceId, refRow)}
+            <li key={c.id} className="relative">
+              <button type="button" role="radio" aria-checked={on} onClick={() => choose(c.id)} onDoubleClick={() => c.referenceId && openPhoto(c.referenceId, refRow)}
                 title={[c.name, c.description, boundaryOf(c.boundaryId) && `exemplifies ${boundaryOf(c.boundaryId)}`, c.fit?.differs.length ? `this photo lies outside on ${c.fit.differs.join(", ")}` : null].filter(Boolean).join("\n")}
                 data-testid="calibration-category-option" data-category={c.id} data-distance={c.fit?.distance ?? ""}
                 className={cn("flex w-full flex-col overflow-hidden rounded-lg border text-left transition-colors focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:outline-none",
@@ -120,6 +130,20 @@ export function CalibrationCategoryStrip({ value, categories, boundaries, onChan
                   <span className={cn("block truncate", c.fit && !c.fit.differs.length ? "text-emerald-600 dark:text-emerald-300" : "text-muted-foreground")} data-testid="calibration-category-fit">{fitText(c)}</span>
                 </span>
               </button>
+              {ask === c.id && current && (
+                <div role="alertdialog" aria-label={`Move this photo to ${c.name}?`} data-testid="calibration-category-ask"
+                  onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setAsk(null); } }}
+                  className="bg-card/95 absolute inset-0 flex flex-col justify-center gap-1.5 rounded-lg border-2 border-rose-400 p-1.5 text-[11px] leading-tight backdrop-blur-sm">
+                  <span className="line-clamp-3 font-medium">Move to “{c.name}”?</span>
+                  <span className="text-muted-foreground line-clamp-2">from “{current.name}”</span>
+                  <span className="flex gap-1">
+                    <button type="button" autoFocus onClick={confirmMove} data-testid="calibration-category-ask-move"
+                      className="flex-1 rounded-md bg-rose-500/80 px-1 py-0.5 text-white transition-colors hover:bg-rose-500 focus-visible:ring-2 focus-visible:ring-rose-300 focus-visible:outline-none">Move</button>
+                    <button type="button" onClick={() => setAsk(null)} data-testid="calibration-category-ask-cancel"
+                      className="flex-1 rounded-md border border-white/20 px-1 py-0.5 transition-colors hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:outline-none">Cancel</button>
+                  </span>
+                </div>
+              )}
             </li>
           );
         })}

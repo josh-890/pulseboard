@@ -84,6 +84,25 @@ test("the card: Details under the axes, the categories as tiles nearest first, a
   await strip.locator(`[data-category="${id("cb")}"]`).click();
   await expect.poll(async () => (await rows(`SELECT "categoryId" FROM "ScaleProfile" WHERE id = $1`, [id("p3")]))[0].categoryId).toBe(id("cb"));
   await expect(strip.getByTestId("calibration-category-current")).toContainText(`${CAT}-b`);
+
+  // in a category, a click on another tile asks first (2026-12-27): Esc keeps it, Move moves, Ctrl+Z takes it back
+  const cat = async () => (await rows(`SELECT "categoryId" FROM "ScaleProfile" WHERE id = $1`, [id("p3")]))[0].categoryId;
+  const tileA = strip.locator(`[data-testid="calibration-category-option"][data-category="${id("ca")}"]`);
+  const ask = strip.getByTestId("calibration-category-ask");
+  await tileA.click();
+  await expect(ask).toBeVisible();
+  await expect(ask).toContainText(`from “${CAT}-b”`);
+  await expect(ask.getByTestId("calibration-category-ask-move")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(ask).toHaveCount(0);
+  expect(await cat()).toBe(id("cb"));
+  await tileA.click();
+  await page.keyboard.press("Enter");
+  await expect.poll(cat).toBe(id("ca"));
+  await expect(page.getByTestId("calibration-card-undo-line")).toContainText(`“${CAT}-b” → “${CAT}-a”`);
+  await page.keyboard.press("Control+z");
+  await expect.poll(cat).toBe(id("cb"));
+  await expect(strip.getByTestId("calibration-category-current")).toContainText(`${CAT}-b`);
   // back alone for the next test
   await strip.getByTestId("calibration-category-clear").click();
   await expect.poll(async () => (await rows(`SELECT "categoryId" FROM "ScaleProfile" WHERE id = $1`, [id("p3")]))[0].categoryId).toBeNull();

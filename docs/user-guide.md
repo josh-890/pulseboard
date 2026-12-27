@@ -536,6 +536,10 @@ are kept in a history.
   of the categories, in Manage the woman · set group, under a VP / VA stage its examples; *2 / 7* shows where you are, the
   ends stop. Not while zoomed (zoom out first). **Assess** (or Enter) makes the photo shown the photo on the card —
   Compare and Manage close, the page scrolls to the card.
+  **Changing a photo's category asks first (2026-12-27)** — when the photo on the card already has a category, a click on
+  another tile does not move it at once: the tile asks *Move to “…”? from “…”* — **Move** (Enter) or **Cancel** (Esc). A
+  photo without a category still goes in with one click. Every category change (tile, ×, *Move to …* in Compare) can be
+  taken back: **Undo** under the categories or Ctrl+Z (the same list Compare shows — Details and level changes too).
   **VP / VA only where the region matters (2026-12-24)** — grade the opening only when the pose is there to show it
   (Z 3 and up) or something happens at it (UP / UA). Seen only by the way (Z 0–2, the focus elsewhere) leave it at 0
   (*not in view / not relevant*), however much shows — Z and E already carry that sight. Grading a region says it counts:
