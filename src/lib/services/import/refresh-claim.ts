@@ -1,7 +1,7 @@
 import { prisma } from '@/lib/db'
 
 /**
- * Claim a throttled full refresh (2026-12-28, after the "Linking folder…" freeze).
+ * Claim a throttled full refresh (2026-12-28 — today the weekly night run, staging-full-refresh.ts).
  *
  * Atomically sets the `Setting` timestamp under `key` to now — but only when it is
  * missing or older than `hours`. Returns true for the one caller that won the

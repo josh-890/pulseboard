@@ -24,6 +24,8 @@ import type { ParticipantStatus } from './staging-set-service'
 import { parseBreastDescription, extractCupFromMeasurements, chooseNaturalCup, canonicaliseBreastCup } from './import-utils'
 import { parseClaimedStats } from './parse-claimed-stats'
 import { transferStagingCoverToSet } from './cover-transfer'
+import { refreshMatchesForTitleLater } from './match-refresh-service'
+import { refreshStatusesForStagingSet } from './participant-status-service'
 import { getUndevelopedParticipantsForStagingSet, type UndevelopedParticipant } from './staging-cast-readiness'
 import { autoClusterDeltaIntoDraftEra, getBaselineEraId } from '@/lib/services/era-service'
 
@@ -1393,6 +1395,8 @@ async function createNewSet(
 
     await markItemImported(item.id, result.setId)
     await computeDependencies(item.batchId)
+    // the open staged sets of this channel that may now match the new Set (2026-12-28)
+    refreshMatchesForTitleLater(data.title as string, channelId)
     return { success: true, entityId: result.setId, error: null }
   } catch (err) {
     return { success: false, entityId: null, error: String(err) }
@@ -1417,6 +1421,8 @@ async function getSubjectIcgId(batchId: string): Promise<string | null> {
  * and creates the same Set + Session + contributions as the import path.
  */
 export async function promoteManualStagingSet(stagingSetId: string): Promise<ImportResult> {
+  // the cast's resolved persons fresh, not from a cache a deleted / merged person may haunt (2026-12-28)
+  await refreshStatusesForStagingSet(stagingSetId)
   const stagingSet = await prisma.stagingSet.findUnique({
     where: { id: stagingSetId },
     select: {
@@ -1661,6 +1667,8 @@ export async function promoteManualStagingSet(stagingSetId: string): Promise<Imp
     })
 
     await markStagingSetPromoted(stagingSetId, result.setId)
+    // its siblings in the channel (the video twin, a duplicate) may now match the new Set
+    refreshMatchesForTitleLater(stagingSet.title, stagingSet.channelId)
 
     if (stagingSet.mediaPriority || stagingSet.mediaQueueAt) {
       await prisma.set.update({

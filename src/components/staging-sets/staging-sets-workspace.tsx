@@ -27,7 +27,6 @@ import type { StagingSetFilterState } from './staging-set-filter-bar'
 import type { StagingSetWithRelations, StagingSetStats } from '@/lib/services/import/staging-set-service'
 import type { ChannelTier, StagingSetStatus } from '@/generated/prisma/client'
 import { CHANNEL_TIER_VALUES } from '@/lib/constants/channel-tier'
-import { refreshAllStagingDataAction } from '@/lib/actions/staging-set-actions'
 import { toggleMediaQueueAction } from '@/lib/actions/archive-actions'
 
 // ─── Types ─────────────────────────────────────────────────────────────────
@@ -176,7 +175,6 @@ export function StagingSetsWorkspace() {
   const [isLoading, setIsLoading] = useState(true)
   const [isLoadingMore, setIsLoadingMore] = useState(false)
 
-  const [isRefreshing, setIsRefreshing] = useState(false)
 
   // ── Selection state ───────────────────────────────────────────────────
   const selectParam = searchParams.get('select')
@@ -376,19 +374,44 @@ export function StagingSetsWorkspace() {
     fetchData()
   }, [fetchData, filtersReady])
 
-  // Auto-refresh participant statuses if >24hrs stale (runs once on mount)
-  const autoRefreshRan = useRef(false)
+  // The full refresh (statuses + matches) runs in the background on the server — the Refresh
+  // button or the weekly night run (2026-12-28). While one runs the button shows since when;
+  // when it ends with this tab open, the list reloads.
+  const [refreshSince, setRefreshSince] = useState<string | null>(null)
+  const pollFullRefresh = useCallback(async () => {
+    try {
+      const r = await fetch('/api/staging-sets/full-refresh', { cache: 'no-store' })
+      if (!r.ok) return null
+      return (await r.json()) as { running: { startedAt: string } | null }
+    } catch {
+      return null
+    }
+  }, [])
   useEffect(() => {
-    if (autoRefreshRan.current) return
-    autoRefreshRan.current = true
-    // a route, not a server action — a long refresh must not hold up the tab's other actions
-    fetch('/api/staging-sets/auto-refresh', { method: 'POST' })
-      .then((r) => (r.ok ? (r.json() as Promise<{ statuses: number; matches: number }>) : null))
-      .then((res) => {
-        if (res && (res.statuses > 0 || res.matches > 0)) fetchDataPreservingScroll(false)
-      })
-      .catch(() => {})
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+    if (!refreshSince) return
+    const timer = setInterval(async () => {
+      const s = await pollFullRefresh()
+      if (s && !s.running) {
+        setRefreshSince(null)
+        fetchDataPreservingScroll(false)
+      }
+    }, 15_000)
+    return () => clearInterval(timer)
+  }, [refreshSince, pollFullRefresh]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    void pollFullRefresh().then((s) => { if (s?.running) setRefreshSince(s.running.startedAt) })
+  }, [pollFullRefresh])
+  const startFullRefresh = async () => {
+    try {
+      const r = await fetch('/api/staging-sets/full-refresh', { method: 'POST' })
+      if (!r.ok) return
+      const s = (await r.json()) as { running: { startedAt: string } | null }
+      if (s.running) setRefreshSince(s.running.startedAt)
+    } catch { /* the button stays as it was */ }
+  }
+  const refreshSinceLabel = refreshSince
+    ? new Date(refreshSince).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    : null
 
   // ── Scroll-preserving fetch (for operations that must refetch) ──────
   const fetchDataPreservingScroll = useCallback(async (_append = false) => {
@@ -780,24 +803,24 @@ export function StagingSetsWorkspace() {
             Named for what it does: it never touches the archive — that is the
             Re-match button on /archive, and the two were confused in a real
             session, which made a working archive matcher look broken. */}
+        {refreshSinceLabel && (
+          <span className="text-muted-foreground text-xs tabular-nums" data-testid="staging-full-refresh-running">
+            Refresh running since {refreshSinceLabel}
+          </span>
+        )}
         <Button
           variant="ghost"
           size="icon"
           className="h-8 w-8"
-          title="Refresh participant statuses and Set matches (not the archive)"
-          disabled={isRefreshing}
-          onClick={async () => {
-            setIsRefreshing(true)
-            try {
-              await refreshAllStagingDataAction()
-              // Re-fetch current data to reflect updated statuses + matches
-              fetchDataPreservingScroll(false)
-            } finally {
-              setIsRefreshing(false)
-            }
-          }}
+          title={refreshSinceLabel
+            ? `Refresh running since ${refreshSinceLabel} — the list reloads when it is done`
+            : 'Refresh participant statuses and Set matches (not the archive) — runs in the background'}
+          aria-label="Refresh participant statuses and Set matches"
+          data-testid="staging-full-refresh"
+          disabled={refreshSince != null}
+          onClick={() => void startFullRefresh()}
         >
-          <RefreshCw size={14} className={isRefreshing ? 'animate-spin' : ''} />
+          <RefreshCw size={14} className={refreshSince ? 'animate-spin motion-reduce:animate-none' : ''} />
         </Button>
 
         {/* Multi-select toggle */}

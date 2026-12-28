@@ -5,42 +5,13 @@ import { revalidatePath } from 'next/cache'
 import { withTenantFromHeaders } from '@/lib/tenant-context'
 import { prisma } from '@/lib/db'
 import { normalizeForSearch } from '@/lib/normalize'
-import { refreshAllParticipantStatuses } from '@/lib/services/import/participant-status-service'
-import { refreshAllMatches } from '@/lib/services/import/match-refresh-service'
 import { confirmArchiveFolderLink } from '@/lib/services/archive-service'
 import { updateStagingSetStatus } from '@/lib/services/import/staging-set-service'
 import type { DatePrecision } from '@/generated/prisma/client'
 
-export async function refreshParticipantStatusesAction(): Promise<{ updated: number }> {
-  return withTenantFromHeaders(async () => {
-    const updated = await refreshAllParticipantStatuses()
-    revalidatePath('/staging-sets')
-    return { updated }
-  })
-}
-
-export async function refreshMatchesAction(): Promise<{ updated: number }> {
-  return withTenantFromHeaders(async () => {
-    const updated = await refreshAllMatches()
-    revalidatePath('/staging-sets')
-    return { updated }
-  })
-}
-
-/**
- * Refresh both participant statuses and matches.
- * Called by the manual refresh button.
- */
-export async function refreshAllStagingDataAction(): Promise<{ statuses: number; matches: number }> {
-  return withTenantFromHeaders(async () => {
-    const [statuses, matches] = await Promise.all([
-      refreshAllParticipantStatuses(),
-      refreshAllMatches(),
-    ])
-    revalidatePath('/staging-sets')
-    return { statuses, matches }
-  })
-}
+// The full refresh (statuses + matches) is no server action any more (2026-12-28): a tab runs its
+// actions one after another, and a long refresh held up every later click. It runs in the background
+// via /api/staging-sets/full-refresh (staging-full-refresh.ts).
 
 // ─── Date Suggestion Actions ─────────────────────────────────────────────────
 

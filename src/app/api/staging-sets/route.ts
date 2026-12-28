@@ -5,6 +5,8 @@ import { brandOf } from '@/lib/services/brand-of'
 import { archiveCoverKeyFor } from '@/lib/services/import/staging-set-service'
 import { getStagingSetsFiltered } from '@/lib/services/import/staging-set-service'
 import { getSuggestedFoldersForStagingSets, getConflictingLinks } from '@/lib/services/archive-service'
+import { getHeadshotsForPersons } from '@/lib/services/media-service'
+import type { ParticipantStatus } from '@/lib/services/import/staging-set-service'
 import type { ChannelTier, StagingSetStatus } from '@/generated/prisma/client'
 import type { ArchiveFilterValue } from '@/components/staging-sets/staging-set-filter-bar'
 
@@ -73,12 +75,21 @@ export async function GET(request: Request) {
 
       // Augment with suggested archive folder info + conflict detection (one batch query each)
       const stagingIds = result.items.map((i) => i.id)
-      const [suggestions, conflicts] = await Promise.all([
+      // The cast's avatars live, not the URL cached in participantStatuses (2026-12-28): a headshot
+      // changes in many places and a re-bake gives it a new versioned key — the cache went stale.
+      const statusesOf = (item: { participantStatuses: unknown }) =>
+        (Array.isArray(item.participantStatuses) ? item.participantStatuses : []) as ParticipantStatus[]
+      const castIds = [...new Set(result.items.flatMap((i) => statusesOf(i).flatMap((p) => (p.personId ? [p.personId] : []))))]
+      const [suggestions, conflicts, headshots] = await Promise.all([
         getSuggestedFoldersForStagingSets(stagingIds),
         getConflictingLinks(stagingIds),
+        getHeadshotsForPersons(castIds),
       ])
       const augmentedItems = result.items.map((item) => ({
         ...item,
+        participantStatuses: item.participantStatuses == null
+          ? item.participantStatuses
+          : statusesOf(item).map((p) => (p.personId ? { ...p, thumbnailUrl: headshots.get(p.personId)?.url } : p)),
         // A set developed from an archive folder has no cover of its own — the one
         // that belongs to it is the folder's, already in MinIO. Resolved here
         // because buildUrl needs the tenant bucket from AsyncLocalStorage.

@@ -2461,7 +2461,7 @@ were never imported.
 
 The Staging Sets workspace is the pre-production review queue. Sets are collected here from the import pipeline (or created from orphan archive folders) and reviewed before promotion to the active Sets database.
 
-Once a day (the first visit after 24 hours) the workspace refreshes the participant statuses and the matches of every open staged set in the background. With many staged sets this takes a while; the list and every action (linking a folder, promoting, …) stay usable meanwhile, and the list updates when it is done (2026-12-28 — before, clicks waited until the refresh had finished).
+The cast statuses and the matches to existing Sets are kept current as you work (2026-12-28): a promote, changing a Set's title, date, channel or external ID, deleting or merging a Set, and adding or deleting a person re-check just the staged sets concerned, within seconds. A confirmed match is never changed by that. Once a week in the night (between 02:00 and 05:00) every open staged set is re-checked as a safety net; the **Refresh** button (↻) starts the same run at any time — it works in the background, shows *Refresh running since …* and reloads the list when it is done; the list and every action stay usable meanwhile. (Until 2026-12-28 the first visit of the day ran this full check and held up clicks such as linking a folder until it was done.)
 
 ### Staging Set List
 

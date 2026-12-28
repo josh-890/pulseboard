@@ -214,6 +214,7 @@ export async function mergeSetRecords(
   let creditsTransferred = 0
   let creditsDeduped = 0
   let sessionsMerged = 0
+  let repointedStagingIds: string[] = []
 
   const survivingSession = surviving.sessionLinks[0]
   const absorbedSession = absorbed.sessionLinks[0]
@@ -355,11 +356,13 @@ export async function mergeSetRecords(
       SET "promotedSetId" = ${survivingId}
       WHERE "promotedSetId" = ${absorbedId}
     `
-    await tx.$executeRaw`
+    const repointed = await tx.$queryRaw<{ id: string }[]>`
       UPDATE staging_set
       SET "matchedSetId" = ${survivingId}
       WHERE "matchedSetId" = ${absorbedId}
+      RETURNING id
     `
+    repointedStagingIds = repointed.map((r) => r.id)
 
     // Archive links follow the set (2026-12-06). Left behind, the foreign key only
     // nulled them: a confirmed folder linked to nothing, and the surviving set
@@ -403,6 +406,14 @@ export async function mergeSetRecords(
     // Cascade delete the absorbed set (remaining child records + set row)
     await cascadeDeleteSet(tx, absorbedId)
   }, { timeout: 30_000 })
+
+  // the repointed, unconfirmed staged sets: their details still named the absorbed set (2026-12-28)
+  if (repointedStagingIds.length) {
+    import('@/lib/services/import/match-refresh-service').then(({ recomputeMatchesPointingTo }) =>
+      recomputeMatchesPointingTo(survivingId, { force: true, ids: repointedStagingIds })
+        .catch((err) => console.error('recomputeMatchesPointingTo failed:', err)),
+    )
+  }
 
   // the moved photo acts' values (session merge step 2b): relations and men may differ in the surviving session
   if (sessionsMerged && survivingSession) {

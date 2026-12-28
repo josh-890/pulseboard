@@ -7,14 +7,14 @@
  *  - Targeted by nameNorm (after Alias creation)
  *  - Full refresh (manual, all non-terminal rows)
  *
- * Also handles 24hr auto-refresh throttle via the Setting table.
+ * Plus a single-set refresh before a promote; the full refresh runs from the
+ * Refresh button and the weekly night run (staging-full-refresh.ts).
  */
 
 import { prisma } from '@/lib/db'
 import { Prisma } from '@/generated/prisma/client'
 import { normalizeForSearch } from '@/lib/normalize'
 import { getHeadshotsForPersons } from '@/lib/services/media-service'
-import { claimStaleRefresh } from './refresh-claim'
 import type { ParticipantStatus } from './staging-set-service'
 
 const REFRESH_SETTING_KEY = 'participantStatuses.lastRefresh'
@@ -86,17 +86,17 @@ export async function refreshAllParticipantStatuses(): Promise<number> {
   return updated
 }
 
-// ─── Auto-Refresh (24hr Throttle) ─────────────────────────────────────────
+// ─── Single-Set Refresh ───────────────────────────────────────────────────
 
 /**
- * Refresh all participant statuses if more than 24 hours have passed
- * since the last full refresh. Returns the number of updated sets,
- * or 0 if no refresh was needed.
+ * Recompute participantStatuses of ONE staging set — called before a promote reads the
+ * resolved personIds from it (2026-12-28), so a person deleted, merged or re-keyed since
+ * the cache was written is never linked.
  */
-export async function refreshIfStale(): Promise<number> {
-  // claimed at the start: a reload or a second tab during a long run starts no second one
-  if (!(await claimStaleRefresh(REFRESH_SETTING_KEY))) return 0
-  return refreshAllParticipantStatuses()
+export async function refreshStatusesForStagingSet(id: string): Promise<void> {
+  const ss = await prisma.stagingSet.findUnique({ where: { id }, select: { id: true, participants: true } })
+  if (!ss || ss.participants == null) return
+  await recomputeStatusesForSets([ss])
 }
 
 // ─── Internal ─────────────────────────────────────────────────────────────

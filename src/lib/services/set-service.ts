@@ -688,9 +688,23 @@ export async function updateSetRecord(id: string, data: {
   const releaseDateChanging = data.releaseDate !== undefined;
   const needsTransaction = data.channelId !== undefined || releaseDateChanging;
 
+  // The fields the staged-set matcher reads (2026-12-28): when one changes, the staged sets
+  // pointing to this Set and those in its channel with a similar title are re-matched.
+  const matchFieldsChanging =
+    data.title !== undefined || data.channelId !== undefined || releaseDateChanging || data.externalId !== undefined;
+  const rematchLater = (title: string, channelId: string | null) => {
+    if (!matchFieldsChanging) return;
+    import("@/lib/services/import/match-refresh-service").then(({ recomputeMatchesPointingTo, refreshMatchesForTitleLater }) => {
+      recomputeMatchesPointingTo(id).catch((err) => console.error("recomputeMatchesPointingTo failed:", err));
+      refreshMatchesForTitleLater(title, channelId);
+    });
+  };
+
   // Simple update — no side effects
   if (!needsTransaction) {
-    return prisma.set.update({ where: { id }, data: setData });
+    const updated = await prisma.set.update({ where: { id }, data: setData });
+    rematchLater(updated.title, updated.channelId);
+    return updated;
   }
 
   // Wrap in transaction to cascade side effects
@@ -740,13 +754,21 @@ export async function updateSetRecord(id: string, data: {
 
   // Refresh materialized view outside the transaction
   await refreshPersonAffiliations();
+  rematchLater(result.title, result.channelId);
   return result;
 }
 
 export async function deleteSetRecord(id: string) {
-  return prisma.$transaction(async (tx) => {
+  // the staged sets matched to it — the foreign key nulls their match; re-match them after (2026-12-28)
+  const pointing = await prisma.stagingSet.findMany({ where: { matchedSetId: id }, select: { id: true } });
+  await prisma.$transaction(async (tx) => {
     await cascadeDeleteSet(tx, id);
   });
+  if (pointing.length) {
+    import("@/lib/services/import/match-refresh-service").then(({ recomputeMatchesAfterSetDeleted }) =>
+      recomputeMatchesAfterSetDeleted(pointing.map((p) => p.id)).catch((err) => console.error("recomputeMatchesAfterSetDeleted failed:", err)),
+    );
+  }
 }
 
 export async function getChannelsForSelect() {

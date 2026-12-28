@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/db";
 import { claimStaleRefresh } from "@/lib/services/import/refresh-claim";
 
-// DB-integration test (DEV database) for the throttled auto-refresh claim (2026-12-28): only one
+// DB-integration test (DEV database) for the throttled refresh claim (2026-12-28, now the weekly night run): only one
 // caller wins a stale window, the timestamp is written at the start, a fresh one is never claimed.
 
 const KEY = "test.refreshClaim.lastRefresh";

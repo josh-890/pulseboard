@@ -5,16 +5,19 @@
  * matchDetails) on StagingSet rows by re-running the matcher against
  * current production Sets.
  *
- * Three refresh strategies:
- *  - Targeted by title+channel (after Set creation)
- *  - Full refresh (manual, all non-terminal rows)
- *  - Auto-refresh (24hr throttle via Setting table)
+ * Refresh strategies (2026-12-28 — no daily refresh on page load any more):
+ *  - Targeted by title+channel (after a Set is created by hand or by a promote,
+ *    or its title / date / channel / external ID changed)
+ *  - Targeted by target (the staging sets pointing to an edited, merged or
+ *    deleted Set)
+ *  - Single set (before promote / promote preview)
+ *  - Full refresh (the Refresh button and the weekly night run — see
+ *    staging-full-refresh.ts)
  */
 
 import { prisma } from '@/lib/db'
 import { normalizeForSearch } from '@/lib/normalize'
 import { matchSet } from './matcher'
-import { claimStaleRefresh } from './refresh-claim'
 import type { ParsedSet } from './parser'
 
 const REFRESH_SETTING_KEY = 'matches.lastRefresh'
@@ -38,8 +41,10 @@ export function matchTargetChanged(
 // ─── Targeted Refresh ─────────────────────────────────────────────────────
 
 /**
- * After a new Set is created, find staging sets that might match it
- * and re-run the matcher on them. Returns updated count.
+ * After a new Set is created (by hand or by a promote) or a Set's matching fields
+ * changed, find the open staging sets in the same channel that might match it and
+ * re-run the matcher on them. Confirmed matches (1.0) are left alone. Returns
+ * updated count.
  */
 export async function refreshMatchesForTitle(
   title: string,
@@ -60,7 +65,7 @@ export async function refreshMatchesForTitle(
     Array<{ id: string; title: string; externalId: string | null; channelName: string; releaseDate: Date | null; matchedSetId: string | null; rejectedMatchSetIds: string[] }>
   >`
     SELECT id, title, "externalId", "channelName", "releaseDate", "matchedSetId", "rejectedMatchSetIds"
-    FROM "StagingSet"
+    FROM staging_set -- the @@map'd name; "StagingSet" failed silently until 2026-12-28
     WHERE status NOT IN ('PROMOTED', 'SKIPPED')
       AND (
         "channelId" = ${channelId}
@@ -70,10 +75,56 @@ export async function refreshMatchesForTitle(
         similarity("titleNorm", ${titleNorm}) > 0.5
         OR "titleNorm" = ${titleNorm}
       )
+      AND ("matchConfidence" IS NULL OR "matchConfidence" < 1)
   `
 
   if (candidates.length === 0) return 0
   return recomputeMatchesForSets(candidates)
+}
+
+/** Fire-and-forget {@link refreshMatchesForTitle} — the caller (a promote, a Set edit) does not wait. */
+export function refreshMatchesForTitleLater(title: string, channelId: string | null | undefined): void {
+  if (!channelId) return
+  refreshMatchesForTitle(title, channelId).catch((err) => console.error('refreshMatchesForTitle failed:', err))
+}
+
+const OPEN_UNCONFIRMED = {
+  status: { notIn: ['PROMOTED', 'SKIPPED'] as ('PROMOTED' | 'SKIPPED')[] },
+  OR: [{ matchConfidence: null }, { matchConfidence: { lt: 1 } }],
+}
+
+const RECOMPUTE_SELECT = {
+  id: true, title: true, externalId: true, channelName: true, releaseDate: true, matchedSetId: true, rejectedMatchSetIds: true,
+} as const
+
+/**
+ * After a Set's matching fields (title, date, channel, external ID) changed or it absorbed
+ * another in a merge: re-run the matcher on the open, unconfirmed staging sets that point
+ * to it. `force` rewrites confidence and details even when the target stays (a merge: the
+ * details still named the absorbed set's title). Returns updated count.
+ */
+export async function recomputeMatchesPointingTo(setId: string, opts?: { force?: boolean; ids?: string[] }): Promise<number> {
+  const sets = await prisma.stagingSet.findMany({
+    where: { ...OPEN_UNCONFIRMED, matchedSetId: setId, ...(opts?.ids ? { id: { in: opts.ids } } : {}) },
+    select: RECOMPUTE_SELECT,
+  })
+  return sets.length ? recomputeMatchesForSets(sets, { force: opts?.force }) : 0
+}
+
+/**
+ * After a Set was deleted: the foreign key already nulled `matchedSetId` on the staging
+ * sets that pointed to it (`ids`, collected before the delete) — clear the stale confidence
+ * and details too, then re-run the matcher on the open ones (they may find another Set).
+ * A confirmed match to the deleted Set falls away with it.
+ */
+export async function recomputeMatchesAfterSetDeleted(ids: string[]): Promise<number> {
+  if (!ids.length) return 0
+  await prisma.stagingSet.updateMany({ where: { id: { in: ids }, matchedSetId: null }, data: { matchConfidence: null, matchDetails: null } })
+  const sets = await prisma.stagingSet.findMany({
+    where: { id: { in: ids }, matchedSetId: null, status: { notIn: ['PROMOTED', 'SKIPPED'] } },
+    select: RECOMPUTE_SELECT,
+  })
+  return sets.length ? recomputeMatchesForSets(sets) : 0
 }
 
 // ─── Full Refresh ─────────────────────────────────────────────────────────
@@ -117,19 +168,6 @@ export async function refreshAllMatches(): Promise<number> {
   })
 
   return updated
-}
-
-// ─── Auto-Refresh (24hr Throttle) ─────────────────────────────────────────
-
-/**
- * Refresh all matches if more than 24 hours since last full refresh.
- * Returns updated count, or 0 if no refresh was needed or another caller
- * already claimed this window (see claimStaleRefresh).
- */
-export async function refreshMatchesIfStale(): Promise<number> {
-  // claimed at the start: a reload or a second tab during a long run starts no second one
-  if (!(await claimStaleRefresh(REFRESH_SETTING_KEY))) return 0
-  return refreshAllMatches()
 }
 
 // ─── Single-Set Refresh ───────────────────────────────────────────────────
@@ -187,6 +225,7 @@ async function recomputeMatchesForSets(
     /** Set ids the user explicitly rejected ("Wrong Match") — never re-cache these. */
     rejectedMatchSetIds?: string[]
   }>,
+  opts?: { force?: boolean },
 ): Promise<number> {
   let updated = 0
 
@@ -235,7 +274,7 @@ async function recomputeMatchesForSets(
     // still catch a deleted target / externalId drift before enriching. When the
     // target genuinely changes (stale cache — the "Grecian Sirens" case) we
     // still rewrite, so that protection is intact.
-    if (!matchTargetChanged(ss.matchedSetId, newMatchId)) continue
+    if (!opts?.force && !matchTargetChanged(ss.matchedSetId, newMatchId)) continue
 
     await prisma.stagingSet.update({
       where: { id: ss.id },

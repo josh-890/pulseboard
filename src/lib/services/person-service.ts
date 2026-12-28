@@ -60,7 +60,7 @@ import { expandRegionFilter } from "@/lib/constants/body-regions";
 import { ICG_LOCAL_MARKER, type IcgIdOrigin } from "@/lib/icg-id";
 import type { CreatePersonInput, UpdatePersonInput } from "@/lib/validations/person";
 import { batchComputeCompleteness } from "@/lib/services/completeness-service";
-import { refreshStatusesForIcgId } from "@/lib/services/import/participant-status-service";
+import { refreshStatusesForIcgId, refreshStatusesForNameNorm } from "@/lib/services/import/participant-status-service";
 import { ensureCatalogEntry } from "@/lib/services/color-catalog-service";
 import { deriveInterval } from "@/lib/utils/event-interval";
 import { recomputePersonCurrentState } from "@/lib/services/current-state-service";
@@ -1841,7 +1841,12 @@ export async function updatePersonAppearance(
 }
 
 export async function deletePersonRecord(id: string): Promise<PhotoVariants[]> {
-  return prisma.$transaction(async (tx) => {
+  // the staged sets that name this person (by ICG-ID or alias) — re-check their cast after (2026-12-28)
+  const before = await prisma.person.findUnique({
+    where: { id },
+    select: { icgId: true, aliases: { select: { nameNorm: true } } },
+  });
+  const variants = await prisma.$transaction(async (tx) => {
     // Reset any SetCreditRaw rows resolved to this person (no schema cascade)
     await tx.setCreditRaw.updateMany({
       where: { resolvedPersonId: id },
@@ -1980,6 +1985,11 @@ export async function deletePersonRecord(id: string): Promise<PhotoVariants[]> {
 
     return mediaVariants;
   });
+  if (before) {
+    if (before.icgId) refreshStatusesForIcgId(before.icgId).catch((err) => console.error("refreshStatusesForIcgId failed:", err));
+    for (const a of before.aliases) if (a.nameNorm) refreshStatusesForNameNorm(a.nameNorm).catch((err) => console.error("refreshStatusesForNameNorm failed:", err));
+  }
+  return variants;
 }
 
 export type PaginatedPersons = {
