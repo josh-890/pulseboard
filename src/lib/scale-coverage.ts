@@ -2,7 +2,7 @@
 // "Kalibrierung" should span the display space so the fit can tell the axes apart. Pure — the stage counts the placed
 // profiles' levels as the user sets them.
 //
-// Core: each opening's stage (VP pussy 1–8, VA anus 1–9; re-cut 2026-12-22 — src/lib/scale-anchors.ts) × Z (display of the private parts: low 0–2 · high 3–5), two
+// Core: each opening's stage (VP pussy 1–8, VA anus 1–9; re-cut 2026-12-22 — src/lib/scale-anchors.ts) × Z (Address since 2026-12-28 — her intention to show: low 0–2 · high 3–5), two
 // photos per cell, and within each cell one with little commitment (M 0–1) and one with much (M 2–3) — the "unfitting"
 // combinations separate the axes. Beside it: exposure, body function, strain per opening (UP / UA), arousal signs and
 // publicity. Solo photos first; the other axes come in later rounds. (T and H left on 2026-12-21: only the visible is
@@ -35,7 +35,7 @@ export const CORE_LEVELS: Record<Port, number[]> = { VP: [1, 2, 3, 4, 5, 6, 7, 8
 /** the Z columns of the core */
 export const CORE_Z = [3, 4, 5] as const;
 export type CoreZ = (typeof CORE_Z)[number];
-export const Z_NAMES: Record<CoreZ, string> = { 3: "shown", 4: "presented", 5: "maximal" };
+export const Z_NAMES: Record<CoreZ, string> = { 3: "shown", 4: "presented", 5: "flaunted" };
 /** the highest stage a Z level can reach — beyond it the cell does not occur and is not asked for */
 export const CORE_MAX: Record<Port, Record<CoreZ, number>> = { VP: { 3: 4, 4: 8, 5: 8 }, VA: { 3: 3, 4: 9, 5: 9 } };
 export const cellAsked = (port: Port, v: number, z: CoreZ) => v <= CORE_MAX[port][z];

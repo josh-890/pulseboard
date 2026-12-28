@@ -518,6 +518,13 @@ are kept in a history.
   showing, she offers it — the body is arranged for it (pelvis tilted to the camera, bottom pushed out, legs wide or
   pulled back) · *maximal display*: the offering pushed to the limit. Tests in the hover help: would she sit, kneel or
   lie like this without a camera? yes → shown, no → presented; could it go further? yes → presented, no → maximal.
+  **Z becomes Address (2026-12-28)** — Z now reads her *intention to show* (film theory: the picture addresses the
+  viewer), from her signs only: orientation, arrangement, gaze, hands, holding — not how much is seen (VP / VA), not how
+  extreme the pose is (M), not the crop (Details). *covered or not relevant* (still under clothing, or not in the frame)
+  · *hinted* (bare, hidden by her own pose or its angle) · *visible* (part of an almost natural pose, e.g. a nude
+  full-body shot) · *shown* (on purpose, sharing her address with face or body) · *presented* (the point of her pose, a
+  further sign points there) · *flaunted* (every sign points there, shown off without reserve). The tests are in the
+  hover help; the pose-based tests above are replaced by them.
   **Managing the calibration photos (2026-12-23)** — too many similar photos add nothing. **Manage …** at the end of
   the strip opens every photo in large thumbnails, grouped by woman and set (a switch turns the groups off; *Untouched* /
   *Worked* narrow it). A click marks a photo, a double-click shows it full screen; **Remove N photos** takes the marked ones

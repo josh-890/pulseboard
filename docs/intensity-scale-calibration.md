@@ -31,6 +31,7 @@ study https://claude.ai/artifact/Jo3rnfB91qxS4cn9cZNvk9.
 | 2026-12-23 | Managing the calibration photos: **Manage …** at the strip (large thumbnails grouped by woman · set, mark and remove) and *Remove from calibration* on the card — a removed photo leaves the calibration and the collection "Kalibrierung" (its profile, levels, placements and anchor examples go; the photo stays in the library); untouched at once with an undo, worked after a confirmation listing what goes, the reference photo of a placed category protected (`removalChecks`); code only | backup xpulse 900M, pushed 5d5943d6 |
 | 2026-12-23 | Z re-cut by how far the pose is about the region: 2 incidental (the pose is for something else) · 3 shown (the pose is there to show it) · 4 **presented** (laid open) — beyond showing, she offers it, the body arranged for it · 5 maximal display — the offering pushed to the limit; tests 3↔4 / 4↔5; names and description in v2.1 (`scripts/scale-calibration-v2-1-z-2026-12.ts`, no renumbering); code + data | pushed aeb05de4; applied on xpulse (backup 901M) |
 | 2026-12-23 | The card follows the work — axes, Details, then the category as a strip of tiles (reference photo, value, fit to the photo's levels, nearest first); Compare becomes a workbench — names, values, both photos' levels and Details edited in place (← / → takes the other side's), undo; code only | pushed aeb05de4 |
+| 2026-12-28 | Z becomes **Address** — her intention to show, read from her signs only (orientation, arrangement, gaze, hands, holding), not how much is seen (VP / VA), not how extreme the pose is (M), not the crop (Details): 0 covered or not relevant · 1 hinted · 2 visible · 3 shown · 4 presented · 5 **flaunted**; name, description and level names in v2.1 (`scripts/scale-calibration-v2-1-address-2026-12.ts`, no renumbering), hover help rewritten; code + data | dev applied; xpulse dry run ok |
 | — | The user collects the calibration frame in "Kalibrierung" and places the photos; then fit 3 | running |
 | — | Switch to the parallel framework | only on explicit decision |
 
@@ -843,8 +844,55 @@ Caveat (as with the round-1 recommendation): a suggestion shown before placing a
 from the placements, so it can echo itself. Mitigations: a band, not a point; open axes named; a switch to place blind;
 fit 3 should compare placements made with and without it (not recorded yet — to add if the pull matters).
 
+### Z becomes Address — the intention to show (2026-12-28)
+
+The user, after weeks of placing: rating "what I see" on Z, VP, VA and M gave no feeling for what the axes do. The
+data agree — the suggested value (2026-12-27) marks Z and M *still open*: they moved with VP on nearly every photo, so
+the fit could not tell them apart. Part of that is the material (pose, effort and opening rise together — collinearity,
+curable only by contrasts), but part was the definition: the 2026-12-23 cut described 3 – 5 by the pose ("pelvis tilted",
+"legs over the head", "could it go further?"), and an extreme pose both is effort (M) and opens more (VP). Z overlapped
+by definition, not only in the data. The title *Display of the private parts* steered the eye to "what is seen" as well.
+
+**Decided with the user:** Z measures her **intention to show** — in film theory *address* / *to-be-looked-at-ness*
+(Mulvey 1975): the picture addresses the viewer; in the grammar of images the "demand" vs "offer" image act (Kress &
+van Leeuwen 1996). Only **her** signs count — the crop and the closeness of the lens stay with Details, otherwise a
+close-up would raise Z on its own:
+
+- **orientation** — the region turned to the camera;
+- **arrangement** — her body arranged around it;
+- **gaze** — she invites, or looks there with you;
+- **hands** — pointing or framing, not only holding;
+- **holding** — the pose held for the picture, not a caught moment.
+
+| Z | Name | What separates it |
+|---|---|---|
+| 0 | covered or not relevant | still under clothing (lingerie included) — or not in the frame (the crop is no sign of hers) |
+| 1 | hinted | bare, but hidden by her own pose — hand, hair, closed thighs, turned away, or out of sight by its angle (side, back) |
+| 2 | visible | part of an (almost) natural pose — e.g. a nude full-body shot standing or walking frontal, even if only the mound or the closed slit shows; her address is elsewhere |
+| 3 | shown | she lets them be seen on purpose — turned to the viewer, sharing her address with face or body |
+| 4 | presented | the point of her pose — given to the viewer, and at least one further sign points there |
+| 5 | **flaunted** | shown off without reserve — every sign points there, nothing competes, demonstrative and proud |
+
+Tests: overall — would I set the same level if her anatomy opened less and the pose were less extreme? 2 ↔ 3 — is
+the pose there for them to be seen? 3 ↔ 4 — are they *the* point, and does a further sign point there? 4 ↔ 5 — does
+every sign point there, demonstratively? Sheer or pushed-aside clothing counts like bare skin (the partial covering is
+E). How much shows at 2 is no matter for Z: VP / VA stay 0 there (not relevant), the photo's load is E and Z.
+
+What changes against 2026-12-23: 5 is no longer "as far as the body allows" but "every sign points there" — a closed
+anatomy in a calm pose can be Z5, an acrobatic pose without address stays lower. The user chose the title *Address*
+over *Intent to show* / *Display intent* because "show" and "display" again pull towards "what is seen"; the help text
+carries the meaning. *Exhibited* was not taken for 5 — *Exhibiting* is a live catalogue term.
+
+Only words change: no renumbering, every placed photo, item and judgment keeps its level (xpulse 2026-12-28: Z1 2 ·
+Z2 2 · Z3 10 · Z4 23 · Z5 12 profiles; 217 of 260 calibration photos have no Z set yet). To re-check by eye: the Z5
+photos (old meaning "pushed to the limit" — some may read as 4 now). The coverage grid's Z columns still limit the
+stages a Z level can reach (`CORE_MAX`, written for the pose-based cut) — to revisit, since an intention does not limit
+the opening. Fit 3 shows whether Z separates from VP and M now.
+
 ## Sources
 
+- Mulvey, L. (1975). Visual Pleasure and Narrative Cinema. *Screen* 16(3) — "to-be-looked-at-ness", the image addressing the viewer (Z Address, 2026-12-28)
+- Kress, G. & van Leeuwen, T. (1996). *Reading Images: The Grammar of Visual Design* — "demand" vs "offer" image acts (Z Address, 2026-12-28)
 - de Graaf et al. (2009), Sexual Trajectories during Adolescence, Arch Sex Behav — https://link.springer.com/doi/10.1007/s10508-007-9281-1
 - Shtarkshall et al. (2009), Sexual milestones and coitus initiation — https://cris.huji.ac.il/en/publications/sexual-milestones-and-factors-associated-with-coitus-initiation-a/
 - Guttman scale of premarital behaviour (CR .971) — https://jpsikologi.esaunggul.ac.id/index.php/JPSI/article/viewFile/80/59

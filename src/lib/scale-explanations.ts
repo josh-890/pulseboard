@@ -7,7 +7,7 @@ export type AttributeHelp = { what: string; not?: string; levels: string[] };
 export const ATTRIBUTE_HELP: Record<string, AttributeHelp> = {
   E: {
     what: "Her state of nudity — the whole body.",
-    not: "Says nothing about the intimate area: how freely it is shown is Z, what is seen of it is VP / VA.",
+    not: "Says nothing about the intimate area: how she turns it to the viewer is Z (Address), what is seen of it is VP / VA.",
     levels: [
       "Dressed. Lingerie or swimwear is covered as long as nothing normally covered is free.",
       "Something normally covered is free, the rest stays dressed: topless, skirt lifted, panties pulled aside, blouse open.",
@@ -15,23 +15,24 @@ export const ATTRIBUTE_HELP: Record<string, AttributeHelp> = {
     ],
   },
   Z: {
-    // Re-cut 2026-12-23 with the user: the step is how far the pose is about the region — 2 by the way, 3 shown (the pose is
-    // there to show it), 4 presented (beyond showing: she offers it, the body arranged for it), 5 the offering pushed to the
-    // limit. "Nothing hides it" (true from 3) and "the centre" (the frame is the Details delta) are no longer criteria.
-    what: "How far the pose is about her private parts (pussy and anus together): by the way · shown · offered · offered to the limit — read from the picture.",
-    not: "Her effort for it is M; how far she is opened is VP / VA; the closeness of the lens and the crop are the Details delta.",
+    // Re-cut 2026-12-28 with the user — "Address" (film theory: to-be-looked-at-ness, the picture addresses the viewer):
+    // the step is HER intention to show, read from her signs only — not how much is seen (VP / VA), not how extreme the
+    // pose is (M), not the crop (Details). Replaces the pose-based cut of 2026-12-23 ("how far the pose is about them").
+    // 0 = covered by clothing or not relevant (not in the frame); naked but hidden by her pose = 1.
+    what: "Address — how strongly she turns her private parts (pussy and anus together) to the viewer: what she wants you to look at. Read from her signs only — orientation (the region turned to the camera), arrangement (her body arranged around it), gaze (she invites, or looks there with you), hands (pointing or framing, not only holding), holding (the pose held for the picture, not a caught moment). Test: would I set the same level if her anatomy opened less and the pose were less extreme?",
+    not: "How far she opens is VP / VA; her effort and how extreme the pose is are M; the crop and the closeness of the lens are Details; her manner (seductive, naughty, innocent …) is H. Sheer or pushed-aside clothing counts like bare skin — the partial covering is E.",
     levels: [
-      "Not in view.",
-      "Hinted: in the frame but covered — hand, hair, closed thighs, shadow, from the side. One knows it is there.",
-      "Incidental: visible, but the pose is for something else — standing frontal, walking, sitting normally.",
-      "Shown: the pose is there to show it, in a posture the body takes on its own — sitting with legs open, kneeling, standing legs apart, from behind between the thighs.",
-      "Presented (laid open): beyond showing — she offers it; the body is arranged for it: pelvis tilted to the camera, bottom pushed out, legs wide or pulled back, bent over and pushed towards the viewer. Test: would she sit, kneel or lie like this without a camera? yes → 3, no → 4.",
-      "Maximal display: the offering pushed to the limit — legs over the head, both regions at once, as far as the body allows. Test: could it go further? yes → 4, no → 5.",
+      "Covered or not relevant: her private parts are still covered by clothing (lingerie included) — or they are not in the frame.",
+      "Hinted: uncovered, but hidden by her own pose — hand, hair, closed thighs, turned away, or out of sight by the angle of her pose (side, back). One knows they are bare there.",
+      "Visible: as part of an (almost) natural pose — e.g. a nude full-body shot, standing or walking frontal, even if only the mound or the closed slit shows. Her address is elsewhere: face, whole body, movement, scene. Test 2 ↔ 3: is the pose there for them to be seen?",
+      "Shown: she lets them be seen on purpose — turned to the viewer, but they share her address with her face or her body. Test 3 ↔ 4: are they THE point of the pose, and does a further sign point there?",
+      "Presented: they are the point of her pose — she gives them to the viewer, and at least one further sign points there: arrangement, gaze or hands. Test 4 ↔ 5: does every sign point there, demonstratively?",
+      "Flaunted: shown off without reserve — every sign points there (orientation, arrangement, gaze, hands), nothing competes; she displays them demonstratively, proudly.",
     ],
   },
   VP: {
     what: "Pussy — how far she is opened, however it comes about (pose, pull or hands). Stages 1–3 read by her anatomy: the same opening shows as the outer labia yawning (covering), the groove between taut inner labia standing free, or pink between slack ones — see the example photos per anchor. From 4 the sight is the same for all. Graded only where the region matters: the pose is there to show it (Z ≥ 3) or something happens at it (UP).",
-    not: "Her anatomy (labia form) is not valued — it only tells which sign to look for. How the sight is reached (fingers helping, pull, something inside) is UP; how freely she presents it is Z. Seen only by the way (Z ≤ 2, nothing there) it stays 0, however much shows — it does not load her then.",
+    not: "Her anatomy (labia form) is not valued — it only tells which sign to look for. How the sight is reached (fingers helping, pull, something inside) is UP; how she turns it to the viewer is Z (Address). Seen only by the way (Z ≤ 2, nothing there) it stays 0, however much shows — it does not load her then.",
     levels: [
       "Not in view — or not relevant: seen only by the way (the pose is for something else, Z ≤ 2) and nothing happens there. That sight is Z and E, not this axis.",
       "Closed: as at rest — the slit closed, or the inner labia in view as they hang, together.",
@@ -46,7 +47,7 @@ export const ATTRIBUTE_HELP: Record<string, AttributeHelp> = {
   },
   VA: {
     what: "Anus — how far she is opened, however it comes about (pose, pull or hands). Stages 1–3 read by the cleft: full cheeks with a deep cleft need a wide spread for what a slim, flat cleft shows with a light pose — see the example photos per anchor. From 4 the sight is the same for all. Graded only where the region matters: the pose is there to show it (Z ≥ 3) or something happens at it (UA).",
-    not: "How the sight is reached (hands, pull, something inside) is UA; how freely she presents it is Z. No taboo premium: what the anus weighs comes from the placements. Seen only by the way (Z ≤ 2, nothing there) it stays 0, however much shows — it does not load her then.",
+    not: "How the sight is reached (hands, pull, something inside) is UA; how she turns it to the viewer is Z (Address). No taboo premium: what the anus weighs comes from the placements. Seen only by the way (Z ≤ 2, nothing there) it stays 0, however much shows — it does not load her then.",
     levels: [
       "Not in view — or not relevant: seen only by the way (the pose is for something else, Z ≤ 2) and nothing happens there. That sight is Z and E, not this axis.",
       "Closed: as at rest — hidden or hinted in the cleft.",
@@ -62,7 +63,7 @@ export const ATTRIBUTE_HELP: Record<string, AttributeHelp> = {
   },
   M: {
     what: "Commitment — her own effort for the picture. Hands are only a means.",
-    not: "Not how much is seen (Z, VP, VA): a passive model can be fully laid open, an engaged one can stay closed.",
+    not: "Not how much is seen (VP, VA) nor how she turns it to the viewer (Z, Address): a passive model can be fully laid open, an engaged one can stay closed.",
     levels: [
       "Passive: arranged, lets it happen, no tension of her own.",
       "Joins in: holds a simple pose.",
