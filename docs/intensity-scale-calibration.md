@@ -826,6 +826,23 @@ empty streets" to "Anal Gape", found only by comparing with the backup — categ
 another tile no longer moves a photo that already has a category without a confirmation, and every category change is
 undoable. Only a way of working; no data changes.
 
+### The suggested value (2026-12-27)
+
+The user found placing hard and asked for a value "from the other side". Two sides, both teal on the card, the user's
+value stays the decision:
+
+- **Model:** the saturating profile fit (as `scale-calibration-fit.ts --model saturation`, no pins, not saved) over the
+  version's judgments and the placed categories' values, evaluated for the photo's levels at once. Shown as a band:
+  value ± the model's RMS against the user's values (xpulse 2026-12-27: 22 data points, RMS 1.03). Each set level is
+  listed with its value alone; a level alone below 0.05 is marked *still open* — on 2026-12-27 Z and M (always moving
+  with VP so far, not yet separable: the fit-3 collinearity watch), R and F (too few photos).
+- **Neighbours:** the three placed categories nearest by `categoryFit` (axes outside the category's range), with their
+  values — the user's own judgments, independent of the model, and the only side that already "knows" Z and M.
+
+Caveat (as with the round-1 recommendation): a suggestion shown before placing anchors the answer, and the model learns
+from the placements, so it can echo itself. Mitigations: a band, not a point; open axes named; a switch to place blind;
+fit 3 should compare placements made with and without it (not recorded yet — to add if the pull matters).
+
 ## Sources
 
 - de Graaf et al. (2009), Sexual Trajectories during Adolescence, Arch Sex Behav — https://link.springer.com/doi/10.1007/s10508-007-9281-1

@@ -540,6 +540,15 @@ are kept in a history.
   another tile does not move it at once: the tile asks *Move to “…”? from “…”* — **Move** (Enter) or **Cancel** (Esc). A
   photo without a category still goes in with one click. Every category change (tile, ×, *Move to …* in Compare) can be
   taken back: **Undo** under the categories or Ctrl+Z (the same list Compare shows — Details and level changes too).
+  **Suggested value (2026-12-27)** — to approach a photo from two sides, the card shows in teal what the model says:
+  a band on the ruler (the model's value ± how far it misses your values on average) and below it *Suggestion 4.3
+  (3.9 – 4.7)* with what each set axis is worth alone (*VP vestibule open 2.1 · UP clear 1.2 …*; together they saturate,
+  they do not add). Axes the model cannot weigh yet are listed as *still open* — they are not worth nothing, there is just
+  too little data. The ▲ under the ruler and the *nearest* line are the three placed categories whose axes are closest
+  (with *≠ axes* where they differ). Your own value stays rose; nothing is taken over. The model learns from every
+  placement (it is recomputed after each one, a second or two) — so the suggestion also pulls towards what you did
+  before: switch **Suggestion** off (beside *Take*) to judge blind first. The single-photo workbench in Compare shows
+  the same value beside the axes.
   **VP / VA only where the region matters (2026-12-24)** — grade the opening only when the pose is there to show it
   (Z 3 and up) or something happens at it (UP / UA). Seen only by the way (Z 0–2, the focus elsewhere) leave it at 0
   (*not in view / not relevant*), however much shows — Z and E already carry that sight. Grading a region says it counts:

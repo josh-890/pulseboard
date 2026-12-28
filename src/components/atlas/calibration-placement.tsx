@@ -15,6 +15,7 @@ import { CalibrationCategoryStrip, type ExampleValue, type StripCategory } from 
 import { CalibrationDetailsPicker } from "@/components/atlas/calibration-details-picker";
 import { CalibrationLevelExamples } from "@/components/atlas/calibration-level-examples";
 import { CalibrationRuler, type RulerMarker } from "@/components/atlas/calibration-ruler";
+import { CalibrationSuggestion } from "@/components/atlas/calibration-suggestion";
 import { ScaleAttributeHelp } from "@/components/atlas/scale-attribute-help";
 import { CalibrationAnchorGuide } from "@/components/atlas/calibration-anchor-guide";
 import { createCategoryAction, deleteCategoryAction, deleteRatingAction, mergeCategoryAction, importCalibrationCollectionAction, recordRatingAction, recordRatingsAction, removeCalibrationPhotosAction, restoreCalibrationPhotosAction, setLevelExampleAction, setPlacedExampleAction, setPlacedLevelsAction, setPlacedWomanAction, updateCategoryAction } from "@/lib/actions/scale-calibration-actions";
@@ -23,7 +24,8 @@ import { DETAILS, DETAILS_KEY } from "@/lib/scale-coverage";
 import { anchorLabel, ANCHORS, isOpening, type LevelExample } from "@/lib/scale-anchors";
 import { BOUNDARY_HELP } from "@/lib/scale-explanations";
 import { nextRound4, round4Plan, type ScaleRatingView } from "@/lib/scale-calibration";
-import { categoryFit, ladderRows, placementState, removalChecks, round4State } from "@/lib/scale-categories";
+import { categoryFit, fitPoints, ladderRows, placementState, removalChecks, round4State } from "@/lib/scale-categories";
+import { suggest, type SuggestionFit } from "@/lib/scale-suggestion";
 import { openingByTheWay, STRAIN_PORT, strainAllowed, withLevel } from "@/lib/scale-strain";
 import type { CalibrationData, CalibrationProfile, RemovedPhoto } from "@/lib/services/scale-calibration-service";
 
@@ -38,6 +40,7 @@ export type CalibrationPlacementProps = {
 /** the display axes, always shown; other attributes only when set or opened */
 const ALWAYS = ["E", "Z", "VP", "UP", "VA", "UA", "M", "U", "F", "R", "O"];
 const HISTORY_KEY = "pulseboard.calibration.history";
+const SUGGESTION_KEY = "pulseboard.calibration.suggestion";
 
 // Round 4 (v2, 2026-12-21): a real photo (or a vignette) at a time, placed on the ruler with the boundaries as
 // landmarks. Its levels are set on the page and saved at once — the user's own description of the photo, the fit reads
@@ -87,6 +90,34 @@ export function CalibrationPlacement({ data, ratings, onRatings, examples, onExa
   const byId = useMemo(() => new Map(data.profiles.map((p) => [p.id, p])), [data.profiles]);
   const unitPhotos = useMemo(() => data.profiles.filter((p) => p.kind === "PLACED").map((p) => ({ profileId: p.id, categoryId: examples[p.id]?.categoryId ?? null, details: examples[p.id]?.details ?? null })), [data.profiles, examples]);
   const state = useMemo(() => placementState(unitPhotos, ratings), [unitPhotos, ratings]);
+
+  // the suggested value (2026-12-27): the model is fitted on the server (~1–2 s, GET /api/scale-calibration/suggestion) whenever the placed values change,
+  // the card evaluates it for its levels at once; a switch hides it (to judge blind first)
+  const [suggestionStored, setSuggestionStored] = useStoredValue<"0" | "1">(SUGGESTION_KEY, "1");
+  const suggestionOn = suggestionStored !== "0";
+  const [suggestionFit, setSuggestionFit] = useState<SuggestionFit | null>(null);
+  const [suggestionLoading, setSuggestionLoading] = useState(false);
+  const [suggestionError, setSuggestionError] = useState<string | null>(null);
+  const fitKey = useMemo(() => fitPoints(state).map((x) => `${x.profileId}=${x.value}`).sort().join(","), [state]);
+  useEffect(() => {
+    if (!suggestionOn) return;
+    let live = true;
+    const t = setTimeout(() => {
+      setSuggestionLoading(true);
+      // a route, not a server action: actions run one after another and the fit would hold up the card's writes
+      void fetch("/api/scale-calibration/suggestion", { cache: "no-store" })
+        .then(async (res) => ({ ok: res.ok, body: (await res.json()) as { fit?: SuggestionFit | null; error?: string } }))
+        .then(({ ok, body }) => {
+          if (!live) return;
+          setSuggestionLoading(false);
+          if (!ok) { setSuggestionError(body.error ?? "could not compute the suggestion"); return; }
+          setSuggestionError(body.fit ? null : "no model yet (nothing judged)");
+          setSuggestionFit(body.fit ?? null);
+        })
+        .catch(() => { if (live) { setSuggestionLoading(false); setSuggestionError("could not compute the suggestion"); } });
+    }, 400);
+    return () => { live = false; clearTimeout(t); };
+  }, [fitKey, suggestionOn]);
   const r4 = useMemo(() => round4State(state, ratings), [state, ratings]);
   const plan = useMemo(() => round4Plan(data.profiles, ratings, salt, r4), [data.profiles, ratings, salt, r4]);
   const [pick, setPick] = useState<string | null>(null);
@@ -367,6 +398,13 @@ export function CalibrationPlacement({ data, ratings, onRatings, examples, onExa
     };
   }) : [];
 
+  // the suggestion for the card's photo: the model's band, and the three placed categories nearest by their axes
+  const suggestion = suggestionOn && suggestionFit && profile?.kind === "PLACED" ? suggest(suggestionFit, lv) : null;
+  const neighbours = suggestionOn && profile?.kind === "PLACED" ? stripCategories
+    .filter((c) => c.value != null && c.fit && c.id !== examples[profile.id]?.categoryId)
+    .sort((a, b) => a.fit!.distance - b.fit!.distance || Math.abs(a.value! - (suggestion?.value ?? a.value!)) - Math.abs(b.value! - (suggestion?.value ?? b.value!)) || a.name.localeCompare(b.name))
+    .slice(0, 3).map((c) => ({ id: c.id, name: c.name, value: c.value!, differs: c.fit!.differs })) : [];
+
   // removing photos from the calibration (2026-12-23): what each would cost — untouched · worked · protected
   const removal = new Map(removalChecks(
     unitPhotos.map((p) => ({ ...p, levels: levels[p.profileId] ?? {}, note: examples[p.profileId]?.note ?? null })), ratings, levelExamples,
@@ -610,8 +648,17 @@ export function CalibrationPlacement({ data, ratings, onRatings, examples, onExa
             </div>
           )}
           <div className="lg:col-span-2">
-            <CalibrationRuler landmarks={landmarks} value={value} disabled={busy} onChange={setValue} onCommit={() => void commit()} markers={markers} onPick={(id) => setPick(id)} />
+            <CalibrationRuler landmarks={landmarks} value={value} disabled={busy} onChange={setValue} onCommit={() => void commit()} markers={markers} onPick={(id) => setPick(id)}
+              suggestion={suggestion} neighbours={neighbours} />
+            {suggestionOn && profile.kind === "PLACED" && (
+              <CalibrationSuggestion className="mt-2" suggestion={suggestion} loading={suggestionLoading} unavailable={suggestionError} neighbours={neighbours} attributes={data.attributes}
+                meta={suggestionFit ? { rms: suggestionFit.rms, points: suggestionFit.points, judgments: suggestionFit.judgments } : null} />
+            )}
             <div className="mt-2 flex items-center justify-end gap-3">
+              <label className="text-muted-foreground mr-auto flex items-center gap-1.5 text-xs" title="The model's suggested value and the nearest categories (teal) — off to judge blind first">
+                <input type="checkbox" checked={suggestionOn} onChange={(e) => setSuggestionStored(e.target.checked ? "1" : "0")} className="accent-teal-500" data-testid="calibration-suggestion-toggle" />
+                Suggestion
+              </label>
               <span className="text-sm tabular-nums" data-testid="calibration-placement-value">{value == null ? "—" : value.toFixed(1)}</span>
               <button
                 type="button"
@@ -653,6 +700,7 @@ export function CalibrationPlacement({ data, ratings, onRatings, examples, onExa
       </details>
       <CalibrationCompare open={compare} onOpen={setCompare} state={state} photos={comparePhotos} attributes={data.attributes} categories={categories} history={history}
         busy={busy} error={compare ? error : null} onPlace={place} onMove={move} edit={compareEdit}
+        suggestion={suggestionOn ? { fit: suggestionFit, loading: suggestionLoading } : undefined}
         onOpenPhoto={(id) => { setCompare(null); setPick(id); window.scrollTo({ top: 0, behavior: "smooth" }); }} />
     </div>
   );

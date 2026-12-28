@@ -17,6 +17,10 @@ export type CalibrationRulerProps = {
   /** the photos placed so far, grouped by value — hover or focus shows them, a click opens one */
   markers?: RulerMarker[];
   onPick?: (profileId: string) => void;
+  /** the model's suggestion (2026-12-27): its value and band, drawn teal in the track */
+  suggestion?: { value: number; low: number; high: number } | null;
+  /** the nearest placed categories by their axes — teal ▲ under the track */
+  neighbours?: { id: string; name: string; value: number; differs: string[] }[];
 };
 
 export type RulerMarker = { value: number; items: { profileId: string; thumb: string | null; short: string; value: number }[] };
@@ -28,7 +32,7 @@ const pct = (v: number) => `${v * 10}%`;
 // value (←/→ 0.1, Shift 0.5, Home/End the ends), Enter takes it. The labels stagger over three rows so neighbours stay
 // readable. Nothing is preset — the first arrow press starts in the middle. Below the track the photos placed so far
 // stay as markers; hovering one shows its photos (2026-12-21).
-export function CalibrationRuler({ landmarks, value, disabled, onChange, onCommit, markers, onPick }: CalibrationRulerProps) {
+export function CalibrationRuler({ landmarks, value, disabled, onChange, onCommit, markers, onPick, suggestion, neighbours }: CalibrationRulerProps) {
   const openPhoto = useOpenPhoto();
   const track = useRef<HTMLDivElement>(null);
   const sorted = [...landmarks].sort((a, b) => a.value - b.value);
@@ -98,10 +102,24 @@ export function CalibrationRuler({ landmarks, value, disabled, onChange, onCommi
         {sorted.map((l) => (
           <span key={l.label} className="bg-foreground/40 absolute top-0 h-full w-px" style={{ left: pct(l.value) }} />
         ))}
+        {suggestion && (
+          <span aria-hidden="true" data-testid="calibration-suggestion-band" className="pointer-events-none absolute inset-y-1 rounded-md border border-teal-500/60 bg-teal-400/25 dark:border-teal-300/60 dark:bg-teal-300/20"
+            style={{ left: pct(Math.min(10, suggestion.low)), width: pct(Math.max(0.1, Math.min(10, suggestion.high) - Math.min(10, suggestion.low))) }}>
+          </span>
+        )}
+        {suggestion && <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 w-0.5 -translate-x-1/2 bg-teal-600 dark:bg-teal-300" style={{ left: pct(Math.min(10, suggestion.value)) }} />}
         {value != null && (
           <span className="absolute top-1/2 h-6 w-6 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-rose-500 shadow-md transition-[left] duration-150 motion-reduce:transition-none" style={{ left: pct(value) }} />
         )}
       </div>
+      {!!neighbours?.length && (
+        <div className="relative h-4" data-testid="calibration-neighbours">
+          {neighbours.map((n) => (
+            <span key={n.id} data-testid="calibration-neighbour" data-category={n.id} title={`${n.name} · ${n.value.toFixed(1)}${n.differs.length ? ` · ≠ ${n.differs.join(" ")}` : " · = all axes"}`}
+              className="absolute top-0 -translate-x-1/2 text-[11px] leading-none text-teal-700 dark:text-teal-300" style={{ left: pct(Math.min(10, n.value)) }}>▲</span>
+          ))}
+        </div>
+      )}
       {!!markers?.length && (
         <div className="relative h-5" data-testid="calibration-markers">
           {markers.map((m) => (

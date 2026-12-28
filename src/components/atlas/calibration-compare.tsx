@@ -1,5 +1,6 @@
 "use client";
 
+import type { SuggestionFit } from "@/lib/scale-suggestion";
 import { CalibrationCompareBetween } from "@/components/atlas/calibration-compare-between";
 import { CalibrationCompareInside } from "@/components/atlas/calibration-compare-inside";
 import type { ComparePhoto } from "@/components/atlas/calibration-compare-photo";
@@ -39,13 +40,17 @@ export type CalibrationCompareProps = {
   onMove: (profileId: string, categoryId: string | null) => Promise<void>;
   onOpenPhoto: (profileId: string) => void;
   edit: CompareEdit;
+  /** the card's suggestion model (2026-12-27) — the single-photo workbench shows its value for the photo's axes */
+  suggestion?: SuggestionInput;
 };
+
+export type SuggestionInput = { fit: SuggestionFit | null; loading: boolean };
 
 // The compare workspace (2026-12-22): full screen, by keys — Inside a category (reference ★ against each of its photos)
 // and Between two categories (the line-up and two stacks). Built for sorting photos into categories and categories into
 // an order by eye, before the values mean much. Since 2026-12-23 a workbench: names, values, levels and Details are
 // edited where they are compared (see CalibrationAxisDiff); every change is saved at once, Ctrl+Z / Undo takes the last back.
-export function CalibrationCompare({ open, onOpen, state, photos, attributes, categories, history, busy, error, onPlace, onMove, onOpenPhoto, edit }: CalibrationCompareProps) {
+export function CalibrationCompare({ open, onOpen, state, photos, attributes, categories, history, busy, error, onPlace, onMove, onOpenPhoto, edit, suggestion }: CalibrationCompareProps) {
   const { onUndo, lastEdit } = edit;
   useEffect(() => {
     if (!open) return;
@@ -90,7 +95,7 @@ export function CalibrationCompare({ open, onOpen, state, photos, attributes, ca
         {edit.notice && <p role="status" className="rounded-lg border border-amber-400/30 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-700 dark:text-amber-200" data-testid="calibration-compare-notice">{edit.notice}</p>}
         {error && <p role="alert" className="rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">{error}</p>}
         {open?.mode === "inside" && (
-          <CalibrationCompareInside key={open.unitKey} unitKey={open.unitKey} candidate={open.candidate} state={state} photos={photos} attributes={attributes} categories={categories}
+          <CalibrationCompareInside suggestion={suggestion} key={open.unitKey} unitKey={open.unitKey} candidate={open.candidate} state={state} photos={photos} attributes={attributes} categories={categories}
             history={history} busy={busy} onPlace={onPlace} onMove={onMove} onOpenPhoto={onOpenPhoto} edit={edit}
             onFollow={(key) => onOpen({ mode: "inside", unitKey: key, candidate: null })} onBetween={() => onOpen({ mode: "between", start: open.unitKey })} />
         )}

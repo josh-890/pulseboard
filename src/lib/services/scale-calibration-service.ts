@@ -4,6 +4,7 @@ import { CALIBRATION_COLLECTION } from "@/lib/scale-coverage";
 import { STRAIN_PORT, strainAllowed } from "@/lib/scale-strain";
 import { adoptOnJoin, mergeAdopt, placementState, removalChecks, type RemovalCheck } from "@/lib/scale-categories";
 import { anchorLabel, ANCHORS, anchorsAt, isAnchor, isOpening, MAX_EXAMPLES, type LevelExample } from "@/lib/scale-anchors";
+import { buildSuggestionFit, type SuggestionFit } from "@/lib/scale-suggestion";
 import { itemKey, type ScaleRatingView, type ScaleAttributeView, type ScaleJudgmentView, type ScaleProfileView } from "@/lib/scale-calibration";
 
 // Scale calibration (2026-12-20): the current version with its attributes, profiles and judgments, and the writes of
@@ -413,4 +414,20 @@ export async function setPlacedExample(profileId: string, input: { categoryId?: 
     if (value == null) return null;
     return tx.scaleRating.create({ data: { versionId: p.versionId, profileId, categoryId: input.categoryId, value, ms: null }, select: { id: true, profileId: true, value: true, repeatOfId: true, categoryId: true } });
   });
+}
+
+/** The model behind the card's suggested value (2026-12-27): the saturating fit of the current version over its
+ * judgments and the placed categories' values — computed on request, never saved (the fit script saves fits) */
+export async function getSuggestionFit(): Promise<SuggestionFit | null> {
+  const version = await prisma.scaleVersion.findFirst({ where: { isCurrent: true }, select: { id: true } });
+  if (!version) return null;
+  const [attributes, raw, judgments, ratings] = await Promise.all([
+    prisma.scaleAttribute.findMany({ where: { versionId: version.id }, select: { key: true, nominal: true, levels: { select: { ordinal: true } } } }),
+    prisma.scaleProfile.findMany({ where: { versionId: version.id }, select: { id: true, kind: true, label: true, vignette: true, sortOrder: true, categoryId: true, details: true, levels: { select: { attribute: { select: { key: true } }, level: { select: { ordinal: true } } } } } }),
+    prisma.scaleJudgment.findMany({ where: { versionId: version.id }, orderBy: { createdAt: "asc" }, select: { id: true, round: true, leftProfileId: true, rightProfileId: true, choice: true, strength: true, repeatOfId: true } }),
+    prisma.scaleRating.findMany({ where: { versionId: version.id }, orderBy: { createdAt: "asc" }, select: { id: true, profileId: true, value: true, repeatOfId: true, categoryId: true } }),
+  ]);
+  const profiles: ScaleProfileView[] = raw.map((p) => ({ id: p.id, kind: p.kind, label: p.label, vignette: p.vignette, sortOrder: p.sortOrder, levels: Object.fromEntries(p.levels.map((l) => [l.attribute.key, l.level.ordinal])) }));
+  const units = raw.filter((p) => p.kind === "PLACED").map((p) => ({ profileId: p.id, categoryId: p.categoryId, details: p.details }));
+  return buildSuggestionFit({ attributes, profiles, judgments, units, ratings });
 }

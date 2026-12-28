@@ -5,7 +5,9 @@ import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { CalibrationAxisDiff } from "@/components/atlas/calibration-axis-diff";
 import { CalibrationAxisEdit } from "@/components/atlas/calibration-axis-edit";
-import type { CompareEdit } from "@/components/atlas/calibration-compare";
+import { CalibrationSuggestion } from "@/components/atlas/calibration-suggestion";
+import { suggest } from "@/lib/scale-suggestion";
+import type { CompareEdit, SuggestionInput } from "@/components/atlas/calibration-compare";
 import { CalibrationNameEdit } from "@/components/atlas/calibration-name-edit";
 import { CalibrationValueField } from "@/components/atlas/calibration-value-field";
 import { CalibrationComparePhoto, type ComparePhoto } from "@/components/atlas/calibration-compare-photo";
@@ -31,6 +33,8 @@ export type CalibrationCompareInsideProps = {
   onFollow?: (unitKey: string) => void;
   /** opens Between with this category on the left */
   onBetween?: () => void;
+  /** the model's suggestion for the single photo's axes (2026-12-27) */
+  suggestion?: SuggestionInput;
 };
 
 // Inside a category (2026-12-22, Lightroom's Compare): the reference photo ★ fixed on the left, a candidate on the right,
@@ -40,7 +44,7 @@ export type CalibrationCompareInsideProps = {
 // and both photos' levels and Details (in the strip) are edited in place. With a single photo (2026-12-24) it is the
 // workbench for that photo: large on the left, its axes and Details beside it (CalibrationAxisEdit); a photo without a
 // category can be named into one (+ name it); "→ Between" sets the category beside its neighbour.
-export function CalibrationCompareInside({ unitKey, candidate, state, photos, attributes, categories, history, busy, onPlace, onMove, onOpenPhoto, edit, onFollow, onBetween }: CalibrationCompareInsideProps) {
+export function CalibrationCompareInside({ unitKey, candidate, state, photos, attributes, categories, history, busy, onPlace, onMove, onOpenPhoto, edit, onFollow, onBetween, suggestion }: CalibrationCompareInsideProps) {
   const openPhoto = useOpenPhoto();
   const unit = state.units.get(unitKey);
   const members = unit ? membersByReference(unit) : [];
@@ -104,6 +108,10 @@ export function CalibrationCompareInside({ unitKey, candidate, state, photos, at
           <div className="md:overflow-y-auto">
             {left && <CalibrationAxisEdit levels={L?.levels ?? {}} details={L?.details ?? null} attributes={attributes} disabled={busy}
               onLevel={(k, o) => edit.onLevel(left, k, o)} onDetails={(d) => edit.onDetails(left, d)} />}
+            {left && suggestion && (
+              <CalibrationSuggestion className="mt-3" suggestion={suggestion.fit ? suggest(suggestion.fit, L?.levels ?? {}) : null} loading={suggestion.loading} neighbours={[]} attributes={attributes}
+                meta={suggestion.fit ? { rms: suggestion.fit.rms, points: suggestion.fit.points, judgments: suggestion.fit.judgments } : null} />
+            )}
           </div>
         </div>
       ) : (
