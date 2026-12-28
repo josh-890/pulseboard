@@ -14,6 +14,7 @@
 import { prisma } from '@/lib/db'
 import { normalizeForSearch } from '@/lib/normalize'
 import { matchSet } from './matcher'
+import { claimStaleRefresh } from './refresh-claim'
 import type { ParsedSet } from './parser'
 
 const REFRESH_SETTING_KEY = 'matches.lastRefresh'
@@ -122,19 +123,12 @@ export async function refreshAllMatches(): Promise<number> {
 
 /**
  * Refresh all matches if more than 24 hours since last full refresh.
- * Returns updated count, or 0 if no refresh was needed.
+ * Returns updated count, or 0 if no refresh was needed or another caller
+ * already claimed this window (see claimStaleRefresh).
  */
 export async function refreshMatchesIfStale(): Promise<number> {
-  const setting = await prisma.setting.findUnique({
-    where: { key: REFRESH_SETTING_KEY },
-  })
-
-  if (setting) {
-    const lastRefresh = new Date(setting.value)
-    const hoursSince = (Date.now() - lastRefresh.getTime()) / (1000 * 60 * 60)
-    if (hoursSince < 24) return 0
-  }
-
+  // claimed at the start: a reload or a second tab during a long run starts no second one
+  if (!(await claimStaleRefresh(REFRESH_SETTING_KEY))) return 0
   return refreshAllMatches()
 }
 

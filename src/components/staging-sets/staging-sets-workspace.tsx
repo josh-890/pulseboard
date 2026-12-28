@@ -27,10 +27,7 @@ import type { StagingSetFilterState } from './staging-set-filter-bar'
 import type { StagingSetWithRelations, StagingSetStats } from '@/lib/services/import/staging-set-service'
 import type { ChannelTier, StagingSetStatus } from '@/generated/prisma/client'
 import { CHANNEL_TIER_VALUES } from '@/lib/constants/channel-tier'
-import {
-  refreshAllStagingDataAction,
-  autoRefreshStagingDataAction,
-} from '@/lib/actions/staging-set-actions'
+import { refreshAllStagingDataAction } from '@/lib/actions/staging-set-actions'
 import { toggleMediaQueueAction } from '@/lib/actions/archive-actions'
 
 // ─── Types ─────────────────────────────────────────────────────────────────
@@ -384,9 +381,13 @@ export function StagingSetsWorkspace() {
   useEffect(() => {
     if (autoRefreshRan.current) return
     autoRefreshRan.current = true
-    autoRefreshStagingDataAction().then(({ statuses, matches }) => {
-      if (statuses > 0 || matches > 0) fetchDataPreservingScroll(false)
-    }).catch(() => {})
+    // a route, not a server action — a long refresh must not hold up the tab's other actions
+    fetch('/api/staging-sets/auto-refresh', { method: 'POST' })
+      .then((r) => (r.ok ? (r.json() as Promise<{ statuses: number; matches: number }>) : null))
+      .then((res) => {
+        if (res && (res.statuses > 0 || res.matches > 0)) fetchDataPreservingScroll(false)
+      })
+      .catch(() => {})
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Scroll-preserving fetch (for operations that must refetch) ──────

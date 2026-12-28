@@ -14,6 +14,7 @@ import { prisma } from '@/lib/db'
 import { Prisma } from '@/generated/prisma/client'
 import { normalizeForSearch } from '@/lib/normalize'
 import { getHeadshotsForPersons } from '@/lib/services/media-service'
+import { claimStaleRefresh } from './refresh-claim'
 import type { ParticipantStatus } from './staging-set-service'
 
 const REFRESH_SETTING_KEY = 'participantStatuses.lastRefresh'
@@ -93,16 +94,8 @@ export async function refreshAllParticipantStatuses(): Promise<number> {
  * or 0 if no refresh was needed.
  */
 export async function refreshIfStale(): Promise<number> {
-  const setting = await prisma.setting.findUnique({
-    where: { key: REFRESH_SETTING_KEY },
-  })
-
-  if (setting) {
-    const lastRefresh = new Date(setting.value)
-    const hoursSince = (Date.now() - lastRefresh.getTime()) / (1000 * 60 * 60)
-    if (hoursSince < 24) return 0
-  }
-
+  // claimed at the start: a reload or a second tab during a long run starts no second one
+  if (!(await claimStaleRefresh(REFRESH_SETTING_KEY))) return 0
   return refreshAllParticipantStatuses()
 }
 

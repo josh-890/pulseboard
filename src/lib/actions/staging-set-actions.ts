@@ -5,14 +5,8 @@ import { revalidatePath } from 'next/cache'
 import { withTenantFromHeaders } from '@/lib/tenant-context'
 import { prisma } from '@/lib/db'
 import { normalizeForSearch } from '@/lib/normalize'
-import {
-  refreshAllParticipantStatuses,
-  refreshIfStale,
-} from '@/lib/services/import/participant-status-service'
-import {
-  refreshAllMatches,
-  refreshMatchesIfStale,
-} from '@/lib/services/import/match-refresh-service'
+import { refreshAllParticipantStatuses } from '@/lib/services/import/participant-status-service'
+import { refreshAllMatches } from '@/lib/services/import/match-refresh-service'
 import { confirmArchiveFolderLink } from '@/lib/services/archive-service'
 import { updateStagingSetStatus } from '@/lib/services/import/staging-set-service'
 import type { DatePrecision } from '@/generated/prisma/client'
@@ -44,21 +38,6 @@ export async function refreshAllStagingDataAction(): Promise<{ statuses: number;
       refreshAllMatches(),
     ])
     revalidatePath('/staging-sets')
-    return { statuses, matches }
-  })
-}
-
-/**
- * Auto-refresh if >24hrs since last refresh. Called on workspace mount.
- * Returns updated counts (0 if no refresh was needed).
- */
-export async function autoRefreshStagingDataAction(): Promise<{ statuses: number; matches: number }> {
-  return withTenantFromHeaders(async () => {
-    const [statuses, matches] = await Promise.all([
-      refreshIfStale(),
-      refreshMatchesIfStale(),
-    ])
-    if (statuses > 0 || matches > 0) revalidatePath('/staging-sets')
     return { statuses, matches }
   })
 }

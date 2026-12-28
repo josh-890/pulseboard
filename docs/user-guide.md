@@ -2452,6 +2452,8 @@ were never imported.
 
 The Staging Sets workspace is the pre-production review queue. Sets are collected here from the import pipeline (or created from orphan archive folders) and reviewed before promotion to the active Sets database.
 
+Once a day (the first visit after 24 hours) the workspace refreshes the participant statuses and the matches of every open staged set in the background. With many staged sets this takes a while; the list and every action (linking a folder, promoting, …) stay usable meanwhile, and the list updates when it is done (2026-12-28 — before, clicks waited until the refresh had finished).
+
 ### Staging Set List
 
 Each row shows:

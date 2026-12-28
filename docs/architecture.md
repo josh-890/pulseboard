@@ -511,6 +511,7 @@ All actions in `src/lib/actions/`. Each validates input with Zod, calls services
 | `/api/scan-round/export` | POST | `{ identityIds }` → zip of per-platform scan files (`buildScanFiles`); 400 empty, 404 no scannable URLs |
 | `/api/staging-sets` | GET | Filtered staging set list; augments each item with `suggestedArchiveFolder` via batch call to `getSuggestedFoldersForStagingSets` |
 | `/api/staging-sets/stats` | GET | Staging set counts by status + match type |
+| `/api/staging-sets/auto-refresh` | POST | The 24 h auto-refresh on workspace mount (2026-12-28): `refreshIfStale` (participant statuses) + `refreshMatchesIfStale` (matches over every open staged set); each claims its window at the START via `claimStaleRefresh` (`src/lib/services/import/refresh-claim.ts` — atomic `Setting` upsert only when missing or older than 24 h), so a reload / second tab starts no second run. A route, not a server action: Next.js serialises a tab's server actions, and a long refresh as an action held up every later click ("Linking folder…") |
 | `/api/staging-sets/[id]` | GET, PATCH | Get/update staging set (fields, status, priority, notes) |
 | `/api/staging-sets/[id]/comparison` | GET | Side-by-side diff vs production Set |
 | `/api/staging-sets/[id]/duplicates` | GET | The duplicate candidate set(s) that triggered the warning (`getDuplicateCandidates`) — shown in the slide panel |
