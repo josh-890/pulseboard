@@ -426,6 +426,9 @@ model, and how much") give the weights of the attributes' levels (Bradley-Terry)
   G1 · G2 · G3 for VP, A1 · A2 for VA — `src/lib/scale-anchors.ts`; unique per level × anchor × profile) — a placed
   photo as the example of an opening stage 1–3 for one anatomy anchor; at most two per stage and anchor, one anchor per
   photo and axis, dropped when the photo's stage changes (service).
+- Sort by axis (2026-12-28, migration `20261229090000_scale_sort_by_axis`): `ScaleLevel.target` (Int?, the bucket's
+  target count, null = 5) · `ScaleProfileLevel.byRule` (Boolean, default false — set by a rule of
+  `src/lib/scale-rules.ts`, not by the user). Since then a level of 0 the user sets is stored as a row: no row = not set.
 - Everything inside the calibration cascades with its version.
 
 ## Scene description (ADR-0044, 2026-12-14/15)

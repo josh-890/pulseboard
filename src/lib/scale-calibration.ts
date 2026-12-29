@@ -5,7 +5,7 @@
 // whose order already follows from earlier answers or from dominance; round 3 places the zero anchor and repeats a sample of earlier judgments, mirrored, for test-retest.
 
 export type ScaleAttributeView = {
-  id: string; key: string; name: string; levels: { id: string; ordinal: number; name: string }[];
+  id: string; key: string; name: string; levels: { id: string; ordinal: number; name: string; target?: number | null }[];
   /** categories without an order (H attitude, 2026-12-21): no level dominates another */
   nominal?: boolean;
 };

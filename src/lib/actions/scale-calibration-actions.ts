@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { withTenantFromHeaders } from "@/lib/tenant-context";
-import { createCategory, deleteCategory, mergeCategory, setPlacedExample, updateCategory, deleteJudgment, deleteRating, importCalibrationCollection, recordJudgment, removeCalibrationPhotos, restoreCalibrationPhotos, type RemovedPhoto, recordRating, recordRatings, reviseJudgment, setIssueAccepted, setLevelExample, setPlacedLevels, setPlacedWoman, setProfileReference } from "@/lib/services/scale-calibration-service";
+import { createCategory, deleteCategory, mergeCategory, setPlacedExample, updateCategory, deleteJudgment, deleteRating, importCalibrationCollection, recordJudgment, removeCalibrationPhotos, restoreCalibrationPhotos, type RemovedPhoto, recordRating, recordRatings, reviseJudgment, setIssueAccepted, setLevelExample, setLevelTarget, setPlacedLevels, setPlacedWoman, setProfileReference } from "@/lib/services/scale-calibration-service";
 
 // Scale calibration (2026-12-20): the stage's writes. No type exports from a "use server" file.
 
@@ -108,11 +108,23 @@ export async function deleteRatingAction(id: string) {
 export async function setPlacedLevelsAction(profileId: string, levels: Record<string, number>) {
   return withTenantFromHeaders(async () => {
     try {
-      const dropped = await setPlacedLevels(profileId, levels);
-      return { success: true as const, dropped };
+      const r = await setPlacedLevels(profileId, levels);
+      return { success: true as const, dropped: r.dropped, levels: r.levels, rule: r.rule };
     } catch (err) {
       console.error("[scale-calibration] levels failed", err);
       return { success: false as const, error: err instanceof Error ? err.message : "Could not correct the levels" };
+    }
+  });
+}
+
+export async function setLevelTargetAction(levelId: string, target: number | null) {
+  return withTenantFromHeaders(async () => {
+    try {
+      await setLevelTarget(levelId, target);
+      return { success: true as const };
+    } catch (err) {
+      console.error("[scale-calibration] level target failed", err);
+      return { success: false as const, error: err instanceof Error ? err.message : "Could not set the target" };
     }
   });
 }

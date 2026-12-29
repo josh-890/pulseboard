@@ -50,10 +50,18 @@ export const strainAllowed = (key: string, levels: Record<string, number>) => {
   return !port || (levels[port] ?? 0) > 0;
 };
 
-/** sets one level and clears a strain whose opening went out of view */
+/** sets one level and clears a strain whose opening went out of view. Since 2026-12-28 a 0 is kept — set on purpose,
+ * it differs from "not set" (src/lib/scale-rules.ts); `withoutLevel` takes a level away */
 export function withLevel(levels: Record<string, number>, key: string, ordinal: number): Record<string, number> {
   const next = { ...levels, [key]: ordinal };
-  if (!ordinal) delete next[key];
+  for (const k of Object.keys(STRAIN_PORT)) if (next[k] && !strainAllowed(k, next)) delete next[k];
+  return next;
+}
+
+/** takes one level away (back to "not set") and clears a strain whose opening went out of view */
+export function withoutLevel(levels: Record<string, number>, key: string): Record<string, number> {
+  const next = { ...levels };
+  delete next[key];
   for (const k of Object.keys(STRAIN_PORT)) if (next[k] && !strainAllowed(k, next)) delete next[k];
   return next;
 }

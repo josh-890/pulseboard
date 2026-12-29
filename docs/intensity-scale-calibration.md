@@ -32,6 +32,7 @@ study https://claude.ai/artifact/Jo3rnfB91qxS4cn9cZNvk9.
 | 2026-12-23 | Z re-cut by how far the pose is about the region: 2 incidental (the pose is for something else) · 3 shown (the pose is there to show it) · 4 **presented** (laid open) — beyond showing, she offers it, the body arranged for it · 5 maximal display — the offering pushed to the limit; tests 3↔4 / 4↔5; names and description in v2.1 (`scripts/scale-calibration-v2-1-z-2026-12.ts`, no renumbering); code + data | pushed aeb05de4; applied on xpulse (backup 901M) |
 | 2026-12-23 | The card follows the work — axes, Details, then the category as a strip of tiles (reference photo, value, fit to the photo's levels, nearest first); Compare becomes a workbench — names, values, both photos' levels and Details edited in place (← / → takes the other side's), undo; code only | pushed aeb05de4 |
 | 2026-12-28 | Z becomes **Address** — her intention to show, read from her signs only (orientation, arrangement, gaze, hands, holding), not how much is seen (VP / VA), not how extreme the pose is (M), not the crop (Details): 0 covered or not relevant · 1 hinted · 2 visible · 3 shown · 4 presented · 5 **flaunted**; name, description and level names in v2.1 (`scripts/scale-calibration-v2-1-address-2026-12.ts`, no renumbering), hover help rewritten; code + data | dev applied; xpulse dry run ok |
+| 2026-12-28 | Sort by axis: one axis at a time, photos laid into a bucket per level with a target count (5, "Soll"), chosen photos without the level first, a Gaps view; a 0 is stored when set ("not set" ≠ 0); rule values (Z ≤ 2 → VP / VA 0, opening 0 → strain 0, E 0 + Z 0 → O 0) marked and overridable — migration `20261229090000_scale_sort_by_axis`; code + data (migration only) | dev |
 | — | The user collects the calibration frame in "Kalibrierung" and places the photos; then fit 3 | running |
 | — | Switch to the parallel framework | only on explicit decision |
 
@@ -888,6 +889,38 @@ Z2 2 · Z3 10 · Z4 23 · Z5 12 profiles; 217 of 260 calibration photos have no 
 photos (old meaning "pushed to the limit" — some may read as 4 now). The coverage grid's Z columns still limit the
 stages a Z level can reach (`CORE_MAX`, written for the pose-based cut) — to revisit, since an intention does not limit
 the opening. Fit 3 shows whether Z separates from VP and M now.
+
+### Sort by axis (2026-12-28)
+
+**Why.** Placing photo by photo asked for every axis and a value at once — the user got no feeling for what an axis
+does, and spent the time on category names and small deviations. Two findings from rating research shaped the
+change: judging one trait across many objects instead of all traits of one object reduces the halo effect (the
+overall impression colouring each axis — the practice of trait-by-trait essay scoring), and comparative judgement
+(does it belong with these?) is steadier than an absolute one (is this a 4?) — the idea of Q-sort and card sorting.
+Agreed with the user, step by step:
+
+- **One axis at a time, buckets per level** — the user lays photos from the whole bucket into the level they belong
+  to; the photos already in a bucket are the yardstick, and over time each bucket shows what its level looks like.
+- **A target per level ("Soll", default 5, changeable per level)** — the aim is not to sort every photo but to fill
+  every level with good examples, which also evens out the skew (xpulse 2026-12-28: Z4 18 photos, Z1 2) and yields
+  the 30–70 contrast photos the fit needs; the rest of the library becomes the later test set.
+- **Chosen photos first** — a photo is chosen once anything is set on it; for each further axis the chosen photos
+  without a level come first, so the axes overlap instead of 5 axes × 5 photos × levels scattering over ~175 photos
+  with one axis each. Photos landing in different groupings on different axes is wanted: that is what shows the axes
+  apart.
+- **Every axis set on purpose** — a value is comparable only when every axis of a chosen photo is decided. So "not
+  set" and "0" now differ: a 0 the user sets is stored (before, a 0 was simply no row). The **Gaps** view lists what is
+  missing.
+- **Rules** — levels that follow from decisions already made are set by the rule, stored as `byRule`, framed dashed in
+  light blue and marked *rule* (the user's condition: visibly different): Z ≤ 2 and no strain there → VP / VA 0 (not
+  relevant, 2026-12-24); an opening at 0 → its strain 0; E 0 and Z 0 → O 0 (publicity only when something is exposed,
+  2026-12-21). They count as set; the user can override any; when the condition goes, the rule value goes and the
+  axis becomes a gap again.
+
+The axes of a complete solo photo: E · Z · VP · UP · VA · UA · M · U · F · R · O and Details (I, S, G, X, W, A, D come in
+later rounds). The fit is unchanged: a missing level counted 0 before and a stored 0 adds no parameter. The 44 photos
+worked on before show their unset 0-axes as gaps until they are set or a rule fills them. Still to decide: the Wanted
+photos grid (`CORE_MAX`, written for the pose-based Z) loses its role as the collecting order.
 
 ## Sources
 

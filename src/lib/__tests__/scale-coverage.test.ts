@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { cellAsked, cellDone, coverage, DETAILS_KEY } from "@/lib/scale-coverage";
 import { recodeV2to21 as recode } from "@/lib/scale-recode";
-import { openingByTheWay, openingRelevant, strainAllowed, withLevel } from "@/lib/scale-strain";
+import { openingByTheWay, openingRelevant, strainAllowed, withLevel, withoutLevel } from "@/lib/scale-strain";
 import { ANCHORS, anchorsAt, droppedExamples, isAnchor, recodeVp, SIGNS, VP_LEVELS } from "@/lib/scale-anchors";
 import { adoptOnJoin, axisDiff, axisRanges, categoryFit, fitPoints, ladderRows, lineup, membersByReference, mergeAdopt, nudgePlacement, placementState, removalChecks, round4State, swapPlacements, valuePlacement, type LadderPhoto } from "@/lib/scale-categories";
 import type { ScaleRatingView } from "@/lib/scale-calibration";
@@ -55,7 +55,8 @@ describe("scale calibration — strain at an opening only when it is in view", (
     expect(strainAllowed("UP", { VA: 3 })).toBe(false);
     expect(strainAllowed("UP", { VP: 1 })).toBe(true);
     expect(strainAllowed("U", {})).toBe(true);
-    expect(withLevel({ VP: 4, UP: 2, VA: 2, UA: 1 }, "VP", 0)).toEqual({ VA: 2, UA: 1 });
+    expect(withLevel({ VP: 4, UP: 2, VA: 2, UA: 1 }, "VP", 0)).toEqual({ VP: 0, VA: 2, UA: 1 });
+    expect(withoutLevel({ VP: 4, UP: 2, VA: 2 }, "VP")).toEqual({ VA: 2 });
     expect(withLevel({ VA: 2 }, "UA", 3)).toEqual({ VA: 2, UA: 3 });
   });
 });

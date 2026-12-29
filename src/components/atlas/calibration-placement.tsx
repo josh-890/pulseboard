@@ -18,7 +18,8 @@ import { CalibrationRuler, type RulerMarker } from "@/components/atlas/calibrati
 import { CalibrationSuggestion } from "@/components/atlas/calibration-suggestion";
 import { ScaleAttributeHelp } from "@/components/atlas/scale-attribute-help";
 import { CalibrationAnchorGuide } from "@/components/atlas/calibration-anchor-guide";
-import { createCategoryAction, deleteCategoryAction, deleteRatingAction, mergeCategoryAction, importCalibrationCollectionAction, recordRatingAction, recordRatingsAction, removeCalibrationPhotosAction, restoreCalibrationPhotosAction, setLevelExampleAction, setPlacedExampleAction, setPlacedLevelsAction, setPlacedWomanAction, updateCategoryAction } from "@/lib/actions/scale-calibration-actions";
+import { CalibrationAxisSort, type AxisSortPhoto } from "@/components/atlas/calibration-axis-sort";
+import { createCategoryAction, deleteCategoryAction, deleteRatingAction, mergeCategoryAction, importCalibrationCollectionAction, recordRatingAction, recordRatingsAction, removeCalibrationPhotosAction, restoreCalibrationPhotosAction, setLevelExampleAction, setLevelTargetAction, setPlacedExampleAction, setPlacedLevelsAction, setPlacedWomanAction, updateCategoryAction } from "@/lib/actions/scale-calibration-actions";
 import { useStoredValue } from "@/lib/hooks/use-stored-value";
 import { DETAILS, DETAILS_KEY } from "@/lib/scale-coverage";
 import { anchorLabel, ANCHORS, isOpening, type LevelExample } from "@/lib/scale-anchors";
@@ -26,8 +27,10 @@ import { BOUNDARY_HELP } from "@/lib/scale-explanations";
 import { nextRound4, round4Plan, type ScaleRatingView } from "@/lib/scale-calibration";
 import { categoryFit, fitPoints, ladderRows, placementState, removalChecks, round4State } from "@/lib/scale-categories";
 import { suggest, type SuggestionFit } from "@/lib/scale-suggestion";
-import { openingByTheWay, STRAIN_PORT, strainAllowed, withLevel } from "@/lib/scale-strain";
+import { openingByTheWay, STRAIN_PORT, strainAllowed, withLevel, withoutLevel } from "@/lib/scale-strain";
+import { userLevels } from "@/lib/scale-rules";
 import type { CalibrationData, CalibrationProfile, RemovedPhoto } from "@/lib/services/scale-calibration-service";
+import { cn } from "@/lib/utils";
 
 export type CalibrationPlacementProps = {
   data: CalibrationData;
@@ -41,6 +44,7 @@ export type CalibrationPlacementProps = {
 const ALWAYS = ["E", "Z", "VP", "UP", "VA", "UA", "M", "U", "F", "R", "O"];
 const HISTORY_KEY = "pulseboard.calibration.history";
 const SUGGESTION_KEY = "pulseboard.calibration.suggestion";
+const MODE_KEY = "pulseboard.calibration.mode";
 
 // Round 4 (v2, 2026-12-21): a real photo (or a vignette) at a time, placed on the ruler with the boundaries as
 // landmarks. Its levels are set on the page and saved at once — the user's own description of the photo, the fit reads
@@ -56,6 +60,13 @@ export function CalibrationPlacement({ data, ratings, onRatings, examples, onExa
   const openPhoto = useOpenPhoto();
   const salt = data.version?.id ?? "";
   const [levels, setLevels] = useState<Record<string, Record<string, number>>>(() => Object.fromEntries(data.profiles.filter((p) => p.kind === "PLACED").map((p) => [p.id, p.levels])));
+  // the axes a rule set per photo (2026-12-28) — shown apart, the user's own levels are the rest
+  const [rules, setRules] = useState<Record<string, string[]>>(() => Object.fromEntries(data.profiles.filter((p) => p.kind === "PLACED").map((p) => [p.id, p.ruleKeys])));
+  // the levels' target counts in the sort by axis, as changed on this page
+  const [targets, setTargets] = useState<Record<string, number | null>>({});
+  // Card (one photo, all axes, value) or Sort by axis (2026-12-28)
+  const [modeStored, setModeStored] = useStoredValue<"card" | "sort">(MODE_KEY, "card");
+  const mode = modeStored === "sort" ? "sort" : "card";
   const [set, setSet] = useState<{ key: string; value: number | null }>({ key: "", value: null });
   const [mine, setMine] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -191,23 +202,27 @@ export function CalibrationPlacement({ data, ratings, onRatings, examples, onExa
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === "INPUT" || t.tagName === "SELECT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
-      if (compare) return;
+      if (compare || mode === "sort") return;
       if (e.key === "Backspace") { e.preventDefault(); void undo(); }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [undo, compare]);
+  }, [undo, compare, mode]);
 
   // a photo's name in the undo line: its category, else its label
   const labelOf = (id: string) => {
     const c = examples[id]?.categoryId;
     return (c && categories.find((x) => x.id === c)?.name) || byId.get(id)?.label || "photo";
   };
+  // `next` = the user's own levels; the server adds what the rules set and returns both (2026-12-28)
   const writeLevels = async (id: string, next: Record<string, number>) => {
     setLevels((m) => ({ ...m, [id]: next }));
+    setRules((m) => ({ ...m, [id]: [] }));
     setNotice(null);
     const r = await setPlacedLevelsAction(id, next);
     if (!r.success) { setError(r.error); return false; }
+    setLevels((m) => ({ ...m, [id]: r.levels }));
+    setRules((m) => ({ ...m, [id]: r.rule }));
     // an example of a stage the photo no longer has is dropped
     if (r.dropped.length) {
       const gone = levelExamples.filter((e) => r.dropped.includes(e.id));
@@ -218,13 +233,23 @@ export function CalibrationPlacement({ data, ratings, onRatings, examples, onExa
   };
   // a level of any photo — the card's and the workbench's; undo puts every level of the photo back (a dropped anchor
   // example stays dropped)
-  const correctFor = async (id: string, key: string, ordinal: number) => {
-    const before = levels[id] ?? {};
-    if ((before[key] ?? 0) === ordinal) return;
-    const next = withLevel(before, key, ordinal);
-    if (await writeLevels(id, next)) pushEdit(`${key} ${before[key] ?? 0}→${ordinal} · ${labelOf(id)}`, async () => { await writeLevels(id, before); });
+  // null takes the level away ("not set"); setting a level a rule set makes it the user's own
+  const correctFor = async (id: string, key: string, ordinal: number | null) => {
+    const all = levels[id] ?? {};
+    const ruled = rules[id] ?? [];
+    const before = userLevels(all, ruled);
+    if (before[key] === (ordinal ?? undefined)) return;
+    const next = ordinal == null ? withoutLevel(before, key) : withLevel(before, key, ordinal);
+    const name = (o: number | undefined) => (o === undefined ? "–" : String(o));
+    if (await writeLevels(id, next)) pushEdit(`${key} ${name(all[key])}${ruled.includes(key) ? " (rule)" : ""}→${name(ordinal ?? undefined)} · ${labelOf(id)}`, async () => { await writeLevels(id, before); });
   };
-  const correct = async (key: string, ordinal: number) => { if (profile) await correctFor(profile.id, key, ordinal); };
+  const correct = async (key: string, ordinal: number | null) => { if (profile) await correctFor(profile.id, key, ordinal); };
+  const setTarget = async (levelId: string, target: number | null) => {
+    setError(null);
+    const r = await setLevelTargetAction(levelId, target);
+    if (!r.success) { setError(r.error); return; }
+    setTargets((m) => ({ ...m, [levelId]: target }));
+  };
   const markExample = async (key: string, anchor: string | null) => {
     if (!profile) return;
     setError(null);
@@ -418,6 +443,10 @@ export function CalibrationPlacement({ data, ratings, onRatings, examples, onExa
     const w = women[b.profileId];
     return [{ ...b, woman: w ? pr.women.find((x) => x.id === w)?.label ?? null : null, sessionId: pr.sessionId, sessionName: pr.sessionName, check }];
   });
+  // the sort by axis (2026-12-28): every placed photo with its levels, rule axes and Details; the levels' targets as changed here
+  const sortPhotos: AxisSortPhoto[] = data.profiles.filter((p) => p.kind === "PLACED" && p.mediaItemId).map((p) => ({ id: p.id, thumb: thumbOf(p.id), levels: levels[p.id] ?? {}, rule: rules[p.id] ?? [], details: examples[p.id]?.details ?? null }));
+  const sortAttributes = data.attributes.map((a) => ({ ...a, levels: a.levels.map((l) => (l.id in targets ? { ...l, target: targets[l.id] } : l)) }));
+  const openOnCard = (id: string) => { setModeStored("card"); setPick(id); window.scrollTo({ top: 0, behavior: "smooth" }); };
   const removePhotos = async (ids: string[], confirmWorked: boolean): Promise<string | null> => {
     setError(null);
     const r = await removeCalibrationPhotosAction(ids, confirmWorked);
@@ -478,7 +507,13 @@ export function CalibrationPlacement({ data, ratings, onRatings, examples, onExa
 
   return (
     <div className="space-y-4">
-      <CalibrationCoverage placed={placedLevels} onSelect={(x) => { setSel(x); if (x && filter !== "all") setFilter("all"); }} selectedKey={sel?.key ?? null} />
+      <div className="inline-flex rounded-lg border border-white/15 p-0.5 text-xs" role="group" aria-label="Way of working">
+        {([["card", "Card"], ["sort", "Sort by axis"]] as const).map(([m, label]) => (
+          <button key={m} type="button" aria-pressed={mode === m} onClick={() => setModeStored(m)} data-testid={`calibration-mode-${m}`}
+            className={cn("rounded-md px-3 py-1 transition-colors focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:outline-none", mode === m ? "bg-rose-500/80 text-white" : "hover:bg-white/10")}>{label}</button>
+        ))}
+      </div>
+      {mode === "card" && <CalibrationCoverage placed={placedLevels} onSelect={(x) => { setSel(x); if (x && filter !== "all") setFilter("all"); }} selectedKey={sel?.key ?? null} />}
       <div className="flex flex-wrap items-center gap-3 text-sm" data-testid="calibration-collection">
         {data.collection.exists ? (
           data.collection.pending > 0 ? (
@@ -491,6 +526,23 @@ export function CalibrationPlacement({ data, ratings, onRatings, examples, onExa
           <span className="text-muted-foreground">Collect the photos in a collection named “{data.collection.name}” (Collections) — they appear here to take.</span>
         )}
       </div>
+      {mode === "sort" ? (
+        <>
+          {error && <p role="alert" className="rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">{error}</p>}
+          {notice && <p role="status" className="rounded-lg border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-200">{notice}</p>}
+          <CalibrationAxisSort attributes={sortAttributes} photos={sortPhotos} busy={busy}
+            onSet={(id, k, o) => correctFor(id, k, o)} onDetails={(id, d) => detailsFor(id, d)} onTarget={setTarget} onOpenCard={openOnCard} />
+          {edits.length > 0 && (
+            <p className="text-muted-foreground flex items-center justify-end gap-2 text-xs" data-testid="axis-sort-undo-line">
+              <span className="truncate">last: {edits[edits.length - 1]!.label}</span>
+              <button type="button" onClick={() => void undoEdit()} disabled={busy} data-testid="axis-sort-undo" title="Undo (Ctrl+Z)"
+                className="hover:text-foreground inline-flex shrink-0 items-center gap-1 rounded-md border border-white/15 px-2 py-0.5 transition-colors hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:outline-none disabled:opacity-40">
+                <Undo2 size={12} aria-hidden="true" /> Undo
+              </button>
+            </p>
+          )}
+        </>
+      ) : <>
       {bucket.length > 0 && (
         <CalibrationBucket
           items={bucketShown}
@@ -593,16 +645,20 @@ export function CalibrationPlacement({ data, ratings, onRatings, examples, onExa
                   </ScaleAttributeHelp>
                   <span className="flex min-w-0 items-center gap-1">
                   {isOpening(a.key) && <CalibrationAnchorGuide attribute={a} current={lv[a.key] ?? 0} profileId={profile.id} examples={levelExamples} thumbOf={thumbOf} />}
+                  {(rules[profile.id] ?? []).includes(a.key) && (
+                    <span className="rounded bg-sky-500/90 px-1 text-[9px] leading-tight font-medium text-white" title="Set by a rule — choose a level to set it yourself" data-testid={`calibration-rule-${a.key}`}>rule</span>
+                  )}
                   <select
-                    value={lv[a.key] ?? 0}
-                    disabled={!strainAllowed(a.key, lv)}
+                    value={lv[a.key] ?? ""}
                     title={strainAllowed(a.key, lv) ? undefined : `Only when ${STRAIN_PORT[a.key]} is in view`}
-                    onChange={(e) => void correct(a.key, Number(e.target.value))}
+                    onChange={(e) => void correct(a.key, e.target.value === "" ? null : Number(e.target.value))}
                     aria-label={`${a.key} ${a.name}`}
                     data-testid={`calibration-level-${a.key}`}
-                    className="bg-card max-w-[11rem] rounded-md border border-white/20 px-1.5 py-1 text-xs focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40"
+                    className={cn("bg-card max-w-[11rem] rounded-md border px-1.5 py-1 text-xs focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40",
+                      (rules[profile.id] ?? []).includes(a.key) ? "border-dashed border-sky-400 text-sky-700 dark:text-sky-200" : lv[a.key] === undefined ? "border-amber-400/50 text-muted-foreground" : "border-white/20")}
                   >
-                    {a.levels.map((l) => <option key={l.id} value={l.ordinal}>{l.name}</option>)}
+                    <option value="">– not set –</option>
+                    {a.levels.map((l) => <option key={l.id} value={l.ordinal} disabled={l.ordinal > 0 && !strainAllowed(a.key, lv)}>{l.name}</option>)}
                   </select>
                   </span>
                 </div>
@@ -677,6 +733,7 @@ export function CalibrationPlacement({ data, ratings, onRatings, examples, onExa
           {placedCount ? `Round 4 is complete — ${done} placed.` : "No photos to place in this version yet."}
         </p>
       )}
+      </>}
       <section className="space-y-2 border-t border-white/10 pt-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-medium">Ladder — categories and photos by value</h3>

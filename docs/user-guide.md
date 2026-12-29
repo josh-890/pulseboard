@@ -525,6 +525,19 @@ are kept in a history.
   full-body shot) · *shown* (on purpose, sharing her address with face or body) · *presented* (the point of her pose, a
   further sign points there) · *flaunted* (every sign points there, shown off without reserve). The tests are in the
   hover help; the pose-based tests above are replaced by them.
+  **Sort by axis (2026-12-28)** — the switch **Card | Sort by axis** above round 4. Sorting takes one axis at a time:
+  pick its tab (E, Z, VP, UP, VA, UA, M, U, F, R, O, Details — each with "set / chosen"), then lay photos into the
+  bucket of their level, judged against the photos already in it. Each bucket shows *count / target* — the target
+  ("Soll") is 5 unless you type another; fill every level with good examples, the rest stays in **All photos**. A photo
+  is *chosen* once anything is set on it; for the next axis the strip **Chosen, no level here yet** comes first, so
+  every chosen photo ends with all axes. Keys: ←/→ choose a photo, 0–9 put it into that level, ⌫ takes the level
+  away, Enter opens it on the card; dragging works too, and on a phone tap the photo, then the level's name. Ctrl+Z /
+  **Undo** take the last change back. Some levels follow from rules — Z ≤ 2 without strain → VP / VA 0, an opening at
+  0 → its strain 0, dressed and covered (E 0, Z 0) → publicity 0: they are framed dashed in light blue and marked
+  *rule*; putting the photo into a bucket yourself makes the level yours, taking it away lets the rule fill it again.
+  **Gaps** lists the chosen photos that still miss axes (a chip opens that axis). Since this round a 0 you set is a
+  decision of its own: on the card each level has *– not set –*, an unset axis is framed amber, a rule value carries
+  the *rule* tag.
   **Managing the calibration photos (2026-12-23)** — too many similar photos add nothing. **Manage …** at the end of
   the strip opens every photo in large thumbnails, grouped by woman and set (a switch turns the groups off; *Untouched* /
   *Worked* narrow it). A click marks a photo, a double-click shows it full screen; **Remove N photos** takes the marked ones

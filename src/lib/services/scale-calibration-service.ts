@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db";
 import { getTemplateIndex, getTemplatePreviews, photoThumbs } from "@/lib/services/description-template-service";
 import { CALIBRATION_COLLECTION } from "@/lib/scale-coverage";
 import { STRAIN_PORT, strainAllowed } from "@/lib/scale-strain";
+import { applyRules } from "@/lib/scale-rules";
 import { adoptOnJoin, mergeAdopt, placementState, removalChecks, type RemovalCheck } from "@/lib/scale-categories";
 import { anchorLabel, ANCHORS, anchorsAt, isAnchor, isOpening, MAX_EXAMPLES, type LevelExample } from "@/lib/scale-anchors";
 import { buildSuggestionFit, type SuggestionFit } from "@/lib/scale-suggestion";
@@ -34,6 +35,8 @@ export type CalibrationProfile = ScaleProfileView & {
   categoryId: string | null;
   note: string | null;
   details: number | null;
+  /** the axes whose level a rule set, not the user (2026-12-28, src/lib/scale-rules.ts) */
+  ruleKeys: string[];
 };
 /** a category of example photos — tenant-wide; optionally the boundary it exemplifies */
 export type CalibrationCategory = { id: string; name: string; boundaryId: string | null; description: string | null };
@@ -67,12 +70,12 @@ export async function getCalibration(): Promise<CalibrationData> {
   if (!version) return { version: null, attributes: [], profiles: [], itemOf: {}, judgments: [], ratings: [], landmarks: [], collection: noCollection, accepted: [], templates, categories, levelExamples: [] };
 
   const [attributes, profiles, judgments, accepted, ratings, lastFit, examples] = await Promise.all([
-    prisma.scaleAttribute.findMany({ where: { versionId: version.id }, orderBy: { sortOrder: "asc" }, select: { id: true, key: true, name: true, nominal: true, levels: { orderBy: { ordinal: "asc" }, select: { id: true, ordinal: true, name: true } } } }),
+    prisma.scaleAttribute.findMany({ where: { versionId: version.id }, orderBy: { sortOrder: "asc" }, select: { id: true, key: true, name: true, nominal: true, levels: { orderBy: { ordinal: "asc" }, select: { id: true, ordinal: true, name: true, target: true } } } }),
     prisma.scaleProfile.findMany({
       where: { versionId: version.id }, orderBy: [{ kind: "asc" }, { sortOrder: "asc" }],
       select: { id: true, kind: true, label: true, vignette: true, sortOrder: true, referenceTemplateId: true, priorValue: true, priorRationale: true, referenceTemplate: { select: { name: true } }, mediaItemId: true, contributionId: true, boundaryId: true, categoryId: true, note: true, details: true,
         mediaItem: { select: { session: { select: { id: true, name: true, contributions: { select: { id: true, person: { select: { icgId: true, aliases: { where: { isCommon: true }, select: { name: true }, take: 1 } } } } } } } } },
-        boundary: { select: { title: true, value: true } }, levels: { select: { attribute: { select: { key: true } }, level: { select: { ordinal: true } } } } },
+        boundary: { select: { title: true, value: true } }, levels: { select: { byRule: true, attribute: { select: { key: true } }, level: { select: { ordinal: true } } } } },
     }),
     prisma.scaleJudgment.findMany({ where: { versionId: version.id }, orderBy: { createdAt: "asc" }, select: { id: true, round: true, leftProfileId: true, rightProfileId: true, choice: true, strength: true, repeatOfId: true } }),
     prisma.scaleIssueAccepted.findMany({ where: { versionId: version.id }, select: { kind: true, key: true } }),
@@ -98,6 +101,7 @@ export async function getCalibration(): Promise<CalibrationData> {
       mediaItemId: p.mediaItemId,
       contributionId: p.contributionId,
       boundaryId: p.boundaryId, categoryId: p.categoryId, note: p.note, details: p.details,
+      ruleKeys: p.levels.filter((l) => l.byRule).map((l) => l.attribute.key),
       sessionId: p.mediaItem?.session.id ?? null, sessionName: p.mediaItem?.session.name ?? null,
       women: (p.mediaItem?.session.contributions ?? []).map((c) => ({ id: c.id, label: `${c.person.aliases[0]?.name ?? "?"} (${c.person.icgId ?? "?"})` })),
     };
@@ -199,25 +203,35 @@ export async function deleteRating(id: string): Promise<void> {
 
 /** The levels of a placed profile, as the user corrects them (key → ordinal; 0 or a missing key = none); a strain at an
  * opening needs the opening in view. Its examples of a stage it no longer has are dropped (their ids returned) */
-export async function setPlacedLevels(profileId: string, levels: Record<string, number>): Promise<string[]> {
+/** Sets a placed photo's levels from the user's own (2026-12-28: a 0 is stored — set on purpose, it differs from "not
+ * set"); the rules (src/lib/scale-rules.ts) fill what follows from them, stored as "by rule". Returns the anchor examples
+ * dropped because the photo left their stage, and the levels as stored with the axes a rule set */
+export async function setPlacedLevels(profileId: string, user: Record<string, number>): Promise<{ dropped: string[]; levels: Record<string, number>; rule: string[] }> {
   return prisma.$transaction(async (tx) => {
     const p = await tx.scaleProfile.findUniqueOrThrow({ where: { id: profileId }, select: { versionId: true, kind: true } });
     if (p.kind !== "PLACED") throw new Error("Only a placed profile's levels can be corrected");
     const attributes = await tx.scaleAttribute.findMany({ where: { versionId: p.versionId }, select: { id: true, key: true, levels: { select: { id: true, ordinal: true } } } });
-    const rows = Object.entries(levels).flatMap(([k, o]) => {
-      if (o > 0 && !strainAllowed(k, levels)) throw new Error(`${k} needs ${STRAIN_PORT[k]} in view`);
+    for (const [k, o] of Object.entries(user)) if (o > 0 && !strainAllowed(k, user)) throw new Error(`${k} needs ${STRAIN_PORT[k]} in view`);
+    const { levels, rule } = applyRules(user, new Set(attributes.map((a) => a.key)));
+    const rows = Object.entries(levels).map(([k, o]) => {
       const a = attributes.find((x) => x.key === k);
       const l = a?.levels.find((x) => x.ordinal === o);
       if (!a || !l) throw new Error(`No level ${k}${o} in this version`);
-      return o > 0 ? [{ profileId, attributeId: a.id, levelId: l.id }] : [];
+      return { profileId, attributeId: a.id, levelId: l.id, byRule: rule.includes(k) };
     });
     await tx.scaleProfileLevel.deleteMany({ where: { profileId } });
     if (rows.length) await tx.scaleProfileLevel.createMany({ data: rows });
     const keep = rows.map((r) => r.levelId);
     const gone = await tx.scaleLevelExample.findMany({ where: { profileId, levelId: { notIn: keep } }, select: { id: true } });
     if (gone.length) await tx.scaleLevelExample.deleteMany({ where: { id: { in: gone.map((g) => g.id) } } });
-    return gone.map((g) => g.id);
+    return { dropped: gone.map((g) => g.id), levels, rule };
   });
+}
+
+/** A level's target count in the sort by axis ("Soll", 2026-12-28); null = the default */
+export async function setLevelTarget(levelId: string, target: number | null): Promise<void> {
+  if (target != null && (!Number.isInteger(target) || target < 0 || target > 99)) throw new Error("The target is a whole number from 0 to 99");
+  await prisma.scaleLevel.update({ where: { id: levelId }, data: { target } });
 }
 
 /** Marks a placed photo as an example of its present VP / VA stage for an anatomy anchor, or unmarks it (anchor null)

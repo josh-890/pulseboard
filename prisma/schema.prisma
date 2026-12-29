@@ -4974,6 +4974,8 @@ model ScaleLevel {
   ordinal     Int
   name        String
   description String?
+  /// Sort by axis (2026-12-28): how many photos the user wants in this level's bucket ("Soll"); null = the default 5
+  target      Int?
   profiles    ScaleProfileLevel[]
   examples    ScaleLevelExample[]
 
@@ -5062,6 +5064,9 @@ model ScaleProfileLevel {
   attribute   ScaleAttribute @relation(fields: [attributeId], references: [id], onDelete: Cascade)
   levelId     String
   level       ScaleLevel     @relation(fields: [levelId], references: [id], onDelete: Cascade)
+  /// Set by a rule, not by the user (2026-12-28, src/lib/scale-rules.ts) — shown apart; a level of 0 is now stored
+  /// when the user sets it, so "not set" (no row) and "0" differ
+  byRule      Boolean        @default(false)
 
   @@id([profileId, attributeId])
 }
