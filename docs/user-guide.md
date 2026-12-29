@@ -1469,9 +1469,25 @@ In the image viewer:
 - Groups that fit images (Pose, Framing) are listed first. Every content tag can still be put on
   an image, e.g. one *Outdoor* image in a *Studio* session.
 - **New tag:** type a name nobody has used yet and choose **Create “…” in <group>**.
-  - <kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd> picks the group.
+  - <kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd> picks the group. *(Replaced 2026-12-29 by the group step — see below.)*
   - The last group you created a tag in is remembered.
   - The fuzzy matches above the Create row are the "did you mean" — check them first.
+- **How the palette finds and orders tags (2026-12-29).** It looks at a tag's **name and aliases** only —
+  no longer at the group's name (type `group:theme` to list a group). While you type, one **flat list**:
+  - order: the exact name · names that **begin** with what you typed · names where a **word begins** with it
+    (after a `-`: `sceni` → theme-**sceni**c) · names that merely **contain** it; within each, groups that fit
+    the item first, then the most used;
+  - each row shows its group (`● Theme › theme-scenic`), the typed letters are marked, the best row is
+    preselected — Enter sets it;
+  - **Similar**: when fewer than five tags match, near misses with a typo (`scneic` → theme-scenic) follow apart.
+  The search signs (`=x`, `!x`, `mar*`, `name:`, `group:`, `alias:`) work as before.
+- **The empty palette** shows **On this image** (the tags set — in a selection the ones some or all carry,
+  with `3/12`), then **Recent** (the 8 tags last set by hand on this kind of item, on every device), then all
+  groups to browse.
+- **Creating a tag (2026-12-29):** choose **+ Create “…”** (Enter or click) — a second step asks for the group.
+  **Suggested** come first: the group of the name's prefix (`outfit-…` → Outfit color), the groups of similar
+  tags, the group used last; the best one is preselected, so Enter, Enter creates it. Type to filter the groups;
+  Esc goes back to the search. A name that already exists elsewhere is flagged there as before.
 - The info panel's **Tags** section shows the image's tags:
   - **Solid chips** are the image's own tags; ✕ removes one.
   - **Dashed, dimmed chips** come from the image's **session** or one of its **sets**. Hover one to see where it comes from. Remove it on that session or set.
@@ -3754,5 +3770,5 @@ Every search box that has a small **?** understands a few signs; plain words sea
 
 Signs combine (`!mar*`, `name:=anna`). Once a sign or a field is typed, a chip under the box says how it was read (*only Common name · a word begins with: mar*).
 
-Where (step 1): **People** (the toolbar search and the advanced *Name or alias* filter) — fields `name:` (Common name), `alias:` (the other aliases), `id:` (ICG-ID); **Sets** (`title:`); **Jump to … (⌘K)** — people with `name:` `alias:` `id:`, the other kinds by their name; the **tag palette** (`name:` `group:` `alias:`; plain words keep its fuzzy ranking); the rating card's **act search** (`name:` `alias:` `text:` = the description) and its **object picker** (`name:` `alias:`).
+Where (step 1): **People** (the toolbar search and the advanced *Name or alias* filter) — fields `name:` (Common name), `alias:` (the other aliases), `id:` (ICG-ID); **Sets** (`title:`); **Jump to … (⌘K)** — people with `name:` `alias:` `id:`, the other kinds by their name; the **tag palette** (`name:` `group:` `alias:`; plain words keep its fuzzy ranking) *(since 2026-12-29: plain words rank by name and aliases — see* Tagging images in the viewer*)*; the rating card's **act search** (`name:` `alias:` `text:` = the description) and its **object picker** (`name:` `alias:`).
 

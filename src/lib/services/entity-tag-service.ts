@@ -607,6 +607,21 @@ const JOIN_TABLE: Record<TaggableEntity, { table: string; column: string }> = {
   ARTIST: { table: "artist_tag", column: "artistId" },
 };
 
+/**
+ * The tags last set by hand on this kind of item, newest first (the palette's "Recent", 2026-12-29) — from the join
+ * table's createdAt, source MANUAL; the newest 500 rows are enough to find `limit` distinct tags.
+ */
+export async function getRecentTagIds(entityType: TaggableEntity, limit = 8): Promise<string[]> {
+  const t = JOIN_TABLE[entityType];
+  const rows = await prisma.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+    SELECT tid AS id FROM (
+      SELECT "tagDefinitionId" AS tid, "createdAt" AS at FROM ${Prisma.raw(`"${t.table}"`)}
+      WHERE source = 'MANUAL' ORDER BY "createdAt" DESC LIMIT 500
+    ) x GROUP BY tid ORDER BY max(at) DESC LIMIT ${limit}
+  `);
+  return rows.map((r) => r.id);
+}
+
 // ─── The makers' tag tables ──────────────────────────────────────────────────
 // Channels, labels and artists share one raw-SQL path (JOIN_TABLE names the
 // table) instead of a Prisma delegate each in every switch above.

@@ -1,27 +1,20 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, useTransition, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import { SearchSyntaxChips } from "@/components/shared/search-syntax-hint";
-import { syntaxFilter } from "@/components/shared/search-syntax-filter";
 import { TAG_SEARCH_FIELDS } from "@/lib/search-fields";
-import { Check, ListTodo, Lock, Minus, Plus } from "lucide-react";
+import { ListTodo, Lock, Plus } from "lucide-react";
 import { toast } from "sonner";
-import {
-  CommandDialog,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from "@/components/ui/command";
+import { CommandDialog, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { createInlineTagAction } from "@/lib/actions/tag-actions";
-import { TagNameClashHint } from "./tag-name-clash-hint";
 import { toTagName } from "@/lib/tag-names";
+import { rankTags, suggestCreateGroups } from "@/lib/tag-rank";
 import type { TaggableEntity } from "@/lib/services/entity-tag-service";
 import type { PaletteGroup, PaletteTag } from "@/lib/services/tag-service";
-import { cn } from "@/lib/utils";
+import { TagCreateGroupStep } from "./tag-create-group-step";
+import { TagPaletteItem, type TagPaletteRowState } from "./tag-palette-item";
 
-type PaletteData = { groups: PaletteGroup[]; tags: PaletteTag[] };
+type PaletteData = { groups: PaletteGroup[]; tags: PaletteTag[]; recentIds?: string[] };
 
 // The last list per entity type, shown at once when the palette opens; every
 // open also re-reads the catalogue (2026-10-14: a tag added under Settings →
@@ -77,6 +70,8 @@ const ENTITY_PLURAL: Record<TaggableEntity, string> = {
   ARTIST: "artists",
 };
 
+const RECENT_MAX = 8;
+
 export type TagPaletteProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -100,16 +95,14 @@ export type TagPaletteProps = {
   initialQuery?: string;
 };
 
-type RowState = "all" | "some" | "none";
-
-// ADR-0033 tag palette (cmdk), the tagging twin of the collection quick-add
-// palette (ADR-0019). Type to fuzzy-find by name, alias or group; Enter
-// toggles. A name nobody has yet offers "Create … in <group>" — Tab cycles the
-// group, and the last group used is remembered per entity type. The fuzzy
-// matches above the Create row are the "did you mean".
-/** Items carry keywords [name, group, …aliases]; "Create …" always shows */
-const TAG_FILTER = syntaxFilter(TAG_SEARCH_FIELDS, (value, k) => (value.startsWith("__create__") ? null : { name: k[0], group: k[1], alias: k.slice(2) }));
-
+// ADR-0033 tag palette (cmdk), the tagging twin of the collection quick-add palette (ADR-0019). Rebuilt 2026-12-29
+// (agreed with the user — cmdk never re-sorted its groups and matched the group name, so "sceni" listed 79 tags of
+// 29 groups with theme-scenic far down):
+// - empty box: "On this …" (the tags set) · "Recent" (last set by hand on this kind of item) · the groups to browse;
+// - typing: one flat list ranked by src/lib/tag-rank.ts (name and aliases: exact · prefix · word start · contained),
+//   "● Group ›" on each row, the typed letters marked, the best hit preselected; near misses apart as "Similar";
+// - "+ Create …" opens a second step: the group, suggested ones first (Enter, Enter creates).
+// The search syntax (name:, group:, =x, !x, mar*) still works. cmdk keeps the keyboard; the order is ours.
 export function TagPalette({
   open,
   onOpenChange,
@@ -123,7 +116,8 @@ export function TagPalette({
   initialQuery,
 }: TagPaletteProps) {
   const isBulk = selectionCounts !== undefined && selectionSize !== undefined;
-  const rowState = (tagId: string): RowState => {
+  const pick = !!onPick;
+  const rowState = (tagId: string): TagPaletteRowState => {
     if (onPick) return "none";
     if (isBulk) {
       const n = selectionCounts[tagId] ?? 0;
@@ -133,8 +127,11 @@ export function TagPalette({
   };
   const [data, setData] = useState<PaletteData | null>(null);
   const [query, setQuery] = useState(initialQuery ?? "");
-  const [createGroupId, setCreateGroupId] = useState<string | null>(null);
+  // the second step of Create: the name it saves, and what is typed to filter the groups
+  const [createStep, setCreateStep] = useState<{ name: string; groupQuery: string } | null>(null);
   const [isCreating, startCreate] = useTransition();
+  // the highlighted row — steered when the step changes (cmdk would keep a value that is gone)
+  const [active, setActive] = useState("");
 
   useEffect(() => {
     if (!open) return;
@@ -166,23 +163,31 @@ export function TagPalette({
 
   const handleOpenChange = useCallback(
     (next: boolean) => {
+      // In the group step, Esc (or a click outside) goes back to the search first
+      if (!next && createStep) {
+        setCreateStep(null);
+        setActive("__create__");
+        return;
+      }
       if (!next) setQuery("");
       onOpenChange(next);
     },
-    [onOpenChange],
+    [onOpenChange, createStep],
   );
 
   const groups = useMemo(() => data?.groups ?? [], [data]);
+  const tags = useMemo(() => data?.tags ?? [], [data]);
+  const fitsGroup = useMemo(() => {
+    const m = new Map<string, boolean>();
+    for (const g of groups) m.set(g.id, g.typicalLevel === entityType);
+    return m;
+  }, [groups, entityType]);
   const tagsByGroup = useMemo(() => {
     const m = new Map<string, PaletteTag[]>();
-    for (const t of data?.tags ?? []) {
-      const list = m.get(t.group.id) ?? [];
-      list.push(t);
-      m.set(t.group.id, list);
-    }
+    for (const t of tags) m.set(t.group.id, [...(m.get(t.group.id) ?? []), t]);
     return m;
-  }, [data]);
-  const nameById = useMemo(() => new Map((data?.tags ?? []).map((t) => [t.id, t.name])), [data]);
+  }, [tags]);
+  const byId = useMemo(() => new Map(tags.map((t) => [t.id, t])), [tags]);
 
   const trimmed = query.trim();
   const norm = trimmed.toLowerCase();
@@ -191,32 +196,59 @@ export function TagPalette({
   const exactMatch = useMemo(
     () =>
       !!norm &&
-      (data?.tags ?? []).some(
+      tags.some(
         (t) =>
           t.name.toLowerCase() === norm ||
           t.slug === asTagName ||
           (t.aliases ?? []).some((a) => a.name.toLowerCase() === norm || toTagName(a.name) === asTagName),
       ),
-    [data, norm, asTagName],
+    [tags, norm, asTagName],
   );
   const showCreate = !!asTagName && !exactMatch && groups.length > 0;
 
-  const effectiveCreateGroup = useMemo(() => {
-    const preferred = createGroupId ?? readLastGroup(entityType);
-    return groups.find((g) => g.id === preferred) ?? groups[0] ?? null;
-  }, [createGroupId, entityType, groups]);
+  const ranked = useMemo(
+    () =>
+      rankTags(trimmed, tags, (t) => ({
+        name: t.name,
+        aliases: (t.aliases ?? []).map((a) => a.name),
+        group: t.group.name,
+        fits: fitsGroup.get(t.group.id) ?? false,
+        usage: t.usageCount,
+      })),
+    [trimmed, tags, fitsGroup],
+  );
 
-  const cycleCreateGroup = (dir: 1 | -1) => {
-    if (groups.length === 0 || !effectiveCreateGroup) return;
-    const i = groups.findIndex((g) => g.id === effectiveCreateGroup.id);
-    setCreateGroupId(groups[(i + dir + groups.length) % groups.length].id);
-  };
+  // Empty box: the tags on this item (bulk: on some or all), then the recent ones not set
+  const onThis = useMemo(() => {
+    if (pick) return [];
+    const ids = isBulk ? Object.keys(selectionCounts).filter((id) => (selectionCounts[id] ?? 0) > 0) : selectedTagIds;
+    return ids.map((id) => byId.get(id)).filter((t): t is PaletteTag => !!t);
+  }, [pick, isBulk, selectionCounts, selectedTagIds, byId]);
+  const recent = useMemo(() => {
+    const set = new Set(onThis.map((t) => t.id));
+    return (data?.recentIds ?? [])
+      .filter((id) => !set.has(id))
+      .map((id) => byId.get(id))
+      .filter((t): t is PaletteTag => !!t)
+      .slice(0, RECENT_MAX);
+  }, [data, onThis, byId]);
 
-  const handleInputKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Tab" && showCreate) {
-      e.preventDefault();
-      cycleCreateGroup(e.shiftKey ? -1 : 1);
-    }
+  const lastGroupId = readLastGroup(entityType);
+  const suggestions = useMemo(
+    () =>
+      createStep
+        ? suggestCreateGroups(createStep.name, tags, (t) => ({ name: t.name, groupId: t.group.id }), groups, lastGroupId)
+        : asTagName && showCreate
+          ? suggestCreateGroups(asTagName, tags, (t) => ({ name: t.name, groupId: t.group.id }), groups, lastGroupId, 1)
+          : [],
+    [createStep, asTagName, showCreate, tags, groups, lastGroupId],
+  );
+  const createHint = suggestions[0]?.group ?? groups.find((g) => g.id === lastGroupId) ?? null;
+
+  const openCreateStep = () => {
+    const best = suggestCreateGroups(asTagName, tags, (t) => ({ name: t.name, groupId: t.group.id }), groups, lastGroupId, 1)[0];
+    setCreateStep({ name: asTagName, groupQuery: "" });
+    setActive(best ? `suggested:${best.group.id}` : groups[0] ? `group:${groups[0].id}` : "");
   };
 
   const choose = (tag: PaletteTag) => {
@@ -230,10 +262,9 @@ export function TagPalette({
     setQuery("");
   };
 
-  const create = () => {
-    const group = effectiveCreateGroup;
-    if (!group || !asTagName) return;
-    const name = asTagName;
+  const create = (group: PaletteGroup) => {
+    const name = createStep?.name;
+    if (!name) return;
     startCreate(async () => {
       const res = await createInlineTagAction(group.id, name);
       if (!res.success || !res.id) {
@@ -265,9 +296,12 @@ export function TagPalette({
       // Every palette (any entity type) re-reads the catalogue next time
       paletteCache.clear();
       setData((d) => (d ? { ...d, tags: [...d.tags, created] } : d));
+      setCreateStep(null);
+      setActive("");
       if (onPick) {
         onPick(created);
-        handleOpenChange(false);
+        setQuery("");
+        onOpenChange(false);
       } else {
         onToggle?.(created, true);
         setQuery("");
@@ -276,112 +310,149 @@ export function TagPalette({
     });
   };
 
+  const countOf = (t: PaletteTag) => {
+    const state = rowState(t.id);
+    return isBulk && state !== "none" ? `${selectionCounts[t.id] ?? 0}/${selectionSize}` : t.usageCount ? String(t.usageCount) : "";
+  };
+  const item = (section: string, t: PaletteTag, showGroup: boolean, hit?: (typeof ranked.hits)[number]) => (
+    <TagPaletteItem
+      key={`${section}:${t.id}`}
+      value={`${section}:${t.id}`}
+      tag={t}
+      state={rowState(t.id)}
+      pick={pick}
+      onSelect={() => choose(t)}
+      showGroup={showGroup}
+      parentName={t.parentId ? byId.get(t.parentId)?.name : undefined}
+      ranges={hit?.ranges}
+      alias={hit?.alias}
+      aliasRanges={hit?.aliasRanges}
+      count={countOf(t)}
+    />
+  );
+
   const dialogTitle =
     title ??
     (isBulk
       ? `Tag ${selectionSize} ${selectionSize === 1 ? ENTITY_NOUN[entityType] : ENTITY_PLURAL[entityType]}`
       : `Tag this ${ENTITY_NOUN[entityType]}`);
+  const noun = isBulk ? "selection" : ENTITY_NOUN[entityType];
 
   return (
-    <CommandDialog open={open} onOpenChange={handleOpenChange} title={dialogTitle} filter={TAG_FILTER}>
-      <CommandInput
-        placeholder={`${dialogTitle} — type to find or create…`}
-        value={query}
-        onValueChange={setQuery}
-        onKeyDown={handleInputKeyDown}
-        aria-label="Search or create a tag"
-      />
-      <SearchSyntaxChips query={query} fields={TAG_SEARCH_FIELDS} className="border-b px-3 py-1.5" />
+    <CommandDialog
+      open={open}
+      onOpenChange={handleOpenChange}
+      title={dialogTitle}
+      shouldFilter={false}
+      value={active}
+      onValueChange={setActive}
+    >
+      {createStep ? (
+        <CommandInput
+          key="group"
+          placeholder="Type to filter the groups…"
+          value={createStep.groupQuery}
+          onValueChange={(v) => setCreateStep((s) => (s ? { ...s, groupQuery: v } : s))}
+          aria-label="Filter the groups"
+          autoFocus
+        />
+      ) : (
+        <CommandInput
+          key="search"
+          placeholder={`${dialogTitle} — type to find or create…`}
+          value={query}
+          onValueChange={setQuery}
+          aria-label="Search or create a tag"
+          autoFocus
+        />
+      )}
+      {!createStep && <SearchSyntaxChips query={query} fields={TAG_SEARCH_FIELDS} className="border-b px-3 py-1.5" />}
       <CommandList className="max-h-[420px]">
         {!data ? (
           <div className="py-6 text-center text-sm text-muted-foreground">Loading tags…</div>
-        ) : (
-          !showCreate && <CommandEmpty>No matching tags.</CommandEmpty>
-        )}
-        {groups.map((g) => {
-          const tags = tagsByGroup.get(g.id) ?? [];
-          if (tags.length === 0) return null;
-          return (
-            <CommandGroup
-              key={g.id}
-              heading={
-                <span className="flex items-center gap-1.5">
-                  <span className="inline-block size-2 rounded-full" style={{ backgroundColor: g.color }} />
-                  {g.name}
-                  {g.isExclusive && <Lock size={10} aria-label="one per item" />}
-                  {g.kind === "WORKFLOW" && <ListTodo size={11} aria-label="workflow" />}
-                </span>
-              }
-            >
-              {tags.map((t) => {
-                const state = rowState(t.id);
-                const parentName = t.parentId ? nameById.get(t.parentId) : undefined;
-                return (
-                  <CommandItem
-                    key={t.id}
-                    value={`${g.name}/${t.name}`}
-                    keywords={[t.name, g.name, ...(t.aliases ?? []).map((a) => a.name)]}
-                    onSelect={() => choose(t)}
-                    className="gap-2 py-2"
-                    aria-checked={onPick ? undefined : state === "all" ? true : state === "some" ? "mixed" : false}
-                  >
-                    {state === "some" ? (
-                      <Minus className="size-4 shrink-0" aria-hidden="true" />
-                    ) : (
-                      <Check className={cn("size-4 shrink-0", state === "all" ? "opacity-100" : "opacity-0")} aria-hidden="true" />
-                    )}
-                    <span className="min-w-0 flex-1 truncate">
-                      {t.name}
-                      {parentName && <span className="ml-1.5 text-xs text-muted-foreground">⊂ {parentName}</span>}
-                      {t.aliases && t.aliases.length > 0 && (
-                        <span className="ml-1.5 text-xs text-muted-foreground/60">
-                          also {t.aliases.map((a) => a.name).join(", ")}
+        ) : createStep ? (
+          <TagCreateGroupStep
+            name={createStep.name}
+            groupQuery={createStep.groupQuery}
+            suggestions={suggestions}
+            groups={groups}
+            creating={isCreating}
+            onCreate={create}
+            onRename={(name) => setCreateStep((s) => (s ? { ...s, name: toTagName(name) } : s))}
+          />
+        ) : trimmed ? (
+          <>
+            {ranked.hits.length > 0 && (
+              <CommandGroup heading={`${ranked.hits.length} ${ranked.hits.length === 1 ? "match" : "matches"}`} data-testid="tag-palette-matches">
+                {ranked.hits.map((h) => item("hit", h.tag, true, h))}
+              </CommandGroup>
+            )}
+            {ranked.similar.length > 0 && (
+              <CommandGroup heading="Similar" data-testid="tag-palette-similar">
+                {ranked.similar.map((h) => item("similar", h.tag, true, h))}
+              </CommandGroup>
+            )}
+            {ranked.hits.length === 0 && ranked.similar.length === 0 && !showCreate && (
+              <div className="py-6 text-center text-sm text-muted-foreground">No matching tags.</div>
+            )}
+            {showCreate && (
+              <CommandGroup heading="Create">
+                <CommandItem
+                  value="__create__"
+                  onSelect={openCreateStep}
+                  className="gap-2 py-2"
+                  data-testid="tag-palette-create"
+                >
+                  <Plus className="size-4 shrink-0" aria-hidden="true" />
+                  <span className="min-w-0 flex-1 truncate">
+                    Create “<span className="font-mono font-medium">{asTagName}</span>”
+                    {createHint && (
+                      <>
+                        {" "}in{" "}
+                        <span className="inline-flex items-center gap-1 font-medium">
+                          <span className="inline-block size-2 rounded-full" style={{ backgroundColor: createHint.color }} />
+                          {createHint.name}
                         </span>
-                      )}
+                      </>
+                    )}
+                  </span>
+                  <span className="text-[11px] text-muted-foreground">choose group ›</span>
+                </CommandItem>
+              </CommandGroup>
+            )}
+          </>
+        ) : (
+          <>
+            {onThis.length > 0 && (
+              <CommandGroup heading={`On this ${noun}`} data-testid="tag-palette-on-this">
+                {onThis.map((t) => item("on", t, true))}
+              </CommandGroup>
+            )}
+            {recent.length > 0 && (
+              <CommandGroup heading="Recent" data-testid="tag-palette-recent">
+                {recent.map((t) => item("recent", t, true))}
+              </CommandGroup>
+            )}
+            {groups.map((g) => {
+              const list = tagsByGroup.get(g.id) ?? [];
+              if (list.length === 0) return null;
+              return (
+                <CommandGroup
+                  key={g.id}
+                  heading={
+                    <span className="flex items-center gap-1.5">
+                      <span className="inline-block size-2 rounded-full" style={{ backgroundColor: g.color }} />
+                      {g.name}
+                      {g.isExclusive && <Lock size={10} aria-label="one per item" />}
+                      {g.kind === "WORKFLOW" && <ListTodo size={11} aria-label="workflow" />}
                     </span>
-                    <span className="text-xs tabular-nums text-muted-foreground/70">
-                      {isBulk && state !== "none"
-                        ? `${selectionCounts[t.id] ?? 0}/${selectionSize}`
-                        : t.usageCount || ""}
-                    </span>
-                  </CommandItem>
-                );
-              })}
-            </CommandGroup>
-          );
-        })}
-        {showCreate && effectiveCreateGroup && (
-          // forceMount on the group too: cmdk hides a group whose items all failed the filter
-          <CommandGroup heading="Create" forceMount>
-            <CommandItem
-              value={`__create__ ${trimmed}`}
-              forceMount
-              onSelect={create}
-              disabled={isCreating}
-              className="gap-2 py-2"
-            >
-              <Plus className="size-4 shrink-0" aria-hidden="true" />
-              <span className="min-w-0 flex-1 truncate">
-                Create “<span className="font-mono font-medium">{asTagName}</span>” in{" "}
-                <span className="inline-flex items-center gap-1 font-medium">
-                  <span
-                    className="inline-block size-2 rounded-full"
-                    style={{ backgroundColor: effectiveCreateGroup.color }}
-                  />
-                  {effectiveCreateGroup.name}
-                </span>
-              </span>
-              {groups.length > 1 && (
-                <kbd className="rounded border border-white/15 px-1 text-[10px] text-muted-foreground">Tab</kbd>
-              )}
-            </CommandItem>
-            <TagNameClashHint
-              name={trimmed}
-              groupName={effectiveCreateGroup.name}
-              onUseSuggestion={setQuery}
-              className="mx-2 mb-1"
-            />
-          </CommandGroup>
+                  }
+                >
+                  {list.map((t) => item("group", t, false))}
+                </CommandGroup>
+              );
+            })}
+          </>
         )}
       </CommandList>
     </CommandDialog>

@@ -10,6 +10,7 @@ import {
   tagFacetState,
   type TagQuery,
 } from "@/lib/tag-query";
+import { rankTags } from "@/lib/tag-rank";
 import { cn } from "@/lib/utils";
 
 export type TagFacetPanelProps = {
@@ -44,24 +45,87 @@ export function TagFacetPanel({ facets, query, onChange, countNoun }: TagFacetPa
   const [showUnused, setShowUnused] = useState(false);
   const norm = search.trim().toLowerCase();
 
+  // No search: the groups as they are (the tags in use always shown). Typing (2026-12-29): one flat list ranked by
+  // src/lib/tag-rank.ts — name only (the group with "group:"), exact · prefix · word start · contained, near misses
+  // after — each row "● Group ›", like the tag palette.
   const groups = useMemo(
     () =>
-      facets
-        .map((g) => {
-          const depth = depthMap(g.tags);
-          const tags = g.tags.filter((t) => {
-            const state = tagFacetState(query, g.slug, t.slug);
-            if (state !== "none") return true;
-            if (norm && !t.name.toLowerCase().includes(norm) && !g.name.toLowerCase().includes(norm)) return false;
-            return showUnused || t.count > 0;
-          });
-          return { group: g, tags, depth };
-        })
-        .filter((x) => x.tags.length > 0),
+      norm
+        ? []
+        : facets
+            .map((g) => {
+              const depth = depthMap(g.tags);
+              const tags = g.tags.filter((t) => tagFacetState(query, g.slug, t.slug) !== "none" || showUnused || t.count > 0);
+              return { group: g, tags, depth };
+            })
+            .filter((x) => x.tags.length > 0),
     [facets, query, norm, showUnused],
   );
+  const flat = useMemo(() => {
+    if (!norm) return [];
+    const all = facets.flatMap((g) =>
+      g.tags
+        .filter((t) => tagFacetState(query, g.slug, t.slug) !== "none" || showUnused || t.count > 0)
+        .map((t) => ({ g, t })),
+    );
+    const r = rankTags(search, all, ({ g, t }) => ({ name: t.name, group: g.name, usage: t.count }));
+    return [...r.hits, ...r.similar];
+  }, [facets, query, norm, search, showUnused]);
 
   const toggle = (g: TagFacetGroup, t: TagFacetTag, exclude: boolean) => onChange(cycleTag(query, g.slug, t.slug, exclude));
+  const row = (g: TagFacetGroup, t: TagFacetTag, depth: number, showGroup: boolean) => {
+  const state = tagFacetState(query, g.slug, t.slug);
+  return (
+    <li key={t.id} className="group/row flex items-center">
+      <button
+        type="button"
+        onClick={(e: MouseEvent) => toggle(g, t, e.altKey)}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          toggle(g, t, true);
+        }}
+        aria-pressed={state === "include" ? true : state === "exclude" ? "mixed" : false}
+        className={cn(
+          "flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1 text-left text-sm transition-colors duration-150",
+          "hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+          state === "include" && "bg-primary/10",
+          state === "exclude" && "bg-red-500/10 text-red-400 line-through",
+        )}
+        style={{ paddingLeft: `${0.5 + depth * 0.9}rem` }}
+      >
+        {state === "exclude" ? (
+          <Ban size={13} className="shrink-0" aria-hidden="true" />
+        ) : (
+          <Check size={13} className={cn("shrink-0", state === "include" ? "opacity-100" : "opacity-0")} aria-hidden="true" />
+        )}
+        <span className="truncate">
+          {showGroup && (
+            <span className="mr-1 inline-flex items-center gap-1 text-xs text-muted-foreground">
+              <span className="inline-block size-2 rounded-full" style={{ backgroundColor: g.color }} aria-hidden="true" />
+              {g.name} ›
+            </span>
+          )}
+          {t.name}
+        </span>
+        <span
+          className="ml-auto text-xs tabular-nums text-muted-foreground"
+          title={`${t.name}: ${t.count} ${countNoun} (own or inherited)`}
+        >
+          {t.count}
+        </span>
+      </button>
+      <button
+        type="button"
+        onClick={() => toggle(g, t, true)}
+        className="invisible rounded p-1 text-muted-foreground hover:text-red-400 focus-visible:visible focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring group-hover/row:visible"
+        aria-label={state === "exclude" ? `Stop excluding ${t.name}` : `Exclude ${t.name}`}
+        title="Exclude (Alt-click)"
+      >
+        <Ban size={12} />
+      </button>
+    </li>
+  );
+  };
 
   return (
     <div className="flex max-h-[min(70vh,520px)] w-[min(92vw,22rem)] flex-col">
@@ -87,7 +151,12 @@ export function TagFacetPanel({ facets, query, onChange, countNoun }: TagFacetPa
       </div>
 
       <div className="flex-1 overflow-y-auto px-1 py-1">
-        {groups.length === 0 && (
+        {norm && flat.length > 0 && (
+          <ul aria-label="Matching tags" data-testid="tag-facet-matches">
+            {flat.map(({ tag: { g, t } }) => row(g, t, 0, true))}
+          </ul>
+        )}
+        {(norm ? flat.length === 0 : groups.length === 0) && (
           <p className="px-3 py-6 text-center text-xs text-muted-foreground">
             {norm ? "No tag matches." : `No tags on any ${countNoun} yet.`}
           </p>
@@ -114,51 +183,7 @@ export function TagFacetPanel({ facets, query, onChange, countNoun }: TagFacetPa
                 )}
               </div>
               <ul>
-                {tags.map((t) => {
-                  const state = tagFacetState(query, g.slug, t.slug);
-                  return (
-                    <li key={t.id} className="group/row flex items-center">
-                      <button
-                        type="button"
-                        onClick={(e: MouseEvent) => toggle(g, t, e.altKey)}
-                        onContextMenu={(e) => {
-                          e.preventDefault();
-                          toggle(g, t, true);
-                        }}
-                        aria-pressed={state === "include" ? true : state === "exclude" ? "mixed" : false}
-                        className={cn(
-                          "flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1 text-left text-sm transition-colors duration-150",
-                          "hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
-                          state === "include" && "bg-primary/10",
-                          state === "exclude" && "bg-red-500/10 text-red-400 line-through",
-                        )}
-                        style={{ paddingLeft: `${0.5 + (depth.get(t.id) ?? 0) * 0.9}rem` }}
-                      >
-                        {state === "exclude" ? (
-                          <Ban size={13} className="shrink-0" aria-hidden="true" />
-                        ) : (
-                          <Check size={13} className={cn("shrink-0", state === "include" ? "opacity-100" : "opacity-0")} aria-hidden="true" />
-                        )}
-                        <span className="truncate">{t.name}</span>
-                        <span
-                          className="ml-auto text-xs tabular-nums text-muted-foreground"
-                          title={`${t.name}: ${t.count} ${countNoun} (own or inherited)`}
-                        >
-                          {t.count}
-                        </span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => toggle(g, t, true)}
-                        className="invisible rounded p-1 text-muted-foreground hover:text-red-400 focus-visible:visible focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring group-hover/row:visible"
-                        aria-label={state === "exclude" ? `Stop excluding ${t.name}` : `Exclude ${t.name}`}
-                        title="Exclude (Alt-click)"
-                      >
-                        <Ban size={12} />
-                      </button>
-                    </li>
-                  );
-                })}
+                {tags.map((t) => row(g, t, depth.get(t.id) ?? 0, false))}
               </ul>
             </section>
           );

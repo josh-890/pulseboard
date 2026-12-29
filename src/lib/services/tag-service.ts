@@ -3,7 +3,7 @@ import { movePoseSketchLinks } from "@/lib/services/pose-sketch-service";
 import { PROTECTED_TAG_SLUGS } from "@/lib/protected-tags";
 import { Prisma } from "@/generated/prisma/client";
 import type { TagDomain, TagGroupKind, TagLevel } from "@/generated/prisma/client";
-import { domainsForEntity, type TaggableEntity } from "./entity-tag-service";
+import { domainsForEntity, getRecentTagIds, type TaggableEntity } from "./entity-tag-service";
 import { toTagName, type TagNameClash } from "@/lib/tag-names";
 
 /** Slugs follow the tag-name rule (kebab-case, umlauts transliterated) */
@@ -669,12 +669,12 @@ export async function getTagUsageCountMap(): Promise<Map<string, number>> {
 /**
  * Everything the tag palette needs for one entity type: the groups it may use
  * (empty ones too — inline creation needs a target) and their tags with usage
- * counts. Groups whose typical level is this entity come first.
+ * counts, and the tags last set by hand ("Recent"). Groups whose typical level is this entity come first.
  */
 export async function getTagPaletteData(
   entityType: TaggableEntity,
-): Promise<{ groups: PaletteGroup[]; tags: PaletteTag[] }> {
-  const [groups, tags, usage] = await Promise.all([
+): Promise<{ groups: PaletteGroup[]; tags: PaletteTag[]; recentIds: string[] }> {
+  const [groups, tags, usage, recentIds] = await Promise.all([
     prisma.tagGroup.findMany({
       where: { domain: { in: domainsForEntity(entityType) } },
       select: { id: true, name: true, color: true, isExclusive: true, kind: true, typicalLevel: true },
@@ -682,6 +682,7 @@ export async function getTagPaletteData(
     }),
     getTagDefinitionsForEntity(entityType),
     getTagUsageCountMap(),
+    getRecentTagIds(entityType),
   ]);
   const fits = (g: PaletteGroup) => (g.typicalLevel === entityType ? 0 : 1);
   const rankedGroups = groups
@@ -691,6 +692,7 @@ export async function getTagPaletteData(
   return {
     groups: rankedGroups,
     tags: tags.map((t) => ({ ...t, usageCount: usage.get(t.id) ?? 0 })),
+    recentIds,
   };
 }
 

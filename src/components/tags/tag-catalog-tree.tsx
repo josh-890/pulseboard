@@ -12,6 +12,7 @@ import { createTagDefinitionAction, mergeTagDefinitionsAction, updateTagDefiniti
 import type { TagCounts, TagTreeGroup, TagTreeTag } from "@/lib/services/tag-browse-service";
 import type { NearDuplicatePair } from "@/lib/services/tag-service";
 import { toTagName } from "@/lib/tag-names";
+import { tagMatches } from "@/lib/tag-rank";
 import { cn } from "@/lib/utils";
 import { TagDeleteDialog } from "./tag-delete-dialog";
 import { PROTECTED_TAG_NOTE, isProtectedTag } from "@/lib/protected-tags";
@@ -111,10 +112,8 @@ export function TagCatalogTree({ groups, nearDuplicates = [] }: TagCatalogTreePr
     rows: treeOrder(g.tags).filter(
       ({ tag }) =>
         passesFilter(tag) &&
-        (!norm ||
-          tag.name.toLowerCase().includes(norm) ||
-          g.name.toLowerCase().includes(norm) ||
-          (tag.aliases ?? []).some((a) => a.name.toLowerCase().includes(norm))),
+        // the one tag search rule (2026-12-29): name and aliases, the group only with "group:"
+        (!norm || tagMatches(search, { name: tag.name, group: g.name, aliases: (tag.aliases ?? []).map((a) => a.name) })),
     ),
   }));
   const visibleIds = visible.flatMap((v) => v.rows.map((r) => r.tag.id));
