@@ -117,6 +117,11 @@ Network ──< LabelNetwork >── Label
   appearance-at-shoot snapshot via point-in-time fold. Authored here (not on
   SetParticipant) because a session is one shoot = one point in time = one
   Era, whereas a compilation Set can span several Eras within it.
+- **Shopping List fields** on **Set** and **StagingSet** (2026-12-30, migration
+  `20261230090000_shopping_list_bought`): `mediaQueueAt` (on the list), `mediaPriority` (1 = ★ "must buy"; the
+  retired P2 / P3 read as no star), `purchasedAt` (ticked "bought" — waits for the archive; carried to the Set at
+  promotion) and `shoppingDoneAt` (left the list because the archive has it — `settleShoppingEntry`; shown under
+  "Recently done" for 14 days).
 
 ---
 

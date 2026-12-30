@@ -686,6 +686,8 @@ export type StagingSetFilters = {
   hasDateSuggestion?: boolean
   personId?: string
   channelId?: string
+  /** several channels (2026-12-30 — the Channel filter); ids, or an unresolved set's imported name */
+  channelIds?: string[]
   channelTier?: ChannelTier[]
   dateFrom?: string
   dateTo?: string
@@ -762,6 +764,15 @@ export async function getStagingSetsFiltered(filters: StagingSetFilters): Promis
       OR: [
         { channelId: filters.channelId },
         { channelName: { equals: filters.channelId, mode: 'insensitive' } },
+      ],
+    })
+  }
+
+  if (filters.channelIds?.length) {
+    conditions.push({
+      OR: [
+        { channelId: { in: filters.channelIds } },
+        { channelName: { in: filters.channelIds, mode: 'insensitive' } },
       ],
     })
   }
@@ -1304,3 +1315,26 @@ export async function bulkUpdateStatus(
 }
 
 // backfillPromotedSetArchiveLinks() deleted — structurally impossible in ArchiveLink model.
+
+export type StagingChannelOption = {
+  id: string
+  name: string
+  shortName: string | null
+  logoKey: string | null
+  markFont: string | null
+  markColor: string | null
+  /** staged sets of this channel, any status */
+  count: number
+}
+
+/** Every channel with staged sets, by name — the staged view's Channel filter (2026-12-30) */
+export async function getStagingChannelOptions(): Promise<StagingChannelOption[]> {
+  const counts = await prisma.stagingSet.groupBy({ by: ['channelId'], where: { channelId: { not: null } }, _count: { _all: true } })
+  const byId = new Map(counts.map((c) => [c.channelId!, c._count._all]))
+  const channels = await prisma.channel.findMany({
+    where: { id: { in: [...byId.keys()] } },
+    select: { id: true, name: true, shortName: true, logoKey: true, markFont: true, markColor: true },
+    orderBy: { name: 'asc' },
+  })
+  return channels.map((c) => ({ ...c, count: byId.get(c.id) ?? 0 }))
+}

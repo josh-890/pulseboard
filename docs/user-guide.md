@@ -356,6 +356,28 @@ Because a scrape pulls everything up to its run date, no imported staged set is 
 than the scan. A newer set only appears via the **Archive** workflow (a manually created
 staged set) — which is exactly what raises the **rescan** flag.
 
+### Shopping List
+
+*(Rebuilt 2026-12-30.)* **Discover → Shopping List** (`/shopping-list`) gathers every set you flagged ⚑ "must buy" in
+the staged view (or with **Add to list** on a set page), laid out to shop with — **one channel after the other**:
+
+- **One group per channel** — the shop you buy in. The group's head shows its mark and name, *n open · m bought ·
+  images to come*, the ★ count, a link to the channel page and, when the channel has a website URL, **Website ↗**.
+  Groups holding a ★ come first, then the ones with the most open sets. Click the head to fold a group away (kept per
+  browser). The **channel chips** on top show only the channels you pick (*All* shows every one).
+- **Each set** shows what the staged view shows: the cover (big preview on hover), the date, the **full title**, the
+  cast as *Name (ICG-ID)* with avatars, and the image count. Inside a group: ★ first, then by date (oldest first).
+- **★ must buy** — click the star on the row (or beside the flag in the staged view, or on the set page). It replaces
+  the old P1–P3 priority (sets that had P2 show without a star).
+- **Bought** — tick it once you have paid. The set greys and moves to the end of its group; the summary counts it
+  as *bought, waiting for the archive*. Undo from the toast or untick it.
+- **Done by itself** — when the archive has the set (you confirm its folder, or a scan finds its linked folder
+  complete), it leaves the list and shows under **Recently done** at the bottom for 14 days.
+- **In the archive already?** — an open set the matcher found a folder for shows this link; it opens the proposal
+  with **Confirm** (the set is done at once) / **Reject**. On a bought set the proposal shows straight away.
+- **⋯** on a row: *Find in archive…* (search folders, or *Re-match*), *Add / Edit note*, *Open in staged view*,
+  *Remove from list*.
+
 ### Create Person
 
 Click **"Add Person"** to open the creation form:
@@ -1352,6 +1374,7 @@ Links the set to its archive folder (the on-disk image/video files). It shows in
 - **Link folder / Change folder** — opens the **Archive Folder Picker**: search unlinked folders by name/title/date and pick one to link (or re-assign a folder from another set). Use this for **manually-created sets** that didn't auto-match a folder.
 - **Unlink folder** — detaches the folder.
 - **Add to list** — adds the set to the media shopping list with a P1–P3 priority.
+  *(2026-12-30: P1–P3 are replaced by one ★ "must buy" beside the flag — see [Shopping List](#shopping-list).)*
 - A status pill (OK / Changed / Missing / Incomplete / Pending) shows the last-checked time and file count.
 
 #### Credits Section
@@ -2511,6 +2534,13 @@ Each row shows:
 - **Priority dot** (colour-coded 1–4)
 - **Match badge** — "Exact" or confidence percentage if a production Set match was found
 - **Archive section** — inline strip below the row (see below)
+- **⚑ flag and ★** *(2026-12-30)* — the flag puts the set on the [Shopping List](#shopping-list); on a flagged set a
+  small ★ below it marks it "must buy".
+
+**Channel filter (2026-12-30).** The **Channel ▾** chip in the filter bar opens a list of every channel with staged
+sets (its mark and how many) — type to find one by name or short name, tick as many as you like. Each picked channel
+stands as a chip with **×**. Picked channels show whatever their tier (the A–E chips would otherwise hide a D / E
+channel you chose). A channel page's *n photo sets* link still opens the list narrowed to that channel.
 
 ### Jumping to one staged set
 
@@ -3750,7 +3780,8 @@ These warnings are informational — they do not block saves or edits. They help
 | `/import/[id]` | Import workspace |
 | `/staging-sets` | Staging Sets review queue |
 | `/archive` | Archive workspace (filesystem scan results) |
-| `/media-queue` | Media import queue |
+| `/media-queue` | Media import queue *(retired — see `/shopping-list`)* |
+| `/shopping-list` | Shopping List — flagged sets by channel, bought / done (2026-12-30) |
 | `/settings` | Settings |
 | `/media/similar` | Find similar images |
 

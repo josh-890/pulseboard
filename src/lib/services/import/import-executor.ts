@@ -1036,6 +1036,7 @@ export async function importSet(item: ImportItem): Promise<ImportResult> {
           data: {
             mediaPriority: stagingSet.mediaPriority,
             mediaQueueAt: stagingSet.mediaQueueAt,
+            purchasedAt: stagingSet.purchasedAt,
           },
         })
       }
@@ -1443,6 +1444,7 @@ export async function promoteManualStagingSet(stagingSetId: string): Promise<Imp
       coverImageUrl: true,
       mediaPriority: true,
       mediaQueueAt: true,
+      purchasedAt: true,
     },
   })
   if (!stagingSet) return { success: false, entityId: null, error: 'Staging set not found' }
@@ -1676,6 +1678,7 @@ export async function promoteManualStagingSet(stagingSetId: string): Promise<Imp
         data: {
           mediaPriority: stagingSet.mediaPriority,
           mediaQueueAt: stagingSet.mediaQueueAt,
+          purchasedAt: stagingSet.purchasedAt,
         },
       })
     }

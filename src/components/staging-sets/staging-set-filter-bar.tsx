@@ -1,13 +1,14 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { Search, CalendarDays, X, HardDrive, CheckCheck, User, Radio, Undo2 } from 'lucide-react'
+import { Search, CalendarDays, X, HardDrive, CheckCheck, User, Undo2 } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 import type { ChannelTier, StagingSetStatus } from '@/generated/prisma/client'
 import type { StagingSetStats } from '@/lib/services/import/staging-set-service'
 import { CHANNEL_TIER_CONFIG, DEFAULT_STAGING_TIERS } from '@/lib/constants/channel-tier'
 import { TagFilterInline } from '@/components/tags/tag-filter-inline'
+import { StagingChannelFilter } from './staging-channel-filter'
 import { getTagFacetsAction } from '@/lib/actions/tag-actions'
 import type { TagFacetGroup } from '@/lib/services/tag-filter-service'
 
@@ -28,8 +29,9 @@ export type StagingSetFilterState = {
   search: string
   /** Tag query over the set's archive folder tags (ADR-0034) */
   tags: string
-  channelId: string | undefined
-  /** Display name for channelId — set by deep links (e.g. the channel page); never sent to the API. */
+  /** Channels to show (2026-12-30: several, picked in the Channel filter; a deep link from a channel page brings one) */
+  channelIds: string[]
+  /** Display name of a deep-linked channel until the channel list has loaded; never sent to the API. */
   channelLabel: string | undefined
   channelTier: ChannelTier[]
   dateFrom: string | undefined
@@ -55,7 +57,7 @@ export const DEFAULT_FILTERS: StagingSetFilterState = {
   matchType: undefined,
   search: '',
   tags: '',
-  channelId: undefined,
+  channelIds: [],
   channelLabel: undefined,
   channelTier: [...DEFAULT_STAGING_TIERS],
   dateFrom: undefined,
@@ -242,7 +244,7 @@ export function StagingSetFilterBar({ filters, onChange, stats, jumpLabel, onLea
     !DEFAULT_STAGING_TIERS.every((t) => filters.channelTier.includes(t))
 
   const hasActiveFilters = filters.search || filters.noDate || filters.archiveNamesOthers || filters.hasPersonEvidence || filters.showDuplicates ||
-    filters.matchType || filters.channelId || filters.dateFrom || filters.dateTo ||
+    filters.matchType || filters.channelIds.length > 0 || filters.dateFrom || filters.dateTo ||
     filters.priority.length > 0 || filters.batchId || tierDiffersFromDefault || !!filters.personId
 
   return (
@@ -386,17 +388,11 @@ export function StagingSetFilterBar({ filters, onChange, stats, jumpLabel, onLea
           )
         })}
 
-        {filters.channelId && (
-          <button
-            onClick={() => onChange({ ...filters, channelId: undefined, channelLabel: undefined })}
-            aria-label={`Remove channel filter ${filters.channelLabel ?? filters.channelId}`}
-            className="flex items-center gap-1.5 rounded-full border border-sky-500/50 bg-sky-500/15 px-2.5 py-1 text-xs text-sky-700 transition-colors hover:bg-sky-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-sky-400"
-          >
-            <Radio size={10} aria-hidden="true" />
-            {filters.channelLabel ?? 'Channel'}
-            <X size={10} aria-hidden="true" />
-          </button>
-        )}
+        <StagingChannelFilter
+          value={filters.channelIds}
+          fallbackLabel={filters.channelLabel}
+          onChange={(channelIds) => onChange({ ...filters, channelIds, channelLabel: undefined })}
+        />
 
         {jumpLabel && onLeaveJump && (
           <button
@@ -607,4 +603,16 @@ export function StagingSetFilterBar({ filters, onChange, stats, jumpLabel, onLea
       />
     </div>
   )
+}
+
+/**
+ * Filters read back from sessionStorage or older code: before 2026-12-30 one `channelId` (string) stood where
+ * `channelIds` now is.
+ */
+export function normalizeStagingFilters(raw: Partial<StagingSetFilterState> & { channelId?: string }): StagingSetFilterState {
+  const { channelId, ...rest } = raw
+  const merged = { ...DEFAULT_FILTERS, ...rest } as StagingSetFilterState
+  if (!Array.isArray(merged.channelIds)) merged.channelIds = []
+  if (channelId && merged.channelIds.length === 0) merged.channelIds = [channelId]
+  return merged
 }

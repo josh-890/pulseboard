@@ -7,8 +7,8 @@ import { prisma } from '@/lib/db'
 import {
   toggleStagingSetMediaQueue,
   toggleSetMediaQueue,
-  updateStagingSetMediaPriority,
-  updateSetMediaPriority,
+  setShoppingStar,
+  setShoppingPurchased,
   confirmArchiveFolderLink,
   rejectArchiveSuggestion,
   createStagingSetFromOrphan,
@@ -117,23 +117,38 @@ export async function toggleMediaQueueAction(
   })
 }
 
-export async function updateMediaPriorityAction(
+/** ★ "must buy" on the Shopping List (2026-12-30 — replaces P1–P3) */
+export async function setShoppingStarAction(
   id: string,
   type: 'staging' | 'set',
-  priority: number,
+  starred: boolean,
 ): Promise<SimpleActionResult> {
   return withTenantFromHeaders(async () => {
     try {
-      if (type === 'staging') {
-        await updateStagingSetMediaPriority(id, priority)
-      } else {
-        await updateSetMediaPriority(id, priority)
-      }
+      await setShoppingStar(id, type, starred)
       revalidatePath('/shopping-list')
       return { success: true }
     } catch (err) {
-      console.error('[archive-actions] Failed to update priority', err)
-      return { success: false, error: 'Failed to update priority' }
+      console.error('[archive-actions] Failed to set the star', err)
+      return { success: false, error: 'Failed to set the star' }
+    }
+  })
+}
+
+/** "Bought" on the Shopping List — it waits for the archive */
+export async function setShoppingPurchasedAction(
+  id: string,
+  type: 'staging' | 'set',
+  purchased: boolean,
+): Promise<SimpleActionResult> {
+  return withTenantFromHeaders(async () => {
+    try {
+      await setShoppingPurchased(id, type, purchased)
+      revalidatePath('/shopping-list')
+      return { success: true }
+    } catch (err) {
+      console.error('[archive-actions] Failed to mark as bought', err)
+      return { success: false, error: 'Failed to mark as bought' }
     }
   })
 }

@@ -395,6 +395,18 @@ dialog/typing guard as the gallery selection keys) back the S3 controls; `applyT
 
 `useActBoard(catalog)` (`use-act-board.ts`, K1) — the board's drag state: `layout` (cell `scenarioId|level` → act ids), `target` (another cell the held card would land in), `overLevel` (the lane under the held card, lit with its scale cell), `follow` (start/grip for `IntensityDragCard`), `dnd` props (sensors, pointer-first collision with a nearest-cell fallback and `closestCenter` for the keyboard, named announcements). A drop moves optimistically, saves via `moveIntensityActsAction`, toasts "→ Scenario · level" with **Undo**; `swallowClickAfterDrag` keeps the click that ends a drag from opening an editor.
 
+## Shopping List Components (`components/shopping-list/`, 2026-12-30)
+
+| Component | Type | Props | Description |
+|---|---|---|---|
+| `ShoppingListClient` | Client | `open`, `done` (`ShoppingItem[]`) | The page: summary, channel chips (filter), one `ShoppingGroupSection` per channel (`groupShoppingList`), *Recently done* (14 days). Optimistic ★ / Bought (toast with Undo) / Remove; Confirm moves a set to done; folded groups kept per browser (localStorage, try/catch) |
+| `ShoppingGroupSection` | Client | `group`, `collapsed`, `onToggle`, row handlers | A channel's head (mark, name, ★ count, *n open · m bought · images*, Channel page, Website ↗ when `url`) and its rows — open first, bought at the end |
+| `ShoppingRow` | Client | `item`, `onStar`, `onPurchased`, `onRemove`, `onNote`, `onConfirm`, `onReject`, `onLinked` | One set: `CoverThumbnail`, ★, date, the full title, the cast (`ParticipantAvatar`, *Name (ICG-ID)*), image count, Bought; archive proposal at once on a bought set, behind *In the archive already?* on an open one; ⋯ menu (find in archive, note, open, remove) |
+| `ShoppingFolderSearch` | Client | `item`, `onLinked` | Search archive folders / Re-match, Link (taken over from the old media queue) |
+| `ShoppingNoteEditor` | Client | `itemId`, `type`, `initialNote`, `onSaved` | The set's note, saved on blur |
+
+**Staged view additions (2026-12-30):** `CoverThumbnail` (`components/staging-sets/cover-thumbnail.tsx` — 56 × 80 cover with hover preview, optional Rotate) and `ParticipantAvatar` (`participant-avatar.tsx`, `size: 'md' | 'sm'`, status border) moved out of `StagingSetRow` so the Shopping List shows a set the same way; `StagingChannelFilter` (`staging-channel-filter.tsx`, props `value: string[]`, `fallbackLabel?`, `onChange`) — the filter bar's Channel chip: searchable multi-select over `/api/staging-sets/channels`, a chip with × per picked channel. `StagingSetRow` / `StagingSetGrid` take `onStarToggle(id, starred)` (★ below the flag on a flagged set).
+
 ## Shared Components (`components/shared/`)
 
 | Component | Type | Props | Description |

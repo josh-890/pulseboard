@@ -1271,9 +1271,13 @@ model Set {
   // multi-select filter on the /sets browser.
   rating Int?
 
-  // Media queue
+  // Media queue (the Shopping List). mediaPriority 1 = ★ "must buy" (2026-12-30; P2/P3 read as no star)
   mediaPriority Int?
   mediaQueueAt  DateTime?
+  /// Ticked "bought" on the Shopping List — waits for the archive (2026-12-30)
+  purchasedAt    DateTime?
+  /// Left the Shopping List because the archive has it (link confirmed / scan OK) — "Recently done"
+  shoppingDoneAt DateTime?
 
   // Archive upload agent (scripts/archive-upload.ps1, 2026-10-10). firstMediaAt is
   // set by a trigger on the first SetMediaItem — by any route — and never cleared:
@@ -3944,9 +3948,13 @@ model StagingSet {
   priority Int?
   notes    String?
 
-  // Media queue
+  // Media queue (the Shopping List). mediaPriority 1 = ★ "must buy" (2026-12-30; P2/P3 read as no star)
   mediaPriority Int?
   mediaQueueAt  DateTime?
+  /// Ticked "bought" on the Shopping List — waits for the archive (2026-12-30)
+  purchasedAt    DateTime?
+  /// Left the Shopping List because the archive has it (link confirmed / scan OK) — "Recently done"
+  shoppingDoneAt DateTime?
 
   // Split-set sibling: video staging set points to its photo counterpart
   siblingId String?     @unique

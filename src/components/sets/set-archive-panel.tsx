@@ -3,7 +3,7 @@
 import { useState, useCallback, useTransition } from 'react'
 import {
   FolderOpen, FolderCheck, FolderX,
-  Check, X, Flag, Film, FolderSearch, RefreshCw,
+  Check, X, Flag, Film, Star, FolderSearch, RefreshCw,
 } from 'lucide-react'
 import Link from 'next/link'
 import { ArchiveFolderPicker } from '@/components/staging-sets/archive-folder-picker'
@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button'
 import {
   unlinkArchiveFolderAction,
   toggleMediaQueueAction,
-  updateMediaPriorityAction,
+  setShoppingStarAction,
   confirmVideoFileAction,
   confirmArchiveFolderLinkAction,
   rejectArchiveSuggestionAction,
@@ -72,18 +72,6 @@ const ARCHIVE_STATUS_CONFIG: Record<ArchiveStatus, { label: string; dot: string;
   CHANGED:    { label: 'Changed',    dot: 'bg-amber-500',  icon: <FolderCheck size={14} className="text-amber-500" /> },
   MISSING:    { label: 'Missing',    dot: 'bg-red-500',    icon: <FolderX size={14} className="text-red-500" /> },
   INCOMPLETE: { label: 'Incomplete', dot: 'bg-orange-500', icon: <FolderX size={14} className="text-orange-500" /> },
-}
-
-const PRIORITY_OPTIONS = [
-  { value: 1, label: 'P1 — High' },
-  { value: 2, label: 'P2 — Medium' },
-  { value: 3, label: 'P3 — Low' },
-]
-
-const PRIORITY_CLASS: Record<number, string> = {
-  1: 'bg-red-500/15 text-red-600 dark:text-red-400',
-  2: 'bg-amber-500/15 text-amber-600 dark:text-amber-400',
-  3: 'bg-blue-500/15 text-blue-600 dark:text-blue-400',
 }
 
 // ─── Component ─────────────────────────────────────────────────────────────────
@@ -175,15 +163,16 @@ export function SetArchivePanel(props: SetArchivePanelProps) {
     const newInQueue = !inQueue
     // Optimistic update
     setMediaQueueAt(newInQueue ? new Date() : null)
-    if (!newInQueue) setMediaPriority(null)
-    else setMediaPriority((p) => p ?? 2)
-    await toggleMediaQueueAction(setId, 'set', mediaPriority ?? 2)
-  }, [setId, inQueue, mediaPriority])
+    setMediaPriority(null)
+    await toggleMediaQueueAction(setId, 'set')
+  }, [setId, inQueue])
 
-  const handlePriorityChange = useCallback(async (value: number) => {
-    setMediaPriority(value)
-    await updateMediaPriorityAction(setId, 'set', value)
-  }, [setId])
+  // ★ "must buy" — the Shopping List's only priority (2026-12-30)
+  const starred = mediaPriority === 1
+  const handleStar = useCallback(async () => {
+    setMediaPriority(starred ? null : 1)
+    await setShoppingStarAction(setId, 'set', !starred)
+  }, [setId, starred])
 
   const handleConfirmVideo = useCallback(async (filename: string) => {
     if (!archiveLinkId) return
@@ -267,38 +256,23 @@ export function SetArchivePanel(props: SetArchivePanelProps) {
           >
             <Flag size={13} className={inQueue ? 'fill-current' : ''} />
             {inQueue ? 'On list' : 'Add to list'}
-            {inQueue && mediaPriority && (
-              <span className={cn('rounded px-1 py-0.5 text-[10px] font-bold', PRIORITY_CLASS[mediaPriority])}>
-                P{mediaPriority}
-              </span>
-            )}
           </button>
+          {inQueue && (
+            <button
+              type="button"
+              onClick={handleStar}
+              aria-pressed={starred}
+              title={starred ? 'Must buy — click to take the star away' : 'Mark as must buy (★)'}
+              className={cn(
+                'flex h-6 w-6 items-center justify-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                starred ? 'text-amber-500 hover:bg-amber-500/15' : 'text-muted-foreground/50 hover:bg-muted hover:text-foreground',
+              )}
+            >
+              <Star size={13} className={starred ? 'fill-current' : ''} />
+            </button>
+          )}
         </div>
       </div>
-
-      {/* Priority selector (when in queue) */}
-      {inQueue && (
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-muted-foreground">Priority:</span>
-          <div className="flex gap-1">
-            {PRIORITY_OPTIONS.map((opt) => (
-              <button
-                key={opt.value}
-                type="button"
-                onClick={() => handlePriorityChange(opt.value)}
-                className={cn(
-                  'rounded px-2 py-0.5 text-xs font-medium transition-colors',
-                  mediaPriority === opt.value
-                    ? PRIORITY_CLASS[opt.value]
-                    : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-                )}
-              >
-                P{opt.value}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
 
       {/* Divider */}
       <div className="border-t border-border/40" />

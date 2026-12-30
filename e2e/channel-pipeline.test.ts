@@ -84,11 +84,12 @@ test.describe("Channel pipeline section", () => {
     expect(href).toContain(`channelId=${item.channelId}`);
     expect(href).toContain("channelTier=");
 
-    // Wait for the workspace's list fetch that carries the channel filter.
+    // Wait for the workspace's list fetch that carries the channel filter (channelIds since 2026-12-30 — the
+    // staged view's Channel filter takes several; the channel page's link still brings one as channelId).
     const listFetch = page.waitForRequest(
       (req) =>
         req.url().includes("/api/staging-sets?") &&
-        req.url().includes(`channelId=${item.channelId}`),
+        req.url().includes(`channelIds=${item.channelId}`),
     );
     await typeLink.click();
     await page.waitForURL(/\/staging-sets\?/);

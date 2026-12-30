@@ -440,25 +440,6 @@ export type ArchiveSuggestion = {
   confidence: 'HIGH' | 'MEDIUM'
 }
 
-export type MediaQueueItem = {
-  id: string
-  type: 'staging' | 'set'
-  title: string
-  channelName: string | null
-  channelShortName: string | null
-  notes: string | null
-  releaseDate: Date | null
-  isVideo: boolean
-  mediaPriority: number
-  mediaQueueAt: Date
-  archivePath: string | null
-  archiveStatus: ArchiveStatus
-  archiveFileCount: number | null
-  archiveVideoPresent: boolean | null
-  /** Non-null when an ArchiveFolder has been suggested but not yet confirmed */
-  archiveSuggestion: ArchiveSuggestion | null
-}
-
 // Silence unused import warning — ArchiveLinkStatus is re-exported for callers
 export type { ArchiveLinkStatus }
 
@@ -693,12 +674,8 @@ export async function confirmVideoFile(
     where: { id: archiveLinkId },
     data: { archiveVideoPresent: true, archiveVideoFilename: filename, archiveStatus: 'OK' },
   })
-  // Clear media queue on the linked entity
-  if (link.setId) {
-    await prisma.set.update({ where: { id: link.setId }, data: { mediaQueueAt: null, mediaPriority: null } })
-  } else if (link.stagingSetId) {
-    await prisma.stagingSet.update({ where: { id: link.stagingSetId }, data: { mediaQueueAt: null, mediaPriority: null } })
-  }
+  // The archive has it — off the Shopping List, under "Recently done"
+  await settleShoppingEntry(link)
 }
 
 // ─── Scan API Support ─────────────────────────────────────────────────────────
@@ -878,13 +855,7 @@ export async function ingestScanResults(
       },
     })
 
-    if (clearQueue) {
-      if (current.setId) {
-        await prisma.set.update({ where: { id: current.setId }, data: { mediaQueueAt: null, mediaPriority: null } })
-      } else if (current.stagingSetId) {
-        await prisma.stagingSet.update({ where: { id: current.stagingSetId }, data: { mediaQueueAt: null, mediaPriority: null } })
-      }
-    }
+    if (clearQueue) await settleShoppingEntry(current, now)
   }
 
   // Record last scan timestamp and summary
@@ -944,207 +915,53 @@ function _resolveVideoPresence(
 
 // ─── Media Queue ──────────────────────────────────────────────────────────────
 
-export async function getMediaQueue(filters: {
-  isVideo?: boolean
-  page?: number
-  pageSize?: number
-}): Promise<{ items: MediaQueueItem[]; total: number }> {
-  const page = filters.page ?? 1
-  const pageSize = filters.pageSize ?? 50
-  const skip = (page - 1) * pageSize
+// The Shopping List's writes (2026-12-30). The read is getShoppingList (shopping-list-service).
 
-  const videoFilter = filters.isVideo !== undefined
-    ? filters.isVideo
-    : undefined
+type ShoppingTarget = { setId?: string | null; stagingSetId?: string | null }
 
-  const [stagingSets, sets, stagingTotal, setTotal] = await Promise.all([
-    prisma.stagingSet.findMany({
-      where: {
-        mediaQueueAt: { not: null },
-        ...(videoFilter !== undefined ? { isVideo: videoFilter } : {}),
-      },
-      select: {
-        id: true,
-        title: true,
-        channelName: true,
-        channel: { select: { shortName: true } },
-        releaseDate: true,
-        isVideo: true,
-        mediaPriority: true,
-        mediaQueueAt: true,
-        notes: true,
-      },
-      orderBy: [{ mediaPriority: 'asc' }, { releaseDate: 'asc' }],
-      skip,
-      take: pageSize,
-    }),
-    prisma.set.findMany({
-      where: {
-        mediaQueueAt: { not: null },
-        ...(videoFilter !== undefined ? { type: videoFilter ? ('video' as const) : { not: 'video' as const } } : {}),
-      },
-      select: {
-        id: true,
-        title: true,
-        channel: { select: { name: true, shortName: true } },
-        releaseDate: true,
-        type: true,
-        mediaPriority: true,
-        mediaQueueAt: true,
-        notes: true,
-      },
-      orderBy: [{ mediaPriority: 'asc' }, { releaseDate: 'asc' }],
-      skip,
-      take: pageSize,
-    }),
-    prisma.stagingSet.count({
-      where: {
-        mediaQueueAt: { not: null },
-        ...(videoFilter !== undefined ? { isVideo: videoFilter } : {}),
-      },
-    }),
-    prisma.set.count({
-      where: {
-        mediaQueueAt: { not: null },
-        ...(videoFilter !== undefined ? { type: videoFilter ? ('video' as const) : { not: 'video' as const } } : {}),
-      },
-    }),
-  ])
-
-  // Fetch CONFIRMED archive links for all returned IDs
-  const [stagingLinks, setLinks] = await Promise.all([
-    prisma.archiveLink.findMany({
-      where: { stagingSetId: { in: stagingSets.map((s) => s.id) }, status: 'CONFIRMED' },
-      select: { stagingSetId: true, archivePath: true, archiveStatus: true, archiveFileCount: true, archiveVideoPresent: true, archiveFolder: { select: { id: true } } },
-    }),
-    prisma.archiveLink.findMany({
-      where: { setId: { in: sets.map((s) => s.id) }, status: 'CONFIRMED' },
-      select: { setId: true, archivePath: true, archiveStatus: true, archiveFileCount: true, archiveVideoPresent: true, archiveFolder: { select: { id: true } } },
-    }),
-  ])
-  const stagingLinkMap = new Map(stagingLinks.map((l) => [l.stagingSetId!, l]))
-  const setLinkMap = new Map(setLinks.map((l) => [l.setId!, l]))
-
-  // Fetch pending archive suggestions for all items in one pass
-  const [stagingSuggestions, setSuggestions] = await Promise.all([
-    getSuggestedFoldersForStagingSets(stagingSets.map((s) => s.id)),
-    getSuggestedFoldersForSets(sets.map((s) => s.id)),
-  ])
-
-  const stagingItems: MediaQueueItem[] = stagingSets.map((ss) => {
-    const link = stagingLinkMap.get(ss.id)
-    const sug = stagingSuggestions.get(ss.id)
-    return {
-      id: ss.id,
-      type: 'staging' as const,
-      title: ss.title,
-      channelName: ss.channelName,
-      channelShortName: ss.channel?.shortName ?? null,
-      notes: ss.notes ?? null,
-      releaseDate: ss.releaseDate,
-      isVideo: ss.isVideo,
-      mediaPriority: ss.mediaPriority ?? 3,
-      mediaQueueAt: ss.mediaQueueAt!,
-      archivePath: link?.archivePath ?? null,
-      archiveStatus: link?.archiveStatus ?? 'UNKNOWN',
-      archiveFileCount: link?.archiveFileCount ?? null,
-      archiveVideoPresent: link?.archiveVideoPresent ?? null,
-      archiveSuggestion: sug
-        ? { folderId: sug.folderId, folderName: sug.folderName, fullPath: sug.fullPath, fileCount: sug.fileCount, confidence: sug.confidence }
-        : null,
-    }
-  })
-
-  const setItems: MediaQueueItem[] = sets.map((s) => {
-    const link = setLinkMap.get(s.id)
-    const sug = setSuggestions.get(s.id)
-    return {
-      id: s.id,
-      type: 'set' as const,
-      title: s.title,
-      channelName: s.channel?.name ?? null,
-      channelShortName: s.channel?.shortName ?? null,
-      notes: s.notes ?? null,
-      releaseDate: s.releaseDate,
-      isVideo: s.type === 'video',
-      mediaPriority: s.mediaPriority ?? 3,
-      mediaQueueAt: s.mediaQueueAt!,
-      archivePath: link?.archivePath ?? null,
-      archiveStatus: link?.archiveStatus ?? 'UNKNOWN',
-      archiveFileCount: link?.archiveFileCount ?? null,
-      archiveVideoPresent: link?.archiveVideoPresent ?? null,
-      archiveSuggestion: sug
-        ? { folderId: sug.folderId, folderName: sug.folderName, fullPath: sug.fullPath, fileCount: sug.fileCount, confidence: sug.confidence }
-        : null,
-    }
-  })
-
-  // Merge and re-sort by priority then date
-  const items = [...stagingItems, ...setItems].sort((a, b) => {
-    if (a.mediaPriority !== b.mediaPriority) return a.mediaPriority - b.mediaPriority
-    const da = a.releaseDate?.getTime() ?? 0
-    const db = b.releaseDate?.getTime() ?? 0
-    return da - db
-  })
-
-  return { items, total: stagingTotal + setTotal }
+/**
+ * The archive has it: the set leaves the Shopping List and shows under "Recently done" (shoppingDoneAt). Only an
+ * entry that is on the list is touched — a link confirmed on a set nobody wanted to buy writes nothing.
+ */
+export async function settleShoppingEntry(target: ShoppingTarget, at: Date = new Date()): Promise<void> {
+  const data = { mediaQueueAt: null, mediaPriority: null, shoppingDoneAt: at }
+  if (target.setId) await prisma.set.updateMany({ where: { id: target.setId, mediaQueueAt: { not: null } }, data })
+  if (target.stagingSetId) await prisma.stagingSet.updateMany({ where: { id: target.stagingSetId, mediaQueueAt: { not: null } }, data })
 }
 
-export async function toggleStagingSetMediaQueue(
-  id: string,
-  priority?: number,
-): Promise<void> {
-  const ss = await prisma.stagingSet.findUnique({
-    where: { id },
-    select: { mediaQueueAt: true },
-  })
-  if (!ss) return
+const ADD_TO_LIST = (starred: boolean) => ({
+  mediaQueueAt: new Date(),
+  mediaPriority: starred ? 1 : null,
+  purchasedAt: null,
+  shoppingDoneAt: null,
+})
+const OFF_THE_LIST = { mediaQueueAt: null, mediaPriority: null, purchasedAt: null }
 
-  if (ss.mediaQueueAt) {
-    await prisma.stagingSet.update({
-      where: { id },
-      data: { mediaQueueAt: null, mediaPriority: null },
-    })
-  } else {
-    await prisma.stagingSet.update({
-      where: { id },
-      data: { mediaQueueAt: new Date(), mediaPriority: priority ?? 2 },
-    })
-  }
+/** Flag / unflag "must buy". `priority` 1 adds it with ★ (other values: no star). */
+export async function toggleStagingSetMediaQueue(id: string, priority?: number): Promise<void> {
+  const ss = await prisma.stagingSet.findUnique({ where: { id }, select: { mediaQueueAt: true } })
+  if (!ss) return
+  await prisma.stagingSet.update({ where: { id }, data: ss.mediaQueueAt ? OFF_THE_LIST : ADD_TO_LIST(priority === 1) })
 }
 
 export async function toggleSetMediaQueue(id: string, priority?: number): Promise<void> {
-  const set = await prisma.set.findUnique({
-    where: { id },
-    select: { mediaQueueAt: true },
-  })
+  const set = await prisma.set.findUnique({ where: { id }, select: { mediaQueueAt: true } })
   if (!set) return
-
-  if (set.mediaQueueAt) {
-    await prisma.set.update({
-      where: { id },
-      data: { mediaQueueAt: null, mediaPriority: null },
-    })
-  } else {
-    await prisma.set.update({
-      where: { id },
-      data: { mediaQueueAt: new Date(), mediaPriority: priority ?? 2 },
-    })
-  }
+  await prisma.set.update({ where: { id }, data: set.mediaQueueAt ? OFF_THE_LIST : ADD_TO_LIST(priority === 1) })
 }
 
-export async function updateStagingSetMediaPriority(id: string, priority: number): Promise<void> {
-  await prisma.stagingSet.update({
-    where: { id },
-    data: { mediaPriority: priority },
-  })
+/** ★ "must buy" on or off (only on the list) */
+export async function setShoppingStar(id: string, type: 'staging' | 'set', starred: boolean): Promise<void> {
+  const data = { mediaPriority: starred ? 1 : null }
+  if (type === 'staging') await prisma.stagingSet.updateMany({ where: { id, mediaQueueAt: { not: null } }, data })
+  else await prisma.set.updateMany({ where: { id, mediaQueueAt: { not: null } }, data })
 }
 
-export async function updateSetMediaPriority(id: string, priority: number): Promise<void> {
-  await prisma.set.update({
-    where: { id },
-    data: { mediaPriority: priority },
-  })
+/** Ticked "bought" (or taken back) — it waits for the archive */
+export async function setShoppingPurchased(id: string, type: 'staging' | 'set', purchased: boolean): Promise<void> {
+  const data = { purchasedAt: purchased ? new Date() : null }
+  if (type === 'staging') await prisma.stagingSet.updateMany({ where: { id, mediaQueueAt: { not: null } }, data })
+  else await prisma.set.updateMany({ where: { id, mediaQueueAt: { not: null } }, data })
 }
 
 // ─── Full-Walk Ingest Types ───────────────────────────────────────────────────
@@ -3553,6 +3370,8 @@ export async function confirmArchiveFolderLink(
   })
   step('upsert')
   await dropRivalSuggestions(folderId, { setId: confirmedSetId, stagingSetId: confirmedStagingId })
+  // Confirmed and on disk: the archive has it — off the Shopping List (2026-12-30)
+  if (!folder.missingOnDisk) await settleShoppingEntry({ setId: confirmedSetId, stagingSetId: confirmedStagingId })
 }
 
 /**

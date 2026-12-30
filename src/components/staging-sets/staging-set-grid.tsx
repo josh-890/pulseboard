@@ -28,6 +28,8 @@ type StagingSetGridProps = {
   onSelect: (id: string) => void
   onToggleCheck: (id: string) => void
   onQueueToggle?: (id: string) => void
+  /** ★ "must buy" on a flagged set */
+  onStarToggle?: (id: string, starred: boolean) => void
   onArchiveChange?: () => void | Promise<void>
   onStatusChange?: (id: string, status: StagingSetStatus) => void | Promise<void>
   onPromote?: (id: string) => void | Promise<void>
@@ -198,6 +200,7 @@ export function StagingSetGrid({
   onSelect,
   onToggleCheck,
   onQueueToggle,
+  onStarToggle,
   onArchiveChange,
   onStatusChange,
   onPromote,
@@ -544,6 +547,7 @@ export function StagingSetGrid({
                     onSelect={onSelect}
                     onToggleCheck={onToggleCheck}
                     onQueueToggle={onQueueToggle}
+                    onStarToggle={onStarToggle}
                     onArchiveChange={onArchiveChange}
                     onStatusChange={onStatusChange}
                     onPromote={onPromote}

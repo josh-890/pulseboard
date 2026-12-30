@@ -19,7 +19,7 @@ import { StagingSetGrid } from './staging-set-grid'
 import { BatchCoverUploadSheet } from './batch-cover-upload-sheet'
 import { CreateKnownSetSheet } from './create-known-set-sheet'
 import { CoverBasketsTab } from './cover-baskets-tab'
-import { StagingSetFilterBar, DEFAULT_FILTERS } from './staging-set-filter-bar'
+import { StagingSetFilterBar, DEFAULT_FILTERS, normalizeStagingFilters } from './staging-set-filter-bar'
 import { StagingSetSlidePanel } from './staging-set-slide-panel'
 import { BulkTagControls } from '@/components/tags/bulk-tag-controls'
 import { useGridKeyboardNav } from '@/hooks/use-grid-keyboard-nav'
@@ -27,7 +27,7 @@ import type { StagingSetFilterState } from './staging-set-filter-bar'
 import type { StagingSetWithRelations, StagingSetStats } from '@/lib/services/import/staging-set-service'
 import type { ChannelTier, StagingSetStatus } from '@/generated/prisma/client'
 import { CHANNEL_TIER_VALUES } from '@/lib/constants/channel-tier'
-import { toggleMediaQueueAction } from '@/lib/actions/archive-actions'
+import { setShoppingStarAction, toggleMediaQueueAction } from '@/lib/actions/archive-actions'
 
 // ─── Types ─────────────────────────────────────────────────────────────────
 
@@ -95,7 +95,7 @@ export function StagingSetsWorkspace() {
         groupBy: (searchParams.get('groupBy') as StagingSetFilterState['groupBy']) || 'none',
         personId: searchParams.get('personId') || undefined,
         personLabel: searchParams.get('personLabel') || undefined,
-        channelId: searchParams.get('channelId') || undefined,
+        channelIds: searchParams.get('channelIds')?.split(',').filter(Boolean) ?? (searchParams.get('channelId') ? [searchParams.get('channelId')!] : []),
         channelLabel: searchParams.get('channelLabel') || undefined,
         // A deep link to one channel carries that channel's tier: the default
         // tier filter (A/B/C) would otherwise hide every set of a D/E channel.
@@ -128,7 +128,7 @@ export function StagingSetsWorkspace() {
     let saved: StagingSetFilterState = DEFAULT_FILTERS
     try {
       const raw = sessionStorage.getItem(FILTER_STORAGE_KEY)
-      if (raw) saved = { ...DEFAULT_FILTERS, ...JSON.parse(raw) } as StagingSetFilterState
+      if (raw) saved = normalizeStagingFilters(JSON.parse(raw))
     } catch {}
     setJump(null)
     setFilters(saved)
@@ -154,7 +154,7 @@ export function StagingSetsWorkspace() {
       try {
         const saved = sessionStorage.getItem(FILTER_STORAGE_KEY)
         if (saved) {
-          setFilters({ ...DEFAULT_FILTERS, ...JSON.parse(saved) } as StagingSetFilterState)
+          setFilters(normalizeStagingFilters(JSON.parse(saved)))
         }
       } catch {}
     }
@@ -306,9 +306,10 @@ export function StagingSetsWorkspace() {
     if (filters.priority.length) params.set('priority', filters.priority.join(','))
     if (filters.archiveFilter) params.set('archiveFilter', filters.archiveFilter)
     if (filters.readyForPromotion) params.set('readyForPromotion', 'true')
-    if (filters.channelId) params.set('channelId', filters.channelId)
+    if (filters.channelIds.length) params.set('channelIds', filters.channelIds.join(','))
     if (filters.personId) params.set('personId', filters.personId)
-    if (filters.channelTier?.length) params.set('channelTier', filters.channelTier.join(','))
+    // Channels picked by hand show whatever their tier — the tier chips would otherwise hide a D / E channel you chose
+    if (filters.channelTier?.length && filters.channelIds.length === 0) params.set('channelTier', filters.channelTier.join(','))
     if (activeTab === 'missing-cover') {
       params.set('noCover', 'true')
     } else {
@@ -538,12 +539,20 @@ export function StagingSetsWorkspace() {
         ...prev,
         items: prev.items.map((item) =>
           item.id === id
-            ? { ...item, mediaQueueAt: item.mediaQueueAt ? null : new Date(), mediaPriority: item.mediaQueueAt ? null : 2 }
+            ? { ...item, mediaQueueAt: item.mediaQueueAt ? null : new Date(), mediaPriority: null, purchasedAt: null }
             : item,
         ),
       }
     })
     await toggleMediaQueueAction(id, 'staging')
+  }, [])
+
+  // ★ "must buy" on a flagged set (2026-12-30)
+  const handleStarToggle = useCallback(async (id: string, starred: boolean) => {
+    setData((prev) =>
+      prev ? { ...prev, items: prev.items.map((i) => (i.id === id ? { ...i, mediaPriority: starred ? 1 : null } : i)) } : prev,
+    )
+    await setShoppingStarAction(id, 'staging', starred)
   }, [])
 
   // ── Bulk actions ──────────────────────────────────────────────────────
@@ -893,6 +902,7 @@ export function StagingSetsWorkspace() {
               onSelect={(id) => setSelectedId(id === selectedId ? null : id)}
               onToggleCheck={toggleCheck}
               onQueueToggle={handleQueueToggle}
+              onStarToggle={handleStarToggle}
               onArchiveChange={() => fetchDataPreservingScroll()}
               onStatusChange={handleStatusChange}
               onPromote={handlePromote}

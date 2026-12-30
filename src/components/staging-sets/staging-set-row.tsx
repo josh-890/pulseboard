@@ -3,14 +3,12 @@
 import { EntityMark } from '@/components/shared/entity-mark'
 import { StubBadge } from '@/components/archive/stub-badge'
 import { toArchiveStub } from '@/lib/archive-stub'
-import { memo, useState, useCallback, useTransition } from 'react'
+import { memo, useState, useTransition } from 'react'
 import { toast } from 'sonner'
-import Image from 'next/image'
 import Link from 'next/link'
-import { AlertTriangle, CalendarClock, Camera, CheckSquare, CheckCheck, Clock, Copy, ExternalLink, Film, Flag, FolderOpen, FolderSearch, FolderX, Check, Loader2, RotateCcw, UserCheck, UserSearch, X } from 'lucide-react'
-import { cn, getInitialsFromName } from '@/lib/utils'
+import { AlertTriangle, CalendarClock, Camera, CheckSquare, CheckCheck, Clock, Copy, ExternalLink, Film, Flag, FolderOpen, FolderSearch, FolderX, Check, Loader2, RotateCcw, Star, UserCheck, UserSearch, X } from 'lucide-react'
+import { cn } from '@/lib/utils'
 import { describeMatchLabel } from '@/lib/archive-match-label'
-import { useHoverImagePreview, HoverImagePreview } from '@/components/shared/hover-image-preview'
 import type { StagingSetWithRelations, ParticipantStatus } from '@/lib/services/import/staging-set-service'
 import type { ArchivePerson } from '@/lib/archive-cast-gap'
 import type { StagingSetStatus } from '@/generated/prisma/client'
@@ -21,6 +19,8 @@ import { ArchiveFolderPicker } from './archive-folder-picker'
 import { ArchiveKeyPopover } from './archive-key-popover'
 import { StagingSetCoverUpload } from './staging-set-cover-upload'
 import { StagingSetStatusMenu } from './staging-set-status-menu'
+import { CoverThumbnail } from './cover-thumbnail'
+import { ParticipantAvatar } from './participant-avatar'
 
 // ─── Constants ─────────────────────────────────────────────────────────────
 
@@ -65,11 +65,6 @@ const PRIORITY_BORDER: Record<number, string> = {
   4: 'border-l-red-400',
 }
 
-const STATUS_BORDER: Record<ParticipantStatus['status'], string> = {
-  known: 'border-emerald-500',
-  candidate: 'border-amber-500',
-  new: 'border-red-500',
-}
 
 /**
  * Somebody the archive names for this set's folder, whom the set does not credit.
@@ -99,13 +94,6 @@ function participantTooltip(p: ParticipantStatus): string {
 
 // ─── Types ─────────────────────────────────────────────────────────────────
 
-const MEDIA_PRIORITY_LABEL: Record<number, string> = { 1: 'P1', 2: 'P2', 3: 'P3' }
-const MEDIA_PRIORITY_CLASS: Record<number, string> = {
-  1: 'bg-red-500/90 text-white',
-  2: 'bg-amber-500/90 text-white',
-  3: 'bg-slate-500/70 text-white',
-}
-
 type InlineCoverMode = {
   overrideCoverUrl: string | undefined
   isAccepted: boolean
@@ -124,6 +112,8 @@ type StagingSetRowProps = {
   onSelect: (id: string) => void
   onToggleCheck: (id: string) => void
   onQueueToggle?: (id: string) => void
+  /** ★ "must buy" on a flagged set (2026-12-30) */
+  onStarToggle?: (id: string, starred: boolean) => void
   /**
    * Refetch the list. Awaited by the archive buttons, so the pending state lasts
    * until the refreshed row is on screen — a click that produced no visible
@@ -133,118 +123,6 @@ type StagingSetRowProps = {
   onStatusChange?: (id: string, status: StagingSetStatus) => void | Promise<void>
   onPromote?: (id: string) => void | Promise<void>
   inlineCoverMode?: InlineCoverMode
-}
-
-// ─── Cover Thumbnail with hover preview ───────────────────────────────────
-
-function CoverThumbnail({
-  coverImageUrl,
-  title,
-  isVideo,
-  imgError,
-  onImgError,
-  stagingSetId,
-  onRotated,
-}: {
-  coverImageUrl: string | null
-  title: string
-  isVideo: boolean
-  imgError: boolean
-  onImgError: () => void
-  stagingSetId?: string
-  onRotated?: (newUrl: string) => void
-}) {
-  // Shared with the archive tree's cover thumbnail so the two behave identically.
-  const { ref: thumbRef, hover, pos, show: showPreview, hide: hidePreview } =
-    useHoverImagePreview(coverImageUrl)
-  const [isRotating, setIsRotating] = useState(false)
-
-  const handleRotate = useCallback(async (e: React.MouseEvent) => {
-    e.stopPropagation()
-    if (!stagingSetId || !onRotated) return
-    setIsRotating(true)
-    try {
-      const res = await fetch(`/api/staging-sets/${stagingSetId}/cover`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ degrees: 90 }),
-      })
-      const data = await res.json() as { url?: string }
-      if (data.url) onRotated(data.url)
-    } finally {
-      setIsRotating(false)
-    }
-  }, [stagingSetId, onRotated])
-
-  return (
-    <div
-      ref={thumbRef}
-      className="relative h-[80px] w-[56px] shrink-0 overflow-hidden rounded-lg bg-muted/30"
-      onMouseEnter={showPreview}
-      onMouseLeave={hidePreview}
-    >
-      {coverImageUrl && !imgError ? (
-        <>
-          <Image
-            src={coverImageUrl}
-            alt={title}
-            fill
-            className="object-contain"
-            unoptimized
-            sizes="56px"
-            onError={onImgError}
-          />
-          {hover && pos && <HoverImagePreview url={coverImageUrl} alt={title} pos={pos} />}
-          {/* Rotate overlay — lives on the thumbnail itself so mouse never leaves */}
-          {hover && stagingSetId && onRotated && (
-            <div className="absolute inset-x-0 bottom-0 flex justify-center bg-black/50 py-1">
-              <button
-                onClick={handleRotate}
-                disabled={isRotating}
-                title="Rotate 90° CCW"
-                className="flex items-center gap-1 text-[11px] text-white hover:text-amber-300 disabled:opacity-40"
-              >
-                <RotateCcw size={11} className={isRotating ? 'animate-spin' : ''} />
-                Rotate
-              </button>
-            </div>
-          )}
-        </>
-      ) : (
-        <div className="flex h-full w-full items-center justify-center text-muted-foreground/20">
-          {isVideo ? <Film size={20} /> : <Camera size={20} />}
-        </div>
-      )}
-    </div>
-  )
-}
-
-// ─── Participant Avatar ────────────────────────────────────────────────────
-
-function ParticipantAvatar({ p }: { p: ParticipantStatus }) {
-  const [imgError, setImgError] = useState(false)
-  return (
-    <div
-      className={cn(
-        'relative flex h-12 w-12 items-center justify-center overflow-hidden rounded-full border-2 bg-muted text-sm font-medium text-muted-foreground',
-        STATUS_BORDER[p.status],
-      )}
-    >
-      {p.thumbnailUrl && !imgError ? (
-        <Image
-          src={p.thumbnailUrl}
-          alt={p.name}
-          fill
-          className="object-cover"
-          unoptimized
-          sizes="48px"
-          onError={() => setImgError(true)}
-        />
-      ) : (
-        getInitialsFromName(p.name)
-      )}
-    </div>
-  )
 }
 
 // ─── Helpers ───────────────────────────────────────────────────────────────
@@ -271,6 +149,7 @@ export const StagingSetRow = memo(function StagingSetRow({
   onSelect,
   onToggleCheck,
   onQueueToggle,
+  onStarToggle,
   onArchiveChange,
   onStatusChange,
   onPromote,
@@ -396,24 +275,37 @@ export const StagingSetRow = memo(function StagingSetRow({
       )}
       {/* Queue flag button */}
       {onQueueToggle && (
-        <button
-          type="button"
-          onClick={(e) => { e.stopPropagation(); onQueueToggle(ss.id) }}
-          title={ss.mediaQueueAt ? 'Remove from shopping list' : 'Add to shopping list'}
-          className={cn(
-            'flex shrink-0 flex-col items-center gap-0.5 transition-colors',
-            ss.mediaQueueAt
-              ? 'text-violet-500 hover:text-violet-600 dark:text-violet-400'
-              : 'text-muted-foreground/30 hover:text-muted-foreground/70',
+        <div className="flex shrink-0 flex-col items-center gap-1">
+          <button
+            type="button"
+            onClick={(e) => { e.stopPropagation(); onQueueToggle(ss.id) }}
+            title={ss.mediaQueueAt ? 'Remove from shopping list' : 'Add to shopping list'}
+            className={cn(
+              'transition-colors',
+              ss.mediaQueueAt
+                ? 'text-violet-500 hover:text-violet-600 dark:text-violet-400'
+                : 'text-muted-foreground/30 hover:text-muted-foreground/70',
+            )}
+          >
+            <Flag size={14} className={ss.mediaQueueAt ? 'fill-current' : ''} />
+          </button>
+          {/* ★ "must buy" — only on a flagged set */}
+          {ss.mediaQueueAt && onStarToggle && (
+            <button
+              type="button"
+              onClick={(e) => { e.stopPropagation(); onStarToggle(ss.id, ss.mediaPriority !== 1) }}
+              aria-pressed={ss.mediaPriority === 1}
+              title={ss.mediaPriority === 1 ? 'Must buy — click to take the star away' : 'Mark as must buy (★)'}
+              data-testid={`staging-star-${ss.id}`}
+              className={cn(
+                'transition-colors',
+                ss.mediaPriority === 1 ? 'text-amber-500 hover:text-amber-400' : 'text-muted-foreground/30 hover:text-amber-500/70',
+              )}
+            >
+              <Star size={12} className={ss.mediaPriority === 1 ? 'fill-current' : ''} />
+            </button>
           )}
-        >
-          <Flag size={14} className={ss.mediaQueueAt ? 'fill-current' : ''} />
-          {ss.mediaPriority && MEDIA_PRIORITY_LABEL[ss.mediaPriority] && (
-            <span className={cn('rounded px-0.5 text-[8px] font-bold leading-tight', MEDIA_PRIORITY_CLASS[ss.mediaPriority])}>
-              {MEDIA_PRIORITY_LABEL[ss.mediaPriority]}
-            </span>
-          )}
-        </button>
+        </div>
       )}
 
       {/* Row button — a div (not <button>) so the inline action buttons it

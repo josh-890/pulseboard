@@ -57,6 +57,7 @@ export async function GET(request: Request) {
         hasPersonEvidence,
         personId: url.searchParams.get('personId') || undefined,
         channelId: url.searchParams.get('channelId') || undefined,
+        channelIds: url.searchParams.get('channelIds')?.split(',').filter(Boolean) || undefined,
         channelTier,
         dateFrom: url.searchParams.get('dateFrom') || undefined,
         dateTo: url.searchParams.get('dateTo') || undefined,
