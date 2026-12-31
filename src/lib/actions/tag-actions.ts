@@ -16,6 +16,7 @@ import {
   createTagAlias,
   deleteTagAlias,
   findTagNameClashes,
+  setExtraParents,
 } from "@/lib/services/tag-service";
 import type { TagNameClash } from "@/lib/tag-names";
 import {
@@ -148,6 +149,19 @@ export async function updateTagDefinitionAction(
       return { success: false, error: e instanceof Error ? e.message : "Failed to update tag" };
     }
 
+  });
+}
+
+/** A tag's further parents beside its own parent — what it implies (2026-12-31, the /tags inspector) */
+export async function setTagExtraParentsAction(tagId: string, parentIds: string[]): Promise<SimpleActionResult> {
+  return withTenantFromHeaders(async () => {
+    try {
+      await setExtraParents(tagId, parentIds);
+      revalidatePath("/tags", "layout");
+      return { success: true };
+    } catch (e) {
+      return { success: false, error: e instanceof Error ? e.message : "Failed to save what the tag implies" };
+    }
   });
 }
 

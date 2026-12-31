@@ -67,6 +67,7 @@ export function TagBrowser({ outline, covers, nearDuplicates }: TagBrowserProps)
   };
   const editing = mode === "edit";
   const allGroups = useMemo(() => outline.flatMap((a) => a.sections.flatMap((s) => s.groups)), [outline]);
+  const allTags = useMemo(() => allGroups.flatMap((g) => g.tags), [allGroups]);
   const groups = editing && scope === "all" ? allGroups : (current?.section.groups ?? []);
   const tagsHere = groups.reduce((n, g) => n + g.tags.length, 0);
   const usedHere = groups.reduce((n, g) => n + g.tags.filter((t) => total(t.counts) > 0).length, 0);
@@ -171,6 +172,7 @@ export function TagBrowser({ outline, covers, nearDuplicates }: TagBrowserProps)
           order={order}
           showUnused={unused === "show"}
           highlightId={highlight}
+          catalog={allTags}
         />
       </section>
     </div>

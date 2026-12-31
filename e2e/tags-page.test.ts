@@ -26,17 +26,19 @@ test.beforeAll(async () => {
   await db.query(`INSERT INTO tag_group (id, name, slug, "sortOrder") VALUES ($1, $2, $1, -3000), ($3, $4, $3, -2999)`, [id("g-a"), `E2E group a ${RUN}`, id("g-b"), `E2E group b ${RUN}`]);
   await db.query(`INSERT INTO composer_section_group ("sectionId", "groupId", "sortOrder") VALUES ($1, $2, 0), ($3, $4, 0)`, [id("s-a"), id("g-a"), id("s-b"), id("g-b")]);
   const tags: [string, string, string, string | null, number][] = [
-    ["t-child", `${R}child`, "g-a", null, 0],
+    ["t-child", `${R}child`, "g-a", "t-other", 0], // its parent lives in group b — the tree cannot show it
     ["t-used", `${R}used`, "g-a", null, 1],
     ["t-idle", `${R}idle`, "g-a", null, 2],
     ["t-other", `${R}other`, "g-b", null, 0],
   ];
+  // parents first (t-other before t-child)
+  tags.sort((a, b) => (a[3] ? 1 : 0) - (b[3] ? 1 : 0));
   for (const [t, name, g, parent, order] of tags) {
     await db.query(`INSERT INTO tag_definition (id, "groupId", name, slug, "parentId", "sortOrder", description) VALUES ($1, $2, $3, $3, $4, $5, $6)`, [
       id(t),
       id(g),
       name,
-      parent,
+      parent ? id(parent) : null,
       order,
       t === "t-used" ? "a tag carried twice" : null,
     ]);
@@ -79,7 +81,7 @@ test("areas › sections, tiles, unused folded, by count, search, edit rows, rig
 
   // catalogue order: child before used; by count: used (2) before child (1)
   const order = async () =>
-    (await page.getByTestId(`tag-group-${id("g-a")}`).locator("[data-testid^=tag-tile-]").evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")))).filter(
+    (await page.getByTestId(`tag-group-${id("g-a")}`).locator("[data-testid^=tag-tile-]:not([data-testid^=tag-tile-parents-])").evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")))).filter(
       (x) => x !== `tag-tile-${id("t-idle")}`,
     );
   expect(await order()).toEqual([`tag-tile-${id("t-child")}`, `tag-tile-${id("t-used")}`]);
@@ -110,4 +112,31 @@ test("the same areas head Settings › Tags; Settings › Tag areas switches the
 
   await page.goto("/settings/catalogs/composer");
   await expect(page.getByRole("heading", { name: "Tag areas" })).toBeVisible();
+});
+
+test("relations: a parent the tree cannot show is a chip; the inspector adds and removes what a tag implies", async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.goto("/tags");
+  await page.getByTestId(`tag-section-${id("s-a")}`).click();
+  if ((await page.getByTestId("tag-browser-edit").getAttribute("aria-pressed")) !== "true") await page.getByTestId("tag-browser-edit").click();
+  // the chip: child's parent lives in group b
+  await expect(page.getByTestId(`tag-parent-chip-${id("t-child")}-${id("t-other")}`)).toContainText(`${R}other`);
+  await expect(page.getByRole("button", { name: /Several parents/ })).toContainText("1");
+
+  // the row opens the inspector: kind of = other; add "idle" as implied, then remove it
+  await page.locator("li", { hasText: `${R}child` }).first().click({ position: { x: 260, y: 8 } });
+  const panel = page.getByTestId("tag-relations");
+  await expect(panel.getByTestId("tag-relations-parent")).toContainText(`${R}other`);
+  await panel.getByTestId("tag-relations-add-implies").fill(`${R}idle`);
+  await panel.getByTestId(`tag-relations-add-implies-hit-${id("t-idle")}`).click();
+  await expect(panel.getByTestId(`tag-relations-implies-${id("t-idle")}`)).toBeVisible();
+  const extra = async () => (await db.query(`SELECT "parentId" FROM tag_extra_parent WHERE "tagId" = $1`, [id("t-child")])).rows.map((r) => r.parentId);
+  expect(await extra()).toEqual([id("t-idle")]);
+  // "idle" lists it as implied by
+  await page.getByTestId(`tag-parent-chip-${id("t-child")}-${id("t-idle")}`).click();
+  await expect(panel.getByTestId("tag-relations-children")).toContainText(`${R}child`);
+  await panel.getByTestId("tag-relations-children").getByRole("button", { name: new RegExp(`${R}child`) }).click();
+  await panel.getByRole("button", { name: `No longer implies ${R}idle` }).click();
+  await expect(panel.getByTestId(`tag-relations-implies-${id("t-idle")}`)).toHaveCount(0);
+  expect(await extra()).toEqual([]);
 });

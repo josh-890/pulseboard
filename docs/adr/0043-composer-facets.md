@@ -224,3 +224,11 @@ and sections for the groups that had none by `scripts/tag-areas-2026-12.ts`: Wor
 Person (Signs as *Signs (to place)*), Clothing › Outfit (set) and Accessories; order Workflow & judgment · Scene ·
 Figure · Clothing · Camera · Expression · Appearance · Detail · Acts · Person (the Composer keeps its own order — the user, the same day). Settings › Composer is now called
 **Tag areas**.
+
+**Addendum (2026-12-31, later) — relations on /tags.** The user missed hierarchy in the Edit view: 50 tags have a parent
+in another group and 84 further parents (`tag_extra_parent`) exist — the tree showed neither. Decided after a comparison
+(Danbooru implications, Hydrus tag parents, SKOS / MeSH polyhierarchy, Lightroom / Eagle strict trees): the tree keeps
+one relation, *kind of* (parent in the same group); what it cannot show is a chip / tile line (pure `unshownParents`,
+`src/lib/tag-relations.ts`); an inspector in the Edit view edits Kind of · Implies · Implied by · Aliases
+(`setTagExtraParentsAction` → `setExtraParents`); a clean-up filter *Several parents*; the drop dialog offers *also
+implies*.

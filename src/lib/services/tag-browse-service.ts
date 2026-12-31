@@ -19,7 +19,12 @@ import { getTitleExamples } from "./tag-example-service";
 
 export type TagCounts = { person: number; session: number; set: number; media: number; project: number; archive: number };
 
-export type TagTreeTag = TagDefinitionWithGroup & { counts: TagCounts };
+export type TagTreeTag = Omit<TagDefinitionWithGroup, "aliases"> & {
+  counts: TagCounts;
+  aliases?: { id: string; name: string }[];
+  /** further parents beside `parentId` (a combination implies its parts, 2026-12-31 shown on /tags) */
+  extraParentIds: string[];
+};
 
 export type TagTreeGroup = {
   id: string;
@@ -40,7 +45,13 @@ export async function getTagTree(): Promise<TagTreeGroup[]> {
     prisma.tagGroup.findMany({
       orderBy: { sortOrder: "asc" },
       include: {
-        tags: { orderBy: { sortOrder: "asc" }, include: { aliases: { select: { name: true } } } },
+        tags: {
+          orderBy: { sortOrder: "asc" },
+          include: {
+            aliases: { select: { id: true, name: true } },
+            extraParents: { orderBy: { sortOrder: "asc" }, select: { parentId: true } },
+          },
+        },
       },
     }),
     getTagUsageBreakdown(),
@@ -70,6 +81,7 @@ export async function getTagTree(): Promise<TagTreeGroup[]> {
         sortOrder: t.sortOrder,
         group,
         aliases: t.aliases,
+        extraParentIds: t.extraParents.map((e) => e.parentId),
         counts: counts.get(t.id) ?? ZERO,
       })),
     };

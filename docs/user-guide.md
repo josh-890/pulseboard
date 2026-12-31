@@ -1924,6 +1924,13 @@ managing list described below is now behind **Edit**.)*
 - **Edit** shows the chosen section as the managing list of before (ticks, bulk bar, drag, F2 / Del, + new tag, the
   clean-up filters) — **This section | All sections**; **Edit areas** opens Settings › Tag areas. **Done** goes back.
 - The page remembers the section, Edit, the order and Used | All in this browser.
+- **Relations (2026-12-31)** — the tree shows one relation: a tag *is a kind of* its parent in the same group (bikini
+  under swimsuit). What a tree cannot show is a sky-blue chip at the row and a line on the tile: **⊂ bikini · Swimwear**
+  — a parent in another group (bikini-bottoms in Outfit) or a further parent a combination *implies* (bikini-lift →
+  clothes-lift and bikini). The filter **Several parents** lists every such tag to check.
+- **The inspector** (Edit: click a row, or a chip): *Kind of* (its own parent — set, change, remove), *Implies* (further
+  parents — add by search, × removes), *Implied by* (every tag under it, any group, marked kind of / implies; a click
+  shows that tag), *Aliases* (add with Enter, × removes). Dragging a tag onto another now also offers *also implies*.
 - The **same areas** head the groups in Settings › Tags. (The tag palette and the facet panel keep their order for now
   — to be looked at separately.)
 

@@ -8,7 +8,8 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { TagMergeDialog } from "@/components/settings/tag-merge-dialog";
-import { createTagDefinitionAction, mergeTagDefinitionsAction, updateTagDefinitionAction } from "@/lib/actions/tag-actions";
+import { createTagDefinitionAction, mergeTagDefinitionsAction, setTagExtraParentsAction, updateTagDefinitionAction } from "@/lib/actions/tag-actions";
+import { unshownParents, withExtraParent } from "@/lib/tag-relations";
 import type { TagCounts, TagCover, TagTreeGroup, TagTreeTag } from "@/lib/services/tag-browse-service";
 import type { NearDuplicatePair } from "@/lib/services/tag-service";
 import { toTagName } from "@/lib/tag-names";
@@ -21,6 +22,7 @@ import { TagNameClashHint } from "./tag-name-clash-hint";
 import { TagParentDialog } from "./tag-parent-dialog";
 import { TagRowMenu } from "./tag-row-menu";
 import { TagTile } from "./tag-tile";
+import { TagRelationsPanel } from "./tag-relations-panel";
 
 const COUNT_LABELS: { key: keyof TagCounts; short: string; long: string }[] = [
   { key: "person", short: "P", long: "people" },
@@ -52,7 +54,7 @@ function treeOrder(tags: TagTreeTag[]): { tag: TagTreeTag; depth: number }[] {
   return out;
 }
 
-type Filter = "all" | "unused" | "ambiguous" | "similar";
+type Filter = "all" | "unused" | "ambiguous" | "similar" | "parents";
 
 export type TagCatalogTreeProps = {
   groups: TagTreeGroup[];
@@ -70,6 +72,8 @@ export type TagCatalogTreeProps = {
   toolbar?: boolean;
   /** a tag found elsewhere (the Tags page search) — ringed and scrolled to */
   highlightId?: string | null;
+  /** every tag of the catalogue — relations cross groups (parent chips, the inspector); defaults to `groups`' tags */
+  catalog?: TagTreeTag[];
 };
 
 // The tag catalogue — where tags are managed (2026-10-10; Settings keeps groups).
@@ -85,6 +89,7 @@ export function TagCatalogTree({
   showUnused = false,
   toolbar = true,
   highlightId = null,
+  catalog,
 }: TagCatalogTreeProps) {
   const tiles = display === "tiles";
   const [openUnused, setOpenUnused] = useState<Set<string>>(new Set());
@@ -108,6 +113,17 @@ export function TagCatalogTree({
 
   const allTags = useMemo(() => groups.flatMap((g) => g.tags), [groups]);
   const byId = useMemo(() => new Map(allTags.map((t) => [t.id, t])), [allTags]);
+  // relations cross groups (2026-12-31): the parents the tree cannot show, the inspector
+  const cat = useMemo(() => catalog ?? allTags, [catalog, allTags]);
+  const catById = useMemo(() => {
+    const m = new Map(cat.map((t) => [t.id, t]));
+    for (const t of allTags) m.set(t.id, t);
+    return m;
+  }, [cat, allTags]);
+  const relById = useMemo(() => new Map([...catById].map(([id, t]) => [id, { id, groupId: t.group.id, parentId: t.parentId, extraParentIds: t.extraParentIds }])), [catById]);
+  const parentsOf = (t: TagTreeTag) => unshownParents({ id: t.id, groupId: t.group.id, parentId: t.parentId, extraParentIds: t.extraParentIds }, relById).flatMap((id) => catById.get(id) ?? []);
+  const [inspect, setInspect] = useState<string | null>(null);
+  const inspected = inspect ? catById.get(inspect) : undefined;
   // Names carried by tags in more than one group (naming guide: names should be unique)
   const sharedName = useMemo(() => {
     const m = new Map<string, string[]>();
@@ -128,8 +144,13 @@ export function TagCatalogTree({
     filter === "all" ||
     (filter === "unused" && total(t.counts) === 0) ||
     (filter === "ambiguous" && isAmbiguous(t)) ||
-    (filter === "similar" && similarTo.has(t.id));
-  const filterCount = (f: Filter) => allTags.filter((t) => f === "all" || (f === "unused" ? total(t.counts) === 0 : f === "ambiguous" ? isAmbiguous(t) : similarTo.has(t.id))).length;
+    (filter === "similar" && similarTo.has(t.id)) ||
+    (filter === "parents" && parentsOf(t).length > 0);
+  const filterCount = (f: Filter) =>
+    allTags.filter((t) =>
+      f === "all" ||
+      (f === "unused" ? total(t.counts) === 0 : f === "ambiguous" ? isAmbiguous(t) : f === "parents" ? parentsOf(t).length > 0 : similarTo.has(t.id)),
+    ).length;
 
   const visible = groups.map((g) => ({
     group: g,
@@ -254,6 +275,7 @@ export function TagCatalogTree({
       cover={covers[tag.id]}
       sub={depth > 0}
       highlight={highlightId === tag.id}
+      parents={parentsOf(tag).map((p) => p.name)}
       onContextMenu={(e) => {
         e.preventDefault();
         // Linux / macOS fire this while the button is still down: its release would pick the item under the pointer
@@ -287,6 +309,7 @@ export function TagCatalogTree({
               ["unused", "Unused"],
               ["ambiguous", "Ambiguous"],
               ["similar", "Similar names"],
+              ["parents", "Several parents"],
             ] as const
           ).map(([f, label]) => (
             <button
@@ -301,7 +324,9 @@ export function TagCatalogTree({
                     ? "Same name in several groups"
                     : f === "similar"
                       ? "Names so close they may be the same tag — merge?"
-                      : undefined
+                      : f === "parents"
+                        ? "A parent the tree cannot show: in another group, or a further parent (what a combination implies) — check each"
+                        : undefined
               }
               className={cn(
                 "rounded-full border px-2.5 py-0.5 text-xs transition-colors duration-150 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
@@ -316,7 +341,8 @@ export function TagCatalogTree({
       </div>
       )}
 
-      <div className={tiles ? "space-y-6" : "grid grid-cols-1 gap-4 lg:grid-cols-2"}>
+      <div className={cn(!tiles && inspected && "grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start")}>
+      <div className={tiles ? "space-y-6" : inspected ? "grid grid-cols-1 gap-4 2xl:grid-cols-2" : "grid grid-cols-1 gap-4 lg:grid-cols-2"}>
         {visible.map(({ group: g, rows }) => {
           if ((norm || filter !== "all") && rows.length === 0) return null;
           return (
@@ -456,6 +482,12 @@ export function TagCatalogTree({
                       tabIndex={0}
                       draggable
                       onKeyDown={(e) => onRowKey(e, tag)}
+                      onClick={(e) => {
+                        // the row (not its link, tick, menu or field) opens the relations (2026-12-31)
+                        if ((e.target as HTMLElement).closest("a, button, input")) return;
+                        setInspect(tag.id);
+                      }}
+                      aria-current={inspect === tag.id ? "true" : undefined}
                       onContextMenu={(e) => {
                         e.preventDefault();
                         setMenuFor(tag.id);
@@ -476,6 +508,7 @@ export function TagCatalogTree({
                       className={cn(
                         "flex flex-wrap items-center gap-1.5 rounded-md py-1 pr-1 text-sm transition-colors duration-150 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
                         selected.has(tag.id) && "bg-primary/10",
+                        inspect === tag.id && "ring-1 ring-sky-400/60",
                         dragId === tag.id && "opacity-40",
                       )}
                       style={{ paddingLeft: `${0.25 + depth * 1.1}rem` }}
@@ -528,6 +561,22 @@ export function TagCatalogTree({
                       {filter === "similar" && similarTo.has(tag.id) && (
                         <span className="shrink-0 text-[10px] text-amber-700 dark:text-amber-300">≈ {(similarTo.get(tag.id) ?? []).join(", ")}</span>
                       )}
+                      {parentsOf(tag).map((p) => (
+                        <Link
+                          key={p.id}
+                          href={`/tags/${p.id}`}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            setInspect(p.id);
+                          }}
+                          title={`${tag.parentId === p.id ? "Kind of" : "Implies"} ${p.name} (${p.group.name}) — show its relations`}
+                          data-testid={`tag-parent-chip-${tag.id}-${p.id}`}
+                          className="inline-flex max-w-[14rem] shrink-0 items-center gap-1 truncate rounded-full border border-sky-500/30 bg-sky-500/10 px-1.5 text-[10px] text-sky-700 transition-colors duration-150 hover:bg-sky-500/20 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring dark:text-sky-300"
+                        >
+                          ⊂ {p.name}
+                          {p.group.id !== tag.group.id && <span className="opacity-70">· {p.group.name}</span>}
+                        </Link>
+                      ))}
                       {(tag.aliases ?? []).length > 0 && (
                         <span className="hidden truncate text-[10px] text-muted-foreground/60 sm:inline">
                           also {(tag.aliases ?? []).map((a) => a.name).join(", ")}
@@ -562,6 +611,10 @@ export function TagCatalogTree({
             </section>
           );
         })}
+      </div>
+      {!tiles && inspected && (
+        <TagRelationsPanel tag={inspected} catalog={cat} run={run} onSelect={setInspect} onClose={() => setInspect(null)} />
+      )}
       </div>
 
       {/* Several at once */}
@@ -661,7 +714,7 @@ export function TagCatalogTree({
             <DialogTitle>
               “{drop?.source.name}” onto “{drop?.target.name}”
             </DialogTitle>
-            <DialogDescription>Make it a sub-tag, or merge the two into one?</DialogDescription>
+            <DialogDescription>Make it a sub-tag (a kind of it), merge the two into one, or let it also imply the other?</DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-2">
             <Button
@@ -686,6 +739,21 @@ export function TagCatalogTree({
               }}
             >
               <GitMerge size={14} /> Merge “{drop?.source.name}” into “{drop?.target.name}”
+            </Button>
+            <Button
+              variant="outline"
+              className="justify-start gap-2"
+              data-testid="tag-drop-implies"
+              onClick={() => {
+                if (drop) {
+                  const { source, target } = drop;
+                  const next = withExtraParent({ id: source.id, groupId: source.group.id, parentId: source.parentId, extraParentIds: source.extraParentIds }, target.id);
+                  run(() => setTagExtraParentsAction(source.id, next), `“${source.name}” now also implies “${target.name}”`);
+                }
+                setDrop(null);
+              }}
+            >
+              <CornerDownRight size={14} /> “{drop?.source.name}” also implies “{drop?.target.name}” (a further parent)
             </Button>
           </div>
         </DialogContent>

@@ -18,6 +18,8 @@ export type TagTileProps = {
   cover?: TagCover;
   /** a sub-tag shown under its parent */
   sub?: boolean;
+  /** parents the tree would not show (another group, further parents) — "⊂ a, b" under the name */
+  parents?: string[];
   /** found by the search — ringed and scrolled into view */
   highlight?: boolean;
   onContextMenu?: (e: MouseEvent) => void;
@@ -29,7 +31,7 @@ export type TagTileProps = {
 // One tag on the Tags page (2026-12-31): its picture (title example crop, else a photo or set cover carrying it), name,
 // how much carries it with a bar against the section's largest, and the first line of its description. A click opens
 // the tag's page; right-click the ⋯ menu.
-export function TagTile({ id, name, description, count, max, cover, sub, highlight, onContextMenu, menu, menuOpen }: TagTileProps) {
+export function TagTile({ id, name, description, count, max, cover, sub, parents, highlight, onContextMenu, menu, menuOpen }: TagTileProps) {
   const unused = count === 0;
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -79,6 +81,11 @@ export function TagTile({ id, name, description, count, max, cover, sub, highlig
           <div className="h-1 overflow-hidden rounded-full bg-muted" aria-hidden="true">
             {count > 0 && <div className="h-full rounded-full bg-primary/70" style={{ width: `${Math.max(4, (count / Math.max(max, 1)) * 100)}%` }} />}
           </div>
+          {parents && parents.length > 0 && (
+            <p className="truncate text-[11px] text-sky-700 dark:text-sky-300" title={`Implies ${parents.join(", ")}`} data-testid={`tag-tile-parents-${id}`}>
+              ⊂ {parents.join(", ")}
+            </p>
+          )}
           {description && (
             <p className="line-clamp-1 text-[11px] text-muted-foreground" title={description}>
               {description}
