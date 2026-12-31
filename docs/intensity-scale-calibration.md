@@ -949,6 +949,9 @@ Defaults set without a question (said in the report): the workspace replaces the
 user's own photos (rule ones counted); in a pinned comparison a photo can be dragged into another level or back to the
 reserve (taking its level away); "Put it here" in the comparison for mouse and phone. Added the same day at the user's wish: a pin icon in each level's header; over a pinned level's photo the
 wheel browses its photos (one step per notch) — the wheel over the level column stays the column's scroll.
+Fix the same day (the user: a photo dragged onto a level did not seem to land): the large photo was not draggable as a
+calibration photo (the browser dragged its URL, the level ignored it) — now it is (not while zoomed); in a full level the
+new photo hid behind "+n" — photos put during the visit now show first; an unknown drop shows a warning.
 
 **Z and acts at an opening (2026-12-31).** The user asked whether opening or inserting set Z to at least *presented*.
 Decided: **no floor, a soft hint.** Z is address (her turning to the viewer, read from her signs), not engagement —

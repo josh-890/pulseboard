@@ -576,6 +576,9 @@ are kept in a history.
     **Shift+0–9**, or the pin icon in the level's header) pins it, Esc unpins; over a pinned level's photo the mouse
     wheel browses its photos (the wheel over the level column keeps scrolling the column). In the comparison, **Put it here** sets the level; a photo of the level can be
     dragged into another level or back into the reserve.
+  - **Dragging (2026-12-31)** — the large photo in the middle can be dragged into a level too (zoomed in, a drag moves
+    the view instead); a photo you just put into a level shows first among its examples; dropping something that is not
+    a calibration photo shows a hint instead of doing nothing.
   - Keys: **0–9** put the photo into that level and the next one of the reserve comes · ←/→ choose · ⌫ take the level
     away · Enter card · Ctrl+Z undo · Esc unpin, then close. On a phone the zones stack; tap a level to compare, then
     *Put it here*.

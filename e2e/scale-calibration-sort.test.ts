@@ -194,6 +194,19 @@ test("a pinned level: the pin icon keeps its photos in view, the wheel browses t
   await expect(sort.getByTestId("axis-sort-pin-3")).toHaveAttribute("aria-pressed", "false");
   await sort.getByTestId("axis-sort-reserve").hover();
   await expect(compare).toHaveCount(0);
+
+  // the large photo is dragged as the chosen photo and lands in the level, shown first among its examples
+  await sort.getByTestId("axis-sort-tab-E").click();
+  await sort.getByTestId("axis-sort-reserve").getByTestId(`axis-sort-photo-${id("p0")}`).click();
+  const from = (await sort.getByTestId("axis-sort-stage-drag").boundingBox())!;
+  const to = (await sort.getByTestId("axis-sort-bucket-2").boundingBox())!;
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + from.width / 2 + 20, from.y + from.height / 2 + 20, { steps: 5 });
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 10 });
+  await page.mouse.up();
+  await expect.poll(() => level("p0", "E")).toEqual({ ordinal: 2, byRule: false });
+  await expect(sort.getByTestId("axis-sort-bucket-2").getByTestId(`axis-sort-bucket-photo-${id("p0")}`)).toBeVisible();
 });
 
 test("Z ≤ 2 with an act at the opening: a hint to check, never a floor", async ({ page }) => {

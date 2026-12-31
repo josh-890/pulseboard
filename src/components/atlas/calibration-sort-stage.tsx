@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, type WheelEvent } from "react";
+import { useRef, useState, type WheelEvent } from "react";
 import { ChevronLeft, ChevronRight, ExternalLink, Pin, X } from "lucide-react";
 import { ZoomableImage } from "@/components/media/zoomable-image";
 import { CalibrationSortThumb, SORT_DRAG } from "@/components/atlas/calibration-sort-thumb";
@@ -60,6 +60,7 @@ export function CalibrationSortStage({ axis, axes, photo, current, check, compar
   const shownId = compare?.members[at] ?? null;
   const shown = shownId ? photoOf(shownId) : undefined;
   // a pinned level: the wheel over its photo browses them (one step per notch, the trackpad's small deltas summed)
+  const [zoomed, setZoomed] = useState(false);
   const wheel = useRef(0);
   const onWheel = (e: WheelEvent) => {
     if (!compare?.pinned || n < 2) return;
@@ -73,7 +74,12 @@ export function CalibrationSortStage({ axis, axes, photo, current, check, compar
       <div className={cn("grid min-h-0 flex-1 gap-2", compare && "grid-cols-2")}>
         <div className="relative min-h-0 overflow-hidden rounded-xl border border-border bg-black/80">
           {photo?.viewUrl
-            ? <ZoomableImage key={photo.viewUrl} fitUrl={photo.viewUrl} zoomUrl={photo.zoomUrl} alt="The chosen photo" />
+            // the large photo is dragged as the chosen photo (not the browser's own image drag with its URL); zoomed, a
+            // drag pans instead
+            ? <div className="h-full w-full" draggable={!zoomed} data-testid="axis-sort-stage-drag"
+                onDragStart={(e) => { e.dataTransfer.setData(SORT_DRAG, photo.id); e.dataTransfer.setData("text/plain", photo.id); e.dataTransfer.effectAllowed = "move"; }}>
+                <ZoomableImage key={photo.viewUrl} fitUrl={photo.viewUrl} zoomUrl={photo.zoomUrl} alt="The chosen photo" onZoomChange={setZoomed} />
+              </div>
             : <p className="flex h-full items-center justify-center p-6 text-center text-sm text-white/60">{photo ? "No image." : "Choose a photo from the reserve."}</p>}
           {photo && current && (
             <span className="absolute top-2 left-2 rounded-md bg-black/70 px-2 py-0.5 text-xs text-white" data-testid="axis-sort-current">{axis} now: {current}</span>
