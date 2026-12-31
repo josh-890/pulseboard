@@ -2,9 +2,15 @@ import { prisma } from "@/lib/db";
 import type { GalleryItem } from "@/lib/types";
 import { resolveTerm, type ResolvedTagQuery, type TagSourceFilter } from "@/lib/tag-query";
 import type { TaggableEntity } from "@/lib/tag-domains";
-import { getMediaGalleryItemsByIds } from "./media-service";
+import { getCoverPhotosForSets, getMediaGalleryItemsByIds } from "./media-service";
 import { findTagMatchIds, loadTagCatalog } from "./tag-filter-service";
 import { getTagUsageBreakdown, type TagDefinitionWithGroup } from "./tag-service";
+import { Prisma } from "@/generated/prisma/client";
+import { photoSql } from "@/lib/media-role";
+import { buildPhotoUrls } from "@/lib/media-url";
+import { parsePhotoVariants } from "@/lib/types";
+import type { Crop } from "@/lib/tag-example";
+import { getTitleExamples } from "./tag-example-service";
 
 // The tag browser (ADR-0033, S7): /tags (catalogue tree + workflow To-do) and
 // /tags/[id] (what carries a tag — own and inherited, sub-tags included).
@@ -68,6 +74,47 @@ export async function getTagTree(): Promise<TagTreeGroup[]> {
       })),
     };
   });
+}
+
+// ─── Tag covers (2026-12-31) ─────────────────────────────────────────────────
+
+/** A tag's picture on the Tags page: a crop of its title example, else a photo (focal point) */
+export type TagCover = { url: string; crop?: Crop; focalX?: number | null; focalY?: number | null };
+
+/**
+ * tag id → its cover for the Tags page tiles: the Composer's title example, else the newest photo carrying the tag
+ * (own tag), else the cover of the newest set carrying it. Tags on nothing get none.
+ */
+export async function getTagCovers(tagIds: string[]): Promise<Record<string, TagCover>> {
+  if (tagIds.length === 0) return {};
+  const out: Record<string, TagCover> = {};
+  for (const [id, ex] of Object.entries(await getTitleExamples(tagIds))) out[id] = { url: ex.url, crop: ex.crop };
+  let open = tagIds.filter((id) => !out[id]);
+  if (open.length) {
+    const rows = await prisma.$queryRaw<{ id: string; variants: unknown; fileRef: string | null; focalX: number | null; focalY: number | null }[]>(Prisma.sql`
+      SELECT DISTINCT ON (mt."tagDefinitionId") mt."tagDefinitionId" AS id, mi.variants, mi."fileRef", mi."focalX", mi."focalY"
+      FROM media_item_tag mt JOIN "MediaItem" mi ON mi.id = mt."mediaItemId"
+      WHERE mt."tagDefinitionId" IN (${Prisma.join(open)}) AND ${photoSql("mi")}
+      ORDER BY mt."tagDefinitionId", mt."createdAt" DESC`);
+    for (const r of rows) {
+      const u = buildPhotoUrls(parsePhotoVariants(r.variants) ?? {}, r.fileRef);
+      const url = u.gallery_512 ?? u.view_1200 ?? (u.original || null);
+      if (url) out[r.id] = { url, focalX: r.focalX, focalY: r.focalY };
+    }
+    open = open.filter((id) => !out[id]);
+  }
+  if (open.length) {
+    const sets = await prisma.$queryRaw<{ id: string; setId: string }[]>(Prisma.sql`
+      SELECT DISTINCT ON (st."tagDefinitionId") st."tagDefinitionId" AS id, st."setId"
+      FROM set_tag st WHERE st."tagDefinitionId" IN (${Prisma.join(open)})
+      ORDER BY st."tagDefinitionId", st."createdAt" DESC`);
+    const covers = await getCoverPhotosForSets([...new Set(sets.map((s) => s.setId))]);
+    for (const s of sets) {
+      const c = covers.get(s.setId);
+      if (c) out[s.id] = { url: c.url, focalX: c.focalX, focalY: c.focalY };
+    }
+  }
+  return out;
 }
 
 // ─── Tag detail ──────────────────────────────────────────────────────────────

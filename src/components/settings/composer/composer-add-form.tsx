@@ -12,10 +12,12 @@ export type ComposerAddFormProps = {
   /** Further choices beside the field (e.g. one / many) */
   extra?: ReactNode;
   testId?: string;
+  /** names offered while typing (a datalist) */
+  suggestions?: string[];
 };
 
 /** "Add a …": a name and a button; Enter adds */
-export function ComposerAddForm({ label, placeholder, hint, onAdd, extra, testId }: ComposerAddFormProps) {
+export function ComposerAddForm({ label, placeholder, hint, onAdd, extra, testId, suggestions }: ComposerAddFormProps) {
   const id = useId();
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
@@ -43,8 +45,16 @@ export function ComposerAddForm({ label, placeholder, hint, onAdd, extra, testId
           onChange={(e) => setName(e.target.value)}
           placeholder={placeholder}
           disabled={busy}
+          list={suggestions?.length ? `${id}-list` : undefined}
           className="min-w-0 flex-1 rounded-md border border-border/60 bg-background/60 px-2 py-1 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
         />
+        {suggestions?.length ? (
+          <datalist id={`${id}-list`}>
+            {suggestions.map((s) => (
+              <option key={s} value={s} />
+            ))}
+          </datalist>
+        ) : null}
         {extra}
         <button
           type="submit"

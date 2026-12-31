@@ -26,7 +26,7 @@ import {
 
 /** Whether this tenant has a Composer at all — the entry points hide otherwise */
 export async function hasComposer(): Promise<boolean> {
-  return (await prisma.composerPath.count()) > 0;
+  return (await prisma.composerSection.count({ where: { inComposer: true } })) > 0;
 }
 
 /** A stored view setting: front / side / none, anything else = inherit */
@@ -34,16 +34,22 @@ export function asViewSetting(v: string | null): "front" | "side" | "none" | nul
   return v === "front" || v === "side" || v === "none" ? v : null;
 }
 
-export async function getComposerCatalog(): Promise<ComposerCatalog> {
-  const paths = await prisma.composerPath.findMany({
+/**
+ * The Composer's catalogue. The paths are the tag areas of every view (2026-12-31); the Composer shows only the
+ * sections marked `inComposer` and the paths that keep one — `all` (Settings › Tag areas) reads every section.
+ */
+export async function getComposerCatalog(opts: { all?: boolean } = {}): Promise<ComposerCatalog> {
+  const read = await prisma.composerPath.findMany({
     orderBy: { sortOrder: "asc" },
     include: {
       sections: {
+        where: opts.all ? undefined : { inComposer: true },
         orderBy: { sortOrder: "asc" },
         include: { groups: { orderBy: { sortOrder: "asc" }, select: { groupId: true } } },
       },
     },
   });
+  const paths = opts.all ? read : read.filter((p) => p.sections.length > 0);
   const groupIds = [...new Set(paths.flatMap((p) => p.sections.flatMap((s) => s.groups.map((g) => g.groupId))))];
   const [groups, rules] = await Promise.all([
     prisma.tagGroup.findMany({
@@ -127,6 +133,7 @@ export async function getComposerCatalog(): Promise<ComposerCatalog> {
         name: s.name,
         kind: s.kind,
         passable: s.passable,
+        inComposer: s.inComposer,
         groupIds: s.groups.map((g) => g.groupId),
         view: s.view === "front" || s.view === "side" ? s.view : null,
       })),

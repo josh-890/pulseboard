@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { TagMergeDialog } from "@/components/settings/tag-merge-dialog";
 import { createTagDefinitionAction, mergeTagDefinitionsAction, updateTagDefinitionAction } from "@/lib/actions/tag-actions";
-import type { TagCounts, TagTreeGroup, TagTreeTag } from "@/lib/services/tag-browse-service";
+import type { TagCounts, TagCover, TagTreeGroup, TagTreeTag } from "@/lib/services/tag-browse-service";
 import type { NearDuplicatePair } from "@/lib/services/tag-service";
 import { toTagName } from "@/lib/tag-names";
 import { tagMatches } from "@/lib/tag-rank";
@@ -20,6 +20,7 @@ import { TagMoveDialog } from "./tag-move-dialog";
 import { TagNameClashHint } from "./tag-name-clash-hint";
 import { TagParentDialog } from "./tag-parent-dialog";
 import { TagRowMenu } from "./tag-row-menu";
+import { TagTile } from "./tag-tile";
 
 const COUNT_LABELS: { key: keyof TagCounts; short: string; long: string }[] = [
   { key: "person", short: "P", long: "people" },
@@ -57,13 +58,36 @@ export type TagCatalogTreeProps = {
   groups: TagTreeGroup[];
   /** Pairs of tags with very similar names — the "similar" clean-up filter */
   nearDuplicates?: NearDuplicatePair[];
+  /** rows = managing (ticks, drag, keys); tiles = looking (2026-12-31, the Tags page's default) */
+  display?: "rows" | "tiles";
+  /** tiles: each tag's picture */
+  covers?: Record<string, TagCover>;
+  /** tiles: catalogue order (sub-tags under their parent) or by how much carries a tag */
+  order?: "catalogue" | "count";
+  /** tiles: unused tags as tiles too (else folded into "+ n unused") */
+  showUnused?: boolean;
+  /** rows: the search and clean-up filters on top */
+  toolbar?: boolean;
+  /** a tag found elsewhere (the Tags page search) — ringed and scrolled to */
+  highlightId?: string | null;
 };
 
 // The tag catalogue — where tags are managed (2026-10-10; Settings keeps groups).
 // Every group with its tag tree and usage per kind of item. Each row: a tick for
 // several-at-once, a ⋯ menu (also right-click; F2 rename, Del delete on a focused
 // row). Drag a tag onto another for sub-tag/merge, onto a group header to move it.
-export function TagCatalogTree({ groups, nearDuplicates = [] }: TagCatalogTreeProps) {
+export function TagCatalogTree({
+  groups,
+  nearDuplicates = [],
+  display = "rows",
+  covers = {},
+  order = "catalogue",
+  showUnused = false,
+  toolbar = true,
+  highlightId = null,
+}: TagCatalogTreeProps) {
+  const tiles = display === "tiles";
+  const [openUnused, setOpenUnused] = useState<Set<string>>(new Set());
   const router = useRouter();
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
@@ -201,8 +225,50 @@ export function TagCatalogTree({ groups, nearDuplicates = [] }: TagCatalogTreePr
   const moveGroups = groups.map((g) => ({ id: g.id, name: g.name, color: g.color, domain: g.domain, isExclusive: g.isExclusive }));
   const parentCandidates = allTags.map((t) => ({ id: t.id, name: t.name, groupName: t.group.name, color: t.group.color }));
 
+  const menuOf = (tag: TagTreeTag) => (
+    <TagRowMenu
+      tagId={tag.id}
+      tagName={tag.name}
+      open={menuFor === tag.id}
+      onOpenChange={(o) => setMenuFor(o ? tag.id : null)}
+      onRename={isProtectedTag(tag) ? undefined : () => setRenaming({ id: tag.id, value: tag.name })}
+      onMove={() => setMoveDlg({ tags: [tag], groupId: null })}
+      onParent={() => setParentDlg([tag])}
+      onMerge={isProtectedTag(tag) ? undefined : () => setMergeDlg({ sources: [tag], targetId: null, key: Date.now() })}
+      onDelete={isProtectedTag(tag) ? undefined : () => setDeleteDlg([tag])}
+    />
+  );
+
+  // tiles (2026-12-31): one bar scale per view, the largest count shown
+  const maxCount = Math.max(1, ...visible.flatMap((v) => v.rows.map((r) => total(r.tag.counts))));
+  const tileRows = (rows: { tag: TagTreeTag; depth: number }[]) =>
+    order === "count" ? [...rows].sort((a, b) => total(b.tag.counts) - total(a.tag.counts)) : rows;
+  const tile = (tag: TagTreeTag, depth: number) => (
+    <TagTile
+      key={tag.id}
+      id={tag.id}
+      name={tag.name}
+      description={tag.description}
+      count={total(tag.counts)}
+      max={maxCount}
+      cover={covers[tag.id]}
+      sub={depth > 0}
+      highlight={highlightId === tag.id}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        // Linux / macOS fire this while the button is still down: its release would pick the item under the pointer
+        // in the small tile's menu — open on the release then (Windows fires it after the release: open now)
+        if (e.buttons & 2) window.addEventListener("pointerup", () => setMenuFor(tag.id), { once: true });
+        else setMenuFor(tag.id);
+      }}
+      menuOpen={menuFor === tag.id}
+      menu={menuOf(tag)}
+    />
+  );
+
   return (
     <div className="space-y-4 pb-16">
+      {toolbar && !tiles && (
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex w-full max-w-sm items-center gap-2 rounded-lg border border-white/15 bg-muted/30 px-2.5">
           <Search size={14} className="text-muted-foreground" aria-hidden="true" />
@@ -248,18 +314,22 @@ export function TagCatalogTree({ groups, nearDuplicates = [] }: TagCatalogTreePr
           ))}
         </div>
       </div>
+      )}
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div className={tiles ? "space-y-6" : "grid grid-cols-1 gap-4 lg:grid-cols-2"}>
         {visible.map(({ group: g, rows }) => {
           if ((norm || filter !== "all") && rows.length === 0) return null;
           return (
             <section
               key={g.id}
               className={cn(
-                "rounded-2xl border bg-card/60 p-4 shadow-sm backdrop-blur-sm transition-colors duration-150",
-                dropGroup === g.id ? "border-primary/60 bg-primary/5" : "border-white/15",
+                tiles
+                  ? "space-y-2"
+                  : "rounded-2xl border bg-card/60 p-4 shadow-sm backdrop-blur-sm transition-colors duration-150",
+                !tiles && (dropGroup === g.id ? "border-primary/60 bg-primary/5" : "border-white/15"),
               )}
               aria-label={g.name}
+              data-testid={`tag-group-${g.id}`}
             >
               <header
                 className="mb-2 flex items-center gap-2"
@@ -277,6 +347,12 @@ export function TagCatalogTree({ groups, nearDuplicates = [] }: TagCatalogTreePr
                 {g.isExclusive && <Lock size={11} className="text-muted-foreground" aria-label="one per item" />}
                 {g.kind === "WORKFLOW" && <ListTodo size={12} className="text-amber-400" aria-label="workflow" />}
                 {dropGroup === g.id && <span className="text-xs text-primary">Drop to move here</span>}
+                {tiles && (
+                  <span className="text-xs tabular-nums text-muted-foreground">
+                    {rows.filter((r) => total(r.tag.counts) > 0).length} of {rows.length} used
+                  </span>
+                )}
+                {!tiles && (
                 <button
                   type="button"
                   onClick={() => setCreating({ groupId: g.id, value: "" })}
@@ -286,6 +362,7 @@ export function TagCatalogTree({ groups, nearDuplicates = [] }: TagCatalogTreePr
                 >
                   <Plus size={13} />
                 </button>
+                )}
                 <span className="ml-auto text-[10px] uppercase tracking-wide text-muted-foreground">
                   {g.domain.toLowerCase()}
                   {g.typicalLevel ? ` · ${g.typicalLevel === "MEDIA_ITEM" ? "image" : g.typicalLevel.toLowerCase()}` : ""}
@@ -314,7 +391,63 @@ export function TagCatalogTree({ groups, nearDuplicates = [] }: TagCatalogTreePr
                 </div>
               )}
               {rows.length === 0 ? (
-                <p className="text-xs text-muted-foreground">No tags yet — add one with +, or create them while tagging (T).</p>
+                <p className="text-xs text-muted-foreground">
+                  {tiles ? "No tags yet." : "No tags yet — add one with +, or create them while tagging (T)."}
+                </p>
+              ) : tiles ? (
+                (() => {
+                  const ordered = tileRows(rows);
+                  const used = ordered.filter((r) => total(r.tag.counts) > 0);
+                  const unused = ordered.filter((r) => total(r.tag.counts) === 0);
+                  const open = showUnused || openUnused.has(g.id);
+                  const shown = open ? ordered : used;
+                  const renamingHere = renaming && rows.some((r) => r.tag.id === renaming.id) ? renaming : null;
+                  const renamed = renamingHere ? byId.get(renamingHere.id) : undefined;
+                  return (
+                    <>
+                      {renamingHere && renamed && (
+                        <div className="space-y-1">
+                          <input
+                            value={renamingHere.value}
+                            onChange={(e) => setRenaming({ id: renamed.id, value: e.target.value })}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") rename(renamed, renamingHere.value);
+                              if (e.key === "Escape") setRenaming(null);
+                            }}
+                            onBlur={() => rename(renamed, renamingHere.value)}
+                            className="h-7 w-full max-w-sm rounded border border-white/20 bg-background/60 px-2 text-sm focus:outline-none focus:ring-1 focus:ring-ring"
+                            aria-label={`Rename ${renamed.name}`}
+                            autoFocus
+                          />
+                          <TagNameClashHint name={renamingHere.value} groupName={g.name} excludeId={renamed.id} onUseSuggestion={(v) => setRenaming({ id: renamed.id, value: v })} />
+                        </div>
+                      )}
+                      {shown.length > 0 && (
+                        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6">
+                          {shown.map(({ tag, depth }) => tile(tag, order === "count" ? 0 : depth))}
+                        </div>
+                      )}
+                      {!showUnused && unused.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setOpenUnused((s) => {
+                              const n = new Set(s);
+                              if (n.has(g.id)) n.delete(g.id);
+                              else n.add(g.id);
+                              return n;
+                            })
+                          }
+                          aria-expanded={open}
+                          data-testid={`tag-group-unused-${g.id}`}
+                          className="rounded-md px-1.5 py-0.5 text-xs text-muted-foreground transition-colors duration-150 hover:bg-muted/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                        >
+                          {open ? "Hide unused" : `+ ${unused.length} unused`}
+                        </button>
+                      )}
+                    </>
+                  );
+                })()
               ) : (
                 <ul className="space-y-0.5">
                   {rows.map(({ tag, depth }) => (
@@ -412,17 +545,7 @@ export function TagCatalogTree({ groups, nearDuplicates = [] }: TagCatalogTreePr
                         ))}
                         {total(tag.counts) === 0 && <span className="text-[10px] italic text-muted-foreground/60">unused</span>}
                       </span>
-                      <TagRowMenu
-                        tagId={tag.id}
-                        tagName={tag.name}
-                        open={menuFor === tag.id}
-                        onOpenChange={(o) => setMenuFor(o ? tag.id : null)}
-                        onRename={isProtectedTag(tag) ? undefined : () => setRenaming({ id: tag.id, value: tag.name })}
-                        onMove={() => setMoveDlg({ tags: [tag], groupId: null })}
-                        onParent={() => setParentDlg([tag])}
-                        onMerge={isProtectedTag(tag) ? undefined : () => setMergeDlg({ sources: [tag], targetId: null, key: Date.now() })}
-                        onDelete={isProtectedTag(tag) ? undefined : () => setDeleteDlg([tag])}
-                      />
+                      {menuOf(tag)}
                       {renaming?.id === tag.id && (
                         <TagNameClashHint
                           name={renaming.value}

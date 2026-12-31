@@ -55,6 +55,8 @@ export type ComposerSection = {
   name: string;
   kind: ComposerSectionKind;
   passable: boolean;
+  /** Shown in the Composer (2026-12-31); false = the section only orders its area for the other tag views */
+  inComposer?: boolean;
   groupIds: string[];
   /** The view its values' pose variants are drawn in; null = no variants (2026-12-06) */
   view?: PoseView | null;

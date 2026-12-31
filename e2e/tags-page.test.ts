@@ -1,0 +1,113 @@
+import "dotenv/config";
+import { test, expect } from "@playwright/test";
+import { Client } from "pg";
+
+// The Tags page (2026-12-31): master-detail — tag areas › sections left (the Composer's structure), the section's groups
+// as picture tiles right; unused folded, "By count", the search jumps and rings a tile, "Edit" shows the managing rows,
+// right-click a tile opens its ⋯ menu. The same areas head Settings › Tags (palette and facet panel: open question); a section can stay out
+// of the Composer. Own area, sections, groups, tags and projects (removed afterwards).
+
+const db = new Client({ connectionString: process.env.DATABASE_URL });
+const RUN = Date.now().toString(36);
+const R = `zt${RUN}`;
+const id = (s: string) => `ce2etagarea${RUN}${s.replace(/-/g, "")}`;
+const AREA = `E2E area ${RUN}`;
+
+test.describe.configure({ mode: "serial", timeout: 90_000 });
+
+test.beforeAll(async () => {
+  await db.connect();
+  await db.query(`INSERT INTO composer_path (id, name, "sortOrder") VALUES ($1, $2, -1000)`, [id("area"), AREA]);
+  await db.query(`INSERT INTO composer_section (id, "pathId", name, "sortOrder", "inComposer") VALUES ($1, $2, 'Hidden one', 0, false), ($3, $2, 'Asked one', 1, true)`, [
+    id("s-a"),
+    id("area"),
+    id("s-b"),
+  ]);
+  await db.query(`INSERT INTO tag_group (id, name, slug, "sortOrder") VALUES ($1, $2, $1, -3000), ($3, $4, $3, -2999)`, [id("g-a"), `E2E group a ${RUN}`, id("g-b"), `E2E group b ${RUN}`]);
+  await db.query(`INSERT INTO composer_section_group ("sectionId", "groupId", "sortOrder") VALUES ($1, $2, 0), ($3, $4, 0)`, [id("s-a"), id("g-a"), id("s-b"), id("g-b")]);
+  const tags: [string, string, string, string | null, number][] = [
+    ["t-child", `${R}child`, "g-a", null, 0],
+    ["t-used", `${R}used`, "g-a", null, 1],
+    ["t-idle", `${R}idle`, "g-a", null, 2],
+    ["t-other", `${R}other`, "g-b", null, 0],
+  ];
+  for (const [t, name, g, parent, order] of tags) {
+    await db.query(`INSERT INTO tag_definition (id, "groupId", name, slug, "parentId", "sortOrder", description) VALUES ($1, $2, $3, $3, $4, $5, $6)`, [
+      id(t),
+      id(g),
+      name,
+      parent,
+      order,
+      t === "t-used" ? "a tag carried twice" : null,
+    ]);
+  }
+  for (const p of ["p1", "p2"]) await db.query(`INSERT INTO "Project" (id, name, "updatedAt") VALUES ($1, $1, now())`, [id(p)]);
+  // used ×2, child ×1, other ×1 — by count "used" comes before "child" (catalogue order: child first)
+  for (const [p, t] of [["p1", "t-used"], ["p2", "t-used"], ["p1", "t-child"], ["p1", "t-other"]])
+    await db.query(`INSERT INTO project_tag ("projectId", "tagDefinitionId", source) VALUES ($1, $2, 'MANUAL')`, [id(p), id(t)]);
+});
+
+test.afterAll(async () => {
+  const gids = [id("g-a"), id("g-b")];
+  await db.query(`DELETE FROM project_tag WHERE "projectId" = ANY($1)`, [[id("p1"), id("p2")]]);
+  await db.query(`DELETE FROM "Project" WHERE id = ANY($1)`, [[id("p1"), id("p2")]]);
+  await db.query(`DELETE FROM composer_section_group WHERE "groupId" = ANY($1)`, [gids]);
+  await db.query(`DELETE FROM composer_section WHERE "pathId" = $1`, [id("area")]);
+  await db.query(`DELETE FROM composer_path WHERE id = $1`, [id("area")]);
+  await db.query(`DELETE FROM tag_alias WHERE "tagDefinitionId" IN (SELECT id FROM tag_definition WHERE "groupId" = ANY($1))`, [gids]);
+  await db.query(`DELETE FROM tag_definition WHERE "groupId" = ANY($1)`, [gids]);
+  await db.query(`DELETE FROM tag_group WHERE id = ANY($1)`, [gids]);
+  await db.end();
+});
+
+test("areas › sections, tiles, unused folded, by count, search, edit rows, right-click menu", async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.goto("/tags");
+  const nav = page.getByTestId("tag-area-nav");
+  await expect(nav.getByTestId(`tag-area-${id("area")}`)).toContainText(AREA);
+  await nav.getByTestId(`tag-section-${id("s-a")}`).click();
+  await expect(page.getByTestId("tag-browser-title")).toContainText("Hidden one");
+
+  // used tiles shown (with count and description), the unused one folded
+  const used = page.getByTestId(`tag-tile-${id("t-used")}`);
+  await expect(used).toContainText(`${R}used`);
+  await expect(used).toContainText("2");
+  await expect(used).toContainText("a tag carried twice");
+  await expect(page.getByTestId(`tag-tile-${id("t-idle")}`)).toHaveCount(0);
+  await page.getByTestId(`tag-group-unused-${id("g-a")}`).click();
+  await expect(page.getByTestId(`tag-tile-${id("t-idle")}`)).toBeVisible();
+
+  // catalogue order: child before used; by count: used (2) before child (1)
+  const order = async () =>
+    (await page.getByTestId(`tag-group-${id("g-a")}`).locator("[data-testid^=tag-tile-]").evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")))).filter(
+      (x) => x !== `tag-tile-${id("t-idle")}`,
+    );
+  expect(await order()).toEqual([`tag-tile-${id("t-child")}`, `tag-tile-${id("t-used")}`]);
+  await page.getByTestId("tag-browser-by-count").click();
+  expect(await order()).toEqual([`tag-tile-${id("t-used")}`, `tag-tile-${id("t-child")}`]);
+
+  // the search jumps to another section and rings the tile
+  await nav.getByTestId("tag-area-search").fill(`${R}oth`);
+  await nav.getByTestId(`tag-area-hit-${id("t-other")}`).click();
+  await expect(page.getByTestId("tag-browser-title")).toContainText("Asked one");
+  await expect(page.getByTestId(`tag-tile-${id("t-other")}`)).toHaveAttribute("data-highlight", "1");
+
+  // right-click opens the ⋯ menu
+  await page.getByTestId(`tag-tile-${id("t-other")}`).click({ button: "right" });
+  await expect(page.getByRole("menuitem", { name: /Rename/ })).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  // Edit: the managing rows (ticks), Done: back to tiles
+  await page.getByTestId("tag-browser-edit").click();
+  await expect(page.getByRole("checkbox", { name: `Select ${R}other` })).toBeVisible();
+  await page.getByTestId("tag-browser-edit").click();
+  await expect(page.getByTestId(`tag-tile-${id("t-other")}`)).toBeVisible();
+});
+
+test("the same areas head Settings › Tags; Settings › Tag areas switches the Composer", async ({ page }) => {
+  await page.goto("/settings/catalogs/tags");
+  await expect(page.getByTestId("tag-groups-area").filter({ hasText: AREA })).toBeVisible();
+
+  await page.goto("/settings/catalogs/composer");
+  await expect(page.getByRole("heading", { name: "Tag areas" })).toBeVisible();
+});

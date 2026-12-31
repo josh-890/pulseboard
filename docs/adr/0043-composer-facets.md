@@ -211,3 +211,16 @@ to it (yokozuwari, hugging-own-legs, top-down-bottom-up, m-legs). A pose that is
 values gets no new value: it becomes a **Composer preset with a sketch** (`composer_preset.sketchId` → pose_sketch,
 SET NULL) — the preset menu shows the figure, and one click tags the whole pose.
 
+
+**Addendum (2026-12-31) — the paths are the tag areas of every view.** The user found /tags unreadable (82 groups open
+at once, 87 % of the tags unused, no pictures) and asked for consistency between the views. Decided: the Composer's
+paths and sections are THE area structure everywhere — the Tags page (master-detail: area › section left, picture tiles
+right, the managing rows behind *Edit*) and Settings › Tags list the groups under area headings in area order (the tag
+palette and the facet panel keep their own order until the user has looked at them separately) (pure `src/lib/tag-areas.ts`, read by `getTagAreas`); groups in no section come
+last under *Without area*. A section can stay out of the Composer (`composer_section.inComposer`, migration
+`20261231090000_tag_areas`, which also makes `composer_section_group.groupId` unique — one home per group); the Composer
+reads only `inComposer` sections and the paths that keep one (`getComposerCatalog({ all })` for Settings). New areas
+and sections for the groups that had none by `scripts/tag-areas-2026-12.ts`: Workflow & judgment, Scene, Appearance,
+Person (Signs as *Signs (to place)*), Clothing › Outfit (set) and Accessories; order Workflow & judgment · Scene ·
+Figure · Clothing · Camera · Expression · Appearance · Detail · Acts · Person (the Composer keeps its own order — the user, the same day). Settings › Composer is now called
+**Tag areas**.

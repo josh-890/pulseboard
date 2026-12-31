@@ -26,15 +26,18 @@ export type ComposerManageData = {
   regionCatalogIds: Record<string, string>;
   /** tag id → the tags it is not to be confused with (both directions) */
   confusables: Record<string, string[]>;
+  /** names of the tag groups no section holds — offered when a facet is added (2026-12-31) */
+  withoutArea: string[];
 };
 
 export async function getComposerManageData(): Promise<ComposerManageData> {
-  const catalog = await getComposerCatalog();
+  const catalog = await getComposerCatalog({ all: true });
   const ids = Object.keys(catalog.tags);
-  const [counts, regions, pairs] = await Promise.all([
+  const [counts, regions, pairs, loose] = await Promise.all([
     prisma.mediaItemTag.groupBy({ by: ["tagDefinitionId"], where: { tagDefinitionId: { in: ids } }, _count: { _all: true } }),
     prisma.tagDefinition.findMany({ where: { id: { in: ids }, regionCatalogId: { not: null } }, select: { id: true, regionCatalogId: true } }),
     prisma.tagConfusable.findMany({ where: { OR: [{ tagAId: { in: ids } }, { tagBId: { in: ids } }] } }),
+    prisma.tagGroup.findMany({ where: { composerSections: { none: {} } }, orderBy: { sortOrder: "asc" }, select: { name: true } }),
   ]);
   const confusables: Record<string, string[]> = {};
   for (const p of pairs) {
@@ -46,6 +49,7 @@ export async function getComposerManageData(): Promise<ComposerManageData> {
     usage: Object.fromEntries(counts.map((c) => [c.tagDefinitionId, c._count._all])),
     regionCatalogIds: Object.fromEntries(regions.map((r) => [r.id, r.regionCatalogId!])),
     confusables,
+    withoutArea: loose.map((g) => g.name),
   };
 }
 
@@ -106,11 +110,14 @@ export async function updateComposerPath(
   }
 }
 
-export async function updateComposerSection(id: string, data: { name?: string; passable?: boolean; view?: "front" | "side" | null }): Promise<void> {
+export async function updateComposerSection(
+  id: string,
+  data: { name?: string; passable?: boolean; view?: "front" | "side" | null; inComposer?: boolean },
+): Promise<void> {
   const name = data.name?.trim();
   if (data.name !== undefined && !name) throw new Error("A section needs a name");
   if (data.view !== undefined && data.view !== null && data.view !== "front" && data.view !== "side") throw new Error("A view is front or side");
-  await prisma.composerSection.update({ where: { id }, data: { name, passable: data.passable, view: data.view } });
+  await prisma.composerSection.update({ where: { id }, data: { name, passable: data.passable, view: data.view, inComposer: data.inComposer } });
 }
 
 export type FacetPatch = {

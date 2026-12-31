@@ -1825,6 +1825,10 @@ selected photo), or from the viewer's toolbar (the shapes icon) — on xpulse.
   - a **path**: its name, its tile shape, whether it is carried over to the next photo,
     and whether it **describes a person** (picked per person on a photo with two people);
   - a **path** also takes **Add a section**;
+  - *(2026-12-31)* the page is now called **Tag areas**: its paths are the areas every tag view is ordered by (the
+    Tags page, Settings › Tags; palette and facet panel follow once decided); each tag group lives in one section. A section has
+    **Shown in the Composer** — off, it only orders its area elsewhere (set-level clothing, workflow); the tree marks it
+    *not in Composer*. **Add a facet** suggests the tag groups in no area yet;
   - a **section**: its name and whether pass mode offers it (the section named **Framing**
     is the row above the tabs); **Add a facet** (one or many answers — a new tag group
     set up like the path's other facets, or a tag group of that name not yet in the
@@ -1903,7 +1907,27 @@ selected photo), or from the viewer's toolbar (the shapes icon) — on xpulse.
 
 **Tags** in the sidebar opens the tag browser.
 
-**Catalogue** — every group with its tags as a tree (sub-tags indented). This is
+**Catalogue since 2026-12-31 — areas left, pictures right.** *(Replaces the page of every group open at once; the
+managing list described below is now behind **Edit**.)*
+- **Left: the tag areas and their sections** — the same structure as the Tag Composer (Workflow & judgment · Scene ·
+  Figure · Clothing · Camera · Expression · Appearance · Detail · Acts · Person; groups in no area come last under
+  *Without area*). Each section shows how much its tags carry, with a thin bar; empty sections are pale; an area folds
+  with a click on its name. ◌ marks a section that is not asked in the Composer.
+- **Right: the chosen section's groups**, each tag as a **tile** — its picture (the Composer's title example, else the
+  newest photo carrying it, else the cover of the newest set carrying it), its name, how much carries it with a bar,
+  and the first line of its description; sub-tags carry ↳. A click opens the tag's page.
+- **Catalogue order | By count** sorts the tiles; **Used | All** — unused tags are folded into *+ n unused* per group
+  (a click shows them) or shown pale.
+- **Find a tag** (left, on top) ranks like the tag palette; Enter or a click jumps to the tag's section and rings its
+  tile.
+- **Right-click a tile** for its ⋯ menu (rename, move, sub-tag, merge, delete).
+- **Edit** shows the chosen section as the managing list of before (ticks, bulk bar, drag, F2 / Del, + new tag, the
+  clean-up filters) — **This section | All sections**; **Edit areas** opens Settings › Tag areas. **Done** goes back.
+- The page remembers the section, Edit, the order and Used | All in this browser.
+- The **same areas** head the groups in Settings › Tags. (The tag palette and the facet panel keep their order for now
+  — to be looked at separately.)
+
+**Catalogue (before 2026-12-31, now the Edit view)** — every group with its tags as a tree (sub-tags indented). This is
 where tags are **managed**; Settings › Tag groups only sets up the groups.
 - Next to each tag: how many people (P), sessions (Se), sets (S), images (I),
   projects (Pr) and archive folders (A) carry it themselves — or *unused*.

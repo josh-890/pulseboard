@@ -69,7 +69,10 @@ export async function updateComposerPathAction(
   return run("save the path", () => updateComposerPath(id, data));
 }
 
-export async function updateComposerSectionAction(id: string, data: { name?: string; passable?: boolean; view?: "front" | "side" | null }): Promise<SimpleActionResult> {
+export async function updateComposerSectionAction(
+  id: string,
+  data: { name?: string; passable?: boolean; view?: "front" | "side" | null; inComposer?: boolean },
+): Promise<SimpleActionResult> {
   return run("save the section", () => updateComposerSection(id, data));
 }
 

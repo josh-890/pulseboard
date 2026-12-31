@@ -87,7 +87,7 @@ export function ComposerTree({ catalog, usage, selected, onSelect, onReorder, bu
                       {...rowOf(sNode, sectionIds, p.id, true)}
                       depth={1}
                       name={s.name}
-                      meta={s.kind !== "TILES" ? s.kind.toLowerCase() : s.passable ? "pass" : undefined}
+                      meta={s.inComposer === false ? "not in Composer" : s.kind !== "TILES" ? s.kind.toLowerCase() : s.passable ? "pass" : undefined}
                     />
                     {open.has(nodeKey(sNode)) &&
                       s.groupIds.map((g) => {

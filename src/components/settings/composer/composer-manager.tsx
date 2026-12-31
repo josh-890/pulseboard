@@ -152,6 +152,7 @@ export function ComposerManager({ data }: ComposerManagerProps) {
                     pending={pending}
                     onFacetAdded={(id, sectionId) => selectSoon({ kind: "facet", id, sectionId })}
                     onDeleted={(pathId) => setSelected({ kind: "path", id: pathId })}
+                    withoutArea={data.withoutArea}
                   />
                 ) : null;
               })()}

@@ -116,7 +116,8 @@ test("+ section and + facet in the tree; an empty section can go", async ({ page
 
   await page.getByRole("radio", { name: "One" }).click();
   const facetForm = page.getByTestId("composer-add-facet");
-  await facetForm.getByRole("textbox").fill(ADDED_FACET);
+  // a combobox since it suggests the tag groups in no area (2026-12-31)
+  await facetForm.locator("input").fill(ADDED_FACET);
   await facetForm.getByRole("button", { name: "Add" }).click();
   await expect(page.getByTestId("composer-panel-facet")).toBeVisible();
   await expect(row(page, "facet", ADDED_FACET)).toContainText("one");

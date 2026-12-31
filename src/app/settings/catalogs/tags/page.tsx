@@ -5,12 +5,16 @@ import { ArrowRight, Tag } from "lucide-react";
 import { withTenantFromHeaders } from "@/lib/tenant-context";
 import { TagCatalogManager } from "@/components/settings/tag-catalog-manager";
 import { getAllTagGroups } from "@/lib/services/tag-service";
+import { getTagAreas } from "@/lib/services/tag-area-service";
+import { groupsInAreaOrder } from "@/lib/tag-areas";
 
 // Tag groups — the frame of the catalogue (2026-10-10). The tags themselves are
 // managed in /tags: create, rename, move between groups, merge, delete, clean up.
 export default async function TagGroupsPage() {
   return withTenantFromHeaders(async () => {
-    const tagGroups = await getAllTagGroups();
+    // in tag-area order with the area as heading, like every tag view (2026-12-31)
+    const [groups, areas] = await Promise.all([getAllTagGroups(), getTagAreas()]);
+    const tagGroups = groupsInAreaOrder(areas, groups);
 
     return (
       <div className="max-w-2xl space-y-6">

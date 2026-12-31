@@ -22,6 +22,8 @@ export type ComposerSectionPanelProps = {
   onFacetAdded: (groupId: string, sectionId: string) => void;
   /** The section was removed — select its path */
   onDeleted: (pathId: string) => void;
+  /** tag groups in no section yet — offered as facets to take in */
+  withoutArea?: string[];
 };
 
 const KIND_TEXT = {
@@ -31,7 +33,7 @@ const KIND_TEXT = {
 } as const;
 
 /** A section: its name, whether pass mode offers it, and its facets (add one; remove the section once empty) */
-export function ComposerSectionPanel({ section, pathId, isLead, call, pending, onFacetAdded, onDeleted }: ComposerSectionPanelProps) {
+export function ComposerSectionPanel({ section, pathId, isLead, call, pending, onFacetAdded, onDeleted, withoutArea }: ComposerSectionPanelProps) {
   const [choice, setChoice] = useState<FacetChoice>("MANY");
   const save = (data: Parameters<typeof updateComposerSectionAction>[1]) => call(() => updateComposerSectionAction(section.id, data));
   const empty = section.groupIds.length === 0;
@@ -45,6 +47,14 @@ export function ComposerSectionPanel({ section, pathId, isLead, call, pending, o
         </p>
       )}
       <p className="text-xs text-muted-foreground">{KIND_TEXT[section.kind]}</p>
+      <ComposerToggle
+        label="Shown in the Composer"
+        hint="Off: the section only orders its area on the Tags page and in Settings › Tags (e.g. set-level clothing, workflow)."
+        checked={section.inComposer !== false}
+        disabled={pending}
+        onChange={(inComposer) => void save({ inComposer }).catch(() => {})}
+        testId="composer-section-in-composer"
+      />
       <ComposerToggle
         label="Offered in pass mode"
         hint="One section, photo by photo, keys 1–9."
@@ -82,8 +92,9 @@ export function ComposerSectionPanel({ section, pathId, isLead, call, pending, o
           <ComposerAddForm
             label="Add a facet"
             placeholder="e.g. Named expressions"
-            hint="A new tag group, set up like this path's other facets. A tag group of that name not yet in the Composer is taken in instead."
+            hint="A new tag group, set up like this path's other facets. A tag group of that name in no area yet is taken in instead (suggested while typing)."
             testId="composer-add-facet"
+            suggestions={withoutArea}
             onAdd={async (name) => {
               const r = await createComposerFacetAction(section.id, name, choice);
               if (!r.success || !r.id) {

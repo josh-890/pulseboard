@@ -27,7 +27,8 @@ const setPhotos = (setId: string) => Prisma.sql`
 /** A Composer tag's path: its group sits in one of the path's sections */
 const TAG_PATH = Prisma.sql`
   SELECT DISTINCT sg."groupId", p.id AS path_id, p.name AS path_name, p."sortOrder" AS path_order
-  FROM composer_section_group sg JOIN composer_section s ON s.id = sg."sectionId" JOIN composer_path p ON p.id = s."pathId"`;
+  FROM composer_section_group sg JOIN composer_section s ON s.id = sg."sectionId" JOIN composer_path p ON p.id = s."pathId"
+  WHERE s."inComposer"`;
 
 export async function getComposerSummary(setId: string, perPath = 12): Promise<ComposerSummary> {
   const [totals, rows, paths] = await Promise.all([
@@ -48,7 +49,7 @@ export async function getComposerSummary(setId: string, perPath = 12): Promise<C
              (SELECT count(DISTINCT x."mediaItemId")::int FROM hits x WHERE x.path_id = h.path_id) AS path_tagged
       FROM hits h GROUP BY h.path_id, h.tag_id, h.tag_name
       ORDER BY n DESC, h.tag_name`),
-    prisma.composerPath.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, name: true } }),
+    prisma.composerPath.findMany({ where: { sections: { some: { inComposer: true } } }, orderBy: { sortOrder: "asc" }, select: { id: true, name: true } }),
   ]);
   return {
     total: totals[0]?.total ?? 0,

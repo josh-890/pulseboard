@@ -3331,6 +3331,9 @@ model ComposerSection {
   passable  Boolean                @default(false)
   /// The view its values' pose variants are drawn in: "front" | "side" — the plane they differ in; null = no variants
   view      String?
+  /// Shown in the Composer (2026-12-31): the paths are the tag AREAS of every tag view; a section can hold groups that
+  /// belong to the area but are not tagged in the Composer (set-level clothing, workflow)
+  inComposer Boolean               @default(true)
   groups    ComposerSectionGroup[]
 
   @@unique([pathId, name])
@@ -3345,7 +3348,8 @@ model ComposerSectionGroup {
   group     TagGroup        @relation(fields: [groupId], references: [id], onDelete: Cascade)
 
   @@id([sectionId, groupId])
-  @@index([groupId])
+  /// A group has exactly one home (2026-12-31: the areas are one structure for every tag view)
+  @@unique([groupId])
   @@map("composer_section_group")
 }
 

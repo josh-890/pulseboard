@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState, useTransition } from "react";
+import { Fragment, useCallback, useState, useTransition } from "react";
 import {
   GripVertical,
   ListTodo,
@@ -11,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { startsArea } from "@/lib/tag-areas";
 import type { TagDomain, TagGroupKind, TagLevel } from "@/generated/prisma/client";
 import type { TagGroupWithDefinitions } from "@/lib/services/tag-service";
 import Link from "next/link";
@@ -21,7 +22,8 @@ import {
 } from "@/lib/actions/tag-actions";
 
 type TagCatalogManagerProps = {
-  groups: TagGroupWithDefinitions[];
+  /** in tag-area order, each with its area (2026-12-31) */
+  groups: (TagGroupWithDefinitions & { area?: string })[];
 };
 
 type GroupFields = {
@@ -261,13 +263,19 @@ export function TagCatalogManager({
 
   return (
     <div className={cn("space-y-3", isPending && "opacity-70 pointer-events-none")}>
-      {groups.map((group) => {
+      {groups.map((group, i) => {
         const isEditing = editingGroupId === group.id;
         const hasTags = group.tags.length > 0;
+        const area = "area" in group && typeof group.area === "string" ? group.area : undefined;
 
         return (
+          <Fragment key={group.id}>
+          {area && startsArea(groups as { area?: string }[], i) && (
+            <h2 className="pt-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase" data-testid="tag-groups-area">
+              {area}
+            </h2>
+          )}
           <div
-            key={group.id}
             className="rounded-xl border border-white/15 bg-muted/20"
           >
             {/* Group header */}
@@ -385,6 +393,7 @@ export function TagCatalogManager({
             </div>
 
           </div>
+          </Fragment>
         );
       })}
 

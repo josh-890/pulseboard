@@ -14,3 +14,6 @@ export { TagQueryBox } from "./tag-query-box";
 export { TagCatalogTree } from "./tag-catalog-tree";
 export { TodoInbox } from "./todo-inbox";
 export { TagFilterInline } from "./tag-filter-inline";
+export { TagBrowser } from "./tag-browser";
+export { TagAreaNav } from "./tag-area-nav";
+export { TagTile } from "./tag-tile";
