@@ -560,6 +560,30 @@ are kept in a history.
   **Gaps** lists the chosen photos that still miss axes (a chip opens that axis). Since this round a 0 you set is a
   decision of its own: on the card each level has *– not set –*, an unset axis is framed amber, a rule value carries
   the *rule* tag.
+  *(The layout described above — strips on top, buckets below — is replaced since 2026-12-31 by the workspace below;
+  keys, rules, targets and Gaps stay.)*
+  **The sort workspace (2026-12-31)** — **Sort by axis** opens full screen with three zones always in view:
+  - **Reserve** (left): first *Begun, open here* (photos with other axes set but not this one — they complete a
+    profile), then the untouched photos grouped by woman · set (collapsible). Photos are shown uncropped. Photos already
+    sorted on this axis leave the reserve; *also sorted* brings them back with their level as a badge. Drop a photo here
+    to take its level away.
+  - **The chosen photo** (middle): large, double-click or the wheel zooms; below it the woman · set, its other axes and
+    Details as chips, and **Card** (Enter) opens it on the card.
+  - **Levels** (right): each with number, name, its definition, *count / target* with a bar and up to four of your own
+    photos (rule photos only counted as *+n by rule*); the axis' full explanation on the ⓘ.
+  - **Compare**: rest the pointer on a level ~0.3 s — or drag a photo over it — and the middle splits: your photo left,
+    the photos of that level right at the same size (‹ › or ↑/↓ browse them). Leaving the level closes it; a click (or
+    **Shift+0–9**, or the pin icon in the level's header) pins it, Esc unpins; over a pinned level's photo the mouse
+    wheel browses its photos (the wheel over the level column keeps scrolling the column). In the comparison, **Put it here** sets the level; a photo of the level can be
+    dragged into another level or back into the reserve.
+  - Keys: **0–9** put the photo into that level and the next one of the reserve comes · ←/→ choose · ⌫ take the level
+    away · Enter card · Ctrl+Z undo · Esc unpin, then close. On a phone the zones stack; tap a level to compare, then
+    *Put it here*.
+  - **Z worth a second look (2026-12-31)** — a photo with Z ≤ 2 while something happens at an opening (UP / UA 2 or
+    more) or it is open (VP from 5 *entrance open*, VA from 6 *ring open*) gets an amber **Z?** (reserve), an amber
+    ring (level examples), **⚠ Z?** under the photo, a ⚠ in Compare and a line under Z on the card. It is only a hint:
+    acts do not raise Z by themselves — usually they are done for the viewer (Z 4–5), but a self-absorbed moment stays
+    low. Nothing is set.
   **Managing the calibration photos (2026-12-23)** — too many similar photos add nothing. **Manage …** at the end of
   the strip opens every photo in large thumbnails, grouped by woman and set (a switch turns the groups off; *Untouched* /
   *Worked* narrow it). A click marks a photo, a double-click shows it full screen; **Remove N photos** takes the marked ones

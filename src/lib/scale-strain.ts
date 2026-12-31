@@ -77,3 +77,21 @@ export const openingRelevant = (key: "VP" | "VA", levels: Record<string, number>
 /** an opening graded although it only shows by the way — worth a second look (a hint, never a lock) */
 export const openingByTheWay = (key: string, levels: Record<string, number>) =>
   (key === "VP" || key === "VA") && (levels[key] ?? 0) > 0 && !openingRelevant(key, levels);
+
+/**
+ * Address worth a second look (2026-12-31, agreed with the user — a hint, never a floor): something happens at an
+ * opening (strain 2 or more) or it is open (VP from 5 "entrance open", VA from 6 "ring open") while Z is 2 or less.
+ * Usually such photos address the viewer (Z 4–5), but acts do not raise Z by themselves — a self-absorbed moment stays
+ * low. Returns the reason, null when there is nothing to check (Z not set or 3+).
+ */
+export function addressToCheck(levels: Record<string, number>): string | null {
+  const z = levels.Z;
+  if (z === undefined || z > 2) return null;
+  const why = [
+    (levels.UP ?? 0) >= 2 && `UP ${levels.UP}`,
+    (levels.UA ?? 0) >= 2 && `UA ${levels.UA}`,
+    (levels.VP ?? 0) >= 5 && `VP ${levels.VP}`,
+    (levels.VA ?? 0) >= 6 && `VA ${levels.VA}`,
+  ].filter(Boolean);
+  return why.length ? `Z ${z} with ${why.join(", ")} — is it really not done for the viewer? Acts do not raise Z by themselves; check her signs.` : null;
+}

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyRules, isChosen, missingAxes, SOLO_AXES, userLevels } from "@/lib/scale-rules";
+import { addressToCheck } from "@/lib/scale-strain";
 
 describe("scale calibration — rules of the sort by axis (2026-12-28)", () => {
   it("sets VP / VA 0 at Z ≤ 2 without strain, and the strain 0 where the opening is 0", () => {
@@ -32,5 +33,19 @@ describe("scale calibration — rules of the sort by axis (2026-12-28)", () => {
     expect(isChosen({}, [], 3)).toBe(true);
     expect(missingAxes(levels, null)).toEqual(["E", "M", "U", "F", "R", "O", "Details"]);
     expect(missingAxes(Object.fromEntries(SOLO_AXES.map((k) => [k, 0])), 3)).toEqual([]);
+  });
+});
+
+
+describe("Z worth a second look (a hint, never a floor)", () => {
+  it("Z ≤ 2 with strain ≥ 2 or an open entrance is to check", () => {
+    expect(addressToCheck({ Z: 2, UP: 2 })).toContain("UP 2");
+    expect(addressToCheck({ Z: 1, VP: 5 })).toContain("VP 5");
+    expect(addressToCheck({ Z: 0, VA: 6, UA: 3 })).toContain("UA 3, VA 6");
+  });
+  it("nothing to check when Z is 3+, not set, or nothing happens", () => {
+    expect(addressToCheck({ Z: 3, UP: 4 })).toBeNull();
+    expect(addressToCheck({ UP: 4 })).toBeNull();
+    expect(addressToCheck({ Z: 2, UP: 1, VP: 4, VA: 5 })).toBeNull();
   });
 });

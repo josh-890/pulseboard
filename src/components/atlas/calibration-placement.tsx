@@ -18,7 +18,7 @@ import { CalibrationRuler, type RulerMarker } from "@/components/atlas/calibrati
 import { CalibrationSuggestion } from "@/components/atlas/calibration-suggestion";
 import { ScaleAttributeHelp } from "@/components/atlas/scale-attribute-help";
 import { CalibrationAnchorGuide } from "@/components/atlas/calibration-anchor-guide";
-import { CalibrationAxisSort, type AxisSortPhoto } from "@/components/atlas/calibration-axis-sort";
+import { CalibrationAxisSort, type SortPhoto } from "@/components/atlas/calibration-axis-sort";
 import { createCategoryAction, deleteCategoryAction, deleteRatingAction, mergeCategoryAction, importCalibrationCollectionAction, recordRatingAction, recordRatingsAction, removeCalibrationPhotosAction, restoreCalibrationPhotosAction, setLevelExampleAction, setLevelTargetAction, setPlacedExampleAction, setPlacedLevelsAction, setPlacedWomanAction, updateCategoryAction } from "@/lib/actions/scale-calibration-actions";
 import { useStoredValue } from "@/lib/hooks/use-stored-value";
 import { DETAILS, DETAILS_KEY } from "@/lib/scale-coverage";
@@ -27,7 +27,7 @@ import { BOUNDARY_HELP } from "@/lib/scale-explanations";
 import { nextRound4, round4Plan, type ScaleRatingView } from "@/lib/scale-calibration";
 import { categoryFit, fitPoints, ladderRows, placementState, removalChecks, round4State } from "@/lib/scale-categories";
 import { suggest, type SuggestionFit } from "@/lib/scale-suggestion";
-import { openingByTheWay, STRAIN_PORT, strainAllowed, withLevel, withoutLevel } from "@/lib/scale-strain";
+import { addressToCheck, openingByTheWay, STRAIN_PORT, strainAllowed, withLevel, withoutLevel } from "@/lib/scale-strain";
 import { userLevels } from "@/lib/scale-rules";
 import type { CalibrationData, CalibrationProfile, RemovedPhoto } from "@/lib/services/scale-calibration-service";
 import { cn } from "@/lib/utils";
@@ -444,7 +444,12 @@ export function CalibrationPlacement({ data, ratings, onRatings, examples, onExa
     return [{ ...b, woman: w ? pr.women.find((x) => x.id === w)?.label ?? null : null, sessionId: pr.sessionId, sessionName: pr.sessionName, check }];
   });
   // the sort by axis (2026-12-28): every placed photo with its levels, rule axes and Details; the levels' targets as changed here
-  const sortPhotos: AxisSortPhoto[] = data.profiles.filter((p) => p.kind === "PLACED" && p.mediaItemId).map((p) => ({ id: p.id, thumb: thumbOf(p.id), levels: levels[p.id] ?? {}, rule: rules[p.id] ?? [], details: examples[p.id]?.details ?? null }));
+  // (2026-12-31) with the large view, the woman meant (or the only one, else "several women") and the set for the reserve
+  const sortPhotos: SortPhoto[] = data.profiles.filter((p) => p.kind === "PLACED" && p.mediaItemId).map((p) => {
+    const w = women[p.id];
+    const woman = (w ? p.women.find((x) => x.id === w)?.label : null) ?? (p.women.length === 1 ? p.women[0]!.label : p.women.length ? "several women" : "?");
+    return { id: p.id, thumb: thumbOf(p.id), viewUrl: p.photos[0]?.viewUrl ?? null, zoomUrl: p.photos[0]?.zoomUrl ?? null, levels: levels[p.id] ?? {}, rule: rules[p.id] ?? [], details: examples[p.id]?.details ?? null, woman, sessionId: p.sessionId, sessionName: p.sessionName };
+  });
   const sortAttributes = data.attributes.map((a) => ({ ...a, levels: a.levels.map((l) => (l.id in targets ? { ...l, target: targets[l.id] } : l)) }));
   const openOnCard = (id: string) => { setModeStored("card"); setPick(id); window.scrollTo({ top: 0, behavior: "smooth" }); };
   const removePhotos = async (ids: string[], confirmWorked: boolean): Promise<string | null> => {
@@ -530,17 +535,9 @@ export function CalibrationPlacement({ data, ratings, onRatings, examples, onExa
         <>
           {error && <p role="alert" className="rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">{error}</p>}
           {notice && <p role="status" className="rounded-lg border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-200">{notice}</p>}
-          <CalibrationAxisSort attributes={sortAttributes} photos={sortPhotos} busy={busy}
-            onSet={(id, k, o) => correctFor(id, k, o)} onDetails={(id, d) => detailsFor(id, d)} onTarget={setTarget} onOpenCard={openOnCard} />
-          {edits.length > 0 && (
-            <p className="text-muted-foreground flex items-center justify-end gap-2 text-xs" data-testid="axis-sort-undo-line">
-              <span className="truncate">last: {edits[edits.length - 1]!.label}</span>
-              <button type="button" onClick={() => void undoEdit()} disabled={busy} data-testid="axis-sort-undo" title="Undo (Ctrl+Z)"
-                className="hover:text-foreground inline-flex shrink-0 items-center gap-1 rounded-md border border-white/15 px-2 py-0.5 transition-colors hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:outline-none disabled:opacity-40">
-                <Undo2 size={12} aria-hidden="true" /> Undo
-              </button>
-            </p>
-          )}
+          <CalibrationAxisSort open onClose={() => setModeStored("card")} attributes={sortAttributes} photos={sortPhotos} busy={busy} error={error}
+            onSet={(id, k, o) => correctFor(id, k, o)} onDetails={(id, d) => detailsFor(id, d)} onTarget={setTarget} onOpenCard={openOnCard}
+            lastEdit={edits.length ? edits[edits.length - 1]!.label : null} onUndo={() => void undoEdit()} />
         </>
       ) : <>
       {bucket.length > 0 && (
@@ -666,6 +663,9 @@ export function CalibrationPlacement({ data, ratings, onRatings, examples, onExa
                   <p className="text-[11px] leading-tight text-amber-700 dark:text-amber-300" data-testid={`calibration-by-the-way-${a.key}`}>
                     Z ≤ 2 — seen only by the way? Then {a.key} 0, unless something happens there.
                   </p>
+                )}
+                {a.key === "Z" && addressToCheck(lv) && (
+                  <p className="text-[11px] leading-tight text-amber-700 dark:text-amber-300" data-testid="calibration-address-check">{addressToCheck(lv)}</p>
                 )}
                 {isOpening(a.key) && profile.kind === "PLACED" && !step.repeatOfId && (
                   <CalibrationLevelExamples attributeKey={a.key} ordinal={lv[a.key] ?? 0} profileId={profile.id} examples={levelExamples} thumbOf={thumbOf} busy={busy}

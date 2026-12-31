@@ -34,6 +34,7 @@ study https://claude.ai/artifact/Jo3rnfB91qxS4cn9cZNvk9.
 | 2026-12-28 | Z becomes **Address** — her intention to show, read from her signs only (orientation, arrangement, gaze, hands, holding), not how much is seen (VP / VA), not how extreme the pose is (M), not the crop (Details): 0 covered or not relevant · 1 hinted · 2 visible · 3 shown · 4 presented · 5 **flaunted**; name, description and level names in v2.1 (`scripts/scale-calibration-v2-1-address-2026-12.ts`, no renumbering), hover help rewritten; code + data | dev applied; xpulse dry run ok |
 | 2026-12-28 | Sort by axis: one axis at a time, photos laid into a bucket per level with a target count (5, "Soll"), chosen photos without the level first, a Gaps view; a 0 is stored when set ("not set" ≠ 0); rule values (Z ≤ 2 → VP / VA 0, opening 0 → strain 0, E 0 + Z 0 → O 0) marked and overridable — migration `20261229090000_scale_sort_by_axis`; code + data (migration only) | dev |
 | 2026-12-31 | Two empty categories without a value deleted on xpulse ("Pussy+ widespread self-open", "Nude Shot - natural"; 0 photos, 0 placements); 23 categories left, all with a value — "Reveal Pussy max view -All-in" (3.8, 0 photos) kept until a photo is placed in it; plan: sort by axis (Z first), then review the categories (split / merge by the differ line), then fit 3; only data | applied on xpulse (backup 1011M) |
+| 2026-12-31 | The sort workspace: full screen, reserve · photo · levels, compare by hover / while dragging / Shift+number, begun first then by woman · set, uncropped photos — section "The sort workspace"; code only | dev |
 | — | The user collects the calibration frame in "Kalibrierung" and places the photos; then fit 3 | running |
 | — | Switch to the parallel framework | only on explicit decision |
 
@@ -922,6 +923,44 @@ The axes of a complete solo photo: E · Z · VP · UP · VA · UA · M · U · F
 later rounds). The fit is unchanged: a missing level counted 0 before and a stored 0 adds no parameter. The 44 photos
 worked on before show their unset 0-axes as gaps until they are set or a rule fills them. Still to decide: the Wanted
 photos grid (`CORE_MAX`, written for the pose-based Z) loses its role as the collecting order.
+
+### The sort workspace (2026-12-31)
+
+**Why.** In daily use the first sort view did not fit the task (the user: three areas are needed — the reserve to pick
+from, the chosen photo large enough to judge, the level buckets to drag into). Critical findings: the chosen photo was
+never shown large (only a ring on an 80 px square), square crops cut the region away, the reserve was a 192 px box for
+270 photos, the buckets ran below the fold so a drag lost its target, and comparing with the photos of a level — the
+point of buckets — was impossible at 64 px. Compared with photo culling (Photo Mechanic, Narrative Select,
+FastRawViewer: one large photo, one key per decision, auto-advance), Lightroom Survey / Compare (candidate and
+reference at the same size), classification tools for machine learning (Prodigy, Label Studio, CVAT: one item, the
+options with their definitions always visible, no scrolling, undo), Q-sort tools (deck and columns with target counts
+in one view) and the reference atlas of radiology (graded reference images beside the case — judged by comparison, not
+from memory). Agreed with the user, one question at a time:
+
+- **Three columns, full screen** — reserve left (uncropped), the photo large in the middle (zoom, its other axes
+  below), the levels right (definition, count / target, examples), all without scrolling.
+- **Compare by hover and while dragging** — ~0.3 s on a level, or a photo dragged over it, splits the middle: the
+  photo against that level's photos at the same size; a click or Shift+number pins it, Esc unpins; 0–9 sets and the
+  next photo comes.
+- **Reserve: begun first, then by woman · set** — photos with other axes set come first (they complete a profile);
+  sorted ones leave the reserve (switch *also sorted*).
+
+Defaults set without a question (said in the report): the workspace replaces the old view; level examples are only the
+user's own photos (rule ones counted); in a pinned comparison a photo can be dragged into another level or back to the
+reserve (taking its level away); "Put it here" in the comparison for mouse and phone. Added the same day at the user's wish: a pin icon in each level's header; over a pinned level's photo the
+wheel browses its photos (one step per notch) — the wheel over the level column stays the column's scroll.
+
+**Z and acts at an opening (2026-12-31).** The user asked whether opening or inserting set Z to at least *presented*.
+Decided: **no floor, a soft hint.** Z is address (her turning to the viewer, read from her signs), not engagement —
+the engagement is M (commitment), VP / VA (how far open) and UP / UA (strain); a floor would count it twice and tie Z
+to UP so that fit 3 could not part their weights (the double counting of the audit); the existing rules are logical
+necessities, this would only be a tendency, and its exceptions (a self-absorbed masturbation, eyes closed, side on,
+against the same act turned to the camera, "look") are what Z exists to tell apart. So `addressToCheck`
+(`src/lib/scale-strain.ts`): Z ≤ 2 with UP / UA ≥ 2, VP ≥ 5 (entrance open) or VA ≥ 6 (ring open) → an amber hint on
+the card, in Compare and in the sort workspace; nothing is set. The Z help gained the sentence. Fit 3 shows how tightly
+Z and UP go together — if almost always, decide again with data. Code only
+(`calibration-axis-sort.tsx` + `calibration-sort-reserve / -stage / -bucket / -thumb.tsx`, pure
+`src/lib/scale-sort-reserve.ts`), no migration, no data change.
 
 ## Sources
 
