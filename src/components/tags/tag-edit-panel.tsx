@@ -16,6 +16,7 @@ import { PROTECTED_TAG_NOTE, isProtectedTag } from "@/lib/protected-tags";
 import { TagMoveDialog } from "./tag-move-dialog";
 import { TagNameClashHint } from "./tag-name-clash-hint";
 import { TagParentDialog } from "./tag-parent-dialog";
+import { TagRelationsPanel } from "./tag-relations-panel";
 import { DETAILS_HINTS, DETAILS_SIZES } from "@/lib/intensity-presentation";
 
 export type TagEditPanelProps = {
@@ -52,6 +53,17 @@ export function TagEditPanel({ tag, aliases, groups, initiallyOpen = false }: Ta
   const [dialog, setDialog] = useState<"move" | "parent" | "merge" | "delete" | null>(null);
   const [isPending, startTransition] = useTransition();
   const allTags = groups.flatMap((g) => g.tags);
+  // the relations (2027-01-01): the same inspector as the Tags page's Edit view
+  const run = (fn: () => Promise<{ success: boolean; error?: string }>, ok?: string) =>
+    startTransition(async () => {
+      const res = await fn();
+      if (!res.success) {
+        toast.error(res.error ?? "Could not save");
+        return;
+      }
+      if (ok) toast.success(ok);
+      router.refresh();
+    });
 
   const save = () =>
     startTransition(async () => {
@@ -215,6 +227,8 @@ export function TagEditPanel({ tag, aliases, groups, initiallyOpen = false }: Ta
         </div>
       </div>
 
+      <TagRelationsPanel tag={tag} catalog={allTags} run={run} onSelect={(id) => router.push(`/tags/${id}?edit=1`)} embedded />
+
       <div className="flex flex-wrap items-center gap-2 border-t border-white/10 pt-3">
         <Button size="sm" onClick={save} disabled={isPending} className="gap-1.5">
           {isPending && <Loader2 size={13} className="animate-spin" />} Save
@@ -262,7 +276,10 @@ export function TagEditPanel({ tag, aliases, groups, initiallyOpen = false }: Ta
       )}
       {dialog === "merge" && <TagMergeDialog open onClose={() => setDialog(null)} sourceTags={[tag]} allTags={allTags} />}
       {dialog === "delete" && (
-        <TagDeleteDialog tags={[tag]} open onOpenChange={(o) => !o && setDialog(null)} onDeleted={() => router.push("/tags")} />
+        <TagDeleteDialog
+          tags={[tag]}
+          catalog={allTags.map((t) => ({ id: t.id, name: t.name, groupId: t.group.id, parentId: t.parentId, extraParentIds: t.extraParentIds }))}
+          open onOpenChange={(o) => !o && setDialog(null)} onDeleted={() => router.push("/tags")} />
       )}
     </section>
   );

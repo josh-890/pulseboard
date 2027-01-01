@@ -66,6 +66,8 @@ export function TagBrowser({ outline, covers, nearDuplicates }: TagBrowserProps)
     setScope("section");
   };
   const editing = mode === "edit";
+  // ⋯ › Relations… on a tile: switch to Edit with that tag's relations open (2027-01-01)
+  const [inspectOnEdit, setInspectOnEdit] = useState<string | null>(null);
   const allGroups = useMemo(() => outline.flatMap((a) => a.sections.flatMap((s) => s.groups)), [outline]);
   const allTags = useMemo(() => allGroups.flatMap((g) => g.tags), [allGroups]);
   const groups = editing && scope === "all" ? allGroups : (current?.section.groups ?? []);
@@ -151,7 +153,10 @@ export function TagBrowser({ outline, covers, nearDuplicates }: TagBrowserProps)
             <button
               type="button"
               aria-pressed={editing}
-              onClick={() => setMode(editing ? "view" : "edit")}
+              onClick={() => {
+                setInspectOnEdit(null);
+                setMode(editing ? "view" : "edit");
+              }}
               data-testid="tag-browser-edit"
               className={cn(
                 "inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
@@ -173,6 +178,11 @@ export function TagBrowser({ outline, covers, nearDuplicates }: TagBrowserProps)
           showUnused={unused === "show"}
           highlightId={highlight}
           catalog={allTags}
+          initialInspect={editing ? inspectOnEdit : null}
+          onRelations={(id) => {
+            setInspectOnEdit(id);
+            setMode("edit");
+          }}
         />
       </section>
     </div>

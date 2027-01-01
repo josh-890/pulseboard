@@ -106,3 +106,26 @@ describe("bulk", () => {
     expect(await prisma.tagDefinition.count({ where: { id: { in: [t.b1, t.b2] } } })).toBe(0);
   });
 });
+
+describe("delete bridges the relations (2027-01-01)", () => {
+  it("a tag that implied the deleted one implies its parents; a sub-tag takes its further parents", async () => {
+    await tag("lift", "a");
+    await tag("other", "a");
+    await tag("clift", "a", "lift");
+    await tag("blift", "a2");
+    await tag("csub", "a", "clift");
+    await prisma.tagExtraParent.createMany({
+      data: [
+        { tagId: t.blift, parentId: t.clift },
+        { tagId: t.clift, parentId: t.other },
+      ],
+    });
+    expect(await deleteTags([t.clift])).toBe(1);
+    const extra = async (k: string) =>
+      (await prisma.tagExtraParent.findMany({ where: { tagId: t[k] }, select: { parentId: true } })).map((r) => r.parentId).sort();
+    expect(await extra("blift")).toEqual([t.lift, t.other].sort());
+    expect((await prisma.tagDefinition.findUniqueOrThrow({ where: { id: t.csub } })).parentId).toBe(t.lift);
+    expect(await extra("csub")).toEqual([t.other]);
+    await prisma.tagExtraParent.deleteMany({ where: { tagId: { in: [t.blift, t.csub] } } });
+  });
+});

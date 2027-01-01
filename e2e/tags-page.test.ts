@@ -57,6 +57,7 @@ test.afterAll(async () => {
   await db.query(`DELETE FROM composer_section WHERE "pathId" = $1`, [id("area")]);
   await db.query(`DELETE FROM composer_path WHERE id = $1`, [id("area")]);
   await db.query(`DELETE FROM tag_alias WHERE "tagDefinitionId" IN (SELECT id FROM tag_definition WHERE "groupId" = ANY($1))`, [gids]);
+  await db.query(`DELETE FROM tag_extra_parent WHERE "tagId" IN (SELECT id FROM tag_definition WHERE "groupId" = ANY($1))`, [gids]);
   await db.query(`DELETE FROM tag_definition WHERE "groupId" = ANY($1)`, [gids]);
   await db.query(`DELETE FROM tag_group WHERE id = ANY($1)`, [gids]);
   await db.end();
@@ -139,4 +140,51 @@ test("relations: a parent the tree cannot show is a chip; the inspector adds and
   await panel.getByRole("button", { name: `No longer implies ${R}idle` }).click();
   await expect(panel.getByTestId(`tag-relations-implies-${id("t-idle")}`)).toHaveCount(0);
   expect(await extra()).toEqual([]);
+});
+
+test("the relations are reachable: ⋯ › Relations… on a tile, R on a row, Edit details on the tag's page", async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.goto("/tags");
+  await page.getByTestId(`tag-section-${id("s-a")}`).click();
+  if ((await page.getByTestId("tag-browser-edit").getAttribute("aria-pressed")) === "true") await page.getByTestId("tag-browser-edit").click();
+
+  // a tile's menu switches to Edit with that tag's relations open
+  await page.getByTestId(`tag-tile-${id("t-child")}`).click({ button: "right" });
+  await page.getByRole("menuitem", { name: /Relations/ }).click();
+  await expect(page.getByTestId("tag-browser-edit")).toHaveAttribute("aria-pressed", "true");
+  const panel = page.getByTestId("tag-relations");
+  await expect(panel).toHaveAttribute("aria-label", `Relations of ${R}child`);
+  await expect(panel.getByTestId("tag-relations-parent")).toContainText(`${R}other`);
+
+  // R on a focused row opens that row's relations
+  await page.locator("li", { hasText: `${R}used` }).first().focus();
+  await page.keyboard.press("r");
+  await expect(panel).toHaveAttribute("aria-label", `Relations of ${R}used`);
+
+  // the tag's own page: Edit details shows Kind of · Implies · Implied by
+  await page.goto(`/tags/${id("t-other")}?edit=1`);
+  const embedded = page.getByTestId("tag-relations");
+  await expect(embedded.getByTestId("tag-relations-children")).toContainText(`${R}child`);
+  await embedded.getByTestId("tag-relations-add-implies").fill(`${R}idle`);
+  await embedded.getByTestId(`tag-relations-add-implies-hit-${id("t-idle")}`).click();
+  await expect(embedded.getByTestId(`tag-relations-implies-${id("t-idle")}`)).toBeVisible();
+  await expect
+    .poll(async () => (await db.query(`SELECT "parentId" FROM tag_extra_parent WHERE "tagId" = $1`, [id("t-other")])).rows.map((r) => r.parentId))
+    .toEqual([id("t-idle")]);
+  await embedded.getByRole("button", { name: `No longer implies ${R}idle` }).click();
+  await expect(embedded.getByTestId(`tag-relations-implies-${id("t-idle")}`)).toHaveCount(0);
+});
+
+test("deleting a tag says which relations bridge over it", async ({ page }) => {
+  // "used" implies "child", and child is a kind of "other": deleting child leaves used implying other directly
+  await db.query(`INSERT INTO tag_extra_parent ("tagId", "parentId") VALUES ($1, $2)`, [id("t-used"), id("t-child")]);
+  try {
+    await page.goto(`/tags/${id("t-child")}?edit=1`);
+    await page.getByRole("button", { name: /Delete…/ }).click();
+    const bridges = page.getByTestId("tag-delete-bridges");
+    await expect(bridges).toContainText(`${R}used now implies ${R}other directly`);
+    await page.getByRole("button", { name: "Cancel" }).click();
+  } finally {
+    await db.query(`DELETE FROM tag_extra_parent WHERE "tagId" = $1`, [id("t-used")]);
+  }
 });

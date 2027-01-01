@@ -356,7 +356,27 @@ export async function deleteTagDefinition(id: string) {
   return prisma.$transaction(async (tx) => {
     // Children move up to the deleted tag's parent, keeping their implication chain
     const doomed = await tx.tagDefinition.findUniqueOrThrow({ where: { id }, select: { parentId: true } });
+    // Further parents bridge the same way (2027-01-01, as in bridgeOnDelete): a tag that implied it implies its
+    // parents directly; a sub-tag takes its further parents — a filter on an ancestor still finds them
+    await tx.$executeRaw`
+      INSERT INTO tag_extra_parent ("tagId", "parentId", "sortOrder")
+      SELECT ep."tagId", up.pid, ep."sortOrder"
+      FROM tag_extra_parent ep,
+           (SELECT "parentId" AS pid FROM tag_definition WHERE id = ${id} AND "parentId" IS NOT NULL
+            UNION SELECT "parentId" FROM tag_extra_parent WHERE "tagId" = ${id}) up
+      WHERE ep."parentId" = ${id}
+      ON CONFLICT DO NOTHING`;
+    await tx.$executeRaw`
+      INSERT INTO tag_extra_parent ("tagId", "parentId", "sortOrder")
+      SELECT c.id, ep."parentId", ep."sortOrder"
+      FROM tag_definition c JOIN tag_extra_parent ep ON ep."tagId" = ${id}
+      WHERE c."parentId" = ${id}
+      ON CONFLICT DO NOTHING`;
     await tx.tagDefinition.updateMany({ where: { parentId: id }, data: { parentId: doomed.parentId } });
+    await tx.$executeRaw`DELETE FROM tag_extra_parent WHERE "tagId" = "parentId"`;
+    await tx.$executeRaw`
+      DELETE FROM tag_extra_parent ep USING tag_definition td
+      WHERE ep."tagId" = td.id AND ep."parentId" = td."parentId"`;
     // Relevance rows naming it as target (no FK on targetId; as context they cascade)
     await tx.tagRelevance.deleteMany({ where: { targetKind: "TAG", targetId: id } });
     // Delete aliases first

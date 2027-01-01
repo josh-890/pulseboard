@@ -15,7 +15,10 @@ export type TagRelationsPanelProps = {
   /** runs an action, toasts an error and refreshes */
   run: (fn: () => Promise<{ success: boolean; error?: string }>, ok?: string) => void;
   onSelect: (tagId: string) => void;
-  onClose: () => void;
+  /** left out when embedded: no close button */
+  onClose?: () => void;
+  /** inside the tag page's Edit panel (2027-01-01): no header, no aliases (the panel has its own), three columns */
+  embedded?: boolean;
 };
 
 const chip =
@@ -26,7 +29,7 @@ const xBtn =
 // The inspector of the Tags page's Edit view (2026-12-31, with the user — the Danbooru / Hydrus way): one tag's
 // relations in one place, each editable. Kind of = its own parent (the tree's relation); Implies = its further
 // parents (a combination implies its parts); Implied by = every tag right under it, any group; Aliases.
-export function TagRelationsPanel({ tag, catalog, run, onSelect, onClose }: TagRelationsPanelProps) {
+export function TagRelationsPanel({ tag, catalog, run, onSelect, onClose, embedded = false }: TagRelationsPanelProps) {
   const byId = useMemo(() => new Map(catalog.map((t) => [t.id, t])), [catalog]);
   const children = useMemo(() => impliedBy(tag.id, catalog), [tag.id, catalog]);
   const [alias, setAlias] = useState("");
@@ -49,8 +52,13 @@ export function TagRelationsPanel({ tag, catalog, run, onSelect, onClose }: TagR
     <aside
       aria-label={`Relations of ${tag.name}`}
       data-testid="tag-relations"
-      className="space-y-4 rounded-2xl border border-white/15 bg-card/70 p-4 shadow-sm backdrop-blur-sm lg:sticky lg:top-2 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto"
+      className={
+        embedded
+          ? "grid gap-4 border-t border-white/10 pt-3 sm:grid-cols-3"
+          : "space-y-4 rounded-2xl border border-white/15 bg-card/70 p-4 shadow-sm backdrop-blur-sm lg:sticky lg:top-2 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto"
+      }
     >
+      {!embedded && (
       <header className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <p className="text-[10px] tracking-wide text-muted-foreground uppercase">{tag.group.name}</p>
@@ -61,10 +69,13 @@ export function TagRelationsPanel({ tag, catalog, run, onSelect, onClose }: TagR
           </h3>
           {tag.description && <p className="mt-0.5 line-clamp-3 text-xs text-muted-foreground">{tag.description}</p>}
         </div>
-        <button type="button" onClick={onClose} aria-label="Close the relations" className={xBtn}>
-          <X size={14} />
-        </button>
+        {onClose && (
+          <button type="button" onClick={onClose} aria-label="Close the relations" className={xBtn}>
+            <X size={14} />
+          </button>
+        )}
       </header>
+      )}
 
       <section className="space-y-1.5" aria-label="Kind of">
         <h4 className="text-xs font-semibold">Kind of</h4>
@@ -139,6 +150,7 @@ export function TagRelationsPanel({ tag, catalog, run, onSelect, onClose }: TagR
         )}
       </section>
 
+      {!embedded && (
       <section className="space-y-1.5" aria-label="Aliases">
         <h4 className="text-xs font-semibold">Aliases</h4>
         <div className="flex flex-wrap gap-1">
@@ -167,6 +179,7 @@ export function TagRelationsPanel({ tag, catalog, run, onSelect, onClose }: TagR
           className="h-7 w-full rounded-md border border-white/15 bg-background/60 px-2 text-xs placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
         />
       </section>
+      )}
     </aside>
   );
 }

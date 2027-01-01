@@ -1948,6 +1948,14 @@ managing list described below is now behind **Edit**.)*
 - **The inspector** (Edit: click a row, or a chip): *Kind of* (its own parent — set, change, remove), *Implies* (further
   parents — add by search, × removes), *Implied by* (every tag under it, any group, marked kind of / implies; a click
   shows that tag), *Aliases* (add with Enter, × removes). Dragging a tag onto another now also offers *also implies*.
+- **Reaching the relations (2027-01-01)** — besides a click on a row: **⋯ › Relations…** (also on a tile — the page
+  switches to Edit with that tag's relations open), **R** on a focused row, and **Edit details…** on the tag's own page
+  now shows *Kind of · Implies · Implied by* below the aliases (a click on a related tag opens its page in edit).
+- **Deleting keeps the chains (2027-01-01)** — sub-tags move up as before; now the *Implies* links bridge too: a tag
+  that implied the deleted one implies its parents directly (bikini-lift → clothes-lift → lift: delete clothes-lift,
+  bikini-lift implies lift), and a sub-tag takes the deleted tag's further parents. The delete dialog lists each
+  ("bikini-lift now implies lift directly"). Removing a tag from one image or set deletes only that assignment —
+  what it implied is computed, never stored, so it goes with it.
 - The **same areas** head the groups in Settings › Tags. (The tag palette and the facet panel keep their order for now
   — to be looked at separately.)
 

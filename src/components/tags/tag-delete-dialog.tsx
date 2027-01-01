@@ -1,6 +1,6 @@
 "use client";
 
-import { useTransition } from "react";
+import { useMemo, useTransition } from "react";
 import { Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -15,6 +15,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { deleteTagsAction } from "@/lib/actions/tag-actions";
 import type { TagCounts } from "@/lib/services/tag-browse-service";
+import { bridgeOnDelete, type RelTag } from "@/lib/tag-relations";
 
 export type DeletableTag = { id: string; name: string; counts: TagCounts };
 
@@ -24,6 +25,8 @@ export type TagDeleteDialogProps = {
   onOpenChange: (open: boolean) => void;
   /** After a successful delete (refresh, clear a selection, leave a page) */
   onDeleted?: () => void;
+  /** every tag of the catalogue — to say which relations bridge over the deleted tags */
+  catalog?: (RelTag & { name: string })[];
 };
 
 const KINDS: { key: keyof TagCounts; label: string }[] = [
@@ -37,7 +40,10 @@ const KINDS: { key: keyof TagCounts; label: string }[] = [
 
 // Deleting is the one tag action that cannot be taken back, so it says exactly
 // what goes: per kind of item, how many lose the tag — and what happens on disk.
-export function TagDeleteDialog({ tags, open, onOpenChange, onDeleted }: TagDeleteDialogProps) {
+export function TagDeleteDialog({ tags, open, onOpenChange, onDeleted, catalog = [] }: TagDeleteDialogProps) {
+  // what keeps its chain (2027-01-01): a tag that implied a deleted one now implies its parents directly
+  const bridges = useMemo(() => bridgeOnDelete(tags.map((t) => t.id), catalog), [tags, catalog]);
+  const nameOf = useMemo(() => new Map(catalog.map((t) => [t.id, t.name])), [catalog]);
   const [isPending, startTransition] = useTransition();
   const sum = (k: keyof TagCounts) => tags.reduce((n, t) => n + t.counts[k], 0);
   const lines = KINDS.map((k) => ({ ...k, n: sum(k.key) })).filter((k) => k.n > 0);
@@ -78,6 +84,19 @@ export function TagDeleteDialog({ tags, open, onOpenChange, onDeleted }: TagDele
                 </>
               )}
               <p>Sub-tags move up a level. Aliases go with the tag.</p>
+              {bridges.length > 0 && (
+                <div data-testid="tag-delete-bridges">
+                  <p>Relations bridge over it — a filter on a parent still finds these:</p>
+                  <ul className="list-inside list-disc">
+                    {bridges.map((b) => (
+                      <li key={b.id} className="break-words">
+                        <span className="font-mono text-foreground">{nameOf.get(b.id) ?? b.id}</span> now implies{" "}
+                        <span className="font-mono text-foreground">{b.gains.map((g) => nameOf.get(g) ?? g).join(", ")}</span> directly
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               {sum("archive") > 0 && (
                 <p>
                   Archive folders keep their <code className="rounded bg-muted px-1">.pb\#…</code> files; the next scan shows

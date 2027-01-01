@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { CornerDownRight, FolderInput, GitMerge, MoreHorizontal, Pencil, SlidersHorizontal, Trash2 } from "lucide-react";
+import { CornerDownRight, Network, FolderInput, GitMerge, MoreHorizontal, Pencil, SlidersHorizontal, Trash2 } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -19,6 +19,8 @@ export type TagRowMenuProps = {
   onOpenChange: (open: boolean) => void;
   /** Left out for a photo mark (protected-tags.ts): the item is hidden */
   onRename?: () => void;
+  /** Kind of · Implies · Implied by · Aliases (2027-01-01) */
+  onRelations?: () => void;
   onMove: () => void;
   onParent: () => void;
   onMerge?: () => void;
@@ -27,7 +29,7 @@ export type TagRowMenuProps = {
 
 // Every action on one tag, always visible (never hover-only): the ⋯ button, a
 // right-click on the row, or F2 / Del on a focused row.
-export function TagRowMenu({ tagId, tagName, open, onOpenChange, onRename, onMove, onParent, onMerge, onDelete }: TagRowMenuProps) {
+export function TagRowMenu({ tagId, tagName, open, onOpenChange, onRename, onRelations, onMove, onParent, onMerge, onDelete }: TagRowMenuProps) {
   return (
     <DropdownMenu open={open} onOpenChange={onOpenChange}>
       <DropdownMenuTrigger asChild>
@@ -43,6 +45,11 @@ export function TagRowMenu({ tagId, tagName, open, onOpenChange, onRename, onMov
         {onRename && (
           <DropdownMenuItem onSelect={onRename}>
             <Pencil size={13} /> Rename <DropdownMenuShortcut>F2</DropdownMenuShortcut>
+          </DropdownMenuItem>
+        )}
+        {onRelations && (
+          <DropdownMenuItem onSelect={onRelations}>
+            <Network size={13} /> Relations… <DropdownMenuShortcut>R</DropdownMenuShortcut>
           </DropdownMenuItem>
         )}
         <DropdownMenuItem asChild>

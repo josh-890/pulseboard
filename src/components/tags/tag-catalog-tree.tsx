@@ -74,6 +74,10 @@ export type TagCatalogTreeProps = {
   highlightId?: string | null;
   /** every tag of the catalogue — relations cross groups (parent chips, the inspector); defaults to `groups`' tags */
   catalog?: TagTreeTag[];
+  /** rows: a tag whose relations open on arrival (the tiles' ⋯ › Relations…) */
+  initialInspect?: string | null;
+  /** tiles: ⋯ › Relations… — the page switches to Edit with that tag's relations open */
+  onRelations?: (tagId: string) => void;
 };
 
 // The tag catalogue — where tags are managed (2026-10-10; Settings keeps groups).
@@ -90,6 +94,8 @@ export function TagCatalogTree({
   toolbar = true,
   highlightId = null,
   catalog,
+  initialInspect = null,
+  onRelations,
 }: TagCatalogTreeProps) {
   const tiles = display === "tiles";
   const [openUnused, setOpenUnused] = useState<Set<string>>(new Set());
@@ -121,8 +127,9 @@ export function TagCatalogTree({
     return m;
   }, [cat, allTags]);
   const relById = useMemo(() => new Map([...catById].map(([id, t]) => [id, { id, groupId: t.group.id, parentId: t.parentId, extraParentIds: t.extraParentIds }])), [catById]);
+  const relCatalog = useMemo(() => [...catById.values()].map((t) => ({ id: t.id, name: t.name, groupId: t.group.id, parentId: t.parentId, extraParentIds: t.extraParentIds })), [catById]);
   const parentsOf = (t: TagTreeTag) => unshownParents({ id: t.id, groupId: t.group.id, parentId: t.parentId, extraParentIds: t.extraParentIds }, relById).flatMap((id) => catById.get(id) ?? []);
-  const [inspect, setInspect] = useState<string | null>(null);
+  const [inspect, setInspect] = useState<string | null>(initialInspect);
   const inspected = inspect ? catById.get(inspect) : undefined;
   // Names carried by tags in more than one group (naming guide: names should be unique)
   const sharedName = useMemo(() => {
@@ -216,6 +223,9 @@ export function TagCatalogTree({
       const mark = doomed.find(isProtectedTag);
       if (mark) toast.message(`${mark.name}: ${PROTECTED_TAG_NOTE}`);
       else setDeleteDlg(doomed);
+    } else if (e.key === "r" || e.key === "R") {
+      e.preventDefault();
+      setInspect(tag.id);
     } else if (e.key === " ") {
       e.preventDefault();
       toggle(tag.id, e);
@@ -253,6 +263,7 @@ export function TagCatalogTree({
       open={menuFor === tag.id}
       onOpenChange={(o) => setMenuFor(o ? tag.id : null)}
       onRename={isProtectedTag(tag) ? undefined : () => setRenaming({ id: tag.id, value: tag.name })}
+      onRelations={tiles ? (onRelations ? () => onRelations(tag.id) : undefined) : () => setInspect(tag.id)}
       onMove={() => setMoveDlg({ tags: [tag], groupId: null })}
       onParent={() => setParentDlg([tag])}
       onMerge={isProtectedTag(tag) ? undefined : () => setMergeDlg({ sources: [tag], targetId: null, key: Date.now() })}
@@ -488,6 +499,7 @@ export function TagCatalogTree({
                         setInspect(tag.id);
                       }}
                       aria-current={inspect === tag.id ? "true" : undefined}
+                      title="Click for relations (R) — Kind of · Implies · Implied by"
                       onContextMenu={(e) => {
                         e.preventDefault();
                         setMenuFor(tag.id);
@@ -699,6 +711,7 @@ export function TagCatalogTree({
       {deleteDlg && (
         <TagDeleteDialog
           tags={deleteDlg}
+          catalog={relCatalog}
           open
           onOpenChange={(o) => !o && setDeleteDlg(null)}
           onDeleted={() => {
