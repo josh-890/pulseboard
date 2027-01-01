@@ -21,7 +21,7 @@ export type Completion = {
 };
 
 const LEVELS: Record<TaggableEntity, string[]> = {
-  MEDIA_ITEM: ["image", "set", "session"],
+  MEDIA_ITEM: ["all", "set", "session"],
   SET: ["set", "session", "photos"],
   SESSION: ["photos"],
   PERSON: [],
@@ -73,7 +73,7 @@ export function completionsFor(
   // A lone "@" (or "@se") → levels
   if (q.startsWith("@") && !prefix.includes("@")) {
     for (const l of LEVELS[entity]) {
-      if (`@${l}:`.startsWith(q)) out.push({ insert: `@${l}:`, label: `@${l}:`, hint: l === "photos" ? "on any of its photos" : `strictly on the ${l}` });
+      if (`@${l}:`.startsWith(q)) out.push({ insert: `@${l}:`, label: `@${l}:`, hint: l === "photos" ? "on any of its photos" : l === "all" ? "own or inherited from its set / session" : `strictly on the ${l}` });
     }
     return out.slice(0, limit);
   }

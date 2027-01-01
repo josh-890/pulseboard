@@ -16,9 +16,11 @@ import {
 
 // Which levels a filter can ask strictly, per browser (ADR-0033)
 const SOURCES: Record<TaggableEntity, { value: TagSourceFilter; label: string }[]> = {
+  // Images (2027-01-01, with the user): the plain term = the image's own tags (what struck the user);
+  // what its set / session passes down is asked for with "own or inherited" (@all)
   MEDIA_ITEM: [
-    { value: "any", label: "anywhere" },
-    { value: "image", label: "on the image" },
+    { value: "any", label: "on the image" },
+    { value: "all", label: "own or inherited" },
     { value: "set", label: "on its set" },
     { value: "session", label: "on its session" },
   ],
@@ -66,7 +68,9 @@ export function TagFilterChips({ entityType, facets, query, onChange, problems =
         const text = oneGroup
           ? `${groupName(first)}: ${clause.any.map(label).join(" or ")}`
           : clause.any.map((t) => `${groupName(t)}: ${label(t)}`).join(" or ");
-        const source = clause.any.every((t) => t.source === first.source) ? first.source : "any";
+        const same = clause.any.every((t) => t.source === first.source) ? first.source : "any";
+        // On images @image is the plain term
+        const source = entityType === "MEDIA_ITEM" && same === "image" ? "any" : same;
         return (
           <span
             key={`c${i}`}

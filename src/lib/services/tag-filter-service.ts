@@ -26,6 +26,8 @@ import { predicateSql, resolvePredicates } from "./tag-predicates";
 //   - in an exclusive group the nearest level wins: an inherited tag counts
 //     only when no nearer level carries a tag of that group
 //   - a strict level (@image / @set / @session) asks that level literally
+//   - images (2027-01-01, with the user): a plain term asks the image's OWN tags — what struck
+//     the user on that photo; @all asks own + inherited (the effective rule above)
 
 // ─── Catalogue + parsing ─────────────────────────────────────────────────────
 
@@ -184,15 +186,17 @@ function partCondition(entity: TaggableEntity, part: ResolvedGroupPart, source: 
   const ids = Prisma.join(part.tagIds);
   const self = levelHas(entity, "self", x, ids);
 
-  if (source !== "any") {
-    if (source === SELF_SOURCE[entity]) return self;
+  // A plain term on an image = its own tags; @all = effective everywhere
+  const effective = source === "all" || (source === "any" && entity !== "MEDIA_ITEM");
+  if (!effective) {
+    if (source === "any" || source === SELF_SOURCE[entity]) return self;
     if (source === "set") return levelHas(entity, "set", x, ids);
     if (source === "session") return levelHas(entity, "session", x, ids);
     if (source === "photos") return photosHave(entity, x, ids);
     return FALSE; // e.g. @image on a set
   }
 
-  // Effective (anywhere)
+  // Effective (own + inherited)
   if (
     entity === "SESSION" ||
     entity === "PERSON" ||
@@ -339,6 +343,16 @@ async function withoutJit<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
  * own-only). `ids = null` counts over every entity of the type.
  */
 export async function getTagFacetCounts(entity: TaggableEntity, ids: string[] | null): Promise<Record<string, number>> {
+  const pairs = await getTagFacetCountPairs(entity, ids);
+  return Object.fromEntries(Object.entries(pairs).map(([tid, c]) => [tid, c.total]));
+}
+
+/**
+ * Per tag both counts: `total` effective (own + inherited, as above) and `own` — the
+ * entities carrying it themselves (2027-01-01: on images the own count is what the
+ * plain filter answers — how often it struck the user).
+ */
+export async function getTagFacetCountPairs(entity: TaggableEntity, ids: string[] | null): Promise<Record<string, { own: number; total: number }>> {
   if (ids && ids.length === 0) return {};
   const inIds = (col: Prisma.Sql) => (ids ? Prisma.sql`AND ${col} = ANY(${ids})` : Prisma.empty);
 
@@ -376,7 +390,7 @@ export async function getTagFacetCounts(entity: TaggableEntity, ids: string[] | 
       break;
   }
 
-  const rows = await withoutJit((tx) => tx.$queryRaw<Array<{ tid: string; cnt: bigint }>>(Prisma.sql`
+  const rows = await withoutJit((tx) => tx.$queryRaw<Array<{ tid: string; cnt: bigint; own: bigint }>>(Prisma.sql`
     WITH raw AS (${raw}),
     facts AS (
       SELECT r.eid, r.tid, r.lvl, td."groupId" AS gid, tg."isExclusive" AS excl
@@ -388,18 +402,27 @@ export async function getTagFacetCounts(entity: TaggableEntity, ids: string[] | 
     nearest AS (
       SELECT eid, gid, min(lvl) AS lvl FROM facts WHERE excl GROUP BY eid, gid
     )
-    SELECT f.tid, count(DISTINCT f.eid)::bigint AS cnt
+    SELECT f.tid, count(DISTINCT f.eid)::bigint AS cnt, count(DISTINCT f.eid) FILTER (WHERE f.lvl = 0)::bigint AS own
     FROM facts f
     LEFT JOIN nearest n ON n.eid = f.eid AND n.gid = f.gid
     WHERE NOT f.excl OR f.lvl = n.lvl
     GROUP BY f.tid
   `));
-  return Object.fromEntries(rows.map((r) => [r.tid, Number(r.cnt)]));
+  return Object.fromEntries(rows.map((r) => [r.tid, { own: Number(r.own), total: Number(r.cnt) }]));
 }
 
 // ─── Facet panel data ────────────────────────────────────────────────────────
 
-export type TagFacetTag = { id: string; name: string; slug: string; parentId: string | null; count: number };
+export type TagFacetTag = {
+  id: string;
+  name: string;
+  slug: string;
+  parentId: string | null;
+  /** What a plain filter on this tag answers: own on images, own + inherited elsewhere */
+  count: number;
+  /** Images only: own + inherited (set / session) — shown beside the own count when larger */
+  total?: number;
+};
 
 export type TagFacetGroup = {
   id: string;
@@ -413,7 +436,8 @@ export type TagFacetGroup = {
 
 /**
  * Groups + tags the facet panel offers for an entity type, each tag with how
- * many entities of that type carry it effectively (inherited included) —
+ * many entities of that type carry it — images: own (+ the effective total), else
+ * effectively (inherited included) —
  * among `withinIds` when given (a gallery counts its own images).
  * Workflow groups come last — they are to-dos, not descriptions.
  */
@@ -432,8 +456,9 @@ export async function getTagFacets(entityType: TaggableEntity, withinIds: string
         tags: { orderBy: { sortOrder: "asc" }, select: { id: true, name: true, slug: true, parentId: true } },
       },
     }),
-    getTagFacetCounts(entityType, withinIds),
+    getTagFacetCountPairs(entityType, withinIds),
   ]);
+  const ownFirst = entityType === "MEDIA_ITEM";
   return groups
     .map((g) => ({
       id: g.id,
@@ -442,7 +467,10 @@ export async function getTagFacets(entityType: TaggableEntity, withinIds: string
       color: g.color,
       isExclusive: g.isExclusive,
       workflow: g.kind === "WORKFLOW",
-      tags: g.tags.map((t) => ({ ...t, count: counts[t.id] ?? 0 })),
+      tags: g.tags.map((t) => {
+        const c = counts[t.id] ?? { own: 0, total: 0 };
+        return ownFirst ? { ...t, count: c.own, total: c.total } : { ...t, count: c.total };
+      }),
     }))
     .filter((g) => g.tags.length > 0)
     .sort((a, b) => Number(a.workflow) - Number(b.workflow));

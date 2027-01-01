@@ -31,7 +31,10 @@ export default async function TagDetailPage({ params, searchParams }: TagDetailP
     const tag = await getTagDetail(id);
     if (!tag) notFound();
     const tab: TabKey = TABS.find((t) => t === sp.tab) ?? "images";
-    const ownOnly = sp.own === "1";
+    // Images show their own tags first (2027-01-01, with the user — an image's own tag is what struck
+    // the user; the set / session's is context): own=0 adds the inherited. Sets: own=1 as before.
+    const ownDefault = (t: TabKey) => t === "images";
+    const ownOnly = sp.own === "1" || (ownDefault(tab) && sp.own !== "0");
     const query = `${tag.group.slug}:${tag.slug}`;
 
     const [carriers, images, tree] = await Promise.all([
@@ -53,7 +56,7 @@ export default async function TagDetailPage({ params, searchParams }: TagDetailP
       sessions: `/sessions?tags=${encodeURIComponent(query)}`,
       people: `/people?tags=${encodeURIComponent(query)}`,
     };
-    const tabHref = (t: TabKey, own = ownOnly) => `/tags/${id}?tab=${t}${own ? "&own=1" : ""}`;
+    const tabHref = (t: TabKey, own = ownDefault(t)) => `/tags/${id}?tab=${t}${own === ownDefault(t) ? "" : own ? "&own=1" : "&own=0"}`;
     const shownList = tab === "people" ? carriers.people : [];
 
     // Sets and sessions render as in their browsers: the same grids, fed the

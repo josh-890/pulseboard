@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { parseTagQuery, resolveTagQuery } from "@/lib/tag-query";
 import {
   findTagMatchIds,
+  getTagFacetCountPairs,
   getTagFacetCounts,
   loadTagCatalog,
   resolveTagFilterParam,
@@ -119,9 +120,18 @@ async function match(entity: "MEDIA_ITEM" | "SET", text: string, within: string[
 const MEDIA = () => [ids.m1, ids.m2, ids.m3];
 
 describe("tag filter SQL (images)", () => {
-  it("anywhere: an image's own exclusive tag shadows the session's", async () => {
-    expect(await match("MEDIA_ITEM", "setting:outdoor", MEDIA())).toEqual(["m2", "m3"]);
+  it("@all (own or inherited): an image's own exclusive tag shadows the session's", async () => {
+    expect(await match("MEDIA_ITEM", "@all:setting:outdoor", MEDIA())).toEqual(["m2", "m3"]);
+    expect(await match("MEDIA_ITEM", "@all:setting:studio", MEDIA())).toEqual(["m1"]);
+  });
+
+  it("a plain term on an image asks its own tags (2027-01-01) — what its set / session passes down needs @all", async () => {
+    expect(await match("MEDIA_ITEM", "setting:outdoor", MEDIA())).toEqual([]);
     expect(await match("MEDIA_ITEM", "setting:studio", MEDIA())).toEqual(["m1"]);
+    expect(await match("MEDIA_ITEM", "outfit:bikini", MEDIA())).toEqual([]);
+    expect(await match("MEDIA_ITEM", "-setting:studio", MEDIA())).toEqual(["m2", "m3"]);
+    // @image is the same as the plain term
+    expect(await match("MEDIA_ITEM", "@image:setting:studio", MEDIA())).toEqual(["m1"]);
   });
 
   it("strict session level ignores the shadowing", async () => {
@@ -130,8 +140,8 @@ describe("tag filter SQL (images)", () => {
   });
 
   it("a parent tag finds its sub-tag inherited from the set; exact does not", async () => {
-    expect(await match("MEDIA_ITEM", "outfit:swimwear", MEDIA())).toEqual(["m1", "m2"]);
-    expect(await match("MEDIA_ITEM", "=outfit:swimwear", MEDIA())).toEqual([]);
+    expect(await match("MEDIA_ITEM", "@all:outfit:swimwear", MEDIA())).toEqual(["m1", "m2"]);
+    expect(await match("MEDIA_ITEM", "@all:=outfit:swimwear", MEDIA())).toEqual([]);
     expect(await match("MEDIA_ITEM", "@set:outfit:bikini", MEDIA())).toEqual(["m1", "m2"]);
   });
 
@@ -140,14 +150,15 @@ describe("tag filter SQL (images)", () => {
   });
 
   it("combines AND, OR and NOT", async () => {
-    expect(await match("MEDIA_ITEM", "mood:night -setting:studio", MEDIA())).toEqual(["m2", "m3"]);
-    expect(await match("MEDIA_ITEM", "setting:studio,outdoor outfit:bikini", MEDIA())).toEqual(["m1", "m2"]);
+    expect(await match("MEDIA_ITEM", "@all:mood:night -@all:setting:studio", MEDIA())).toEqual(["m2", "m3"]);
+    expect(await match("MEDIA_ITEM", "@all:setting:studio,outdoor @all:outfit:bikini", MEDIA())).toEqual(["m1", "m2"]);
   });
 });
 
 describe("tag filter SQL (sets)", () => {
   it("a set inherits from its session, strictly or not", async () => {
     expect(await match("SET", "setting:outdoor", [ids.A])).toEqual(["A"]);
+    expect(await match("SET", "@all:setting:outdoor", [ids.A])).toEqual(["A"]);
     expect(await match("SET", "@set:setting:outdoor", [ids.A])).toEqual([]);
     expect(await match("SET", "@session:setting:outdoor", [ids.A])).toEqual(["A"]);
   });
@@ -169,6 +180,13 @@ describe("facet counts agree with getEffectiveTags", () => {
       }
     }
     expect(counts).toEqual(expected);
+  });
+
+  it("images also count their own tags apart (2027-01-01)", async () => {
+    const pairs = await getTagFacetCountPairs("MEDIA_ITEM", MEDIA());
+    expect(pairs[ids.studio]).toEqual({ own: 1, total: 1 });
+    expect(pairs[ids.outdoor]).toEqual({ own: 0, total: 2 });
+    expect(pairs[ids.bikini]).toEqual({ own: 0, total: 2 });
   });
 });
 

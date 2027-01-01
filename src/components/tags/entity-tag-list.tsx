@@ -23,8 +23,15 @@ function originText(tag: EffectiveTag): string {
   return `from ${where} ${tag.origin.label}`;
 }
 
+/** A direct tag its set / session carries too (2027-01-01) */
+function alsoText(tag: EffectiveTag): string {
+  const o = tag.alsoFrom ?? [];
+  if (o.length === 0) return "";
+  return `also from ${o.map((x) => `${x.level === "SET" ? "set" : "session"} ${x.label}`).join(", ")}`;
+}
+
 // ADR-0033 display: an entity's effective tags, grouped by tag group.
-//   direct     — solid chip in the group colour, removable
+//   direct     — solid chip in the group colour, removable; ↳ when its set / session carries it too
 //   inherited  — dashed + dimmed, "from set/session …" on hover
 //   overridden — an exclusive-group tag a nearer level shadows: struck through
 //   workflow   — to-do markers read as a badge, not a description
@@ -49,6 +56,7 @@ export function EntityTagList({
         const title = [
           `${tag.group.name}: ${tag.name}`,
           inherited ? originText(tag) : null,
+          !inherited && alsoText(tag) ? `set here because it struck you — ${alsoText(tag)}` : null,
           tag.overridden ? "shadowed by a tag set closer to this item" : null,
         ]
           .filter(Boolean)
@@ -81,6 +89,12 @@ export function EntityTagList({
             )}
             <span className="truncate">{tag.name}</span>
             {inherited && <span className="sr-only">({originText(tag)})</span>}
+            {!inherited && (tag.alsoFrom?.length ?? 0) > 0 && (
+              <span className={cn("shrink-0 text-[10px]", onDark ? "text-white/50" : "text-muted-foreground")} data-testid="tag-chip-also-inherited">
+                <span aria-hidden="true">↳</span>
+                <span className="sr-only">({alsoText(tag)})</span>
+              </span>
+            )}
             {!inherited && onRemove && (
               <button
                 type="button"

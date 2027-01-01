@@ -6,11 +6,15 @@
  * Where a tag must sit for a term to match.
  *   any     — the entity's effective tags (own + inherited down the content
  *             chain, nearest level winning inside an exclusive group)
+ *             — except on images: there a plain term means the image's OWN tags
+ *             (2027-01-01, with the user: on an image a tag says "this struck me";
+ *             what a set or session passes down is context, asked for with @all)
+ *   all     — own + inherited, on every entity (`@all:`) — what `any` means off images
  *   image / set / session — strictly that level: the image's own tags, the
  *             tags of a set it is in, the tags of its session
  */
 /** `photos` (ADR-0042): a set or session whose photos carry the tag — the upward roll-up for photo-level tags */
-export type TagSourceFilter = "any" | "image" | "set" | "session" | "photos";
+export type TagSourceFilter = "any" | "all" | "image" | "set" | "session" | "photos";
 
 export type TagTerm = {
   /** Group slug; null for a bare name resolved by tag name / alias / slug */

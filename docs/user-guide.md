@@ -1550,6 +1550,11 @@ In the image viewer:
   - **Solid chips** are the image's own tags; ✕ removes one.
   - **Dashed, dimmed chips** come from the image's **session** or one of its **sets**. Hover one to see where it comes from. Remove it on that session or set.
   - **Struck-through chips** are inherited tags that the image overrides. In an exclusive group (Setting, Framing) the closest level wins: image over set over session.
+  - **↳ on a solid chip** (2027-01-01): you set the tag on the image although its set or session carries it too —
+    it struck you on this photo. Hover shows where else it comes from.
+- **Own vs inherited (2027-01-01):** on an image a tag of its own says "this struck me"; what its set or session
+  passes down is context (e.g. *outdoor* on the whole set). You may set an inherited tag on a single image again:
+  in the tag palette such a row shows **↳ from set …**; choosing it makes it the image's own — the set's tag stays.
   - **Amber badges** are workflow to-dos. Their ✕ means "done".
 - Gallery tiles show one small dot per own tag, in the group's colour. Hover the dots for the names.
 - The filmstrip toggle moved to <kbd>S</kbd> (in the viewer, the archive workbench and the
@@ -1574,6 +1579,8 @@ In the image viewer:
 **Counts:**
 - Browsers: how many people/sets/sessions carry the tag, own or inherited.
 - Galleries: counted within the gallery.
+- Image galleries (2027-01-01): the number is the images that carry the tag **themselves**; a second, fainter
+  number (**12 · 340**) counts those carrying it with what their set or session passes down.
 - Tags nobody uses are hidden unless you tick **unused**.
 
 **Chips:** each active filter shows as a chip in the *Filtered view* bar. ✕ removes it. On image and set filters, the chip has a **level** choice:
@@ -1581,6 +1588,8 @@ In the image viewer:
 | Level | Matches when the tag is… |
 |---|---|
 | anywhere (default) | on the item or inherited (images inherit from their session and sets, sets from their sessions). In a one-per-item group the closest level wins: an image tagged *Studio* in an *Outdoor* session counts as Studio only. |
+| **Images since 2027-01-01:** on the image (default) | the image's own tags — what struck you. This replaces *anywhere* as the default for images (sets keep *anywhere*). Text: a plain term, or `@image:` |
+| own or inherited | the former *anywhere*: on the image or inherited from its sets and session, closest level winning as above. Text: `@all:` (works on sets too) |
 | on the image / on the set | on the item itself |
 | on its set / on its session | on that level, whatever the item says |
 
@@ -1976,7 +1985,8 @@ where tags are **managed**; Settings › Tag groups only sets up the groups.
   **Merge into…** and **Delete…** with the same checks as in the catalogue.
 - **Images**, **Sets**, **Sessions**, **People** tabs show what carries it.
   - Images, sets and sessions appear as galleries, exactly like their browsers: the same cards and layout, plus selection and bulk tagging.
-  - Images and sets include inherited tags. **Own only** switches to the item's own tags.
+  - Images and sets include inherited tags. **Own only** switches to the item's own tags. *(Replaced 2027-01-01 for images:)* the
+    **Images** tab shows the images' own tags first; **show inherited too** adds the set's and session's. Sets as before.
   - **Open as filter** jumps to the browser filtered by this tag.
 
 **To-do** — every item carrying a workflow tag (needs-crop, check-cast, auto-uploaded, …), per tag. **Done** removes the tag from that item. The tab shows the number of open to-dos.

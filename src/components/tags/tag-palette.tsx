@@ -78,6 +78,8 @@ export type TagPaletteProps = {
   entityType: TaggableEntity;
   /** Direct tags of the single item being tagged */
   selectedTagIds?: string[];
+  /** Tags the single item inherits, by id → "from set …" (2027-01-01): shown on the row, choosing sets it here too */
+  inheritedFrom?: Record<string, string>;
   /** Toggle one tag; the palette stays open for the next one */
   onToggle?: (tag: PaletteTag, on: boolean) => void;
   /**
@@ -108,6 +110,7 @@ export function TagPalette({
   onOpenChange,
   entityType,
   selectedTagIds = [],
+  inheritedFrom,
   onToggle,
   selectionCounts,
   selectionSize,
@@ -328,6 +331,7 @@ export function TagPalette({
       alias={hit?.alias}
       aliasRanges={hit?.aliasRanges}
       count={countOf(t)}
+      inherited={isBulk || pick ? undefined : inheritedFrom?.[t.id]}
     />
   );
 

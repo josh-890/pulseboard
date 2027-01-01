@@ -34,6 +34,7 @@ export function EntityTagsPanel({ entityType, entityId, initialTags }: EntityTag
         onOpenChange={setPaletteOpen}
         entityType={entityType}
         selectedTagIds={controller.directTagIds}
+        inheritedFrom={controller.inheritedFrom}
         onToggle={controller.toggle}
       />
     </>

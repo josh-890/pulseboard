@@ -7,7 +7,8 @@ import type { TagChipData } from "@/lib/types/tag";
 //
 //   - Workflow-kind groups never inherit (a to-do on a set is not a to-do on
 //     each image).
-//   - A tag present on several levels shows once, at the nearest level.
+//   - A tag present on several levels shows once, at the nearest level; the farther
+//     origins ride along as `alsoFrom`.
 //   - Exclusive groups: the nearest level wins (image > set > session); a
 //     farther-away tag of that group is kept but marked `overridden`.
 //   - Two sets carrying different tags of one exclusive group tie — neither
@@ -45,6 +46,11 @@ export type EffectiveTag = TagChipData & {
   origin: TagOrigin | null;
   /** An exclusive-group tag shadowed by a nearer level */
   overridden: boolean;
+  /**
+   * Where else it comes from, hidden behind the nearer level shown (2027-01-01): an image's own
+   * `outdoor` that its set carries too — the chip says so, the user set it because it struck them.
+   */
+  alsoFrom?: TagOrigin[];
 };
 
 export type InheritedTags = { origin: TagOrigin; tags: TagFact[] };
@@ -54,7 +60,11 @@ export function resolveEffectiveTags(direct: TagFact[], inherited: InheritedTags
 
   const offer = (tag: TagFact, source: TagSourceLevel, origin: TagOrigin | null) => {
     const existing = byTag.get(tag.id);
-    if (existing && LEVEL_RANK[existing.source] <= LEVEL_RANK[source]) return;
+    if (existing && LEVEL_RANK[existing.source] <= LEVEL_RANK[source]) {
+      if (origin && !existing.alsoFrom?.some((o) => o.level === origin.level && o.id === origin.id))
+        existing.alsoFrom = [...(existing.alsoFrom ?? []), origin];
+      return;
+    }
     byTag.set(tag.id, {
       id: tag.id,
       name: tag.name,
@@ -66,6 +76,8 @@ export function resolveEffectiveTags(direct: TagFact[], inherited: InheritedTags
       source,
       origin,
       overridden: false,
+      // A farther level this one replaces rides along
+      ...(existing ? { alsoFrom: [...(existing.origin ? [existing.origin] : []), ...(existing.alsoFrom ?? [])] } : {}),
     });
   };
 

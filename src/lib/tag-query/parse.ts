@@ -11,6 +11,7 @@ import type { QueryPredicate, TagClause, TagQuery, TagSourceFilter, TagTerm } fr
 //   -setting:studio        must not match
 //   ~pool ~beach           every ~token joins one OR clause
 //   @image:close-up        strictly at a level: @image / @set / @session
+//   @all:outdoor           own or inherited (images: a plain term is the image's own tags)
 //   is:fav  rating>=4      predicates: is:fav · is:untagged · has:workflow ·
 //                          rating>=N (> < <= =) · person:ICG-ID (the leads) ·
 //                          cast:ICG-ID (also someone only appearing) · persontag:tag ·
@@ -23,7 +24,7 @@ import type { QueryPredicate, TagClause, TagQuery, TagSourceFilter, TagTerm } fr
 
 export const PREDICATE_KEYS = new Set(["is", "has", "rating", "person", "cast", "persontag", "label", "type", "act", "actlet", "intensity", "rated", "tone", "archive"]);
 
-const SOURCES: Record<string, TagSourceFilter> = { image: "image", set: "set", session: "session", photos: "photos" };
+const SOURCES: Record<string, TagSourceFilter> = { all: "all", image: "image", set: "set", session: "session", photos: "photos" };
 
 export type ParseResult = { query: TagQuery; errors: string[] };
 
@@ -95,7 +96,7 @@ export function parseTagQuery(input: string): ParseResult {
     if (src) {
       const s = SOURCES[src[1]];
       if (!s) {
-        errors.push(`Unknown level "@${src[1]}" in ${raw} — use @image, @set, @session or @photos`);
+        errors.push(`Unknown level "@${src[1]}" in ${raw} — use @all, @image, @set, @session or @photos`);
         continue;
       }
       source = s;

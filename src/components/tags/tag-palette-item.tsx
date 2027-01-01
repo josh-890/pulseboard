@@ -27,6 +27,8 @@ export type TagPaletteItemProps = {
   aliasRanges?: readonly Range[];
   /** the right-hand number: usage, or "n/N" in bulk */
   count: string;
+  /** "from set …" — the item already carries it by inheritance; choosing it sets it here too (2027-01-01) */
+  inherited?: string;
 };
 
 /** The text with the given ranges marked (merged, in order) */
@@ -55,7 +57,8 @@ function highlight(text: string, ranges: readonly Range[] = []): ReactNode {
 }
 
 // One tag row of the tag palette (2026-12-29): tick / mixed, "● Group ›" in the flat lists, the name with the
-// typed letters marked, "⊂ parent", the aliases (the one that matched marked), usage or the bulk count.
+// typed letters marked, "⊂ parent", the aliases (the one that matched marked), "↳ from set …" when the item inherits
+// it (2027-01-01), usage or the bulk count.
 export function TagPaletteItem({
   value,
   tag,
@@ -68,6 +71,7 @@ export function TagPaletteItem({
   alias,
   aliasRanges,
   count,
+  inherited,
 }: TagPaletteItemProps) {
   const aliases = tag.aliases ?? [];
   return (
@@ -104,6 +108,15 @@ export function TagPaletteItem({
           </span>
         )}
       </span>
+      {inherited && (
+        <span
+          className="shrink-0 truncate text-[11px] text-muted-foreground"
+          title={`Carried ${inherited} — ${state === "all" ? "set here too" : "choose it to set it here because it struck you"}`}
+          data-testid="tag-palette-inherited"
+        >
+          ↳ {inherited}
+        </span>
+      )}
       <span className="text-xs tabular-nums text-muted-foreground/70">{count}</span>
     </CommandItem>
   );

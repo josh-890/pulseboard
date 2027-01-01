@@ -152,7 +152,7 @@ async function carriersQuery(tagId: string, source: TagSourceFilter): Promise<Re
   return { all: [{ any: [term] }], none: [], unknown: [] };
 }
 
-/** Ids of the entities carrying the tag or a sub-tag — at `source` ("any" = own + inherited) */
+/** Ids of the entities carrying the tag or a sub-tag — at `source` ("all" = own + inherited; "any" = the same, but own on images) */
 export async function getTagMatchIdsFor(tagId: string, entity: TaggableEntity, source: TagSourceFilter): Promise<string[]> {
   const q = await carriersQuery(tagId, source);
   return q ? findTagMatchIds(entity, q) : [];
@@ -197,7 +197,7 @@ export async function getTagCarriers(tagId: string): Promise<{
 
 /** Images carrying the tag — effective (own + inherited) or own only — newest first, capped */
 export async function getTagImages(tagId: string, ownOnly: boolean): Promise<{ items: GalleryItem[]; total: number }> {
-  const q = await carriersQuery(tagId, ownOnly ? "image" : "any");
+  const q = await carriersQuery(tagId, ownOnly ? "image" : "all");
   if (!q) return { items: [], total: 0 };
   const ids = await findTagMatchIds("MEDIA_ITEM", q);
   if (ids.length === 0) return { items: [], total: 0 };

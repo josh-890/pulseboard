@@ -1280,6 +1280,7 @@ function SimpleLightbox({
           onOpenChange={setTagPaletteOpen}
           entityType="MEDIA_ITEM"
           selectedTagIds={tagController.directTagIds}
+          inheritedFrom={tagController.inheritedFrom}
           onToggle={tagController.toggle}
         />
       )}

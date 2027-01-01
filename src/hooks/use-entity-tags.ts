@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { addTagsToEntityAction, removeTagsFromEntityAction } from "@/lib/actions/tag-actions";
-import type { EffectiveTag } from "@/lib/effective-tags";
+import type { EffectiveTag, TagOrigin } from "@/lib/effective-tags";
 import type { TaggableEntity } from "@/lib/services/entity-tag-service";
 import type { PaletteTag } from "@/lib/services/tag-service";
 
@@ -13,6 +13,8 @@ export type EntityTagsController = {
   /** Effective tags: direct + inherited (ADR-0033) */
   tags: EffectiveTag[];
   directTagIds: string[];
+  /** Tags it inherits (also those set here too), id → "from set …" — the palette's hint */
+  inheritedFrom: Record<string, string>;
   isLoading: boolean;
   /** Add or remove one direct tag; optimistic, then re-read the effective set */
   toggle: (tag: PaletteTag, on: boolean) => void;
@@ -97,6 +99,15 @@ export function useEntityTags(
 
   const tags = useMemo(() => (entityId ? byEntity.get(entityId) ?? [] : []), [byEntity, entityId]);
   const directTagIds = useMemo(() => tags.filter((t) => t.source === "DIRECT").map((t) => t.id), [tags]);
+  const inheritedFrom = useMemo(() => {
+    const text = (o: TagOrigin) => `from ${o.level === "SET" ? "set" : "session"} ${o.label}`;
+    const out: Record<string, string> = {};
+    for (const t of tags) {
+      const origins = [...(t.source !== "DIRECT" && t.origin ? [t.origin] : []), ...(t.alsoFrom ?? [])];
+      if (origins.length > 0) out[t.id] = origins.map(text).join(", ");
+    }
+    return out;
+  }, [tags]);
 
   const toggle = useCallback(
     (tag: PaletteTag, on: boolean) => {
@@ -107,8 +118,15 @@ export function useEntityTags(
         const next = on
           ? [
               // An exclusive group keeps one direct tag: the new pick replaces it
-              ...cur.filter((t) => !(t.source === "DIRECT" && tag.group.isExclusive && t.groupId === tag.group.id)),
-              fromPaletteTag(tag),
+              ...cur.filter(
+                (t) => !(t.source === "DIRECT" && tag.group.isExclusive && t.groupId === tag.group.id) && !(t.source !== "DIRECT" && t.id === tag.id),
+              ),
+              (() => {
+                // Set here too: what it inherited rides along (the ↳ on the chip)
+                const was = cur.find((t) => t.source !== "DIRECT" && t.id === tag.id);
+                const origins = was ? [...(was.origin ? [was.origin] : []), ...(was.alsoFrom ?? [])] : [];
+                return origins.length > 0 ? { ...fromPaletteTag(tag), alsoFrom: origins } : fromPaletteTag(tag);
+              })(),
             ]
           : cur.filter((t) => !(t.source === "DIRECT" && t.id === tag.id));
         return new Map(m).set(id, next);
@@ -138,5 +156,5 @@ export function useEntityTags(
 
   if (!entityId) return null;
   const id = entityId;
-  return { entityType, entityId, tags, directTagIds, isLoading: !known, toggle, remove, refresh: () => refetch(id) };
+  return { entityType, entityId, tags, directTagIds, inheritedFrom, isLoading: !known, toggle, remove, refresh: () => refetch(id) };
 }

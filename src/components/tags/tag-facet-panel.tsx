@@ -55,7 +55,7 @@ export function TagFacetPanel({ facets, query, onChange, countNoun }: TagFacetPa
         : facets
             .map((g) => {
               const depth = depthMap(g.tags);
-              const tags = g.tags.filter((t) => tagFacetState(query, g.slug, t.slug) !== "none" || showUnused || t.count > 0);
+              const tags = g.tags.filter((t) => tagFacetState(query, g.slug, t.slug) !== "none" || showUnused || t.count > 0 || (t.total ?? 0) > 0);
               return { group: g, tags, depth };
             })
             .filter((x) => x.tags.length > 0),
@@ -65,7 +65,7 @@ export function TagFacetPanel({ facets, query, onChange, countNoun }: TagFacetPa
     if (!norm) return [];
     const all = facets.flatMap((g) =>
       g.tags
-        .filter((t) => tagFacetState(query, g.slug, t.slug) !== "none" || showUnused || t.count > 0)
+        .filter((t) => tagFacetState(query, g.slug, t.slug) !== "none" || showUnused || t.count > 0 || (t.total ?? 0) > 0)
         .map((t) => ({ g, t })),
     );
     const r = rankTags(search, all, ({ g, t }) => ({ name: t.name, group: g.name, usage: t.count }));
@@ -109,9 +109,14 @@ export function TagFacetPanel({ facets, query, onChange, countNoun }: TagFacetPa
         </span>
         <span
           className="ml-auto text-xs tabular-nums text-muted-foreground"
-          title={`${t.name}: ${t.count} ${countNoun} (own or inherited)`}
+          title={
+            t.total === undefined
+              ? `${t.name}: ${t.count} ${countNoun} (own or inherited)`
+              : `${t.name}: ${t.count} ${countNoun} tagged themselves${t.total > t.count ? ` · ${t.total} with what their set or session passes down (filter level “own or inherited”)` : ""}`
+          }
         >
           {t.count}
+          {t.total !== undefined && t.total > t.count && <span className="text-muted-foreground/60"> · {t.total}</span>}
         </span>
       </button>
       <button

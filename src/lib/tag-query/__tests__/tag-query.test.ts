@@ -85,6 +85,7 @@ describe("serializeTagQuery", () => {
     "location:beach,pool",
     "outfit:* -setting:studio",
     "@session:=mood-light:night",
+    "@all:setting:outdoor -@all:mood:night",
     '"golden hour"',
     "framing:portrait ~pool ~outfit:bikini",
     "beach is:fav rating>=4",

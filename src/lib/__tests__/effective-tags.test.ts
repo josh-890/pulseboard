@@ -42,6 +42,26 @@ describe("resolveEffectiveTags", () => {
     expect(brief(result)).toEqual(["beach:DIRECT"]);
   });
 
+  it("a direct tag its set and session carry too keeps them as alsoFrom (2027-01-01)", () => {
+    const beach = tag("beach", LOCATION);
+    const [t] = resolveEffectiveTags([beach], [
+      { origin: SET_A, tags: [beach] },
+      { origin: SESSION, tags: [beach] },
+    ]);
+    expect(t.source).toBe("DIRECT");
+    expect(t.alsoFrom).toEqual([SET_A, SESSION]);
+  });
+
+  it("a set replacing the session keeps the session as alsoFrom", () => {
+    const beach = tag("beach", LOCATION);
+    const [t] = resolveEffectiveTags([], [
+      { origin: SESSION, tags: [beach] },
+      { origin: SET_A, tags: [beach] },
+    ]);
+    expect(t.origin).toEqual(SET_A);
+    expect(t.alsoFrom).toEqual([SESSION]);
+  });
+
   it("prefers the set over the session when both carry the tag", () => {
     const beach = tag("beach", LOCATION);
     const result = resolveEffectiveTags([], [
