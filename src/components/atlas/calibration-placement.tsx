@@ -27,7 +27,7 @@ import { BOUNDARY_HELP } from "@/lib/scale-explanations";
 import { nextRound4, round4Plan, type ScaleRatingView } from "@/lib/scale-calibration";
 import { categoryFit, fitPoints, ladderRows, placementState, removalChecks, round4State } from "@/lib/scale-categories";
 import { suggest, type SuggestionFit } from "@/lib/scale-suggestion";
-import { addressToCheck, openingByTheWay, STRAIN_PORT, strainAllowed, withLevel, withoutLevel } from "@/lib/scale-strain";
+import { addressToCheck, beyondRange, openingByTheWay, STRAIN_PORT, strainAllowed, withLevel, withoutLevel } from "@/lib/scale-strain";
 import { userLevels } from "@/lib/scale-rules";
 import type { CalibrationData, CalibrationProfile, RemovedPhoto } from "@/lib/services/scale-calibration-service";
 import { cn } from "@/lib/utils";
@@ -635,7 +635,7 @@ export function CalibrationPlacement({ data, ratings, onRatings, examples, onExa
               </label>
             )}
             {shown.map((a) => (
-              <div key={a.key} className="space-y-1">
+              <div key={a.key} className={cn("space-y-1", beyondRange(a.key, lv) && "opacity-50")} data-beyond-range={beyondRange(a.key, lv) ? "true" : undefined}>
                 <div className="flex items-center justify-between gap-2 text-sm">
                   <ScaleAttributeHelp attribute={a} current={lv[a.key] ?? 0} examples={levelExamples} thumbOf={thumbOf}>
                     <span className="text-muted-foreground"><span className="font-mono text-xs">{a.key}</span> {a.name}</span>
@@ -662,6 +662,11 @@ export function CalibrationPlacement({ data, ratings, onRatings, examples, onExa
                 {openingByTheWay(a.key, lv) && (
                   <p className="text-[11px] leading-tight text-amber-700 dark:text-amber-300" data-testid={`calibration-by-the-way-${a.key}`}>
                     Z ≤ 2 — seen only by the way? Then {a.key} 0, unless something happens there.
+                  </p>
+                )}
+                {beyondRange(a.key, lv) && (
+                  <p className="text-[11px] leading-tight text-muted-foreground" data-testid={`calibration-beyond-range-${a.key}`}>
+                    {beyondRange(a.key, lv)}{lv[a.key] !== undefined && " The level set stays stored."}
                   </p>
                 )}
                 {a.key === "Z" && addressToCheck(lv) && (

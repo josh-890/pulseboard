@@ -35,6 +35,7 @@ study https://claude.ai/artifact/Jo3rnfB91qxS4cn9cZNvk9.
 | 2026-12-28 | Sort by axis: one axis at a time, photos laid into a bucket per level with a target count (5, "Soll"), chosen photos without the level first, a Gaps view; a 0 is stored when set ("not set" ≠ 0); rule values (Z ≤ 2 → VP / VA 0, opening 0 → strain 0, E 0 + Z 0 → O 0) marked and overridable — migration `20261229090000_scale_sort_by_axis`; code + data (migration only) | dev |
 | 2026-12-31 | Two empty categories without a value deleted on xpulse ("Pussy+ widespread self-open", "Nude Shot - natural"; 0 photos, 0 placements); 23 categories left, all with a value — "Reveal Pussy max view -All-in" (3.8, 0 photos) kept until a photo is placed in it; plan: sort by axis (Z first), then review the categories (split / merge by the differ line), then fit 3; only data | applied on xpulse (backup 1011M) |
 | 2026-12-31 | The sort workspace: full screen, reserve · photo · levels, compare by hover / while dragging / Shift+number, begun first then by woman · set, uncropped photos — section "The sort workspace"; code only | dev |
+| 2027-01-01 | **Axes with a range** — the phases are one direction, each axis tells apart one stretch of it; Z (Address) is graded up to the transition into opening (strain 1) and is beyond its range from strain 2 at either opening: not graded, not counted by fit / suggestion, not offered in the sort workspace, not a gap, stored values kept; UP / UA 0 and 1 sharpened (arranging hands = Address, the first tension meant to open = transition); the strain part of the Z hint retired — section "Axes with a range"; code only | dev |
 | — | The user collects the calibration frame in "Kalibrierung" and places the photos; then fit 3 | running |
 | — | Switch to the parallel framework | only on explicit decision |
 
@@ -965,8 +966,80 @@ Z and UP go together — if almost always, decide again with data. Code only
 (`calibration-axis-sort.tsx` + `calibration-sort-reserve / -stage / -bucket / -thumb.tsx`, pure
 `src/lib/scale-sort-reserve.ts`), no migration, no data change.
 
+### Axes with a range (2027-01-01)
+
+**The observation (the user).** Working on Z, the user saw that Address means something while the model is still
+showing / presenting; with the passage from *flaunting* to *opening* it loses weight — once she actively opens, the
+photo is clearly in the upper part of presenting anyway ("she DOES something"); in stimulate / use / insert, partner
+and abuse it plays almost no part. The axes do not run orthogonal but nearly the same way, each presenting a different
+stretch — and yet an address exists in every phase. How to treat axes that are valid only in a range or pass into
+one another?
+
+**Analysis.**
+- The phases showing → flaunting → opening → stimulate / use / insert → partner → abuse are a cumulative sequence — a
+  Guttman scale (Guttman 1944), as sexual experience scales found (Bentler 1968) and as sexual scripts describe
+  (Gagnon & Simon 1973).
+- Each axis measures one stretch of that direction well: in item response theory each item has an information
+  function with a peak and a ceiling (Samejima 1969). Z peaks in showing; VP / VA above it, UP / UA higher, I, S,
+  W, A at the top. Variables ordered along one direction, neighbours close, distant ones apart, are a **simplex**
+  (Guttman 1954) — not orthogonal factors.
+- What is needed is conceptual separation (each sign one home — reached with Address), not statistical independence
+  (axes rise together because the material progresses). The harm comes only when correlated axes are **added**: the
+  fit cannot part their weights (Z and M stayed *open*, moving with VP) and the top piles up (the audit's double
+  counting). Additive = compensatory; sequences call for partly compensatory or staged models (Sympson 1978,
+  Embretson 1984, Reckase 2009).
+- Address does exist in every phase, but means something else there: in showing it *is* the act; later it only
+  colours it — absorption vs theatricality (Fried 1980), the act turned to the camera (Williams 1989, *maximum
+  visibility*). Differential item functioning, and not monotone: a woman absorbed in her partner may be Z 2 on a
+  heavy photo.
+- Options weighed: (A) a declared range per axis (valued only inside, "beyond its range" outside, the phase derived
+  from the profile); (B) the axis everywhere with a weight per phase (varying coefficient, Hastie & Tibshirani 1993);
+  (C) stage + segment refiners (the phase sets the segment, as TNM staging).
+
+**Decided with the user:** (A) as the mechanism within (C) as the frame; (B) later only where judgments carry it.
+- Every axis gets a declared range; one rule instead of scattered ones (VP / VA only from Z ≥ 3 or strain, O only
+  when exposed — already ranges).
+- **Z's range** — the transition into opening is not a line but a zone, and it is read from her act, not from how far
+  her anatomy opens: a pose alone may open a lot (G3 Drape) and is still showing; hands that arrange, frame or rest
+  are an Address sign. The zone begins with **strain 1** — the first visible tension by hands, fingers or an object
+  (spreader) meant to open; Z still counts there (both count: overlapping waves, Siegler 1996). From **strain 2** at
+  either opening (clearly taut, or something in her) Z is **beyond its range**.
+- This keeps the 2026-12-31 decision (no floor): the "upper presenting" of an opening photo comes from the act, which
+  VP / M / UP count — a high Z there would count it twice; so Z is switched off, not floored.
+- Address in later phases stays describable (absorbed / played to the camera), without weight until paired
+  judgments (the same act, addressed vs absorbed) show the user feels a difference — then (B) for that stretch.
+
+**Data (xpulse, read only, 2027-01-01):** 53 photos with Z set by the user; 18 of them have strain ≥ 2 — all Z 4 (6)
+or Z 5 (12): the saturation the user saw. They are the 12 Z 5 photos to re-check; the Z 5 bucket was filled by
+opening photos and now needs flaunting examples from showing. 10 photos with Z lie in the transition (strain 1).
+
+**Built (code only, no migration, no data change):** pure `beyondRange` / `valuedLevels` in `src/lib/scale-strain.ts`;
+the fit script (`scripts/scale-calibration-fit.ts`), the suggestion fit (`getSuggestionFit`) and `suggest` count
+only valued levels (for every profile — boundaries, items, placed photos); `missingAxes` does not ask for an axis beyond
+its range; the card greys Z with the reason (`calibration-beyond-range-Z`, "the level set stays stored"), Compare /
+the single-photo strip mark it ⊘; the sort workspace leaves such photos out of Z's reserve and buckets, says how many
+("n photos beyond Z's range"), refuses a drop with the reason. `addressToCheck` keeps only VP ≥ 5 / VA ≥ 6 (an open
+entrance by the pose with Z ≤ 2). UP / UA help 0 and 1 sharpened (see above). Stored Z values stay — the range is
+reversible.
+
+**Open (the user, not decided):** the transition opening ↔ insert — opening and one or two fingers often pass into
+each other or happen at once; an insert may serve the opening (speculum); from some degree the load of the insert
+weighs more, and at the top both reach the body's limits. Both already land in the same pair VP (what is seen) / UP
+(the load, from outside or inside), so it is a way *within* one pair, not a change of axes; whether the purpose
+(opening to show vs using / stimulating) matters for the load is to be looked at on real photos the user collects.
+
 ## Sources
 
+- Guttman, L. (1944). A basis for scaling qualitative data. *American Sociological Review* 9 — cumulative scales (axes with a range, 2027-01-01)
+- Guttman, L. (1954). A new approach to factor analysis: the radex. In Lazarsfeld (ed.), *Mathematical Thinking in the Social Sciences* — the simplex (axes with a range)
+- Bentler, P. M. (1968). Heterosexual behavior assessment I / II. *Behaviour Research and Therapy* 6 — Guttman-type scales of sexual experience (axes with a range)
+- Gagnon, J. & Simon, W. (1973). *Sexual Conduct* — sexual scripts (axes with a range)
+- Samejima, F. (1969). Estimation of latent ability using a response pattern of graded scores. *Psychometrika Monograph* 17 — item information, ceilings (axes with a range)
+- Sympson (1978), Embretson (1984), Reckase, M. (2009). *Multidimensional Item Response Theory* — compensatory vs partly compensatory models (axes with a range)
+- Hastie, T. & Tibshirani, R. (1993). Varying-coefficient models. *JRSS B* 55 — a weight per phase (axes with a range, option B)
+- Fried, M. (1980). *Absorption and Theatricality* — address in later phases (axes with a range)
+- Williams, L. (1989). *Hard Core* — "maximum visibility" (axes with a range)
+- Siegler, R. (1996). *Emerging Minds* — overlapping waves, transitions as zones (axes with a range)
 - Mulvey, L. (1975). Visual Pleasure and Narrative Cinema. *Screen* 16(3) — "to-be-looked-at-ness", the image addressing the viewer (Z Address, 2026-12-28)
 - Kress, G. & van Leeuwen, T. (1996). *Reading Images: The Grammar of Visual Design* — "demand" vs "offer" image acts (Z Address, 2026-12-28)
 - de Graaf et al. (2009), Sexual Trajectories during Adolescence, Arch Sex Behav — https://link.springer.com/doi/10.1007/s10508-007-9281-1

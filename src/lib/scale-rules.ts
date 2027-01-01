@@ -3,7 +3,7 @@
 // A few levels follow from rules already decided — they are set by the rule, marked "by rule" and shown apart, and the
 // user can override any of them. A rule value goes again when its condition goes (the axis becomes a gap). Pure.
 
-import { PORT_STRAIN } from "@/lib/scale-strain";
+import { beyondRange, PORT_STRAIN } from "@/lib/scale-strain";
 
 type Levels = Record<string, number>;
 
@@ -49,7 +49,8 @@ export function isChosen(levels: Levels, rule: readonly string[], details: numbe
   return details != null || Object.keys(levels).some((k) => !rule.includes(k));
 }
 
-/** the axes still missing on a photo (Details last) — empty when it is complete */
+/** the axes still missing on a photo (Details last) — empty when it is complete; an axis beyond its range is not
+ * missing (2027-01-01) */
 export function missingAxes(levels: Levels, details: number | null, axes: readonly string[] = SOLO_AXES): string[] {
-  return [...axes.filter((k) => levels[k] === undefined), ...(details == null ? [DETAILS_AXIS] : [])];
+  return [...axes.filter((k) => levels[k] === undefined && !beyondRange(k, levels)), ...(details == null ? [DETAILS_AXIS] : [])];
 }

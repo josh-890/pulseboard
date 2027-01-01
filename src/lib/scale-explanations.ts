@@ -20,7 +20,7 @@ export const ATTRIBUTE_HELP: Record<string, AttributeHelp> = {
     // pose is (M), not the crop (Details). Replaces the pose-based cut of 2026-12-23 ("how far the pose is about them").
     // 0 = covered by clothing or not relevant (not in the frame); naked but hidden by her pose = 1.
     what: "Address — how strongly she turns her private parts (pussy and anus together) to the viewer: what she wants you to look at. Read from her signs only — orientation (the region turned to the camera), arrangement (her body arranged around it), gaze (she invites, or looks there with you), hands (pointing or framing, not only holding), holding (the pose held for the picture, not a caught moment). Test: would I set the same level if her anatomy opened less and the pose were less extreme?",
-    not: "How far she opens is VP / VA; her effort and how extreme the pose is are M; the crop and the closeness of the lens are Details; her manner (seductive, naughty, innocent …) is H. Sheer or pushed-aside clothing counts like bare skin — the partial covering is E. Acts (opening by hand, inserting) do not raise Z by themselves — usually they are done for the viewer (4–5), but a self-absorbed moment stays low; read her signs (2026-12-31).",
+    not: "How far she opens is VP / VA; her effort and how extreme the pose is are M; the crop and the closeness of the lens are Details; her manner (seductive, naughty, innocent …) is H. Sheer or pushed-aside clothing counts like bare skin — the partial covering is E. Acts (opening by hand, inserting) do not raise Z by themselves — usually they are done for the viewer (4–5), but a self-absorbed moment stays low; read her signs (2026-12-31). Z has a range (2027-01-01): from strain 2 at either opening (clearly taut, or something in her) it is not graded — the photo has left showing, the act carries the load there; at strain 1 (the transition into opening) it still is.",
     levels: [
       "Covered or not relevant: her private parts are still covered by clothing (lingerie included) — or they are not in the frame.",
       "Hinted: uncovered, but hidden by her own pose — hand, hair, closed thighs, turned away, or out of sight by the angle of her pose (side, back). One knows they are bare there.",
@@ -75,8 +75,8 @@ export const ATTRIBUTE_HELP: Record<string, AttributeHelp> = {
     what: "Strain at the pussy — the load on the tissue, whatever causes it: from outside (fingers holding the labia open, pull, clamps, weight) or from inside (something enters). VP says what is seen; how it is reached is UP. Only when VP > 0.",
     not: "The pose alone is no strain (legs wide, bent over: UP 0). Her effort for it is M — holding herself open is M 2 and UP 1–2 at once. Gaping as a sight counts once, in VP.",
     levels: [
-      "None: the pose alone — no hand pulls at it, nothing in it.",
-      "Light: fingers hold the labia open or help a little, a light pull, the tissue stays relaxed. Or a finger / toy at or just in the entrance — playing.",
+      "None: the pose alone — no hand pulls at it, nothing in it. Hands that only arrange, frame or rest there, without pulling at the tissue, are no strain but a sign of Address (hands) — however far her anatomy opens by the pose.",
+      "Light: the first visible tension by hands, fingers or an object (a spreader) meant to open — a light pull, the tissue still relaxed. Or a finger / toy at or just in the entrance — playing. The transition from showing into opening: Z is still graded here.",
       "Clear: the labia pulled clearly, visibly taut. Or something of normal size in her — finger, toy, penis.",
       "Stretched: strong pull, clamps, weight — stretch marks, reddened, swollen. Or from inside beyond normal: large, deep, several fingers, a closed speculum.",
       "At the limit: pulled as far as it goes. Or a fist, something very large, two at once, an opened speculum (made to open to the limit).",
@@ -87,8 +87,8 @@ export const ATTRIBUTE_HELP: Record<string, AttributeHelp> = {
     what: "Strain at the anus — the load on the tissue, whatever causes it: from outside (hands spreading the cheeks, fingers pulling at the rim, hooks) or from inside (something enters). VA says what is seen; how it is reached is UA. Only when VA > 0. Whether the anus weighs more than the pussy comes from your placements, not from a premium.",
     not: "The pose alone is no strain (bent over, cheeks open by the pose: UA 0). Her effort is M. Gaping as a sight counts once, in VA. Anal contact by mouth (ass to mouth) is X.",
     levels: [
-      "None: the pose alone — no hand pulls at it, nothing in it.",
-      "Light: hands spread the cheeks or fingers pull at the rim lightly. Or a finger / toy at or just in the rosette — playing.",
+      "None: the pose alone — no hand pulls at it, nothing in it. Hands that only arrange, frame or rest there, without pulling at the tissue, are no strain but a sign of Address (hands) — however far her anatomy opens by the pose.",
+      "Light: the first visible tension by hands, fingers or an object (a spreader) meant to open — hands spread the cheeks or fingers pull at the rim lightly. Or a finger / toy at or just in the rosette — playing. The transition from showing into opening: Z is still graded here.",
       "Clear: the rim pulled clearly, visibly taut. Or something of normal size in her anus.",
       "Stretched: strong pull, hooks, clamps — stretch marks, reddened, swollen. Or from inside beyond normal: large, deep, several fingers, a closed instrument.",
       "At the limit: pulled as far as it goes. Or a fist, something very large, two at once, an opened speculum.",

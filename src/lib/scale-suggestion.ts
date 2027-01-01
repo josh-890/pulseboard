@@ -8,6 +8,7 @@
 
 import { fitProfilesSaturating, PLACEMENT_WEIGHT, profileModel, type SaturationFit } from "@/lib/scale-fit";
 import { fitPoints, placementState, type UnitPhoto } from "@/lib/scale-categories";
+import { valuedLevels } from "@/lib/scale-strain";
 import type { ScaleJudgmentView, ScaleProfileView, ScaleRatingView } from "@/lib/scale-calibration";
 
 /** the fit as the client gets it (plain JSON) */
@@ -75,7 +76,9 @@ function scaled(fit: SuggestionFit, levels: Record<string, number>): number {
 const round1 = (v: number) => Math.round(v * 10) / 10;
 
 /** The suggestion for the levels set now — null when none is set */
-export function suggest(fit: SuggestionFit, levels: Record<string, number>): Suggestion | null {
+export function suggest(fit: SuggestionFit, all: Record<string, number>): Suggestion | null {
+  // an axis beyond its range adds nothing (2027-01-01)
+  const levels = valuedLevels(all);
   const set = Object.entries(levels).filter(([k, o]) => o > 0 && k in fit.levelsMax);
   if (!set.length) return null;
   const value = scaled(fit, Object.fromEntries(set));

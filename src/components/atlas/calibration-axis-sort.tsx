@@ -11,7 +11,7 @@ import { DETAILS } from "@/lib/scale-coverage";
 import { ATTRIBUTE_HELP } from "@/lib/scale-explanations";
 import { DEFAULT_TARGET, DETAILS_AXIS, isChosen, missingAxes, SOLO_AXES } from "@/lib/scale-rules";
 import { nextAfter, reserveOf, reserveOrder } from "@/lib/scale-sort-reserve";
-import { addressToCheck, STRAIN_PORT, strainAllowed } from "@/lib/scale-strain";
+import { addressToCheck, beyondRange, STRAIN_PORT, strainAllowed } from "@/lib/scale-strain";
 import { useStoredValue } from "@/lib/hooks/use-stored-value";
 import type { ScaleAttributeView } from "@/lib/scale-calibration";
 import { cn } from "@/lib/utils";
@@ -70,7 +70,10 @@ export function CalibrationAxisSort({ open, onClose, attributes, photos, busy, e
     ? DETAILS.map((d, i) => ({ ordinal: i, name: d, levelId: null, target: DEFAULT_TARGET }))
     : (attribute?.levels ?? []).map((l) => ({ ordinal: l.ordinal, name: l.name, help: help?.levels[l.ordinal], levelId: l.id, target: l.target ?? DEFAULT_TARGET }));
   const nameOf = (o: number) => buckets.find((b) => b.ordinal === o)?.name ?? String(o);
-  const membersOf = (o: number) => photos.filter((p) => valueOf(p) === o);
+  // photos where this axis is beyond its range (2027-01-01: Z from strain 2) are neither offered nor bucket examples
+  const inRange = (p: SortPhoto) => isDetails || !beyondRange(axis, p.levels);
+  const here = photos.filter(inRange);
+  const membersOf = (o: number) => here.filter((p) => valueOf(p) === o);
   // the photos put here in this visit first — a new one must show among the examples, not hide behind "+n"
   const [recent, setRecent] = useState<string[]>([]);
   const ownOf = (o: number) => {
@@ -78,7 +81,7 @@ export function CalibrationAxisSort({ open, onClose, attributes, photos, busy, e
     return [...recent.filter((id) => ids.includes(id)), ...ids.filter((id) => !recent.includes(id))];
   };
 
-  const reserve = reserveOf(photos.map((p) => ({ id: p.id, chosen: isChosen(p.levels, p.rule, p.details), value: valueOf(p), woman: p.woman, sessionId: p.sessionId, sessionName: p.sessionName })), includeSorted);
+  const reserve = reserveOf(here.map((p) => ({ id: p.id, chosen: isChosen(p.levels, p.rule, p.details), value: valueOf(p), woman: p.woman, sessionId: p.sessionId, sessionName: p.sessionName })), includeSorted);
   const order = reserveOrder(reserve, collapsed);
   const selected = picked && byId.has(picked) ? picked : order[0] ?? null;
   const photo = selected ? byId.get(selected) ?? null : null;
@@ -98,6 +101,7 @@ export function CalibrationAxisSort({ open, onClose, attributes, photos, busy, e
     const p = byId.get(id);
     if (!p) { setWarning("That is not a calibration photo — drag a photo from the reserve, the large photo or a level."); return; }
     setWarning(null);
+    if (ordinal != null && !inRange(p)) { setWarning(beyondRange(axis, p.levels)); return; }
     if (!isDetails && ordinal != null && ordinal > 0 && !strainAllowed(axis, p.levels)) {
       setWarning(`${axis} needs ${STRAIN_PORT[axis]} in view on this photo — set ${STRAIN_PORT[axis]} first.`);
       return;
@@ -237,6 +241,11 @@ export function CalibrationAxisSort({ open, onClose, attributes, photos, busy, e
                   </span>
                 )}
               </div>
+              {photos.length > here.length && (
+                <p className="px-0.5 text-[11px] leading-tight text-muted-foreground" data-testid="axis-sort-beyond-range">
+                  {photos.length - here.length} photo{photos.length - here.length === 1 ? "" : "s"} beyond {axis}&rsquo;s range (strain 2 or more) — not shown here, not counted.
+                </p>
+              )}
               {buckets.map((b) => {
                 const members = membersOf(b.ordinal);
                 const own = ownOf(b.ordinal);

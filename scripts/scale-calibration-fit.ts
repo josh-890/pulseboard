@@ -42,6 +42,8 @@ async function main() {
   const fit = await import("../src/lib/scale-fit");
   const { fitPoints, placementState } = await import("../src/lib/scale-categories");
   const { findIssues, openIssues } = await import("../src/lib/scale-issues");
+  // axes beyond their range (2027-01-01: Z from strain 2) are not counted
+  const { valuedLevels } = await import("../src/lib/scale-strain");
 
   const run = async () => {
     const version = await prisma.scaleVersion.findFirst({ where: { isCurrent: true }, select: { id: true, name: true, frozenAt: true } });
@@ -56,7 +58,7 @@ async function main() {
       prisma.scaleIssueAccepted.findMany({ where: { versionId: version.id }, select: { kind: true, key: true } }),
     ]);
     const priorOf = new Map(rawProfiles.map((p) => [p.id, p.priorValue]));
-    const profiles = rawProfiles.map((p) => ({ id: p.id, kind: p.kind, label: p.label, vignette: p.vignette, sortOrder: p.sortOrder, levels: Object.fromEntries(p.levels.map((l) => [l.attribute.key, l.level.ordinal])), boundary: p.boundary }));
+    const profiles = rawProfiles.map((p) => ({ id: p.id, kind: p.kind, label: p.label, vignette: p.vignette, sortOrder: p.sortOrder, levels: valuedLevels(Object.fromEntries(p.levels.map((l) => [l.attribute.key, l.level.ordinal]))), boundary: p.boundary }));
     const byId = new Map(profiles.map((p) => [p.id, p]));
     const boundaries = profiles.filter((p) => p.kind === "BOUNDARY");
     const zero = profiles.find((p) => p.kind === "ANCHOR");

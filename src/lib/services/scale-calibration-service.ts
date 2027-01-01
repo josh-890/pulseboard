@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/db";
 import { getTemplateIndex, getTemplatePreviews, photoThumbs } from "@/lib/services/description-template-service";
 import { CALIBRATION_COLLECTION } from "@/lib/scale-coverage";
-import { STRAIN_PORT, strainAllowed } from "@/lib/scale-strain";
+import { STRAIN_PORT, strainAllowed, valuedLevels } from "@/lib/scale-strain";
 import { applyRules } from "@/lib/scale-rules";
 import { adoptOnJoin, mergeAdopt, placementState, removalChecks, type RemovalCheck } from "@/lib/scale-categories";
 import { anchorLabel, ANCHORS, anchorsAt, isAnchor, isOpening, MAX_EXAMPLES, type LevelExample } from "@/lib/scale-anchors";
@@ -441,7 +441,8 @@ export async function getSuggestionFit(): Promise<SuggestionFit | null> {
     prisma.scaleJudgment.findMany({ where: { versionId: version.id }, orderBy: { createdAt: "asc" }, select: { id: true, round: true, leftProfileId: true, rightProfileId: true, choice: true, strength: true, repeatOfId: true } }),
     prisma.scaleRating.findMany({ where: { versionId: version.id }, orderBy: { createdAt: "asc" }, select: { id: true, profileId: true, value: true, repeatOfId: true, categoryId: true } }),
   ]);
-  const profiles: ScaleProfileView[] = raw.map((p) => ({ id: p.id, kind: p.kind, label: p.label, vignette: p.vignette, sortOrder: p.sortOrder, levels: Object.fromEntries(p.levels.map((l) => [l.attribute.key, l.level.ordinal])) }));
+  // the fit sees only the axes within their range (2027-01-01: Z beyond strain 2 stays stored, not counted)
+  const profiles: ScaleProfileView[] = raw.map((p) => ({ id: p.id, kind: p.kind, label: p.label, vignette: p.vignette, sortOrder: p.sortOrder, levels: valuedLevels(Object.fromEntries(p.levels.map((l) => [l.attribute.key, l.level.ordinal]))) }));
   const units = raw.filter((p) => p.kind === "PLACED").map((p) => ({ profileId: p.id, categoryId: p.categoryId, details: p.details }));
   return buildSuggestionFit({ attributes, profiles, judgments, units, ratings });
 }

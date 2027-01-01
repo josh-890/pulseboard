@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { DETAILS } from "@/lib/scale-coverage";
 import type { ScaleAttributeView } from "@/lib/scale-calibration";
-import { addressToCheck, openingByTheWay, strainAllowed } from "@/lib/scale-strain";
+import { addressToCheck, beyondRange, openingByTheWay, strainAllowed } from "@/lib/scale-strain";
 import { cn } from "@/lib/utils";
 
 export type CalibrationAxisEditProps = {
@@ -46,10 +46,10 @@ export function CalibrationAxisEdit({ levels, details, attributes, onLevel, onDe
           const name = a.levels.find((l) => l.ordinal === o)?.name ?? `${o}`;
           const allowed = strainAllowed(a.key, levels);
           return (
-            <li key={a.key} className={cn(ROW, o > 0 ? "bg-muted/50" : "text-muted-foreground")} data-testid="calibration-axis-edit-row" data-key={a.key}>
+            <li key={a.key} className={cn(ROW, o > 0 ? "bg-muted/50" : "text-muted-foreground", beyondRange(a.key, levels) && "opacity-50")} data-testid="calibration-axis-edit-row" data-key={a.key}>
               <span className="font-mono font-medium" title={a.name}>{a.key}</span>
               {pick("calibration-axis-edit-level", `${a.key} ${a.name}`, o, a.levels.map((l) => <option key={l.id} value={l.ordinal}>{l.name}</option>), (v) => onLevel(a.key, Number(v)),
-                <>{name}{openingByTheWay(a.key, levels) && <span className="ml-0.5 text-amber-600 dark:text-amber-300" title={`Z ≤ 2 — seen only by the way? Then ${a.key} 0, unless something happens there.`}>⚠</span>}{a.key === "Z" && addressToCheck(levels) && <span className="ml-0.5 text-amber-600 dark:text-amber-300" title={addressToCheck(levels)!}>⚠</span>}</>, !allowed)}
+                <>{name}{openingByTheWay(a.key, levels) && <span className="ml-0.5 text-amber-600 dark:text-amber-300" title={`Z ≤ 2 — seen only by the way? Then ${a.key} 0, unless something happens there.`}>⚠</span>}{a.key === "Z" && addressToCheck(levels) && <span className="ml-0.5 text-amber-600 dark:text-amber-300" title={addressToCheck(levels)!}>⚠</span>}{beyondRange(a.key, levels) && <span className="ml-0.5 text-muted-foreground" title={beyondRange(a.key, levels)!} data-testid="calibration-axis-beyond-range">⊘</span>}</>, !allowed)}
             </li>
           );
         })}

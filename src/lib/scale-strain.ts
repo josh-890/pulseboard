@@ -79,19 +79,36 @@ export const openingByTheWay = (key: string, levels: Record<string, number>) =>
   (key === "VP" || key === "VA") && (levels[key] ?? 0) > 0 && !openingRelevant(key, levels);
 
 /**
- * Address worth a second look (2026-12-31, agreed with the user — a hint, never a floor): something happens at an
- * opening (strain 2 or more) or it is open (VP from 5 "entrance open", VA from 6 "ring open") while Z is 2 or less.
- * Usually such photos address the viewer (Z 4–5), but acts do not raise Z by themselves — a self-absorbed moment stays
- * low. Returns the reason, null when there is nothing to check (Z not set or 3+).
+ * Axes with a range (2027-01-01, agreed with the user): the phases showing → flaunting → opening → insert → partner →
+ * abuse are one direction, each axis tells apart one stretch of it. Z (Address) is graded up to the transition into
+ * opening — strain 1 at an opening (the first tension meant to open) is the transition, where Z still counts; from
+ * strain 2 (clearly taut, or something in her) the act carries the load and Z is beyond its range: not graded, not
+ * counted by the fit or the suggestion, not asked for. A value set before stays stored (the range is reversible).
+ * Returns the reason, null when the axis is within its range.
+ */
+export function beyondRange(key: string, levels: Record<string, number>): string | null {
+  if (key !== "Z") return null;
+  const why = [(levels.UP ?? 0) >= 2 && `UP ${levels.UP}`, (levels.UA ?? 0) >= 2 && `UA ${levels.UA}`].filter(Boolean);
+  return why.length ? `Z is beyond its range here (${why.join(", ")}): the photo has left showing, the act carries the load — Z is not graded or counted.` : null;
+}
+
+/** the levels the value is built from — without the axes beyond their range */
+export function valuedLevels(levels: Record<string, number>): Record<string, number> {
+  return Object.fromEntries(Object.entries(levels).filter(([k]) => !beyondRange(k, levels)));
+}
+
+/**
+ * Address worth a second look (2026-12-31, agreed with the user — a hint, never a floor): the opening is open (VP from 5
+ * "entrance open", VA from 6 "ring open") while Z is 2 or less. Usually such photos address the viewer, but the pose
+ * does not raise Z by itself — a self-absorbed moment stays low. Since 2027-01-01 strain 2 or more no longer asks: Z
+ * is beyond its range there (`beyondRange`). Returns the reason, null when there is nothing to check.
  */
 export function addressToCheck(levels: Record<string, number>): string | null {
   const z = levels.Z;
-  if (z === undefined || z > 2) return null;
+  if (z === undefined || z > 2 || beyondRange("Z", levels)) return null;
   const why = [
-    (levels.UP ?? 0) >= 2 && `UP ${levels.UP}`,
-    (levels.UA ?? 0) >= 2 && `UA ${levels.UA}`,
     (levels.VP ?? 0) >= 5 && `VP ${levels.VP}`,
     (levels.VA ?? 0) >= 6 && `VA ${levels.VA}`,
   ].filter(Boolean);
-  return why.length ? `Z ${z} with ${why.join(", ")} — is it really not done for the viewer? Acts do not raise Z by themselves; check her signs.` : null;
+  return why.length ? `Z ${z} with ${why.join(", ")} — is it really not done for the viewer? The pose does not raise Z by itself; check her signs.` : null;
 }

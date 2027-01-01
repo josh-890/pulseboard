@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyRules, isChosen, missingAxes, SOLO_AXES, userLevels } from "@/lib/scale-rules";
-import { addressToCheck } from "@/lib/scale-strain";
+import { addressToCheck, beyondRange, valuedLevels } from "@/lib/scale-strain";
 
 describe("scale calibration — rules of the sort by axis (2026-12-28)", () => {
   it("sets VP / VA 0 at Z ≤ 2 without strain, and the strain 0 where the opening is 0", () => {
@@ -38,14 +38,35 @@ describe("scale calibration — rules of the sort by axis (2026-12-28)", () => {
 
 
 describe("Z worth a second look (a hint, never a floor)", () => {
-  it("Z ≤ 2 with strain ≥ 2 or an open entrance is to check", () => {
-    expect(addressToCheck({ Z: 2, UP: 2 })).toContain("UP 2");
+  it("Z ≤ 2 with an open entrance by the pose is to check", () => {
     expect(addressToCheck({ Z: 1, VP: 5 })).toContain("VP 5");
-    expect(addressToCheck({ Z: 0, VA: 6, UA: 3 })).toContain("UA 3, VA 6");
+    expect(addressToCheck({ Z: 0, VA: 6, UA: 1 })).toContain("VA 6");
+  });
+  it("strain 2 or more no longer asks — Z is beyond its range there (2027-01-01)", () => {
+    expect(addressToCheck({ Z: 2, UP: 2 })).toBeNull();
+    expect(addressToCheck({ Z: 0, VA: 6, UA: 3 })).toBeNull();
   });
   it("nothing to check when Z is 3+, not set, or nothing happens", () => {
     expect(addressToCheck({ Z: 3, UP: 4 })).toBeNull();
     expect(addressToCheck({ UP: 4 })).toBeNull();
     expect(addressToCheck({ Z: 2, UP: 1, VP: 4, VA: 5 })).toBeNull();
+  });
+});
+
+describe("axes with a range (2027-01-01)", () => {
+  it("Z counts up to the transition (strain 1), beyond it from strain 2 at either opening", () => {
+    expect(beyondRange("Z", { Z: 5, VP: 4 })).toBeNull();
+    expect(beyondRange("Z", { Z: 5, VP: 4, UP: 1 })).toBeNull();
+    expect(beyondRange("Z", { Z: 5, VP: 5, UP: 2 })).toContain("UP 2");
+    expect(beyondRange("Z", { Z: 4, VA: 6, UA: 3 })).toContain("UA 3");
+    expect(beyondRange("VP", { Z: 4, VP: 5, UP: 2 })).toBeNull();
+  });
+  it("the valued levels leave Z out beyond its range, the rest stays", () => {
+    expect(valuedLevels({ Z: 5, VP: 6, UP: 2, M: 2 })).toEqual({ VP: 6, UP: 2, M: 2 });
+    expect(valuedLevels({ Z: 5, VP: 4, UP: 1 })).toEqual({ Z: 5, VP: 4, UP: 1 });
+  });
+  it("Z beyond its range is not a gap", () => {
+    expect(missingAxes({ E: 2, VP: 5, UP: 2, VA: 0, UA: 0, M: 2, U: 0, F: 0, R: 0, O: 0 }, 3)).toEqual([]);
+    expect(missingAxes({ E: 2, VP: 5, UP: 1, VA: 0, UA: 0, M: 2, U: 0, F: 0, R: 0, O: 0 }, 3)).toEqual(["Z"]);
   });
 });

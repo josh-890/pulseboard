@@ -209,9 +209,9 @@ test("a pinned level: the pin icon keeps its photos in view, the wheel browses t
   await expect(sort.getByTestId("axis-sort-bucket-2").getByTestId(`axis-sort-bucket-photo-${id("p0")}`)).toBeVisible();
 });
 
-test("Z ≤ 2 with an act at the opening: a hint to check, never a floor", async ({ page }) => {
+test("Z has a range: from strain 2 it is beyond it — not offered, not a bucket example, greyed on the card, kept", async ({ page }) => {
   test.skip(media.length < 4, "needs four library photos");
-  // p1: Z 2 · VP 1 · UP 2 (penetrated, by the user) — Z stays as set
+  // p1: Z 2 · VP 1 · UP 2 (penetrated, by the user) — Z stays stored, but is beyond its range (2027-01-01)
   for (const [k, l] of [["Z", "Z2"], ["VP", "VP1"], ["UP", "UP2"]]) {
     await db.query(`INSERT INTO "ScaleProfileLevel" ("profileId", "attributeId", "levelId", "byRule") VALUES ($1, $2, $3, false)
       ON CONFLICT ("profileId", "attributeId") DO UPDATE SET "levelId" = EXCLUDED."levelId", "byRule" = false`, [id("p1"), id(k), id(l)]);
@@ -222,12 +222,14 @@ test("Z ≤ 2 with an act at the opening: a hint to check, never a floor", async
   const sort = page.getByTestId("axis-sort");
   await sort.getByTestId("axis-sort-tab-Z").click();
   await sort.getByTestId("axis-sort-include-sorted").check();
-  const p1 = sort.getByTestId("axis-sort-reserve").getByTestId(`axis-sort-photo-${id("p1")}`);
-  await expect(p1.getByTestId("axis-sort-address-check")).toBeVisible();
-  await p1.click();
-  await expect(sort.getByTestId("axis-sort-stage-address-check")).toHaveAttribute("title", /UP 2/);
-  await expect(sort.getByTestId(`axis-sort-bucket-photo-${id("p1")}`)).toHaveAttribute("title", /UP 2/);
+  await expect(sort.getByTestId("axis-sort-beyond-range")).toContainText("1 photo beyond Z");
+  await expect(sort.getByTestId("axis-sort-reserve").getByTestId(`axis-sort-photo-${id("p1")}`)).toHaveCount(0);
+  await expect(sort.getByTestId(`axis-sort-bucket-photo-${id("p1")}`)).toHaveCount(0);
+  // on the strain axis it is still there — open its card from there
+  await sort.getByTestId("axis-sort-tab-UP").click();
+  await sort.getByTestId("axis-sort-reserve").getByTestId(`axis-sort-photo-${id("p1")}`).click();
   await page.keyboard.press("Enter");
-  await expect(page.getByTestId("calibration-address-check")).toContainText("Z 2 with UP 2");
+  await expect(page.getByTestId("calibration-beyond-range-Z")).toContainText("UP 2");
+  await expect(page.getByTestId("calibration-address-check")).toHaveCount(0);
   expect(await level("p1", "Z")).toEqual({ ordinal: 2, byRule: false });
 });

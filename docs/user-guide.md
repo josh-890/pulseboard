@@ -547,6 +547,14 @@ are kept in a history.
   full-body shot) · *shown* (on purpose, sharing her address with face or body) · *presented* (the point of her pose, a
   further sign points there) · *flaunted* (every sign points there, shown off without reserve). The tests are in the
   hover help; the pose-based tests above are replaced by them.
+  **Z has a range (2027-01-01)** — Address is graded while she shows, flaunts and passes into opening; once she is
+  clearly in the opening (strain 2 or more at either opening: visibly taut, or something in her) the act carries the
+  load and Z is *beyond its range*: the card greys it with the reason (a level you set before stays stored but no
+  longer counts), Compare marks it ⊘, the suggestion and the fit leave it out, Gaps does not ask for it, and the sort
+  workspace neither offers such photos on Z nor shows them as level examples (it says how many it left out). Strain 1
+  — the first tension by hands, fingers or a spreader meant to open — is the transition: Z still counts there. Hands
+  that only arrange, frame or rest are no strain but a sign of Address; a pose alone stays strain 0 however far her
+  anatomy opens.
   **Sort by axis (2026-12-28)** — the switch **Card | Sort by axis** above round 4. Sorting takes one axis at a time:
   pick its tab (E, Z, VP, UP, VA, UA, M, U, F, R, O, Details — each with "set / chosen"), then lay photos into the
   bucket of their level, judged against the photos already in it. Each bucket shows *count / target* — the target
