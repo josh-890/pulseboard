@@ -561,6 +561,12 @@ are kept in a history.
   photo leaves Z's reserve and counts under "beyond Z's range". Do not set Z 0 as a placeholder — 0 means covered / not
   in the frame and would count if the strain were taken back. A light pull or the pose alone (strain 0–1) keeps Z:
   sort it into a level.
+  **The n.a. basket shows its photos, parking (2027-01-02)** — the basket now holds its photos as thumbnails, each with
+  its strain (UP 2, UA 3 …), and a count in its title. If you do not want to give the strain yet, choose **Later — only
+  park** in the picker: the photo leaves Z's reserve and lies in the basket with **?** (reason open). Parking is kept in
+  this browser only (localStorage), stores nothing in the calibration and does not reach the fit. Click a basket photo
+  to give or change its strain; ⌫ on a parked photo (or dropping it on the reserve) puts it back into the reserve, and
+  sorting it into a Z level ends the parking too.
   **Sort by axis (2026-12-28)** — the switch **Card | Sort by axis** above round 4. Sorting takes one axis at a time:
   pick its tab (E, Z, VP, UP, VA, UA, M, U, F, R, O, Details — each with "set / chosen"), then lay photos into the
   bucket of their level, judged against the photos already in it. Each bucket shows *count / target* — the target

@@ -40,6 +40,8 @@ export type CalibrationAxisSortProps = {
 };
 
 const AXIS_KEY = "pulseboard.calibration.sort-axis";
+/** photos parked as n.a. on Z with the reason still open (2027-01-02) — this browser only */
+const PARKED_KEY = "pulseboard.calibration.z-parked";
 const digitOf = (code: string) => { const m = /^(?:Digit|Numpad)([0-9])$/.exec(code); return m ? Number(m[1]) : null; };
 
 // Sort by axis — the workspace (2026-12-28; rebuilt 2026-12-31 with the user, after Photo Mechanic / Narrative Select
@@ -70,13 +72,22 @@ export function CalibrationAxisSort({ open, onClose, attributes, photos, busy, e
   const valueOf = (p: SortPhoto) => (isDetails ? p.details ?? undefined : p.levels[axis]);
   const byId = new Map(photos.map((p) => [p.id, p]));
   const help = ATTRIBUTE_HELP[axis];
+  // parked = n.a. on Z without a strain yet; a photo whose strain 2+ is set is beyond Z anyway and drops out
+  const [parkedRaw, setParkedRaw] = useStoredValue<string>(PARKED_KEY, "[]");
+  const parkedIds = useMemo(() => {
+    try { const v: unknown = JSON.parse(parkedRaw); return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []; } catch { return []; }
+  }, [parkedRaw]);
+  const parked = new Set(parkedIds.filter((id) => { const p = byId.get(id); return !!p && !beyondRange("Z", p.levels); }));
+  const zParked = axis === "Z" ? parked.size : 0;
+  const writeParked = (ids: string[]) => setParkedRaw(JSON.stringify([...new Set(ids)]));
+  const strainBadge = (p: SortPhoto) => ["UP", "UA"].filter((k) => (p.levels[k] ?? 0) >= 2).map((k) => `${k} ${p.levels[k]}`).join(" · ");
 
   const buckets: SortBucket[] = isDetails
     ? DETAILS.map((d, i) => ({ ordinal: i, name: d, levelId: null, target: DEFAULT_TARGET }))
     : (attribute?.levels ?? []).map((l) => ({ ordinal: l.ordinal, name: l.name, help: help?.levels[l.ordinal], levelId: l.id, target: l.target ?? DEFAULT_TARGET }));
   const nameOf = (o: number) => buckets.find((b) => b.ordinal === o)?.name ?? String(o);
   // photos where this axis is beyond its range (2027-01-01: Z from strain 2) are neither offered nor bucket examples
-  const inRange = (p: SortPhoto) => isDetails || !beyondRange(axis, p.levels);
+  const inRange = (p: SortPhoto) => isDetails || (!beyondRange(axis, p.levels) && !(axis === "Z" && parked.has(p.id)));
   const here = photos.filter(inRange);
   const membersOf = (o: number) => here.filter((p) => valueOf(p) === o);
   // the photos put here in this visit first — a new one must show among the examples, not hide behind "+n"
@@ -106,7 +117,12 @@ export function CalibrationAxisSort({ open, onClose, attributes, photos, busy, e
     const p = byId.get(id);
     if (!p) { setWarning("That is not a calibration photo — drag a photo from the reserve, the large photo or a level."); return; }
     setWarning(null);
-    if (ordinal != null && !inRange(p)) { setWarning(beyondRange(axis, p.levels)); return; }
+    if (ordinal != null && !isDetails && beyondRange(axis, p.levels)) { setWarning(beyondRange(axis, p.levels)); return; }
+    // a parked photo: taken back (⌫ / dropped on the reserve) or sorted into a level after all
+    if (axis === "Z" && parked.has(id)) {
+      writeParked([...parked].filter((x) => x !== id));
+      if (ordinal == null) return;
+    }
     if (!isDetails && ordinal != null && ordinal > 0 && !strainAllowed(axis, p.levels)) {
       setWarning(`${axis} needs ${STRAIN_PORT[axis]} in view on this photo — set ${STRAIN_PORT[axis]} first.`);
       return;
@@ -126,9 +142,20 @@ export function CalibrationAxisSort({ open, onClose, attributes, photos, busy, e
     setWarning(null);
     setBeyondFor(null);
     if (id === selected && order.includes(id)) setPicked(nextAfter(order, id));
+    if (parked.has(id)) writeParked([...parked].filter((x) => x !== id));
     await onSetMany(id, [...(portLevel != null ? [[port, portLevel] as [string, number]] : []), [PORT_STRAIN[port], strain]]);
   };
+  const parkBeyond = (id: string) => {
+    setWarning(null);
+    setBeyondFor(null);
+    if (id === selected && order.includes(id)) setPicked(nextAfter(order, id));
+    writeParked([...parked, id]);
+  };
   const beyondTarget = beyondFor ? byId.get(beyondFor) ?? null : null;
+  const beyondMembers = axis === "Z"
+    ? [...photos.filter((p) => beyondRange("Z", p.levels)).map((p) => ({ id: p.id, thumb: p.thumb, badge: strainBadge(p) || "2+" })),
+       ...photos.filter((p) => parked.has(p.id)).map((p) => ({ id: p.id, thumb: p.thumb, badge: "?" }))]
+    : [];
 
   useEffect(() => {
     if (!open || view !== "sort") return;
@@ -263,7 +290,7 @@ export function CalibrationAxisSort({ open, onClose, attributes, photos, busy, e
               </div>
               {photos.length > here.length && (
                 <p className="px-0.5 text-[11px] leading-tight text-muted-foreground" data-testid="axis-sort-beyond-range">
-                  {photos.length - here.length} photo{photos.length - here.length === 1 ? "" : "s"} beyond {axis}&rsquo;s range (strain 2 or more) — not shown here, not counted.
+                  {photos.length - here.length - zParked} photo{photos.length - here.length - zParked === 1 ? "" : "s"} beyond {axis}&rsquo;s range (strain 2 or more){zParked > 0 && <> · {zParked} parked (reason open)</>} — in the n.a. basket, not counted.
                 </p>
               )}
               {buckets.map((b) => {
@@ -280,7 +307,8 @@ export function CalibrationAxisSort({ open, onClose, attributes, photos, busy, e
               {axis === "Z" && (
                 <CalibrationSortBeyond attributes={attributes} target={beyondTarget} open={!!beyondTarget} busy={busy}
                   onOpen={(id) => { if (id) { if (id !== selected) choose(id); setBeyondFor(id); } }}
-                  onClose={() => setBeyondFor(null)} onPick={(pick) => void putBeyond(pick)} />
+                  onClose={() => setBeyondFor(null)} onPick={(pick) => void putBeyond(pick)} onPark={parkBeyond}
+                  members={beyondMembers} selected={selected} onChoose={(id) => { choose(id); setBeyondFor(id); }} onView={(id, ids) => openPhoto(id, { ids })} />
               )}
               <p className="text-muted-foreground hidden px-0.5 text-[11px] leading-snug md:block">
                 {axis === "Z" && <><span className="font-mono">N</span> n.a. (strain 2+) · </>}<span className="font-mono">0–9</span> put + next · <span className="font-mono">Shift+0–9</span> compare · ←/→ choose · ↑/↓ browse the level · ⌫ take away · Enter card · Esc unpin / close

@@ -256,4 +256,44 @@ test("n.a. on Z: the reason is asked — the opening first when missing, then it
   expect(await level("p2", "Z")).toEqual({ ordinal: 1, byRule: false });
   await expect(sort.getByTestId("axis-sort-beyond-range")).toContainText("2 photos beyond Z");
   await expect(sort.getByTestId("axis-sort-reserve").getByTestId(`axis-sort-photo-${id("p2")}`)).toHaveCount(0);
+  // the basket shows its photos with their strain
+  await expect(beyond.getByTestId(`axis-sort-beyond-photo-${id("p2")}`)).toContainText("UP 2");
+  await expect(beyond.getByTestId("axis-sort-beyond-count")).toContainText("2");
+});
+
+test("n.a. on Z without a reason yet: parked in this browser, back by ⌫, nothing stored", async ({ page }) => {
+  test.skip(media.length < 4, "needs four library photos");
+  // p3 holds Z 3 from the pin test
+  await page.goto("/atlas/intensity/calibration");
+  await page.getByTestId("calibration-round-4").click();
+  await page.getByTestId("calibration-mode-sort").click();
+  const sort = page.getByTestId("axis-sort");
+  await sort.getByTestId("axis-sort-tab-Z").click();
+  await sort.getByTestId("axis-sort-include-sorted").check();
+  const reserve = sort.getByTestId("axis-sort-reserve");
+  const beyond = sort.getByTestId("axis-sort-beyond");
+  await reserve.getByTestId(`axis-sort-photo-${id("p3")}`).click();
+  await page.keyboard.press("n");
+  await beyond.getByTestId("axis-sort-beyond-park").click();
+  await expect(reserve.getByTestId(`axis-sort-photo-${id("p3")}`)).toHaveCount(0);
+  await expect(beyond.getByTestId(`axis-sort-beyond-photo-${id("p3")}`)).toContainText("?");
+  await expect(sort.getByTestId("axis-sort-beyond-range")).toContainText("1 parked");
+  // nothing stored: Z and the strain stay as they were
+  expect(await level("p3", "Z")).toEqual({ ordinal: 3, byRule: false });
+  expect((await level("p3", "UP"))?.ordinal ?? 0).toBeLessThan(2);
+  // kept across a reload (this browser)
+  await page.reload();
+  // the page remembers round 4 and the sort workspace
+  await expect(sort).toBeVisible();
+  await sort.getByTestId("axis-sort-tab-Z").click();
+  await sort.getByTestId("axis-sort-include-sorted").check();
+  await expect(beyond.getByTestId(`axis-sort-beyond-photo-${id("p3")}`)).toContainText("?");
+  // a click asks the reason; ⌫ takes it back into the reserve
+  await beyond.getByTestId(`axis-sort-beyond-photo-${id("p3")}`).click();
+  await expect(beyond.getByTestId("axis-sort-beyond-park")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Backspace");
+  await expect(reserve.getByTestId(`axis-sort-photo-${id("p3")}`)).toBeVisible();
+  await expect(beyond.getByTestId(`axis-sort-beyond-photo-${id("p3")}`)).toHaveCount(0);
+  expect(await level("p3", "Z")).toEqual({ ordinal: 3, byRule: false });
 });
