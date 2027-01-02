@@ -233,3 +233,27 @@ test("Z has a range: from strain 2 it is beyond it — not offered, not a bucket
   await expect(page.getByTestId("calibration-address-check")).toHaveCount(0);
   expect(await level("p1", "Z")).toEqual({ ordinal: 2, byRule: false });
 });
+
+test("n.a. on Z: the reason is asked — the opening first when missing, then its strain; the photo leaves Z", async ({ page }) => {
+  test.skip(media.length < 4, "needs four library photos");
+  // p2 holds Z 1 from the first test, VP 0 by rule; p1 is beyond Z's range from the test before
+  await page.goto("/atlas/intensity/calibration");
+  await page.getByTestId("calibration-round-4").click();
+  await page.getByTestId("calibration-mode-sort").click();
+  const sort = page.getByTestId("axis-sort");
+  await sort.getByTestId("axis-sort-tab-Z").click();
+  await sort.getByTestId("axis-sort-include-sorted").check();
+  await sort.getByTestId("axis-sort-reserve").getByTestId(`axis-sort-photo-${id("p2")}`).click();
+  await page.keyboard.press("n");
+  const beyond = sort.getByTestId("axis-sort-beyond");
+  // VP is not set yet: its level first, then the strain
+  await beyond.getByTestId("axis-sort-beyond-VP-2").click();
+  await expect(beyond.getByTestId("axis-sort-beyond-UP-3")).toHaveCount(0);
+  await beyond.getByTestId("axis-sort-beyond-UP-2").click();
+  await expect.poll(() => level("p2", "UP")).toEqual({ ordinal: 2, byRule: false });
+  expect(await level("p2", "VP")).toEqual({ ordinal: 2, byRule: false });
+  // its Z stays stored, not counted
+  expect(await level("p2", "Z")).toEqual({ ordinal: 1, byRule: false });
+  await expect(sort.getByTestId("axis-sort-beyond-range")).toContainText("2 photos beyond Z");
+  await expect(sort.getByTestId("axis-sort-reserve").getByTestId(`axis-sort-photo-${id("p2")}`)).toHaveCount(0);
+});

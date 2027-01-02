@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Info, Undo2 } from "lucide-react";
 import { useOpenPhoto } from "@/components/atlas/calibration-photo-viewer";
+import { CalibrationSortBeyond, type BeyondPick } from "@/components/atlas/calibration-sort-beyond";
 import { CalibrationSortBucket, type SortBucket } from "@/components/atlas/calibration-sort-bucket";
 import { CalibrationSortReserve } from "@/components/atlas/calibration-sort-reserve";
 import { CalibrationSortStage, type SortPhoto } from "@/components/atlas/calibration-sort-stage";
@@ -11,7 +12,7 @@ import { DETAILS } from "@/lib/scale-coverage";
 import { ATTRIBUTE_HELP } from "@/lib/scale-explanations";
 import { DEFAULT_TARGET, DETAILS_AXIS, isChosen, missingAxes, SOLO_AXES } from "@/lib/scale-rules";
 import { nextAfter, reserveOf, reserveOrder } from "@/lib/scale-sort-reserve";
-import { addressToCheck, beyondRange, STRAIN_PORT, strainAllowed } from "@/lib/scale-strain";
+import { addressToCheck, beyondRange, PORT_STRAIN, STRAIN_PORT, strainAllowed } from "@/lib/scale-strain";
 import { useStoredValue } from "@/lib/hooks/use-stored-value";
 import type { ScaleAttributeView } from "@/lib/scale-calibration";
 import { cn } from "@/lib/utils";
@@ -27,6 +28,8 @@ export type CalibrationAxisSortProps = {
   error: string | null;
   /** sets (ordinal) or takes away (null) one axis of a photo */
   onSet: (id: string, key: string, ordinal: number | null) => Promise<void>;
+  /** sets several axes of a photo at once (one undo) */
+  onSetMany: (id: string, patch: [string, number][]) => Promise<void>;
   onDetails: (id: string, details: number | null) => Promise<void>;
   onTarget: (levelId: string, target: number | null) => Promise<void>;
   /** opens the photo on the card (closes the workspace) */
@@ -46,7 +49,7 @@ const digitOf = (code: string) => { const m = /^(?:Digit|Numpad)([0-9])$/.exec(c
 // Hovering a level ~0.3 s or dragging a photo over it splits the middle: the photo against that level's photos at the
 // same size; a click pins it (Esc unpins). Keys: 0–9 put the photo into that level and the next one comes; Shift+0–9
 // compares; ←/→ choose; ↑/↓ browse the comparison; ⌫ takes the level away; Enter opens the card; Ctrl+Z undoes.
-export function CalibrationAxisSort({ open, onClose, attributes, photos, busy, error, onSet, onDetails, onTarget, onOpenCard, lastEdit, onUndo }: CalibrationAxisSortProps) {
+export function CalibrationAxisSort({ open, onClose, attributes, photos, busy, error, onSet, onSetMany, onDetails, onTarget, onOpenCard, lastEdit, onUndo }: CalibrationAxisSortProps) {
   const openPhoto = useOpenPhoto();
   const content = useRef<HTMLDivElement>(null);
   const axes = useMemo(() => [...SOLO_AXES.filter((k) => attributes.some((a) => a.key === k)), DETAILS_AXIS], [attributes]);
@@ -60,6 +63,8 @@ export function CalibrationAxisSort({ open, onClose, attributes, photos, busy, e
   const [peek, setPeek] = useState<number | null>(null);
   const [pinned, setPinned] = useState<number | null>(null);
   const [compareAt, setCompareAt] = useState(0);
+  // n.a. — strain 2+ (2027-01-02): the photo whose strain is being asked for, Z only
+  const [beyondFor, setBeyondFor] = useState<string | null>(null);
   const attribute = attributes.find((a) => a.key === axis);
   const isDetails = axis === DETAILS_AXIS;
   const valueOf = (p: SortPhoto) => (isDetails ? p.details ?? undefined : p.levels[axis]);
@@ -95,7 +100,7 @@ export function CalibrationAxisSort({ open, onClose, attributes, photos, busy, e
   const choose = (id: string | null) => { setPicked(id); setWarning(null); };
   const setPeekAt = (o: number | null) => { if (o !== peek) setCompareAt(0); setPeek(o); };
   const togglePin = (o: number) => { setCompareAt(0); setPinned((p) => (p === o ? null : o)); };
-  const changeAxis = (k: string) => { setStoredAxis(k); setView("sort"); setWarning(null); setPeek(null); setPinned(null); setCompareAt(0); };
+  const changeAxis = (k: string) => { setBeyondFor(null); setStoredAxis(k); setView("sort"); setWarning(null); setPeek(null); setPinned(null); setCompareAt(0); };
 
   const put = async (id: string, ordinal: number | null) => {
     const p = byId.get(id);
@@ -115,6 +120,15 @@ export function CalibrationAxisSort({ open, onClose, attributes, photos, busy, e
     if (isDetails) await onDetails(id, ordinal);
     else await onSet(id, axis, ordinal);
   };
+
+  // the reason Z is n.a.: the opening (when still missing) and its strain; the photo then leaves Z's reserve
+  const putBeyond = async ({ id, port, strain, portLevel }: BeyondPick) => {
+    setWarning(null);
+    setBeyondFor(null);
+    if (id === selected && order.includes(id)) setPicked(nextAfter(order, id));
+    await onSetMany(id, [...(portLevel != null ? [[port, portLevel] as [string, number]] : []), [PORT_STRAIN[port], strain]]);
+  };
+  const beyondTarget = beyondFor ? byId.get(beyondFor) ?? null : null;
 
   useEffect(() => {
     if (!open || view !== "sort") return;
@@ -144,6 +158,9 @@ export function CalibrationAxisSort({ open, onClose, attributes, photos, busy, e
       } else if ((e.key === "Backspace" || e.key === "Delete") && selected) {
         e.preventDefault();
         void put(selected, null);
+      } else if ((e.key === "n" || e.key === "N") && axis === "Z" && selected) {
+        e.preventDefault();
+        setBeyondFor(selected);
       } else if (e.key === "Enter" && selected) {
         e.preventDefault();
         onOpenCard(selected);
@@ -160,7 +177,10 @@ export function CalibrationAxisSort({ open, onClose, attributes, photos, busy, e
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
       <DialogContent ref={content} data-testid="axis-sort"
-        onEscapeKeyDown={(e) => { if (pinned != null) { e.preventDefault(); setPinned(null); } }}
+        onEscapeKeyDown={(e) => {
+          if (beyondFor) { e.preventDefault(); setBeyondFor(null); }
+          else if (pinned != null) { e.preventDefault(); setPinned(null); }
+        }}
         className="top-0 left-0 flex h-[100dvh] w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-2 overflow-y-auto rounded-none border-0 p-2 sm:max-w-none sm:p-3 md:overflow-hidden data-[state=closed]:zoom-out-100 data-[state=open]:zoom-in-100 motion-reduce:animate-none">
         <div className="flex flex-wrap items-center gap-2 pr-10">
           <DialogTitle className="text-base">Sort by axis</DialogTitle>
@@ -257,8 +277,13 @@ export function CalibrationAxisSort({ open, onClose, attributes, photos, busy, e
                     onDrop={(id) => void put(id, b.ordinal)} onTarget={(l, v) => void onTarget(l, v)} />
                 );
               })}
+              {axis === "Z" && (
+                <CalibrationSortBeyond attributes={attributes} target={beyondTarget} open={!!beyondTarget} busy={busy}
+                  onOpen={(id) => { if (id) { if (id !== selected) choose(id); setBeyondFor(id); } }}
+                  onClose={() => setBeyondFor(null)} onPick={(pick) => void putBeyond(pick)} />
+              )}
               <p className="text-muted-foreground hidden px-0.5 text-[11px] leading-snug md:block">
-                <span className="font-mono">0–9</span> put + next · <span className="font-mono">Shift+0–9</span> compare · ←/→ choose · ↑/↓ browse the level · ⌫ take away · Enter card · Esc unpin / close
+                {axis === "Z" && <><span className="font-mono">N</span> n.a. (strain 2+) · </>}<span className="font-mono">0–9</span> put + next · <span className="font-mono">Shift+0–9</span> compare · ←/→ choose · ↑/↓ browse the level · ⌫ take away · Enter card · Esc unpin / close
               </p>
             </section>
           </div>

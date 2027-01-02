@@ -555,6 +555,12 @@ are kept in a history.
   — the first tension by hands, fingers or a spreader meant to open — is the transition: Z still counts there. Hands
   that only arrange, frame or rest are no strain but a sign of Address; a pose alone stays strain 0 however far her
   anatomy opens.
+  **n.a. on Z (2027-01-02)** — while sorting Z, a photo whose strain is not set yet still shows as untouched. Drop it
+  on **n.a. — strain 2+** below the levels (or press **N**): choose the opening and its strain (UP / UA 2 …); when
+  VP / VA is still missing it asks that level first (UP needs VP in view). Both are saved in one step (one undo), the
+  photo leaves Z's reserve and counts under "beyond Z's range". Do not set Z 0 as a placeholder — 0 means covered / not
+  in the frame and would count if the strain were taken back. A light pull or the pose alone (strain 0–1) keeps Z:
+  sort it into a level.
   **Sort by axis (2026-12-28)** — the switch **Card | Sort by axis** above round 4. Sorting takes one axis at a time:
   pick its tab (E, Z, VP, UP, VA, UA, M, U, F, R, O, Details — each with "set / chosen"), then lay photos into the
   bucket of their level, judged against the photos already in it. Each bucket shows *count / target* — the target

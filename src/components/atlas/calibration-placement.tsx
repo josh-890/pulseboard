@@ -243,6 +243,15 @@ export function CalibrationPlacement({ data, ratings, onRatings, examples, onExa
     const name = (o: number | undefined) => (o === undefined ? "–" : String(o));
     if (await writeLevels(id, next)) pushEdit(`${key} ${name(all[key])}${ruled.includes(key) ? " (rule)" : ""}→${name(ordinal ?? undefined)} · ${labelOf(id)}`, async () => { await writeLevels(id, before); });
   };
+  // several axes in one write and one undo (2027-01-02: n.a. on Z — the opening, then its strain)
+  const correctManyFor = async (id: string, patch: [string, number][]) => {
+    const all = levels[id] ?? {};
+    const ruled = rules[id] ?? [];
+    const before = userLevels(all, ruled);
+    const next = patch.reduce((acc, [k, o]) => withLevel(acc, k, o), before);
+    const text = patch.map(([k, o]) => `${k} ${all[k] === undefined ? "–" : all[k]}→${o}`).join(", ");
+    if (await writeLevels(id, next)) pushEdit(`${text} · ${labelOf(id)}`, async () => { await writeLevels(id, before); });
+  };
   const correct = async (key: string, ordinal: number | null) => { if (profile) await correctFor(profile.id, key, ordinal); };
   const setTarget = async (levelId: string, target: number | null) => {
     setError(null);
@@ -536,7 +545,7 @@ export function CalibrationPlacement({ data, ratings, onRatings, examples, onExa
           {error && <p role="alert" className="rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">{error}</p>}
           {notice && <p role="status" className="rounded-lg border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-200">{notice}</p>}
           <CalibrationAxisSort open onClose={() => setModeStored("card")} attributes={sortAttributes} photos={sortPhotos} busy={busy} error={error}
-            onSet={(id, k, o) => correctFor(id, k, o)} onDetails={(id, d) => detailsFor(id, d)} onTarget={setTarget} onOpenCard={openOnCard}
+            onSet={(id, k, o) => correctFor(id, k, o)} onSetMany={(id, patch) => correctManyFor(id, patch)} onDetails={(id, d) => detailsFor(id, d)} onTarget={setTarget} onOpenCard={openOnCard}
             lastEdit={edits.length ? edits[edits.length - 1]!.label : null} onUndo={() => void undoEdit()} />
         </>
       ) : <>
